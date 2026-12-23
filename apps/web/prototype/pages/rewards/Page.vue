@@ -61,7 +61,7 @@
               <template v-if="r.manageable">
                 <td :data-label="t('rewards.state.heading')">
                   <Select
-                    :model-value="stateOf(r)"
+                    :model-value="picked?.id === r.id ? picked.state : stateOf(r)"
                     :options="STATES"
                     :option-label="(s: State) => t(`rewards.state.${s}`)"
                     :aria-label="t('rewards.state.label', { name: r.title })"
@@ -112,6 +112,9 @@ import RewardDialog from '../../../src/admin/RewardDialog.vue'
 import TakeoverDialog from '../../../src/admin/TakeoverDialog.vue'
 import RewardDrawer from './RewardDrawer.vue'
 import { type Binding, type Catalog, SAMPLES, SAMPLE_COMBOS, useBindings } from './bindings'
+import { keepFocusWhile } from '../../../src/admin/page'
+import { latestOnly } from '../../../src/admin/latest'
+import { slotSounds } from '../../../src/admin/sounds'
 
 type Reward = Schemas['ChannelReward']
 
@@ -120,6 +123,7 @@ const found = useTemplateRef<{ reveal: (match?: (r: Reward) => boolean) => void 
 const toast = useToast()
 const rewards = shallowRef<Reward[]>()
 const busy = ref<string>()
+keepFocusWhile(() => busy.value)
 // What uses each reward: check-in, 點歌, 隨機點歌, a reward sound, a reward video or GIF, an avatar interaction.
 const checkinReward = ref<string | null>(null)
 const songRewards = shallowRef<{ reward_id?: string | null; random_reward_id?: string | null }>({})
@@ -163,9 +167,10 @@ function usedBy(id: string) {
   for (const i of interactions.value) {
     if (i.triggers.some((tr) => tr.kind === 'reward' && tr.reward_id === id)) uses.push(t('rewards.used.avatar', { name: i.name }))
   }
-  const sound = [library.value?.slots[`reward.${id}`]].flat()[0]
-  const soundName = library.value?.sounds.find((s) => s.id === sound)?.label
-  if (soundName) uses.push(t('rewards.used.sound', { name: soundName }))
+  for (const sound of slotSounds(library.value?.slots[`reward.${id}`])) {
+    const name = library.value?.sounds.find((s) => s.id === sound)?.label
+    if (name) uses.push(t('rewards.used.sound', { name }))
+  }
   const rule = rules.value.find((r) => r.reward_id === id)
   // The old file names the video without its file.
   const mediaName = media.value.find((m) => m.id === rule?.media_id)?.title.replace(/（.*）$/, '')
@@ -173,11 +178,13 @@ function usedBy(id: string) {
   return uses
 }
 
-async function load() {
-  const list = await api(client.GET('/api/admin/rewards'))
-  rewardsWritten()
-  rewards.value = list
-}
+const load = latestOnly(
+  () => api(client.GET('/api/admin/rewards')),
+  (list) => {
+    rewardsWritten()
+    rewards.value = list
+  },
+)
 
 // Every action bound to a reward, for its drawer: read from what the pages already say, kept in memory when changed.
 const bindings = useBindings((id): Binding[] => {
@@ -185,8 +192,7 @@ const bindings = useBindings((id): Binding[] => {
   if (checkinReward.value === id) seeds.push({ id: `${id}:checkin`, kind: 'checkin', enabled: true })
   if (songRewards.value.reward_id === id) seeds.push({ id: `${id}:song`, kind: 'song', enabled: true, value: 'request' })
   if (songRewards.value.random_reward_id === id) seeds.push({ id: `${id}:song-random`, kind: 'song', enabled: true, value: 'random' })
-  const sound = [library.value?.slots[`reward.${id}`]].flat()[0]
-  if (sound && sound !== 'silent') seeds.push({ id: `${id}:sound`, kind: 'sound', enabled: true, value: sound })
+  for (const sound of slotSounds(library.value?.slots[`reward.${id}`])) seeds.push({ id: `${id}:sound:${sound}`, kind: 'sound', enabled: true, value: sound })
   const rule = rules.value.find((r) => r.reward_id === id)
   if (rule) seeds.push({ id: `${id}:media`, kind: 'media', enabled: true, value: rule.media_id })
   for (const i of interactions.value) {
@@ -226,7 +232,15 @@ function reload() {
 type State = 'on' | 'paused' | 'off'
 const STATES: State[] = ['on', 'paused', 'off']
 const stateOf = (r: Reward): State => (!r.is_enabled ? 'off' : r.is_paused ? 'paused' : 'on')
-const setState = (r: Reward, s: State) => change(r, s === 'off' ? { is_enabled: false } : { is_enabled: true, is_paused: s === 'paused' })
+// The select keeps what was picked until its value changes: it is given the pick for a moment, so that a refused one goes back.
+const picked = ref<{ id: string; state: State }>()
+async function setState(r: Reward, s: State) {
+  const mine = { id: r.id, state: s }
+  picked.value = mine
+  await change(r, s === 'off' ? { is_enabled: false } : { is_enabled: true, is_paused: s === 'paused' })
+  await nextTick()
+  if (picked.value?.id === mine.id && picked.value.state === s) picked.value = undefined
+}
 
 async function change(r: Reward, body: { is_enabled?: boolean; is_paused?: boolean }) {
   // A second pick on the row that is saving is ignored; another row saves on its own.

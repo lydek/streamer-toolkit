@@ -220,6 +220,7 @@ import { vFilled } from '../../../src/admin/validity'
 import { EMPTY } from '../../../src/admin/units'
 import { formatList } from '../../../src/format'
 import limits from '../../../src/api/limits.json'
+import { latestOnly } from '../../../src/admin/latest'
 
 type Category = Schemas['CategoryView']
 type ImportResult = Schemas['ImportResult']
@@ -409,23 +410,25 @@ function skipText(s: Schemas['ImportSkipped']) {
 }
 
 let read = false
-async function load() {
-  const library: Library = await api(client.GET('/api/admin/song-list'))
-  // The finds already waiting, on the first read.
-  if (!read) unsure.value = (library.found ?? []).filter((f) => !f.sure).flatMap((f) => library.songs.filter((s) => s.id === f.id).map((s) => ({ song: s, video: f.video ?? null, pasted: '' })))
-  read = true
-  more.value = library.more ?? []
-  totals.value = { total: library.total, linked: library.linked }
-  songs.value = library.songs
-  categories.value = library.categories
-  loaded.value = true
-  loadFailed.value = ''
-  // Songs to pick a link for follow the list: gone or linked since (in the song dialog) leave, renamed ones update.
-  unsure.value = unsure.value.flatMap((u) => {
-    const song = library.songs.find((s) => s.id === u.song.id)
-    return song && !song.youtube_url ? [{ ...u, song }] : []
-  })
-}
+const load = latestOnly(
+  (): Promise<Library> => api(client.GET('/api/admin/song-list')),
+  (library) => {
+    // The finds already waiting, on the first read.
+    if (!read) unsure.value = (library.found ?? []).filter((f) => !f.sure).flatMap((f) => library.songs.filter((s) => s.id === f.id).map((s) => ({ song: s, video: f.video ?? null, pasted: '' })))
+    read = true
+    more.value = library.more ?? []
+    totals.value = { total: library.total, linked: library.linked }
+    songs.value = library.songs
+    categories.value = library.categories
+    loaded.value = true
+    loadFailed.value = ''
+    // Songs to pick a link for follow the list: gone or linked since (in the song dialog) leave, renamed ones update.
+    unsure.value = unsure.value.flatMap((u) => {
+      const song = library.songs.find((s) => s.id === u.song.id)
+      return song && !song.youtube_url ? [{ ...u, song }] : []
+    })
+  },
+)
 
 async function run(action: () => Promise<unknown>) {
   try {
@@ -496,16 +499,18 @@ async function saveSong() {
   failed.value = ''
   const body = { title: draft.title, artist: draft.artist, category_id: draft.category_id || null, youtube_url: draft.youtube_url }
   let added: string | undefined
+  const same = songDialog.value!.session()
   try {
     const id = editing.value?.id
     if (id) await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
     else added = (await api(client.POST('/api/admin/song-list/songs', { body })))?.id
-    songDialog.value?.close()
+    if (same()) songDialog.value?.close()
     toast.add(successToast(t('songList.saved')))
     await load()
     if (added) reveal(added)
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   } finally {
     busy.value = false
   }
@@ -535,15 +540,17 @@ function askDeleteSong() {
 
 async function deleteSong(song: Song) {
   const id = song.id
+  const same = songDialog.value!.session()
   try {
     await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
-    songDialog.value?.close()
+    if (same()) songDialog.value?.close()
     toast.add({ severity: 'info', summary: t('songList.deleted'), life: 3000 })
     await load()
     // The row the dialog was opened from is gone.
     await refocus(() => searchBox.value?.$el)
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   }
 }
 
@@ -571,22 +578,27 @@ async function pick(e: Event) {
   importDialog.value!.open()
   // The Host refuses a larger body before reading it, without an error code.
   if (file.size > limits.songs.importMaxBytes) return (failed.value = errorMessage('songs.unreadable_file'))
+  // Another file can be picked before this one's preview comes.
+  const same = importDialog.value!.session()
   try {
-    preview.value = await send('/api/admin/song-list/import/preview', file)
+    const found = await send('/api/admin/song-list/import/preview', file)
+    if (same()) preview.value = found
   } catch (err) {
-    failed.value = message(err)
+    if (same()) failed.value = message(err)
   }
 }
 
 async function applyImport() {
   busy.value = true
+  const same = importDialog.value!.session()
   try {
     const done = await send('/api/admin/song-list/import', picked.value!)
-    importDialog.value?.close()
+    if (same()) importDialog.value?.close()
     toast.add(successToast(t('songList.imported', { added: done.added, updated: done.updated })))
     await load()
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   } finally {
     busy.value = false
   }
@@ -697,7 +709,7 @@ void retry()
   border-bottom: 1px solid var(--p-content-border-color);
 }
 
-.chips-head {
+:deep(.chips-head) {
   padding: 0.5rem 1rem 0;
 }
 

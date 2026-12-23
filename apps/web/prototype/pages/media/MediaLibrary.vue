@@ -62,7 +62,7 @@
                 <span v-if="item.missing" class="missing">{{ t('screenTools.media.missing') }}</span>
               </span>
             </th>
-            <td :data-label="t('screenTools.media.type')"><Tag :value="item.format.toUpperCase()" severity="secondary" /></td>
+            <td :data-label="t('screenTools.media.type')"><span><Tag :value="item.format.toUpperCase()" severity="secondary" /></span></td>
             <td :data-label="t('screenTools.media.length')">
               <span v-if="item.format === 'gif'" class="seconds">
                 <InputNumber
@@ -136,6 +136,7 @@ import { revealFocus } from '../../../src/admin/revealFocus'
 import { EMPTY } from '../../../src/admin/units'
 import limits from '../../../src/api/limits.json'
 import { mb } from '../../../src/errorLimits'
+import { latestOnly } from '../../../src/admin/latest'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()
@@ -209,15 +210,15 @@ async function removeSelected() {
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 
-async function load() {
-  try {
-    items.value = await api(client.GET('/api/admin/screen-tools/media'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/screen-tools/media')),
+  (list) => {
+    items.value = list
     failed.value = ''
-    emit('loaded', items.value)
-  } catch (e) {
-    failed.value = message(e)
-  }
-}
+    emit('loaded', list)
+  },
+  (e) => (failed.value = message(e)),
+)
 
 /** Loads the list, then reads the lengths still missing and shows them. */
 async function refresh() {

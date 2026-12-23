@@ -52,8 +52,11 @@
             :disabled="!track?.durationMs"
             :aria-label="t('music.player.position')"
             :aria-valuetext="timeText"
-            @input="seekDraft = Number(($event.target as HTMLInputElement).value)"
+            @input="drag"
             @change="seek"
+            @pointerup="release"
+            @pointercancel="release"
+            @blur="release"
           />
           <span class="time">{{ total }}</span>
         </div>
@@ -153,7 +156,10 @@ watch(() => status.value?.playlist, (p) => p && (chosen.value = p), { immediate:
 
 const now = ref(Date.now())
 const ticker = setInterval(() => (now.value = Date.now()), 500)
-onBeforeUnmount(() => clearInterval(ticker))
+onBeforeUnmount(() => {
+  clearInterval(ticker)
+  clearTimeout(released)
+})
 const position = computed(() => (props.event ? positionMs(props.event.payload, props.event.occurredAt, now.value) : 0))
 const seekDraft = ref<number>()
 // A live stream, or a video not played yet, has no length.
@@ -176,6 +182,20 @@ async function seek() {
   const position_ms = seekDraft.value
   seekDraft.value = undefined
   if (position_ms !== undefined) await send({ action: 'seek', position_ms })
+}
+
+// Dragged back to where it started, the browser sends no change: the bar would stay put. After this task, so a
+// `change` of this release has read the position first.
+let released: ReturnType<typeof setTimeout> | undefined
+function release() {
+  clearTimeout(released)
+  released = setTimeout(() => (seekDraft.value = undefined))
+}
+
+/** Moved, maybe again before the last release was through: this move stays. */
+function drag(e: Event) {
+  clearTimeout(released)
+  seekDraft.value = Number((e.target as HTMLInputElement).value)
 }
 
 async function saveOptions(volume: number, shuffle: boolean) {

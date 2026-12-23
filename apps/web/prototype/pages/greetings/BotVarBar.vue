@@ -11,7 +11,7 @@
       outlined
       icon="pi pi-plus"
       :label="t(`bot.vars.${v}`)"
-      :title="zhToken(v)"
+      :title="token(v)"
       :data-var="v"
       :disabled="usable && !usable.includes(v)"
       @mousedown.prevent
@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { useI18n } from 'vue-i18n'
-import type { BotVar } from '../../../src/admin/botVars'
+import { type BotVar, VAR_SAMPLES, token } from '../../../src/admin/botVars'
 
 const props = defineProps<{
   vars: readonly BotVar[]
@@ -34,24 +34,21 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-// The samples in Chinese too; the chip's own name is the variable's Chinese name.
-const ZH_SAMPLES: Partial<Record<BotVar, string>> = { random: '1-100', pick: '甲|乙', count: '名稱' }
-const zhName = (v: BotVar) => t(`bot.vars.${v}`)
-const zhToken = (v: BotVar) => '{' + zhName(v) + (ZH_SAMPLES[v] ? ':' + ZH_SAMPLES[v] : '') + '}'
 
 /** Replaces the field's selection (or puts it at the caret), then selects the sample part for typing over. */
 function insert(v: BotVar) {
   const el = document.getElementById(props.field) as HTMLInputElement | HTMLTextAreaElement | null
   if (!el) return
-  const text = zhToken(v)
+  const text = token(v)
   const start = el.selectionStart ?? el.value.length
   const end = el.selectionEnd ?? start
   if (el.maxLength >= 0 && el.value.length - (end - start) + text.length > el.maxLength) return
   el.setRangeText(text, start, end, 'end')
   el.focus()
-  const sample = ZH_SAMPLES[v]
-  const at = start + zhName(v).length + 2
-  if (sample) el.setSelectionRange(at, at + sample.length)
+  const sample = VAR_SAMPLES[v]
+  // Right before the closing brace.
+  const at = start + text.length - 1
+  if (sample) el.setSelectionRange(at - sample.length, at)
   // `input` updates the model; `change` is what saves a field that saves as it changes.
   el.dispatchEvent(new Event('input'))
   el.dispatchEvent(new Event('change'))

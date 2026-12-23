@@ -157,6 +157,7 @@ import { finishSetup } from './setup'
 import TwitchSignIn from './TwitchSignIn.vue'
 import { isPort } from '../ports'
 import { TWITCH_REDIRECT_URL } from './twitch'
+import { keepFocusWhile } from './page'
 
 const STEPS = ['register', 'clientId', 'signIn', 'obs', 'overlays'] as const
 // The Redirect URL the Twitch app form asks for, and where to register it (docs/decisions.md Twitch app).
@@ -209,6 +210,7 @@ watch(
 // The switch being saved and what was asked of it; the others wait so two changes never cross. Binding the asked value
 // lets the switch (which flips by itself) go back when OBS ends up unchanged.
 const saving = ref<{ key: string; scene: string; on: boolean }>()
+keepFocusWhile(() => saving.value)
 
 async function setInScene(r: OverlayRow, on: boolean) {
   if (!scene.value) return

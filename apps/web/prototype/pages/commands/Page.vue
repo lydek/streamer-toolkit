@@ -182,7 +182,7 @@
         <h2 id="cmd-title">{{ t('bot.commands.deleteTitle', { name: editing?.name }) }}</h2>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
-          <Button :label="t('bot.commands.delete')" severity="danger" @click="remove" />
+          <Button :label="t('bot.commands.delete')" severity="danger" :disabled="busy" @click="remove" />
           <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
         </div>
       </template>
@@ -217,6 +217,8 @@ import { revealFocus } from '../../../src/admin/revealFocus'
 import { useSwitchValues } from '../../../src/admin/switchValues'
 import { vFilled } from '../../../src/admin/validity'
 import limits from '../../../src/api/limits.json'
+import { keepFocusWhile } from '../../../src/admin/page'
+import { latestOnly } from '../../../src/admin/latest'
 
 // The English line is not in the contract yet.
 type Command = Schemas['BotCommandView'] & { reply_en?: string }
@@ -242,6 +244,7 @@ const loadFailed = ref('')
 const busy = ref(false)
 // The row whose save is under way: only its switch is greyed, so the other rows are not drawn again.
 const saving = ref('')
+keepFocusWhile(() => saving.value || busy.value)
 const picked = ref(new Set<string>())
 const pick = (id: string, on: boolean) => void (on ? picked.value.add(id) : picked.value.delete(id))
 const pickAll = (rows: readonly { id: string }[], on: boolean) => rows.forEach((x) => pick(x.id, on))
@@ -307,14 +310,15 @@ function ask(on: boolean) {
 }
 
 const loaded = ref(false)
-async function load() {
-  ;[commands.value, others.value] = await Promise.all([
-    api(client.GET('/api/admin/bot/commands')),
-    api(client.GET('/api/admin/bot/other-commands')),
-  ])
-  loaded.value = true
-  loadFailed.value = ''
-}
+const load = latestOnly(
+  () => Promise.all([api(client.GET('/api/admin/bot/commands')), api(client.GET('/api/admin/bot/other-commands'))]),
+  ([own, elsewhere]) => {
+    commands.value = own
+    others.value = elsewhere
+    loaded.value = true
+    loadFailed.value = ''
+  },
+)
 const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 function edit(c?: Command) {
@@ -327,7 +331,8 @@ function edit(c?: Command) {
   dialog.value!.open()
 }
 
-async function save(id: string | undefined, next: Body) {
+/** `same`: whether the dialog it was sent from is still on screen; a row's own switch has none. */
+async function save(id: string | undefined, next: Body, same = () => false) {
   busy.value = true
   saving.value = id ?? ''
   failed.value = ''
@@ -341,7 +346,7 @@ async function save(id: string | undefined, next: Body) {
     if (!id) added = saved.id
     return true
   } catch (e) {
-    if (dialog.value?.isOpen) failed.value = message(e)
+    if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))
     return false
   } finally {
@@ -355,17 +360,28 @@ const switches = useSwitchValues()
 const toggle = (c: Command, on: boolean) => switches.click(c.id, on, async () => void (!busy.value && (await save(c.id, { ...body(c), enabled: on }))))
 
 async function submit() {
-  if (await save(editing.value?.id, { ...form })) dialog.value?.close()
+  const same = dialog.value!.session()
+  const id = editing.value?.id
+  // The switch may have been changed since the dialog opened.
+  const enabled = commands.value.find((c) => c.id === id)?.enabled ?? form.enabled
+  if (!(await save(id, { ...form, enabled }, same))) return
+  if (same()) dialog.value?.close()
+  else reveal()
 }
 
 async function remove() {
   const id = editing.value!.id
+  const same = dialog.value!.session()
+  busy.value = true
   try {
     await api(client.DELETE('/api/admin/bot/commands/{id}', { params: { path: { id } } }))
-    dialog.value?.close()
+    if (same()) dialog.value?.close()
     await load()
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
+  } finally {
+    busy.value = false
   }
 }
 

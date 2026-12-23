@@ -159,6 +159,7 @@ import { useLiveEvents } from '../../../src/admin/liveState'
 import { type OverlayRow, indirectIn, overlayName, overlayRows, setOverlayInScene, sizeText } from '../../../src/admin/obsSources'
 import { finishSetup } from '../../../src/admin/setup'
 import SetupSignIn from './SetupSignIn.vue'
+import { keepFocusWhile } from '../../../src/admin/page'
 
 const STEPS = ['register', 'clientId', 'signIn', 'obs', 'overlays'] as const
 // The Redirect URL the Twitch app form asks for, and where to register it (docs/decisions.md Twitch app).
@@ -213,6 +214,7 @@ watch(
 // The switch being saved and what was asked of it; the others wait so two changes never cross. Binding the asked value
 // lets the switch (which flips by itself) go back when OBS ends up unchanged.
 const saving = ref<{ key: string; scene: string; on: boolean }>()
+keepFocusWhile(() => saving.value)
 
 async function setInScene(r: OverlayRow, on: boolean) {
   if (!scene.value) return

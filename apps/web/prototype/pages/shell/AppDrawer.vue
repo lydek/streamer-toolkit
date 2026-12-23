@@ -6,7 +6,7 @@
     ref="dialog"
     class="drawer-dialog"
     :aria-labelledby="titleId"
-    @cancel.prevent="close"
+    @cancel.self.prevent="close"
     @close="onDialogClose"
     @pointerdown="onPointerdown"
     @click="onClick"

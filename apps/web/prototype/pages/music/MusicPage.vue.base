@@ -16,6 +16,8 @@
         @click="addToScene"
       />
     </p>
+    <!-- Every part reads the same list, so each says when it could not. -->
+    <LoadFailed v-if="failed" :message="failed" @retry="refresh" />
     <section v-if="part === 'player'" class="section" aria-labelledby="music-player">
       <h2 id="music-player" class="sr-only">{{ t('music.player.heading') }}</h2>
       <MusicPlayer :event="live.bgm" :playlists="library?.playlists ?? []" @error="report" />
@@ -63,12 +65,11 @@
         <li v-for="e in importErrors" :key="e">{{ e }}</li>
       </ul>
 
-      <LoadFailed v-if="failed" :message="failed" @retry="refresh" />
-      <p v-else-if="!library">{{ t('app.loading') }}</p>
-      <div v-else-if="library.tracks.length === 0" class="tbl-wrap">
+      <p v-if="!library && !failed">{{ t('app.loading') }}</p>
+      <div v-else-if="library?.tracks.length === 0" class="tbl-wrap">
         <div class="empty"><i class="pi pi-headphones" aria-hidden="true"></i><b>{{ t('music.empty') }}</b></div>
       </div>
-      <ul v-else class="sound-list">
+      <ul v-else-if="library" class="sound-list">
         <MusicRow
           v-for="track in items"
           :data-track="track.id"
@@ -355,7 +356,7 @@ void refresh()
   font-size: 0.875rem;
 }
 
-.lib-head {
+:deep(.lib-head) {
   align-items: center;
 }
 

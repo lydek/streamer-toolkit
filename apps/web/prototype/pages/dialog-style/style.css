@@ -586,6 +586,11 @@ input[type='range'] {
     white-space: nowrap;
   }
 
+  /* Cut away with the names: the sort buttons and 全選 must not take a focus no one can see. */
+  .table thead :is(button, input) {
+    visibility: hidden;
+  }
+
   .table tbody tr {
     display: flex;
     flex-wrap: wrap;

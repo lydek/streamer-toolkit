@@ -3,7 +3,7 @@
     <p v-if="twitchOverview?.chat_write_delayed" role="alert">{{ t('chat.writeDelayed') }}</p>
     <p v-if="gapsFailed" role="alert">{{ t('chat.gapsFailed') }}</p>
     <p v-if="periodKey === LIVE && historyFailed" role="alert">{{ t('chat.historyRetry') }}</p>
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <p v-if="failed || periodsFailed || redemptionsFailed" role="alert">{{ failed || periodsFailed || redemptionsFailed }}</p>
     <p v-if="pastFailed" role="alert">{{ pastFailed }}</p>
     <section ref="chatEl" class="chatpage">
       <div class="controls" :class="{ 'tools-open': toolsOpen }">
@@ -184,6 +184,9 @@ const hideBots = ref(true)
 // The Host's chat bot list, shared with the leaderboard.
 const bots = shallowRef<ReadonlySet<string>>(new Set())
 const failed = ref('')
+// Each read clears its own once it works again.
+const periodsFailed = ref('')
+const redemptionsFailed = ref('')
 
 const broadcaster = computed(() => {
   const status = twitchOverview.value?.status
@@ -250,9 +253,11 @@ async function refreshPeriods() {
   const version = ++periodRequest
   try {
     const rows = await api(client.GET('/api/admin/chat/periods'))
-    if (version === periodRequest) periods.value = rows
+    if (version !== periodRequest) return
+    periods.value = rows
+    periodsFailed.value = ''
   } catch (e) {
-    if (version === periodRequest) failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+    if (version === periodRequest) periodsFailed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
   }
 }
 const redeemed = shallowRef<LogEvent[]>([])
@@ -263,11 +268,13 @@ async function refreshRedemptions() {
   try {
     const page = await api(client.GET('/api/admin/redemptions', { params: { query: { from: openedAt, limit: 100 } } }))
     // The Host already filters by `from`; the fake does not see it, and its demo clock times can lie ahead of now.
-    if (request === redemptionRequest) redeemed.value = page.items.filter((row) => row.redeemed_at >= openedAt && row.redeemed_at <= new Date().toISOString()).map((row) => ({
+    if (request !== redemptionRequest) return
+    redeemed.value = page.items.filter((row) => row.redeemed_at >= openedAt && row.redeemed_at <= new Date().toISOString()).map((row) => ({
       at: row.redeemed_at, kind: 'redemption', userName: row.user_name, reward: row.reward_title, message: row.user_input || undefined,
     }))
+    redemptionsFailed.value = ''
   } catch (e) {
-    if (request === redemptionRequest) failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+    if (request === redemptionRequest) redemptionsFailed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
   }
 }
 const snapshot = shallowRef<Extract<Incoming, { type: 'snapshot' }>>()

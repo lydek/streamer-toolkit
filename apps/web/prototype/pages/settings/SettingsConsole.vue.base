@@ -14,10 +14,10 @@
       <ToggleSwitch
         v-if="con.view.value"
         class="push"
-        :model-value="con.view.value.enabled"
+        :model-value="switches.of('console', con.view.value.enabled)"
         :disabled="con.busy.value"
         :aria-label="t('settings.console.toggle')"
-        @update:model-value="switchConsole"
+        @update:model-value="(on: boolean) => switches.click('console', on, () => switchConsole(on))"
       />
     </div>
     <p v-if="!con.view.value" class="card-body">{{ con.loadFailed.value ? t('home.loadFailed') : t('app.loading') }}</p>
@@ -155,6 +155,8 @@ import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { formatMinSec } from '../clock'
 import { formatDayClock } from '../format'
 import { PORT_MAX, PORT_MIN } from '../ports'
+import { keepFocusWhile } from './page'
+import { useSwitchValues } from './switchValues'
 
 // Settings › 遙控台. `devices` is the live list of paired devices, from the page's live stream.
 const props = defineProps<{ shown: boolean; devices?: Schemas['Device'][] }>()
@@ -173,6 +175,8 @@ const con = useConsoleSettings(
     toast.add(successToast(t('settings.console.paired', { name: device.name })))
   },
 )
+keepFocusWhile(() => con.busy.value)
+const switches = useSwitchValues()
 const consolePort = ref('')
 const portInputError = ref('')
 const pendingPort = ref(0)

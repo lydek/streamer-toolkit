@@ -65,16 +65,19 @@
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import RadioButton from 'openvue/radiobutton'
+import { useToast } from 'openvue/usetoast'
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas } from './api'
 import { saveTabBar, useTabBar } from './tabbar'
+import { errorToast } from './toasts'
 
 const POSITIONS = ['top', 'bottom'] as const
 const props = defineProps<{ groups: string[] }>()
 const { t } = useI18n()
+const toast = useToast()
 const bar = useTabBar()
 
 const dialog = ref<InstanceType<typeof AppDialog>>()
@@ -160,12 +163,16 @@ const arrangement = (): Schemas['TabBar'] => ({
 async function save(next: Schemas['TabBar'] | null) {
   busy.value = true
   error.value = ''
+  const same = dialog.value!.session()
   try {
     await saveTabBar(next)
+    if (!same()) return
     dialog.value?.close()
     opener?.focus()
   } catch (e) {
-    error.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+    const why = e instanceof ApiError ? errorMessage(e.code) : String(e)
+    if (same()) error.value = why
+    else toast.add(errorToast(why))
   } finally {
     busy.value = false
   }

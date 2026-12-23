@@ -7,7 +7,7 @@
       v-model="text" v-filled
       class="grow"
       :maxlength="limits.chat.messageMax"
-      :disabled="!signedIn || needsScope || busy"
+      :disabled="!signedIn || needsScope"
       :placeholder="t(!signedIn ? 'dock.signInFirst' : needsScope ? 'dock.needsScope' : 'dock.sendPlaceholder')"
       :aria-label="t('dock.send')"
       @keydown.enter.prevent="filled($event) && send()"
@@ -59,7 +59,8 @@ async function send() {
   busy.value = true
   try {
     await api(client.POST('/api/admin/chat/send', { body: { text: message } }))
-    text.value = ''
+    // What was typed while it was on its way stays.
+    if (text.value.trim() === message) text.value = ''
   } catch (e) {
     report(e)
   } finally {

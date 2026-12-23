@@ -43,6 +43,8 @@ import AppDrawer from '../../../src/admin/AppDrawer.vue'
 import { useDrawer } from '../../../src/admin/drawer'
 import DrawerNotice from '../../../src/admin/DrawerNotice.vue'
 import { useHomeDrawer } from '../../../src/admin/homeDrawer'
+import { keepFocusWhile } from '../../../src/admin/page'
+import { latestOnly } from '../../../src/admin/latest'
 
 defineProps<{ title: string }>()
 const { t } = useI18n()
@@ -51,18 +53,19 @@ const drawer = useDrawer()
 const rewards = shallowRef<Schemas['ChannelReward'][]>()
 const loadFailed = ref('')
 const busy = ref<string>()
+keepFocusWhile(() => busy.value)
 // A refused change redraws the switches from what Twitch saved.
 const resets = ref(0)
 
-async function load() {
-  try {
-    rewards.value = await api(client.GET('/api/admin/rewards'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/rewards')),
+  (list) => {
+    rewards.value = list
     loadFailed.value = ''
-  } catch (e) {
-    // The same words as the full page (a missing Twitch permission included).
-    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-  }
-}
+  },
+  // The same words as the full page (a missing Twitch permission included).
+  (e) => (loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)),
+)
 // Read each time the drawer opens, so it matches Twitch.
 watch(drawer.current, (id) => id === 'rewards' && void load(), { immediate: true })
 

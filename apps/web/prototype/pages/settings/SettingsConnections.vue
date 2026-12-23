@@ -282,9 +282,9 @@ async function collapseObs() {
 }
 // 取消 drops what was typed; the fields save together, and the form stays open if one is refused.
 function closeObsEdit() {
-  obsHost.value.value = hostSaved.value
-  obsPort.value.value = portSaved.value
-  obsPassword.value.value = ''
+  obsHost.reset()
+  obsPort.reset()
+  obsPassword.reset()
   void collapseObs()
 }
 async function saveObs() {
@@ -324,7 +324,13 @@ const obsPassword = useDrawerSetting(passwordSaved, async (password) => {
 
 async function commitPassword() {
   const ok = await obsPassword.commit()
-  if (ok) passwordSaved.value = ''
+  if (ok) {
+    const typed = obsPassword.value.value
+    const since = typed !== passwordSaved.value
+    passwordSaved.value = ''
+    // Typed while the last one was saving: it stays, still to be saved.
+    if (since) obsPassword.value.value = typed
+  }
   return ok
 }
 

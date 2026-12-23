@@ -6,7 +6,7 @@
     <p>{{ t('rewards.takeover.text') }}</p>
     <form id="tk-form" @submit.prevent="takeOver">
       <label for="tk-name" class="label">{{ t('rewards.takeover.name') }}</label>
-      <InputText id="tk-name" v-model="title" v-filled="same ? t('rewards.takeover.sameName') : ''" :maxlength="limits.rewards.titleMax" :invalid="!!problem" aria-describedby="tk-help" @input="edited = true" />
+      <InputText id="tk-name" v-model="title" v-filled="taken ? t('rewards.takeover.sameName') : ''" :maxlength="limits.rewards.titleMax" :invalid="!!problem" aria-describedby="tk-help" @input="edited = true" />
       <p id="tk-help" class="help">{{ problem || t('rewards.takeover.help') }}</p>
     </form>
     <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -27,7 +27,7 @@ import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import limits from '../../../src/api/limits.json'
-import { successToast, warnToast } from '../../../src/admin/toasts'
+import { successToast, warnToast, errorToast } from '../../../src/admin/toasts'
 import { vFilled } from '../../../src/admin/validity'
 import { formatList } from '../../../src/format'
 
@@ -44,8 +44,8 @@ const failed = ref('')
 // The box opens with the original's title to build on; it is flagged only once it is typed in (the button waits).
 const edited = ref(false)
 // Twitch refuses a second reward with the same title (the original's included), ignoring case.
-const same = computed(() => titles.value.includes(title.value.trim().toLowerCase()))
-const problem = computed(() => (edited.value && same.value ? t('rewards.takeover.sameName') : ''))
+const taken = computed(() => titles.value.includes(title.value.trim().toLowerCase()))
+const problem = computed(() => (edited.value && taken.value ? t('rewards.takeover.sameName') : ''))
 
 /** `all`: every reward's title on the channel, the original's included. */
 function open(reward: Schemas['ChannelReward'], all: string[]) {
@@ -60,12 +60,15 @@ defineExpose({ open })
 
 async function takeOver() {
   const reward = original.value
-  if (!reward || same.value) return
+  if (!reward || taken.value) return
   busy.value = true
   failed.value = ''
+  const same = dialog.value!.session()
+  // The dialog may be open for another reward by the time this one answers.
+  const newName = title.value.trim()
   try {
     const done = await api(
-      client.POST('/api/admin/rewards/{id}/takeover', { params: { path: { id: reward.id } }, body: { title: title.value.trim() } }),
+      client.POST('/api/admin/rewards/{id}/takeover', { params: { path: { id: reward.id } }, body: { title: newName } }),
     )
     const name = reward.title
     if (done.not_moved.length) {
@@ -74,11 +77,13 @@ async function takeOver() {
     } else {
       toast.add(successToast(t('rewards.takeover.done', { name })))
     }
-    if (done.pause_failed) toast.add(warnToast(t('rewards.takeover.notPaused', { name: title.value.trim() })))
-    dialog.value?.close()
+    if (done.pause_failed) toast.add(warnToast(t('rewards.takeover.notPaused', { name: newName })))
+    if (same()) dialog.value?.close()
     emit('done')
   } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+    const why = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+    if (same()) failed.value = why
+    else toast.add(errorToast(why))
   } finally {
     busy.value = false
   }
