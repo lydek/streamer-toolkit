@@ -23,14 +23,14 @@
       <div class="tbl-wrap">
         <!-- A long queue shows its first rows and a way to the rest; its order is the queue's, so it is not paged. -->
         <ShownList v-if="preview && requests.length" v-slot="{ items }" more head-class="tbl-top" :items="requests" :label="t('musicRequests.search')" :text="(r) => `${r.title} ${r.viewer}`">
-        <table class="table">
+        <table class="table fixed-cols">
           <thead>
             <tr>
-              <th scope="col" class="num">#</th>
+              <th scope="col" class="num w-no">#</th>
               <th scope="col">{{ t('musicRequests.video') }}</th>
-              <th scope="col">{{ t('musicRequests.viewer') }}</th>
-              <th scope="col" class="num">{{ t('musicRequests.length') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('musicRequests.actions') }}</span></th>
+              <th scope="col" class="w-viewer">{{ t('musicRequests.viewer') }}</th>
+              <th scope="col" class="num w-len">{{ t('musicRequests.length') }}</th>
+              <th scope="col" class="w-act"><span class="sr-only">{{ t('musicRequests.actions') }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -135,6 +135,22 @@ function skip() {
 </script>
 
 <style scoped>
+.w-no {
+  width: 3.5rem;
+}
+
+.w-viewer {
+  width: 9rem;
+}
+
+.w-len {
+  width: 6rem;
+}
+
+.w-act {
+  width: 9.5rem;
+}
+
 .requests {
   max-width: 72rem;
 }

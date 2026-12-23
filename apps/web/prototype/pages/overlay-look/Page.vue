@@ -19,9 +19,9 @@ const live = useLiveEvents()
 </script>
 
 <style scoped>
-/* Wide enough for the three theme tiles side by side. */
+/* As wide as every other page's content. */
 :deep(.form-panel.fit) {
-  max-width: 46rem;
+  max-width: none;
 }
 
 /* As the single-file prototype, a narrow window puts each label over its field. */

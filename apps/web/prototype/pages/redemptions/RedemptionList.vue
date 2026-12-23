@@ -19,7 +19,7 @@
   </ul>
   <!-- The full page: one row a record (prototype); narrow, each row is a card (style.css, data-label). -->
   <div v-else-if="layout === 'table'" class="tbl-wrap">
-    <table class="table" :data-list="listId">
+    <table class="fixed-cols table" :data-list="listId">
       <thead>
         <tr>
           <template v-for="c in COLUMNS" :key="c">
@@ -507,5 +507,29 @@ time {
   .table td[data-label]::before {
     display: none;
   }
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 7.5rem;
+}
+
+.fixed-cols thead th:nth-child(2) {
+  width: 10rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 5rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 11rem;
+}
+
+.fixed-cols thead th:nth-child(7) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(8) {
+  width: 8rem;
 }
 </style>

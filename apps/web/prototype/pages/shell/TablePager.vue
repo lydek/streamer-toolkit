@@ -138,6 +138,13 @@ async function turn(by: -1 | 1) {
   padding-inline: 0;
 }
 
+/* As tall as every control of a touch screen, so as wide. */
+@media (pointer: coarse) {
+  .pager.compact [data-page] {
+    width: 2.75rem;
+  }
+}
+
 .sorter {
   display: none;
   align-items: center;
@@ -156,6 +163,37 @@ async function turn(by: -1 | 1) {
 
   .sort-only {
     display: flex;
+  }
+}
+
+/* A phone-wide heading row: the sort on a line of its own, then size, page and the arrows sharing one line from the
+   left, the menus giving up width, so no arrow is left alone on a line. */
+@container view (max-width: 45rem) {
+  .pager.compact {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .pager.compact .sorter {
+    flex: 1 1 100%;
+  }
+
+  .pager.compact > :deep(.p-select) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* The page size is short; the page menu takes what is left, so its "of N" is not cut first. */
+  .pager.compact > :deep([data-page-size]) {
+    flex: 0 1 auto;
+  }
+
+  .pager.compact :deep(.p-select-label) {
+    padding-inline: 0.625rem 0.25rem;
+  }
+
+  .pager.compact :deep(.p-select-dropdown) {
+    width: 2rem;
   }
 }
 </style>

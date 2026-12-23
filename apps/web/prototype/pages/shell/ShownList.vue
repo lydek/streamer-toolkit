@@ -27,8 +27,8 @@
     </div>
   </div>
   <SkipList :rows="skip ? shown.length : 0">
-    <slot :items="shown" />
-    <p v-if="find === undefined && needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
+    <slot :items="shown" :matched="matched.length" :beside="besideMatched" />
+    <p v-if="find === undefined && needle && !matched.length && !besideMatched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
   </SkipList>
   <div v-if="more && matched.length > FIRST" ref="moreEl" class="shown-more">
     <Button :label="moreLabel" text size="small" :aria-expanded="expanded" @click="rest > 0 ? showMore() : collapse()" />
@@ -78,11 +78,13 @@ const props = defineProps<{
   skip?: boolean
   /** No search box however long the list is, for rows the page searches itself. */
   noSearch?: boolean
+  /** Items the page draws in full beside the pages: counted for the search box, and handed back as the search leaves them. */
+  beside?: readonly T[]
   /** The search text of a box the page draws itself: no box and no "nothing found" line are drawn here. */
   find?: string
 }>()
 const sizes = computed(() => props.sizes ?? PROTO_PAGE_SIZES)
-defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { items: T[] }) => unknown }>()
+defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { items: T[]; matched: number; beside: readonly T[] }) => unknown }>()
 const { t } = useI18n()
 
 const query = ref('')
@@ -109,11 +111,11 @@ watch(
 )
 // The box stays while it holds text, also when deletions take the list under the threshold.
 const searchable = computed(
-  () => !props.noSearch && props.find === undefined && (props.items.length > SEARCH_ABOVE || !!query.value),
+  () => !props.noSearch && props.find === undefined && (props.items.length + (props.beside?.length ?? 0) > SEARCH_ABOVE || !!query.value),
 )
-const matched = computed(() =>
-  needle.value ? props.items.filter((i) => props.text(i).toLowerCase().includes(needle.value)) : props.items,
-)
+const found = (items: readonly T[]) => (needle.value ? items.filter((i) => props.text(i).toLowerCase().includes(needle.value)) : items)
+const matched = computed(() => found(props.items))
+const besideMatched = computed(() => found(props.beside ?? []))
 const paged = computed(() => !props.whole && !props.more && matched.value.length > sizes.value[0]!)
 // Deleting the last row of the last page leaves the page before it.
 const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(matched.value.length / size.value) - 1)))
@@ -246,6 +248,29 @@ defineExpose({
   flex: 0 1 16rem;
   min-width: 6rem;
   max-width: 100%;
+}
+
+/* Several actions wrap among themselves rather than running off the card's edge. */
+.shown-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* A narrow card (a phone): the tools start at the left edge under the heading, the search box on a line of its own, so
+   nothing hangs at the right edge or is indented by the part of the line that is left over. */
+@container view (max-width: 44.99rem) {
+  .shown-end,
+  .shown-tools {
+    justify-content: flex-start;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .shown-search {
+    flex-basis: 100%;
+    width: 100%;
+  }
 }
 
 

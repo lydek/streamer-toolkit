@@ -1,6 +1,6 @@
 <template>
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
-  <header ref="bar" class="app-bar" :class="{ scrolled, crumb }">
+  <header ref="bar" class="app-bar" :class="{ scrolled, crumb }" :style="chatRoom ? { paddingRight: `calc(var(--gutter) + ${chatRoom}px)` } : undefined">
     <div ref="barTop" class="bar-top" :class="{ split }">
       <span ref="brandEl" class="brand">
         <!-- The logo and the name go home; the logo is for the pointer only. -->
@@ -18,7 +18,7 @@
             :aria-expanded="profileOpen"
             @click="profileMenu?.toggle($event)"
           >
-            <span class="sr-only">{{ t('appBar.profile', { name: '' }) }}</span><span :title="t('appBar.profile', { name: profiles.active })">{{ crumb ? profiles.active : t('appBar.profile', { name: profiles.active }) }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
+            <span v-if="crumb" class="sr-only">{{ t('appBar.profile', { name: '' }) }}</span><span :title="t('appBar.profile', { name: profiles.active })">{{ crumb ? profiles.active : t('appBar.profile', { name: profiles.active }) }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
           </button>
           <Menu id="profile-menu" ref="profileMenu" :model="profileItems" popup @show="profileOpen = true" @hide="profileOpen = false" />
         </span>
@@ -229,9 +229,10 @@
       v-if="subItems.length > 1"
       ref="subTabsEl"
       class="sub-tabs"
-      :class="{ 'at-end': subAtEnd, bottom: tabBar.position === 'bottom' }"
+      :class="{ 'at-start': subSide.atStart.value, 'at-end': subSide.atEnd.value, bottom: tabBar.position === 'bottom' }"
       :aria-label="t('nav.sub')"
-      @scroll.passive="checkSubEnd"
+      v-on="subSide.on"
+      @click.capture="subSide.click"
     >
       <template v-for="item in subItems" :key="item.key">
         <span v-if="!item.to" class="off" aria-disabled="true" :title="t('home.unbuilt')">
@@ -267,7 +268,7 @@ import { modes as stageModes } from './modes'
 import { profiles, useProfile } from './profiles'
 import PendingCount from '../../../src/admin/PendingCount.vue'
 import StatusLight from '../../../src/admin/StatusLight.vue'
-import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, useDock } from './dock'
+import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, shownWidth, useDock } from './dock'
 import { useModules } from '../../../src/admin/features'
 import { useTabBar } from '../../../src/admin/tabbar'
 import TabBarEditor from '../../../src/admin/TabBarEditor.vue'
@@ -276,6 +277,7 @@ import CommandPalette from './CommandPalette.vue'
 import SimulateDialog from '../../../src/admin/SimulateDialog.vue'
 import { navOpened } from '../../../src/admin/page'
 import { useApplyMode, useModes } from '../../../src/admin/useModes'
+import { useSideScroll } from './sideScroll'
 import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from '../../../src/admin/tabs'
 import { formatList } from '../../../src/format'
 
@@ -367,6 +369,7 @@ const modeItems = computed<MenuItem[]>(() =>
     })),
 )
 let modesRun = 0
+const chatRoom = ref(0)
 let modesStale = false
 async function fitModes() {
   const row = barTop.value
@@ -375,7 +378,14 @@ async function fitModes() {
   modesStale = modesMoreOpen.value
   if (modesStale) return
   const run = ++modesRun
-  namesShown.value = row.clientWidth > 70 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  // The chat log shows neither the docked chat panel nor its closed tab (ChatDock.vue): the bar leaves free the room
+  // they take on the other pages (the tab's 2.25rem, App.vue). It then has the same width, for its container queries
+  // too, and so the same lines, buttons and place of the page tabs, from one page to the next.
+  chatRoom.value = route.path === '/chat-log' && dock.loaded && wide.value && !hidden.value.has('/chat') ? (dock.open ? shownWidth(dock.width, innerWidth) : 2.25 * rem) : 0
+  await nextTick()
+  if (run !== modesRun) return
+  namesShown.value = row.clientWidth > 70 * rem
   if (modesMoreEl.value && document.activeElement === modesMoreEl.value) modesFocus = true
   await measureModes(row, run)
   if (run === modesRun) await focusModesMore()
@@ -667,13 +677,10 @@ async function fit() {
   measuring.value = false
 }
 
-// Sub-tabs scroll sideways in one row; a fade at the right edge says there is more until the end is reached.
+// Sub-tabs scroll sideways in one row (a mouse drags it); a fade at either edge says there is more that way.
 const subTabsEl = ref<HTMLElement>()
-const subAtEnd = ref(true)
-function checkSubEnd() {
-  const el = subTabsEl.value
-  subAtEnd.value = !el || el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
-}
+const subSide = useSideScroll(subTabsEl)
+const checkSubEnd = subSide.check
 watch(group, () => void nextTick(checkSubEnd), { flush: 'post' })
 // The current sub-tab may sit past the row's right edge on a narrow window: scroll the row (not the page) to it.
 const revealSubTab = () => {
@@ -705,9 +712,9 @@ let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
 let modesObserver: ResizeObserver | undefined
 // Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use, the path and
-// its counts, the profile's name.
+// its counts, the profile's name, the chat panel (measured on the chat log, which hides it).
 watch(
-  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, () => profiles.active],
+  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, () => profiles.active, () => dock.loaded, () => dock.open, () => dock.width],
   () => void fitModes(),
   { flush: 'post' },
 )
@@ -728,7 +735,15 @@ onMounted(() => {
     void fit()
     revealSubTab()
   })
-  if (tabsEl.value) tabsObserver.observe(tabsEl.value)
+  // A window widened or narrowed past the phone width gets a new row (or its first one), watched from then on.
+  watch(
+    tabsEl,
+    (nav) => {
+      tabsObserver?.disconnect()
+      if (nav) tabsObserver?.observe(nav)
+    },
+    { immediate: true, flush: 'post' },
+  )
   // The row's width, and the name's size for a new text size; the row's height follows the fit itself.
   let size = ''
   modesObserver = new ResizeObserver(() => {
@@ -1223,10 +1238,18 @@ onBeforeUnmount(() => {
   padding: 0.625rem 0;
   overflow-x: auto;
   scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+}
+
+.sub-tabs.at-start {
   mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
 }
 
 .sub-tabs.at-end {
+  mask-image: linear-gradient(to right, transparent, #000 2rem);
+}
+
+.sub-tabs.at-start.at-end {
   mask-image: none;
 }
 

@@ -1,7 +1,7 @@
 <template>
   <!-- 字幕: live captions of what the streamer says, on screen. Drawn ahead of its backend (dev mode only). -->
   <FullPage :intro="t('captions.summary')" overlay="captions">
-    <FormPanel fit>
+    <FormPanel>
       <FormRow :label="t('captions.on')" label-id="cap-on" end>
         <ToggleSwitch v-model="on" aria-labelledby="cap-on" :pt="{ input: { 'aria-describedby': 'cap-on-hint' } }" />
         <template #hint><span id="cap-on-hint">{{ t('captions.onHint') }}</span></template>

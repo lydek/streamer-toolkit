@@ -5,18 +5,20 @@
     <div ref="top" class="page-top" :class="{ pinned, 'head-focus': headFocus }">
     <!-- The page tab's name and icon; home is the 首頁 tab or Alt+←, so there is no back button. -->
     <header class="page-header" @focusin="onHeadFocus" @focusout="headFocus = false">
-      <!-- Icon and title stay side by side; a long status line wraps under the title, not the title under the icon. -->
+      <!-- Icon and title stay side by side; a long status line stays one line under the title (cut short). -->
       <div class="title">
         <span v-if="icon" class="badge" :class="`tint-${tint}`" aria-hidden="true"><i :class="icon"></i></span>
         <div class="heading">
           <h1 ref="titleEl" tabindex="-1">{{ heading }}</h1>
           <!-- One line on what the page holds now (e.g. the scene on air); no line on pages without one. -->
-          <span v-if="status" class="status">{{ status }}</span>
+          <span v-if="status" class="status" :title="status">{{ status }}</span>
           <!-- A control under the title (a jump link); it stays on short windows. -->
           <slot name="under-title" />
         </div>
       </div>
-      <!-- The page's main buttons, then where its overlay is in OBS, at the right end. -->
+      <!-- The page's main buttons, then where its overlay is in OBS, at the right end. On a narrow page with page tabs
+           they move under the tabs, so the tabs stay put between pages with and without them. -->
+      <Teleport defer :to="`#${barId}`" :disabled="!barBelow">
       <div v-if="$slots.actions || showChip" class="page-end" :class="{ 'chip-first': route.path === '/credits' }">
         <!-- Phones: the buttons after the first one wait behind ⋯ (pages with their own `narrow-only` menu keep it). -->
         <div v-if="$slots.actions" ref="actionsEl" class="actions" :class="{ open: moreOpen }" @click="onAction">
@@ -27,9 +29,10 @@
         </div>
         <ObsStatusLink v-if="showChip" :overlay="`/overlay/${overlay}/`" />
       </div>
+      </Teleport>
     </header>
     <!-- Third level: the other pages of this page's category, when it has more than one. -->
-    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :class="{ 'group-row': !category }" :aria-label="rowLabel">
+    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :class="{ 'group-row': !category, 'at-start': pageSide.atStart.value, 'at-end': pageSide.atEnd.value }" v-on="pageSide.on" @click.capture="pageSide.click" :aria-label="rowLabel">
       <template v-for="p in pageTabs" :key="p.path">
         <span v-if="isGrey(p)" class="off" aria-disabled="true" :title="t('home.unbuilt')">
           {{ t(p.tabLabel ?? p.label) }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
@@ -39,6 +42,7 @@
         </RouterLink>
       </template>
     </nav>
+    <div :id="barId" class="page-bar"></div>
     </div>
     <!-- The page's feature needs Twitch or OBS and it is down: one notice per service, with a way to fix it. -->
     <p v-for="s in down" :key="s" role="status" class="banner error page">
@@ -75,7 +79,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
@@ -88,8 +92,9 @@ import { servicesDown, twitchOverview } from '../../../src/admin/status'
 import { missingScopes, requestScopes, signIn } from '../../../src/admin/scopes'
 import { DEMO_NEEDS, granted } from './demoScopes'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
-import { navOpened, turnedOn } from '../../../src/admin/page'
+import { keepFocus, navOpened, turnedOn } from '../../../src/admin/page'
 import { categoryOf, groupOf, isGrey, revealCurrentTab, tabPage } from '../../../src/admin/tabs'
+import { useSideScroll } from './sideScroll'
 
 const props = defineProps<{
   /** For a page that is not a page tab (settings); a page tab is titled with its own name. */
@@ -137,6 +142,38 @@ const category = computed(() => categoryOf(route.path))
 const group = computed(() => groupOf(route.path))
 const siblings = computed(() => category.value?.pages ?? (group.value?.categories ? [] : (group.value?.pages ?? [])))
 const pageTabs = computed(() => siblings.value.filter((p) => !hidden.value.has(p.path)))
+// Narrow as the cards' container query (view, 45rem), or too narrow for the header's buttons and chip beside the title
+// (a long title or many buttons): they would wrap under the title there.
+const barId = `page-bar-${useId()}`
+const narrowView = ref(false)
+const contentWidth = (el: HTMLElement) => {
+  const old = el.style.width
+  el.style.width = 'max-content'
+  const width = el.getBoundingClientRect().width
+  el.style.width = old
+  return width
+}
+const setNarrowView = () => {
+  const el = top.value
+  if (!el) return
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const header = el.querySelector<HTMLElement>('.page-header')
+  const badge = header?.querySelector<HTMLElement>('.title > .badge')
+  const end = el.querySelector<HTMLElement>('.page-end')
+  // The title's own words, not its status line, which is cut short instead; the badge and the header both have a 1rem
+  // gap. The end sits in the page bar as a block, so it is measured at its content's width.
+  const words = document.createRange()
+  if (titleEl.value) words.selectNodeContents(titleEl.value)
+  const titleWidth = (badge ? badge.getBoundingClientRect().width + rem : 0) + words.getBoundingClientRect().width
+  const crowded = !!header && !!titleEl.value && !!end && titleWidth + rem + contentWidth(end) > header.clientWidth
+  narrowView.value = el.clientWidth <= 45 * rem || crowded
+}
+const barBelow = computed(() => narrowView.value && pageTabs.value.length > 1)
+// Moving the buttons under the tabs (or back) takes the focus from the one that has it: it gets it back.
+watch(barBelow, async () => {
+  const at = document.activeElement
+  if (at instanceof HTMLElement && actionsEl.value?.contains(at)) await keepFocus(() => at)
+})
 const rowLabel = computed(() => (category.value ? t(`nav.categories.${category.value.id}`) : group.value ? t(`nav.groups.${group.value.id}`) : ''))
 const SERVICE_NAMES = { twitch: 'Twitch', obs: 'OBS' }
 const down = computed(() => {
@@ -210,21 +247,27 @@ const observer =
   typeof ResizeObserver === 'undefined'
     ? null
     : new ResizeObserver(() => {
+        setNarrowView()
         setTopHeight()
         setNotesHeight()
-        revealCurrentTab(pageTabsEl.value)
+        revealPageTab()
       })
 // A later page tab may start past the row's right edge on a narrow window: scroll the row (not the page) to it, also
 // when one page component serves several tabs (/music, /music-playlists, /music-library) and is not mounted again.
 const pageTabsEl = ref<HTMLElement>()
+const pageSide = useSideScroll(pageTabsEl)
+const revealPageTab = () => {
+  revealCurrentTab(pageTabsEl.value)
+  pageSide.check()
+}
 const actionsEl = ref<HTMLElement>()
 const toggleEl = ref<HTMLElement>()
 const moreOpen = ref(false)
 function onAction(e: MouseEvent) {
   if (moreOpen.value && (e.target as Element).closest('.p-button')) {
     moreOpen.value = false
-    // The button just used is hidden again: keep the keyboard on ⋯ unless the action moved it (a dialog).
-    toggleEl.value?.focus()
+    // The button just used is hidden again: keep the keyboard on ⋯ unless the action moved it (a dialog, a drawer).
+    if (actionsEl.value?.contains(document.activeElement)) toggleEl.value?.focus()
   }
 }
 const onOutside = (e: Event) => {
@@ -243,9 +286,11 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', onOutside)
   document.removeEventListener('keydown', onEscape)
 })
-watch(() => route.path, () => revealCurrentTab(pageTabsEl.value), { flush: 'post' })
+watch(() => route.path, revealPageTab, { flush: 'post' })
+// The next page tab's title or buttons may need another room at the same height, which the observer does not see.
+watch([() => route.path, heading, showChip], setNarrowView, { flush: 'post' })
 onMounted(() => {
-  revealCurrentTab(pageTabsEl.value)
+  revealPageTab()
   setTopHeight()
   setNotesHeight()
   if (top.value) observer?.observe(top.value)
@@ -276,13 +321,22 @@ onMounted(() => {
   if (kept && !target) return
   const tab = fromNav ? root.value?.querySelector<HTMLElement>('.page-tabs [aria-current="page"]') : null
   // The first one shown: a narrow layout may hide some (CheckinsPage moves them into a menu).
-  const actions = [...(root.value?.querySelectorAll<HTMLElement>('.page-header .actions button:not(:disabled)') ?? [])]
-  const action = actions.find((b) => b.offsetParent) ?? actions[0]
-  ;(target ?? tab ?? action ?? titleEl.value)?.focus()
+  const actions = [...(root.value?.querySelectorAll<HTMLElement>('.page-top .actions button:not(:disabled)') ?? [])]
+  const first = target ?? tab ?? actions.find((b) => b.offsetParent) ?? actions[0]
+  first?.focus()
+  // None, or one that is not shown and so takes no focus.
+  if (!first || document.activeElement !== first) titleEl.value?.focus()
 })
 </script>
 
 <style scoped>
+/* One width for the whole page, title, tabs and notices included, kept at the left: on a wide window, opening or closing
+   the chat panel only changes the room to the right, and nothing on the page moves. */
+main {
+  max-width: 72rem;
+  margin-inline: 0;
+}
+
 /* Room between the title or tabs and the page. Padding, not margin: --page-top-h is this block's offsetHeight,
    which counts padding only, so a pinned block still covers what scrolls under it. */
 .page-top {
@@ -329,10 +383,15 @@ onMounted(() => {
   min-width: 0;
 }
 
+/* As tall as a title with a line under it (h1 1.3125rem × 1.3 + a 24px link) on every page, so the page tabs stay put
+   when moving between pages with and without that line. */
 .heading {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  min-height: 3.25rem;
 }
 
 .actions {
@@ -370,11 +429,25 @@ onMounted(() => {
 
 /* The tabs themselves look as every underlined tab row (`.tab-row`, style.css). Positioned, so the sr-only text of a
    grey tab scrolls with the row instead of widening the page. */
+/* One line that scrolls sideways (a mouse drags it); a fade at either edge says there is more that way. */
 .page-tabs {
   position: relative;
   margin-top: 0.75rem;
   overflow-x: auto;
   scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+}
+
+.page-tabs.at-start {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+}
+
+.page-tabs.at-end {
+  mask-image: linear-gradient(to right, transparent, #000 2rem);
+}
+
+.page-tabs.at-start.at-end {
+  mask-image: none;
 }
 
 /* Not built yet: grey and inert (same contrast note as the app bar). */
@@ -387,17 +460,10 @@ onMounted(() => {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 6px;
-  font-size: 1.125rem;
-}
-
-/* With a status line, as tall as the title block: h1 1.3125rem × 1.3 + status 0.875rem × 1.25 = 2.8rem. */
-.title:has(.status) .badge,
-.title:has(.title-link) .badge {
   width: 2.8rem;
   height: 2.8rem;
+  border-radius: 6px;
+  font-size: 1.125rem;
 }
 
 /* The old file's header chip takes the page's text size and the buttons' height. */
@@ -420,9 +486,24 @@ onMounted(() => {
 }
 
 .status {
+  overflow: hidden;
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   line-height: 1.25;
+  /* One line, so the title is as tall on every page and the page tabs stay put; it takes the room the title has and
+     never pushes the header's buttons onto a line of their own. */
+  contain: inline-size;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Under the page tabs: the header's buttons and chip from the line's start. */
+.page-bar:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.page-bar > .page-end {
+  margin-left: 0;
 }
 
 /* The chip goes to the line's far end, under the line on a narrow page. */
@@ -457,9 +538,11 @@ onMounted(() => {
     font-size: 1.125rem;
   }
 
-  /* The status line is gone here: the icon matches the title alone. */
-  .badge,
-  .title:has(.status) .badge {
+  .heading {
+    min-height: 3rem;
+  }
+
+  .badge {
     width: 2rem;
     height: 2rem;
     font-size: 1rem;

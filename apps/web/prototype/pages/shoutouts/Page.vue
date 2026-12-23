@@ -77,7 +77,7 @@
             </template>
             <template #default="{ items }">
             <div class="tbl-wrap">
-            <table v-if="clips.queue.length" class="table">
+            <table v-if="clips.queue.length" class="fixed-cols queue-cols table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.clip') }}</th>
@@ -110,7 +110,7 @@
             <template #default="{ items }">
             <div class="tbl-wrap">
             <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
-            <table v-if="history.length" class="table">
+            <table v-if="history.length" class="fixed-cols history-cols table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.time') }}</th>
@@ -625,5 +625,22 @@ void loadHistory()
   .player {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The queue: clip, channel, length, remove; the history: time, channel, clip, replay. */
+.fixed-cols thead th:nth-child(2) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:last-child {
+  width: 7rem;
+}
+
+.queue-cols thead th:nth-child(3) {
+  width: 6rem;
+}
+
+.history-cols thead th:nth-child(1) {
+  width: 6rem;
 }
 </style>

@@ -22,7 +22,7 @@
         />
         <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
         <div v-else-if="loaded && !timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
-        <table v-if="timers.length" class="table">
+        <table v-if="timers.length" class="fixed-cols table">
           <thead>
             <tr>
               <th scope="col">
@@ -387,5 +387,29 @@ onBeforeUnmount(() => window.clearInterval(refresh))
 
 .failed {
   color: var(--p-red-400);
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 6.5rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 5rem;
+}
+
+.fixed-cols thead th:nth-child(7) {
+  width: 4rem;
 }
 </style>

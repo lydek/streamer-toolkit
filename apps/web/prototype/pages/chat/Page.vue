@@ -64,7 +64,6 @@ const switched = (name: string, on: boolean) => toast.add(successToast(t(on ? 'c
 
 <style scoped>
 .events {
-  max-width: 60rem;
   margin-top: 1.5rem;
 }
 

@@ -41,7 +41,7 @@
         <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="deleteSelected" />
         <ShownList v-if="songs.length" :items="rows" whole skip no-search :label="t('songList.search')" :text="(s) => s.title">
         <template #default="{ items: shownSongs }">
-        <table class="table">
+        <table class="fixed-cols table">
           <thead>
             <tr>
               <th scope="col" class="pick">
@@ -805,5 +805,29 @@ void retry()
 
 .failed {
   color: var(--p-red-400);
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 2.75rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 10rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(7) {
+  width: 7.5rem;
 }
 </style>

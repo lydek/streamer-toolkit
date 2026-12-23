@@ -103,10 +103,6 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
 </script>
 
 <style scoped>
-.banner {
-  max-width: 60rem;
-}
-
 .count {
   display: inline-block;
   min-width: 1.5rem;

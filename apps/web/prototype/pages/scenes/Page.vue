@@ -75,17 +75,17 @@
         <!-- One row per item; its name opens an editor row under it (one at a time), whose tabs group what can be
              changed. Field changes update in place, so the next click lands where it was aimed. -->
         <ShownList v-else whole skip no-search :items="rows" :label="t('scene.item')" :text="(i) => i.source">
-        <table class="table source-list" aria-describedby="scene-order">
+        <table class="fixed-cols table source-list" aria-describedby="scene-order">
           <thead>
             <tr>
               <th scope="col" class="grip"><span class="sr-only">{{ t('scene.dragHint') }}</span></th>
               <th scope="col" class="num-head">#</th>
               <th scope="col">{{ t('scene.item') }}</th>
-              <th scope="col">{{ t('scene.kind') }}</th>
+              <th scope="col" class="w-kind">{{ t('scene.kind') }}</th>
               <th scope="col" class="geo-head">{{ t('scene.geometry') }}</th>
-              <th scope="col">{{ t('scene.shown') }}</th>
-              <th scope="col">{{ t('scene.locked') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('scene.move') }}</span></th>
+              <th scope="col" class="w-flag">{{ t('scene.shown') }}</th>
+              <th scope="col" class="w-flag">{{ t('scene.locked') }}</th>
+              <th scope="col" class="w-move"><span class="sr-only">{{ t('scene.move') }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -563,8 +563,32 @@ async function change(item: ItemRow, what: ItemChange) {
   margin: 0;
 }
 
+/* Set widths fit the items pane down to its two-line rows, narrower than the page-wide limit for them (controls.css). */
+@container view (min-width: 45.0625rem) {
+  .source-list.fixed-cols {
+    table-layout: fixed;
+  }
+}
+
+.num-head {
+  width: 3rem;
+}
+
+.w-kind,
+.geo-head {
+  width: 8rem;
+}
+
+.w-flag {
+  width: 4.5rem;
+}
+
+.w-move {
+  width: 9.5rem;
+}
+
 .grip {
-  width: 1.5rem;
+  width: 2.5rem;
   padding-inline: 0.25rem;
   color: var(--p-text-muted-color);
   cursor: grab;
@@ -625,7 +649,6 @@ async function change(item: ItemRow, what: ItemChange) {
 
 .table {
   width: 100%;
-  max-width: 60rem;
 }
 
 .item-name {

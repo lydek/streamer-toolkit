@@ -34,10 +34,10 @@
         />
         <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
         <div v-else-if="loaded && !commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
-        <table v-if="commands.length" class="table cmd">
+        <table v-if="commands.length" class="fixed-cols table cmd">
           <thead>
             <tr>
-              <th scope="col">
+              <th scope="col" class="w-name">
                 <span class="pick">
                   <Checkbox
                     :model-value="items.length > 0 && items.every((x) => picked.has(x.id))"
@@ -50,10 +50,10 @@
                 </span>
               </th>
               <th scope="col">{{ t('bot.commands.reply') }}</th>
-              <th scope="col">{{ t('bot.commands.allowed') }}</th>
-              <th scope="col">{{ t('bot.commands.cooldown') }}</th>
-              <th scope="col" class="num">{{ t('bot.commands.enabled') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
+              <th scope="col" class="w-who">{{ t('bot.commands.allowed') }}</th>
+              <th scope="col" class="w-cool">{{ t('bot.commands.cooldown') }}</th>
+              <th scope="col" class="num w-on">{{ t('bot.commands.enabled') }}</th>
+              <th scope="col" class="w-act"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -102,13 +102,13 @@
             <h3 id="bot-others" class="tbl-head">{{ t('bot.commands.others') }}</h3>
           </template>
           <template #default="{ items }">
-            <table class="table">
+            <table class="fixed-cols table other">
               <thead>
                 <tr>
-                  <th scope="col">{{ t('bot.commands.name') }}</th>
+                  <th scope="col" class="w-name">{{ t('bot.commands.name') }}</th>
                   <th scope="col">{{ t('bot.commands.feature') }}</th>
-                  <th scope="col">{{ t('bot.commands.allowed') }}</th>
-                  <th scope="col"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
+                  <th scope="col" class="w-who">{{ t('bot.commands.allowed') }}</th>
+                  <th scope="col" class="w-there"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -405,6 +405,34 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
+}
+
+.table.cmd code {
+  overflow-wrap: anywhere;
+}
+
+.w-name {
+  width: 11rem;
+}
+
+.w-who {
+  width: 6.5rem;
+}
+
+.w-cool {
+  width: 10rem;
+}
+
+.w-on {
+  width: 5rem;
+}
+
+.w-act {
+  width: 3.5rem;
+}
+
+.w-there {
+  width: 12rem;
 }
 
 .reply {
