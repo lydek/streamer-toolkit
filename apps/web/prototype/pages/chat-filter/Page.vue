@@ -86,6 +86,8 @@
                   <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
                   <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
                 </form>
+                <!-- A narrow list has no column heading to sort by. -->
+                <TablePager compact class="list-sort" :page="0" :size="rows.length" :total="rows.length" :sizes="[rows.length]" :sort="sortOf(list)" :columns="sortColumns(list)" @sort="(s) => (sorts[list.id] = s)" />
                 <!-- One row each, the remove button always at the row's end; every row, in a box of its own height that scrolls. -->
                 <div v-if="list.items.length" class="list-box" :data-list="list.id">
                   <table class="fixed-cols table">
@@ -195,12 +197,13 @@ import { useToast } from 'openvue/usetoast'
 import { computed, reactive, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from '../shell/ShownList.vue'
+import TablePager from '../shell/TablePager.vue'
 import { useRedraw } from '../shell/redraw'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import SortTh from '../../../src/admin/SortTh.vue'
-import type { TableSort } from '../../../src/admin/tableSort'
+import type { SortColumn, TableSort } from '../../../src/admin/tableSort'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import limits from '../../../src/api/limits.json'
 import { formatList } from '../../../src/format'
@@ -242,11 +245,14 @@ const terms = computed(() => lists[0]!.items)
 const listTab = ref<string | number>(lists[0]!.id)
 const sorts = reactive<Record<string, TableSort<'added' | 'item'>>>({})
 const sortOf = (list: List): TableSort<'added' | 'item'> => sorts[list.id] ?? { by: 'added', order: 'asc' }
+const sortColumns = (list: List): SortColumn<'added' | 'item'>[] => [
+  { value: 'added', label: t('chatFilter.column.added'), first: 'asc' },
+  { value: 'item', label: t(`chatFilter.column.${list.id}`), first: 'asc' },
+]
 const byText = new Intl.Collator('zh-TW', { numeric: true }).compare
 function sorted(list: List) {
   const sort = sortOf(list)
-  if (sort.by === 'added') return list.items
-  const rows = [...list.items].sort(byText)
+  const rows = sort.by === 'added' ? [...list.items] : [...list.items].sort(byText)
   return sort.order === 'asc' ? rows : rows.reverse()
 }
 async function add(to: List) {
@@ -412,6 +418,7 @@ const vFocusIfClipped = {
 .side {
   grid-area: side;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
 }
@@ -419,7 +426,8 @@ const vFocusIfClipped = {
 /* Name over its explanation on the left, the action and switch on the right. */
 .cf-row {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) auto auto;
+  /* The narrowest that still fits beside the lists. */
+  grid-template-columns: minmax(10.5rem, 1fr) auto auto;
   align-items: center;
   gap: 0.5rem 1rem;
   padding: 0.75rem 0;
@@ -571,6 +579,12 @@ const vFocusIfClipped = {
    to the card and sit pushed down over the add form (ShownList's rule for cards without a table). */
 .side .tbl-wrap {
   overflow-x: clip;
+}
+
+/* In line with the box to add from, above it. */
+.lists .list-sort.pager.compact {
+  width: auto;
+  margin: 0.75rem 1.25rem 0;
 }
 
 /* Every row, in a box of its own height: a long list scrolls instead of running down the page. */
