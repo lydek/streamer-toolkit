@@ -356,6 +356,11 @@ async function saveOptions(volume: number, shuffle: boolean) {
   text-align: right;
 }
 
+/* Large text on a small phone: the five buttons take a second line rather than run out of the card. */
+.controls {
+  flex-wrap: wrap;
+}
+
 /* The prototype's big yellow play button; dark icon on yellow for contrast (WCAG 1.4.11 and 1.4.3). */
 .play-big {
   width: 2.75rem;
