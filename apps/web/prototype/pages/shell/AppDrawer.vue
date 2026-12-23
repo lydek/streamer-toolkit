@@ -52,7 +52,7 @@ const props = defineProps<{ id: string; title: string; fullPage?: RouteLocationR
 // The tile's icon and tint; the connections drawer has no tile.
 const look = computed(() => TILES.find((tile) => tile.id === props.id) ?? { icon: 'pi pi-link', tint: 'blue' })
 // The drawers of features with an overlay link to the OBS sources page.
-const OVERLAY_DRAWERS = ['alerts', 'bgm', 'chat', 'checkin', 'counter', 'credits', 'mixer', 'screen-tools', 'shoutouts', 'songs', 'sound']
+const OVERLAY_DRAWERS = ['alerts', 'bgm', 'chat', 'checkin', 'counter', 'credits', 'mixer', 'polls', 'screen-tools', 'shoutouts', 'songs', 'sound']
 const hasOverlay = computed(() => OVERLAY_DRAWERS.includes(props.id))
 
 const { t } = useI18n()

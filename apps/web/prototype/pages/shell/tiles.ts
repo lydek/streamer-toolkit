@@ -85,7 +85,7 @@ export function homeTiles(modules: Schemas['ModuleState'][], tiles = TILES) {
  * wins, so changing these never rewrites a home the user arranged. */
 export const STAGE_DEFAULTS: Record<Stage, string[]> = {
   before: ['checklist', 'scene', 'mixer', 'songs', 'rewards', 'commands', 'screen-tools', 'bgm', 'sound', 'alerts', 'chat'],
-  live: ['pending', 'chat', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts', 'avatar'],
+  live: ['pending', 'chat', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts', 'avatar', 'polls'],
   after: ['summary', 'fulfill', 'credits', 'counter', 'viewers', 'redemption', 'checkin', 'songs', 'chat'],
 }
 export const stageDefaults = (stage: Stage, tiles = TILES) =>

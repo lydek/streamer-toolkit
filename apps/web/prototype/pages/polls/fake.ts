@@ -1,5 +1,5 @@
 // 投票與預測: the old file's running poll, locked prediction and saved questions.
-import type { Handlers } from '../../contract'
+import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
 import { grow, line, name, word } from '../../many'
 import type { components } from '../../../src/api/schema'
@@ -14,6 +14,8 @@ let contest: S['ContestPayload'] = {
     outcomes: [{ id: 'o0', title: '能', points: 12400, users: 18 }, { id: 'o1', title: '不能', points: 8900, users: 11 }],
   },
 }
+// Nothing running, for journeys.mjs's empty data: in the fake itself, as Twitch takes one poll at a time.
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('contest') === 'none') contest = { poll: null, prediction: null }
 let templates: S['PollTemplate'][] = [
   { title: '下一首唱什麼？', choices: ['晴天', '小幸運', '告白氣球'], seconds: 120 },
   { title: '今晚玩哪款？', choices: ['恐怖遊戲', '派對遊戲'], seconds: 60 },
@@ -30,10 +32,14 @@ export const snapshot = () => ({ 'twitch.contest': [{ payload: contest }] })
 export default {
   '/api/admin/polls': {
     get: () => contest,
+    // As Twitch does: one at a time.
     post: (_id, body) =>
-      change({ poll: { id: `poll${Date.now()}`, title: body.title, status: 'active', endsAt: soon(body.seconds), choices: choices(body.choices.map((c) => [c, 0])) } }),
+      contest.poll?.status === 'active' ? new Fail('polls.refused', 400) : change({ poll: { id: `poll${Date.now()}`, title: body.title, status: 'active', endsAt: soon(body.seconds), choices: choices(body.choices.map((c) => [c, 0])) } }),
   },
-  '/api/admin/polls/{id}/end': { post: () => change({ poll: contest.poll && { ...contest.poll, status: 'completed', endsAt: soon(0) } }) },
+  '/api/admin/polls/{id}/end': {
+    post: (id) =>
+      contest.poll?.status === 'active' && contest.poll.id === id ? change({ poll: { ...contest.poll, status: 'terminated', endsAt: soon(0) } }) : new Fail('polls.refused', 400),
+  },
   '/api/admin/polls/templates': { get: () => templates, put: (_id, body) => (templates = body) },
   '/api/admin/predictions': {
     post: (_id, body) =>

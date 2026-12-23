@@ -130,7 +130,7 @@
           <span v-if="startBlocked" class="sub">{{ startBlocked }}</span>
           <template v-if="kind === 'poll'">
             <Button :label="t('polls.save')" icon="pi pi-bookmark" text :disabled="busy || !templates" @click="filled($event) && save()" />
-            <Button :label="t('polls.start')" :disabled="busy || poll?.status === 'active'" @click="filled($event) && start(draft())" />
+            <Button :label="startLabel" :disabled="busy" @click="filled($event) && start(draft())" />
           </template>
           <Button v-else :label="t('polls.start')" :disabled="busy || predictionOn" @click="filled($event) && startPrediction()" />
         </template>
@@ -151,7 +151,7 @@
           <li v-for="tpl in shownTemplates" :key="templates.indexOf(tpl)">
             <button type="button" class="link" :title="t('polls.fill')" @click="fill(tpl)">{{ tpl.title }}</button>
             <span class="sub">{{ tpl.choices.join(' / ') }} · {{ duration(tpl.seconds) }}</span>
-            <Button :label="t('polls.start')" size="small" severity="secondary" :disabled="busy || poll?.status === 'active'" @click="start(tpl)" />
+            <Button :label="startLabel" size="small" severity="secondary" :disabled="busy" @click="start(tpl)" />
             <Button icon="pi pi-trash" size="small" text :aria-label="t('polls.deleteSaved', { name: tpl.title })" :disabled="busy" @click="remove(templates.indexOf(tpl))" />
           </li>
         </ul>
@@ -195,6 +195,7 @@ import { useLiveEvents } from '../../../src/admin/liveState'
 import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
 import { filled, vFilled } from '../../../src/admin/validity'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
+import { startPoll } from './startPoll'
 
 type Template = Schemas['PollTemplate']
 type Kind = 'poll' | 'prediction'
@@ -284,10 +285,10 @@ useLiveEvents(WS_RETRY_MS, (msg: Incoming) => {
   }
 })
 
-// Why 開始 is grey: Twitch runs one poll and one prediction at a time.
-const startBlocked = computed(() =>
-  kind.value === 'poll' ? (poll.value?.status === 'active' ? t('polls.pollOn') : '') : predictionOn.value ? t('polls.predictionOn') : '',
-)
+// Twitch runs one poll at a time: starting one ends the one still running, and the button says so.
+const startLabel = computed(() => t(poll.value?.status === 'active' ? 'polls.replace' : 'polls.start'))
+// Why 開始 is grey for a prediction: the running one has points at stake, so it is settled or cancelled first.
+const startBlocked = computed(() => (kind.value === 'prediction' && predictionOn.value ? t('polls.predictionOn') : ''))
 // A button that ends, starts or deletes goes away or turns grey: its section heading takes the focus so it is not lost to the page.
 // Only when the focus was lost: a user who already moved on keeps theirs.
 const focusHead = (id: string) =>
@@ -322,7 +323,7 @@ async function run(action: () => Promise<void>) {
 
 const start = (tpl: Template) =>
   run(async () => {
-    setContest(await api(client.POST('/api/admin/polls', { body: tpl })))
+    await startPoll(tpl, poll.value, setContest)
     toast.add(successToast(t('polls.started')))
     void focusHead('polls-poll')
   })
@@ -361,7 +362,7 @@ const endPoll = () =>
   run(async () => {
     const id = poll.value!.id
     setContest(await api(client.POST('/api/admin/polls/{id}/end', { params: { path: { id } } })))
-    toast.add(infoToast(t('polls.endedEarly')))
+    // No toast: the card says so, and a toast would lie over the form the next poll is written in.
     void focusHead('polls-poll')
   })
 

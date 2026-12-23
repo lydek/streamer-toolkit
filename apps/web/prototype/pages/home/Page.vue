@@ -204,7 +204,7 @@
               <template v-else-if="tile.id === 'screen-tools' && live.breakCard" #actions>
                 <ToggleSwitch
                   input-id="tile-break"
-                  :model-value="live.breakCard.shown"
+                  :model-value="switches.of('break', live.breakCard.shown)"
                   @update:model-value="coverBreak"
                 />
                 <label for="tile-break" class="tile-switch">{{ t('screenTools.break.cover') }}</label>
@@ -241,11 +241,7 @@
       </template>
     </AppDrawer>
     <RewardsDrawer v-if="seen.has('rewards')" :title="moduleName('rewards')" />
-    <AppDrawer id="polls" :title="moduleName('polls')" full-page="/polls">
-      <template #now>
-        <p>{{ t('polls.tile') }}</p>
-      </template>
-    </AppDrawer>
+    <PollsDrawer v-if="seen.has('polls')" :title="moduleName('polls')" />
     <CommandsDrawer v-if="seen.has('commands')" :title="moduleName('commands')" />
     <SongsDrawer v-if="seen.has('songs')" :title="moduleName('songs')" :changed="songsChanged" />
     <ShoutoutDrawer v-if="seen.has('shoutouts')" :title="moduleName('shoutouts')" :live="live" @sent="loadExtras" />
@@ -298,6 +294,7 @@ import { obsProblems, useObsSources } from '../../../src/admin/obsSources'
 import { useCheckinOutbox } from '../../../src/admin/checkinOutbox'
 import { changesCheckins } from '../../../src/admin/checkins'
 import { focusReturnTarget, keepFocus } from '../../../src/admin/page'
+import { useSwitchValues } from '../../../src/admin/switchValues'
 import { useMic } from '../../../src/admin/mixer'
 import { obsReady } from '../../../src/admin/scenes'
 import { stepCounter } from '../../../src/admin/counters'
@@ -311,6 +308,7 @@ import { botAccount } from '../shell/botAccount'
 import { NEW_VIEWERS_TODAY } from '../shell/demo'
 import ShoutoutDrawer from '../shell/ShoutoutDrawer.vue'
 import ViewersDrawer from '../shell/ViewersDrawer.vue'
+import PollsDrawer from '../shell/PollsDrawer.vue'
 import ProfileDone from '../shell/ProfileDone.vue'
 import { profiles, useProfile } from '../shell/profiles'
 import { useHomeData } from '../shell/homeData'
@@ -356,9 +354,17 @@ const SoundDrawer = lazy(() => import('../../../src/admin/SoundDrawer.vue'))
 
 const { t, te, locale } = useI18n()
 const toast = useToast()
+const switches = useSwitchValues()
+/** The card says by itself whether it shows; only a refused click has to be taken back. */
 const coverBreak = (on: boolean) =>
   tileAction(
-    (on ? showBreak(breakAgain(live.value.breakCard!)) : hideBreak()).then(() => void toast.add(infoToast(t(on ? 'appBar.drawer.covered' : 'appBar.drawer.uncovered')))),
+    (on ? showBreak(breakAgain(live.value.breakCard!)) : hideBreak()).then(
+      () => void toast.add(infoToast(t(on ? 'appBar.drawer.covered' : 'appBar.drawer.uncovered'))),
+      async (e) => {
+        await switches.click('break', on, async () => {})
+        throw e
+      },
+    ),
   )
 const playSound = (s: { id: string; label: string }) =>
   tileAction(testSound(s.id).then(() => void toast.add(successToast(t('appBar.drawer.played', { name: s.label })))))
