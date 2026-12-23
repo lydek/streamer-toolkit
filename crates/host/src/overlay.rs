@@ -195,23 +195,10 @@ impl From<Stage> for OverlayKind {
 
 /// Open `/ws/overlay` sockets per overlay kind.
 pub(crate) struct OverlayConnections {
-    chat: AtomicUsize,
-    alerts: AtomicUsize,
-    checkin: AtomicUsize,
-    sound: AtomicUsize,
-    bgm: AtomicUsize,
-    counter: AtomicUsize,
-    marathon: AtomicUsize,
-    break_card: AtomicUsize,
-    warnings: AtomicUsize,
-    leaderboard: AtomicUsize,
-    polls: AtomicUsize,
-    clip: AtomicUsize,
-    credits: AtomicUsize,
-    songs: AtomicUsize,
-    mic_avatar: AtomicUsize,
-    /// The desktop chat window (not an overlay, so not in [`OverlayCounts`]).
-    chat_window: AtomicUsize,
+    /// By `OverlayKind as usize`. The desktop chat window counts too, but is not an overlay, so not in
+    /// [`OverlayCounts`].
+    kinds: [AtomicUsize; OverlayKind::ALL.len()],
+    /// Sockets without a known kind.
     other: AtomicUsize,
     /// Admin sockets showing the leaderboard page (not overlays, so not in [`OverlayCounts`]).
     leaderboard_pages: AtomicUsize,
@@ -227,22 +214,7 @@ pub(crate) struct OverlayConnections {
 impl Default for OverlayConnections {
     fn default() -> Self {
         Self {
-            chat: AtomicUsize::default(),
-            alerts: AtomicUsize::default(),
-            checkin: AtomicUsize::default(),
-            sound: AtomicUsize::default(),
-            bgm: AtomicUsize::default(),
-            counter: AtomicUsize::default(),
-            marathon: AtomicUsize::default(),
-            break_card: AtomicUsize::default(),
-            warnings: AtomicUsize::default(),
-            leaderboard: AtomicUsize::default(),
-            polls: AtomicUsize::default(),
-            clip: AtomicUsize::default(),
-            credits: AtomicUsize::default(),
-            songs: AtomicUsize::default(),
-            mic_avatar: AtomicUsize::default(),
-            chat_window: AtomicUsize::default(),
+            kinds: Default::default(),
             other: AtomicUsize::default(),
             leaderboard_pages: AtomicUsize::default(),
             mic_avatar_pages: AtomicUsize::default(),
@@ -254,25 +226,7 @@ impl Default for OverlayConnections {
 
 impl OverlayConnections {
     fn counter(&self, kind: Option<OverlayKind>) -> &AtomicUsize {
-        match kind {
-            Some(OverlayKind::Chat) => &self.chat,
-            Some(OverlayKind::Alerts) => &self.alerts,
-            Some(OverlayKind::Checkin) => &self.checkin,
-            Some(OverlayKind::Sound) => &self.sound,
-            Some(OverlayKind::Bgm) => &self.bgm,
-            Some(OverlayKind::Counter) => &self.counter,
-            Some(OverlayKind::Marathon) => &self.marathon,
-            Some(OverlayKind::Break) => &self.break_card,
-            Some(OverlayKind::Warnings) => &self.warnings,
-            Some(OverlayKind::Leaderboard) => &self.leaderboard,
-            Some(OverlayKind::Polls) => &self.polls,
-            Some(OverlayKind::Clip) => &self.clip,
-            Some(OverlayKind::Credits) => &self.credits,
-            Some(OverlayKind::Songs) => &self.songs,
-            Some(OverlayKind::MicAvatar) => &self.mic_avatar,
-            Some(OverlayKind::ChatWindow) => &self.chat_window,
-            None => &self.other,
-        }
+        kind.map_or(&self.other, |k| &self.kinds[k as usize])
     }
 
     /// How many sockets of `kind` are open; the presentation queue skips an overlay with none, and the music clock
@@ -284,14 +238,16 @@ impl OverlayConnections {
     /// Whether anything shows the leaderboard: its overlay, a page without a known kind (it gets the boards too) or
     /// the admin leaderboard page.
     pub(crate) fn leaderboard_watched(&self) -> bool {
-        [&self.leaderboard, &self.other, &self.leaderboard_pages]
+        let overlay = self.counter(Some(OverlayKind::Leaderboard));
+        [overlay, &self.other, &self.leaderboard_pages]
             .iter()
             .any(|c| c.load(Ordering::Relaxed) > 0)
     }
 
     /// Whether anything shows 跳跳: its overlay or the admin page. The Host reads the mic only then.
     pub(crate) fn mic_avatar_watched(&self) -> bool {
-        [&self.mic_avatar, &self.mic_avatar_pages]
+        let overlay = self.counter(Some(OverlayKind::MicAvatar));
+        [overlay, &self.mic_avatar_pages]
             .iter()
             .any(|c| c.load(Ordering::Relaxed) > 0)
     }
@@ -331,24 +287,23 @@ impl OverlayConnections {
     }
 
     fn counts(&self) -> OverlayCounts {
-        let load = |c: &AtomicUsize| c.load(Ordering::Relaxed);
         OverlayCounts {
-            chat: load(&self.chat),
-            alerts: load(&self.alerts),
-            checkin: load(&self.checkin),
-            sound: load(&self.sound),
-            bgm: load(&self.bgm),
-            counter: load(&self.counter),
-            marathon: load(&self.marathon),
-            break_card: load(&self.break_card),
-            warnings: load(&self.warnings),
-            leaderboard: load(&self.leaderboard),
-            polls: load(&self.polls),
-            clip: load(&self.clip),
-            credits: load(&self.credits),
-            songs: load(&self.songs),
-            mic_avatar: load(&self.mic_avatar),
-            other: load(&self.other),
+            chat: self.count(OverlayKind::Chat),
+            alerts: self.count(OverlayKind::Alerts),
+            checkin: self.count(OverlayKind::Checkin),
+            sound: self.count(OverlayKind::Sound),
+            bgm: self.count(OverlayKind::Bgm),
+            counter: self.count(OverlayKind::Counter),
+            marathon: self.count(OverlayKind::Marathon),
+            break_card: self.count(OverlayKind::Break),
+            warnings: self.count(OverlayKind::Warnings),
+            leaderboard: self.count(OverlayKind::Leaderboard),
+            polls: self.count(OverlayKind::Polls),
+            clip: self.count(OverlayKind::Clip),
+            credits: self.count(OverlayKind::Credits),
+            songs: self.count(OverlayKind::Songs),
+            mic_avatar: self.count(OverlayKind::MicAvatar),
+            other: self.other.load(Ordering::Relaxed),
         }
     }
 }
