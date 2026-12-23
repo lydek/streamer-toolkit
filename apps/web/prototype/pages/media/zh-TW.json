@@ -2,7 +2,9 @@
   "screenTools": {
     "media": {
       "deleteShort": "刪除",
-      "fileHint": "GIF、WebM、MP4，每個最多 {mb} MB"
+      "fileHint": "GIF、WebM、MP4，每個最多 {mb} MB",
+      "type": "類型",
+      "allTypes": "全部類型"
     }
   }
 }
