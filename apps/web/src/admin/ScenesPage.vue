@@ -481,9 +481,13 @@ async function change(item: ItemRow, what: ItemChange) {
 
     /* The items lay out by their pane's width: beside the list it can be too narrow for the table. */
     .pane:last-child {
-      container: view / inline-size;
+      container: view items-pane / inline-size;
     }
+  }
 
+  /* The pane is a container of its own, so these ask for it (it is one only beside the list), not for its width: in a
+     narrow pane the names would else pin below the app bar, as on a page that scrolls, and cover the first row. */
+  @container items-pane (min-width: 0) {
     /* Positioned, so the list end's sr-only mark scrolls with the rows instead of lengthening the page. */
     .items-scroll {
       position: relative;

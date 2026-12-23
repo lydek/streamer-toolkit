@@ -356,7 +356,7 @@ void refresh()
   font-size: 0.875rem;
 }
 
-.lib-head {
+:deep(.lib-head) {
   align-items: center;
 }
 
