@@ -31,15 +31,17 @@
                 <label for="raid-announce">{{ t('raids.beforeItems.announce') }}</label>
               </span>
             </div>
-            <InputText
+            <!-- {頻道} comes from its chip, so a message typed afresh needs no braces typed by hand. -->
+            <VarInput
               v-if="settings"
               v-model="settings.message"
               class="message"
+              :chips="['頻道']"
               :maxlength="limits.chat.messageMax"
               :disabled="!canChat || !announce"
               :aria-label="t('raids.message')"
               aria-describedby="raid-message-hint"
-              @change="save"
+              @commit="save"
             />
             <template #hint><span id="raid-message-hint">{{ t('raids.messageHint') }}</span></template>
           </FormRow>
@@ -111,6 +113,7 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import limits from '../../../src/api/limits.json'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
+import VarInput from '../template-editor/VarInput.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { rollSeconds } from '../../../src/overlay/credits/roll'

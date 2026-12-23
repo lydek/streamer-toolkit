@@ -188,6 +188,11 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
   gap: 0.5rem;
 }
 
+/* The tier's name and its field together as wide as the other rows' fields, so every ▶ lines up. */
+.tier :deep(.line .p-inputtext) {
+  max-width: calc(20rem - 6.5rem);
+}
+
 .tier label {
   color: var(--p-text-muted-color);
   font-size: 0.8125rem;

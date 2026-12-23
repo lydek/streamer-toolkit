@@ -1,9 +1,21 @@
 <template>
-  <!-- One thank-you or welcome message: ▶ shows it filled in as a toast, and what would not be replaced is listed. -->
+  <!-- One thank-you or welcome message: ▶ shows it filled in as a toast, and what would not be replaced is listed; ↺ puts
+       back the default (its placeholder), and keeps its place when hidden so every row's ▶ lines up. -->
   <div class="greet-field">
     <div class="line">
       <InputText :id="id" v-model="model" :aria-label="t('bot.greetings.field', { name: label })" :maxlength="limits.chat.messageMax" :placeholder="placeholder" @focus="emit('focus')" @change="emit('change')" />
       <Button type="button" icon="pi pi-play" text :data-try="id" :aria-label="t('bot.try.row', { name: label })" :title="t('bot.try.run')" @click="run" />
+      <Button
+        type="button"
+        icon="pi pi-undo"
+        text
+        :class="{ unchanged: model === placeholder }"
+        :aria-hidden="model === placeholder || undefined"
+        :tabindex="model === placeholder ? -1 : undefined"
+        :aria-label="t('bot.greetings.resetFor', { name: label })"
+        :title="t('bot.greetings.reset')"
+        @click="reset"
+      />
     </div>
     <BotReplyCheck :message="sample" />
   </div>
@@ -34,6 +46,11 @@ const { t } = useI18n()
 const toast = useToast()
 const sample = computed(() => ({ template: model.value, viewer: t('bot.try.sampleViewer'), amount: props.amount }))
 
+function reset() {
+  model.value = props.placeholder
+  emit('change')
+}
+
 async function run() {
   try {
     const r = await tryMessage(sample.value)
@@ -55,6 +72,10 @@ async function run() {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+}
+
+.unchanged {
+  visibility: hidden;
 }
 
 .line .p-inputtext {
