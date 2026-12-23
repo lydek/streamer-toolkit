@@ -48,7 +48,7 @@ for (const [width, height] of [
     const menu = page.locator('#modes-more')
     await expect(menu.getByRole('searchbox', { name: zh.nav.searchModes })).toBeFocused()
     // Measured once it has finished growing in.
-    await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    await expect.poll(() => menu.evaluate((el) => el.getAnimations().length)).toBe(0)
     const box = (await menu.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(height)
