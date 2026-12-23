@@ -125,8 +125,9 @@ const ownBadge = computed(
   transform: translateY(-50%);
 }
 
+/* Not every focus inside: a button pressed with the mouse keeps it, and would keep its line's button up. */
 .line:hover .pin,
-.line:focus-within .pin {
+.line:has(:focus-visible) .pin {
   opacity: 1;
   pointer-events: auto;
 }
