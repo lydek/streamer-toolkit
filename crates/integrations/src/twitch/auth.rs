@@ -352,6 +352,9 @@ impl TwitchAuth {
                 &[("client_id", &self.0.client_id), ("scopes", &scope_list)],
             )
             .await?;
+        if is_temporary(status) {
+            return Err(AuthError::Unreachable);
+        }
         if !(200..300).contains(&status) {
             return Err(AuthError::SignInRefused);
         }
@@ -436,7 +439,7 @@ impl TwitchAuth {
             let (status, body) = match self.form("token", &fields).await {
                 // A dropped connection or a Twitch outage: the code still works, so ask again next round.
                 Err(AuthError::Unreachable) => continue,
-                Ok((500..=599, _)) => continue,
+                Ok((status, _)) if is_temporary(status) => continue,
                 result => result?,
             };
             if (200..300).contains(&status) {
@@ -533,6 +536,10 @@ impl TwitchAuth {
                 self.changed();
             }
             return Err(AuthError::SignInRequired);
+        }
+        // Twitch is down or busy, not refusing: whoever asked can try again.
+        if is_temporary(status) {
+            return Err(AuthError::Unreachable);
         }
         if !(200..300).contains(&status) {
             return Err(AuthError::InvalidResponse);
@@ -668,7 +675,7 @@ impl TwitchAuth {
         }
     }
 
-    /// `Ok(None)` when Twitch rejects the token; a Twitch outage (5xx) counts as unreachable.
+    /// `Ok(None)` when Twitch rejects the token; a temporary failure counts as unreachable.
     async fn validate(&self, access: &str) -> Result<Option<ValidateResponse>, AuthError> {
         let req = Request::builder()
             .uri(format!("{}/validate", self.0.oauth_base))
@@ -679,7 +686,7 @@ impl TwitchAuth {
         match status {
             401 => Ok(None),
             200..=299 => Ok(Some(parse(&body)?)),
-            500..=599 => Err(AuthError::Unreachable),
+            status if is_temporary(status) => Err(AuthError::Unreachable),
             _ => Err(AuthError::InvalidResponse),
         }
     }
@@ -725,6 +732,11 @@ fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, AuthError> {
 /// The fake Twitch's broadcaster (`crates/fakes` keeps the same values; its tests check they match).
 pub const FAKE_USER_ID: &str = "1000";
 pub const FAKE_LOGIN: &str = "fake_streamer";
+
+/// Whether the same request can work later: Twitch is down (5xx) or asks to slow down (429).
+fn is_temporary(status: u16) -> bool {
+    status == 429 || (500..600).contains(&status)
+}
 
 /// A stored token for the fake Twitch (`crates/fakes`) only: its broadcaster, every scope the app asks for and no
 /// Client ID, so any Client ID accepts it. Never written for a real account.

@@ -51,6 +51,10 @@ async fn send(socket: &mut ws::WebSocket, text: String) {
 }
 
 async fn hold_open(mut socket: ws::WebSocket) {
+    hold_open_ref(&mut socket).await;
+}
+
+async fn hold_open_ref(socket: &mut ws::WebSocket) {
     while let Some(Ok(_)) = socket.recv().await {}
 }
 
@@ -727,7 +731,15 @@ struct Scripted {
     after_welcome: Option<String>,
     chat_status: StatusCode,
     rate_limit_reset: Option<u64>,
-    raid_rate_limit_reset: Option<u64>,
+    raid_rate_limit_reset: Arc<Mutex<Option<u64>>>,
+    /// How the raid subscription is answered.
+    raid_status: Arc<Mutex<StatusCode>>,
+    raids: Arc<Mutex<u32>>,
+    /// Session IDs the raid subscription was requested for.
+    raid_sessions: Arc<Mutex<Vec<String>>>,
+    /// Sends the connected session on to `/ws` again once told.
+    reconnect: Arc<tokio::sync::Notify>,
+    base: Arc<Mutex<String>>,
     connections: Arc<Mutex<Vec<std::time::Instant>>>,
     /// Session IDs the chat subscription was requested for.
     chat_sessions: Arc<Mutex<Vec<String>>>,
@@ -740,7 +752,12 @@ impl Scripted {
             after_welcome,
             chat_status,
             rate_limit_reset: None,
-            raid_rate_limit_reset: None,
+            raid_rate_limit_reset: Arc::default(),
+            raid_status: Arc::new(Mutex::new(StatusCode::ACCEPTED)),
+            raids: Arc::default(),
+            raid_sessions: Arc::default(),
+            reconnect: Arc::default(),
+            base: Arc::default(),
             connections: Arc::default(),
             chat_sessions: Arc::default(),
             closed: Arc::default(),
@@ -771,7 +788,20 @@ async fn scripted_ws(ws: WebSocketUpgrade, State(f): State<Scripted>) -> Respons
         if let Some(text) = f.after_welcome.clone() {
             send(&mut socket, text).await;
         }
-        hold_open(socket).await;
+        if n == 1 {
+            tokio::select! {
+                _ = f.reconnect.notified() => {
+                    let url = format!("{}/ws", f.base.lock().unwrap().replace("http://", "ws://"));
+                    let reconnect = json!({"metadata":{"message_type":"session_reconnect","message_id":"r1"},
+                        "payload":{"session":{"id":"s1","reconnect_url":url}}});
+                    send(&mut socket, reconnect.to_string()).await;
+                    hold_open(socket).await;
+                }
+                _ = hold_open_ref(&mut socket) => {}
+            }
+        } else {
+            hold_open(socket).await;
+        }
         f.closed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     })
 }
@@ -779,13 +809,20 @@ async fn scripted_ws(ws: WebSocketUpgrade, State(f): State<Scripted>) -> Respons
 async fn scripted_subscribe(State(f): State<Scripted>, Json(body): Json<Value>) -> Response {
     use axum::response::IntoResponse;
     if body["type"] == "channel.raid"
-        && let Some(reset) = f.raid_rate_limit_reset
+        && let Some(reset) = *f.raid_rate_limit_reset.lock().unwrap()
     {
+        *f.raids.lock().unwrap() += 1;
         let headers = [
             ("Ratelimit-Remaining", "0".to_owned()),
             ("Ratelimit-Reset", reset.to_string()),
         ];
         return (StatusCode::TOO_MANY_REQUESTS, headers).into_response();
+    }
+    if body["type"] == "channel.raid" {
+        *f.raids.lock().unwrap() += 1;
+        let session = body["transport"]["session_id"].as_str().unwrap_or_default();
+        f.raid_sessions.lock().unwrap().push(session.into());
+        return f.raid_status.lock().unwrap().into_response();
     }
     if body["type"] != "channel.chat.message" {
         return StatusCode::ACCEPTED.into_response();
@@ -825,6 +862,7 @@ async fn run_scripted_with(
         .with_state(script.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
+    script.base.lock().unwrap().clone_from(&base);
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let config = tls::client_config().unwrap();
     let http = tls::https_client(config.clone());
@@ -950,12 +988,12 @@ async fn a_rate_limited_chat_subscription_waits_for_the_reset() {
 
 #[tokio::test]
 async fn an_empty_points_bucket_mid_subscribing_waits_for_the_reset_and_starts_over() {
-    let mut script = Scripted::new(None, StatusCode::ACCEPTED);
+    let script = Scripted::new(None, StatusCode::ACCEPTED);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs();
-    script.raid_rate_limit_reset = Some(now + 4);
+    *script.raid_rate_limit_reset.lock().unwrap() = Some(now + 4);
     let (task, _auth, reports) = run_scripted(&script).await;
     until("a second session", || script.connections().len() >= 2).await;
     let c = script.connections();
@@ -965,6 +1003,127 @@ async fn an_empty_points_bucket_mid_subscribing_waits_for_the_reset_and_starts_o
         !reports.lock().unwrap().contains(&true),
         "a session that could not subscribe is not connected"
     );
+    task.abort();
+}
+
+#[tokio::test]
+async fn a_server_error_on_one_subscription_is_tried_again_in_the_same_session() {
+    let script = Scripted::new(None, StatusCode::ACCEPTED);
+    *script.raid_status.lock().unwrap() = StatusCode::SERVICE_UNAVAILABLE;
+    let (task, _auth, reports) = run_scripted(&script).await;
+    until("connected without it", || {
+        reports.lock().unwrap().first() == Some(&true)
+    })
+    .await;
+    *script.raid_status.lock().unwrap() = StatusCode::ACCEPTED;
+    until("made in the end", || *script.raids.lock().unwrap() == 2).await;
+    assert_eq!(script.connections().len(), 1, "chat and the others go on");
+    task.abort();
+}
+
+#[tokio::test]
+async fn a_lost_sign_in_on_one_subscription_ends_the_session_and_starts_over() {
+    let script = Scripted::new(None, StatusCode::ACCEPTED);
+    *script.raid_status.lock().unwrap() = StatusCode::UNAUTHORIZED;
+    let (task, _auth, reports) = run_scripted(&script).await;
+    until("a second session", || script.connections().len() >= 2).await;
+    assert!(
+        !reports.lock().unwrap().contains(&true),
+        "a session that could not subscribe is not connected"
+    );
+    task.abort();
+}
+
+#[tokio::test]
+async fn trying_again_goes_on_with_a_new_token_that_could_not_be_stored() {
+    let app = Router::new()
+        .route(
+            "/token",
+            post(|| async { Json(json!({"access_token":"access-2","refresh_token":"refresh-2"})) }),
+        )
+        .route(
+            "/helix/eventsub/subscriptions",
+            post(|headers: HeaderMap| async move {
+                if headers["authorization"] == "Bearer access-2" {
+                    StatusCode::ACCEPTED
+                } else {
+                    StatusCode::UNAUTHORIZED
+                }
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let store = MemoryStore::default();
+    *store.value.lock().unwrap() = Some(
+        json!({"access_token":"access-1","refresh_token":"refresh-1","user_id":"42",
+               "login":"streamer","scopes":crate::twitch::MVP_SCOPES})
+        .to_string(),
+    );
+    store
+        .fail_writes
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let http = tls::https_client(tls::client_config().unwrap());
+    let auth = TwitchAuth::new("cid".into(), &base, http.clone(), Arc::new(store));
+    let helix = Helix::new(&format!("{base}/helix"), auth, http);
+    let body = json!({"type":"channel.raid"});
+    let made = subscribe_later(helix, body.clone()).await;
+    assert_eq!(made.expect("made in the end"), body);
+}
+
+#[tokio::test]
+async fn an_empty_points_bucket_while_trying_again_keeps_the_session() {
+    let script = Scripted::new(None, StatusCode::ACCEPTED);
+    *script.raid_status.lock().unwrap() = StatusCode::SERVICE_UNAVAILABLE;
+    // The script sends no keepalives, and this takes longer than its silence limit.
+    let timing = Timing {
+        silence: Some(Duration::from_secs(60)),
+        backoff: None,
+    };
+    let (task, _auth, reports) = run_scripted_with(&script, timing).await;
+    until("connected without it", || {
+        reports.lock().unwrap().first() == Some(&true)
+    })
+    .await;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    *script.raid_rate_limit_reset.lock().unwrap() = Some(now + 3);
+    until("limited", || *script.raids.lock().unwrap() == 2).await;
+    *script.raid_rate_limit_reset.lock().unwrap() = None;
+    *script.raid_status.lock().unwrap() = StatusCode::ACCEPTED;
+    until("made in the end", || *script.raids.lock().unwrap() == 3).await;
+    assert_eq!(script.connections().len(), 1, "chat and the others go on");
+    assert_eq!(*reports.lock().unwrap(), [true]);
+    task.abort();
+}
+
+#[tokio::test]
+async fn a_subscription_still_missing_at_a_reconnect_is_made_on_the_new_session() {
+    let script = Scripted::new(None, StatusCode::ACCEPTED);
+    *script.raid_status.lock().unwrap() = StatusCode::SERVICE_UNAVAILABLE;
+    let (task, _auth, _reports) = run_scripted(&script).await;
+    until("asked once", || *script.raids.lock().unwrap() >= 1).await;
+    script.reconnect.notify_one();
+    until("moved", || script.connections().len() == 2).await;
+    until("asked on the new session", || {
+        (script.raid_sessions.lock().unwrap().last()).is_some_and(|s| s == "s2")
+    })
+    .await;
+    assert_eq!(script.chat_sessions(), ["s1"], "chat was carried over");
+    task.abort();
+}
+
+#[tokio::test]
+async fn a_subscription_the_channel_is_not_offered_leaves_the_session_connected() {
+    let script = Scripted::new(None, StatusCode::ACCEPTED);
+    *script.raid_status.lock().unwrap() = StatusCode::FORBIDDEN;
+    let (task, _auth, reports) = run_scripted(&script).await;
+    until("connected", || {
+        reports.lock().unwrap().first() == Some(&true)
+    })
+    .await;
     task.abort();
 }
 
