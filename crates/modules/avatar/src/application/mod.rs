@@ -27,6 +27,12 @@ pub trait InteractionRepository: Send + Sync + 'static {
     /// Changes the name, steps and triggers; `false` when there is no such interaction.
     fn update(&self, i: &Interaction)
     -> impl Future<Output = Result<bool, RepositoryError>> + Send;
+    /// Runs `edit` on every interaction's triggers and keeps what it changed (when it says so), all read and written in
+    /// one transaction; names and steps stay. Whether any changed.
+    fn edit_triggers(
+        &self,
+        edit: impl FnMut(&mut Vec<Trigger>) -> bool + Send,
+    ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
     /// `false` when there is no such interaction.
     fn delete(&self, id: &str) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
 }
@@ -153,6 +159,32 @@ impl<R: InteractionRepository> Avatar<R> {
             return Err(AvatarError::NotFound);
         }
         Ok(())
+    }
+
+    /// Points every reward trigger on `from` at `to`; `false` when none was. Used when a reward is taken over.
+    pub async fn repoint_reward(
+        &self,
+        from: &str,
+        to: &str,
+        title: &str,
+    ) -> Result<bool, AvatarError> {
+        let edit = |triggers: &mut Vec<Trigger>| {
+            let mut used = false;
+            for trigger in triggers {
+                if let Trigger::Reward {
+                    reward_id,
+                    title: named,
+                } = trigger
+                    && reward_id == from
+                {
+                    *reward_id = to.into();
+                    *named = title.into();
+                    used = true;
+                }
+            }
+            used
+        };
+        Ok(self.repo.edit_triggers(edit).await?)
     }
 
     /// Queues `steps` under `key` (an interaction's ID, or [`DRAFT`]); they run once the runs before them end.
