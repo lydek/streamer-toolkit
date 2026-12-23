@@ -113,6 +113,13 @@ describe('MusicPage', () => {
     expect(rows[1].get(`[aria-label="${t('music.play', { title: 'Gone' })}"]`).attributes('disabled')).toBeDefined()
   })
 
+  it.each(['player', 'playlists', 'library'] as const)('says the %s part could not be read, and asks again', async (part) => {
+    get.mockImplementation(() => fail('music.storage_failed', 500))
+    const wrapper = await page(part)
+    expect(wrapper.text()).toContain(errorMessage('music.storage_failed'))
+    expect(wrapper.findAll('button').some((b) => b.text() === t('loadFailed.retry'))).toBe(true)
+  })
+
   it('imports each chosen file up to the limit, refuses one byte over, and measures the new tracks', async () => {
     lengths['/music/t3'] = 125.4
     const wrapper = await page('library')
