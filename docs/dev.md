@@ -53,8 +53,8 @@
   - `pre-push` 只跑受這次推送檔案影響的步驟。規則和 CI 相同（見「每次提交前」），但排除清單寫不出例外，所以可能比 CI 多跑，不會少跑：
     - 只改文件（根目錄的 `*.md`、`docs/`）：只檢查翻譯；改到 `docs/decisions.md` 時另跑 script 測試與前端授權檢查（授權允許清單在這份文件裡）。
     - 只改前端（`apps/web/`）：跳過 `cargo fmt`、兩次 `cargo clippy`、假服務控制面板與 `cargo deny check`，其餘照跑。只改管理 UI（`apps/web/src/admin/`）、介面文字（`apps/web/src/locales/`，`errors.json` 除外，Host 的測試會讀它確認每個錯誤碼都有文字）或 E2E（`apps/web/e2e/`）時也跳過 `cargo test`；改到前端其他地方時照跑，因為 Host 內嵌 `apps/web/dist`，Rust 測試也會檢查 Overlay 頁面與內建樣板（`apps/web/src/overlay/chat/templates/`、`apps/web/src/overlay/alerts/templates/`）。
-    - 只改 Rust（`crates/host/` 以外的 crate、`Cargo.*`、`rust-toolchain.toml`、`deny.toml`）：跳過 script 測試、前端授權與前端 lint、test；前端 build 與 API 契約照跑（Rust 要用 `dist`）。`crates/host/` 和 `apps/desktop/` 照跑這些檢查，因為裡面有前端或 script 測試會讀的檔案。只改 `crates/host/`、`crates/modules/` 或 `crates/arch-tests/` 時跳過假服務控制面板。
-    - 只改原型 app（`apps/web/prototype/`）：只跑翻譯和原型 app 的檢查。只改文件、E2E、`crates/{arch-tests,core,fakes,integrations,modules}/`、`Cargo.*`、`rust-toolchain.toml` 或 `deny.toml` 時跳過原型 app 的檢查（`crates/host/` 和 `apps/desktop/` 照跑）。
+    - 只改 Rust（`crates/{arch-tests,fakes,integrations}/`、`crates/modules/` 中名稱不是 b 開頭的模組、`Cargo.*`、`rust-toolchain.toml`、`deny.toml`）：跳過 script 測試、前端授權與前端 lint、test；前端 build 與 API 契約照跑（Rust 要用 `dist`）。`crates/core/`、`crates/host/`、`crates/modules/bot/` 和 `apps/desktop/` 照跑這些檢查，因為裡面有前端或 script 測試會讀的檔案；`crates/modules/bgm/` 沒有這種檔案，但排除清單只能寫成「不是 b 開頭」，所以也照跑。只改 `crates/host/`、`crates/modules/` 或 `crates/arch-tests/` 時跳過假服務控制面板。
+    - 只改原型 app（`apps/web/prototype/`）：只跑翻譯和原型 app 的檢查。只改文件、E2E、`crates/{arch-tests,fakes,integrations}/`、`crates/modules/` 中名稱不是 b 開頭的模組、`Cargo.*`、`rust-toolchain.toml` 或 `deny.toml` 時跳過原型 app 的檢查（`crates/core/`、`crates/host/`、`crates/modules/{bgm,bot}/` 和 `apps/desktop/` 照跑）。
     - 改到其他任何檔案（`lefthook.yml`、`.github/` 等）：全部照跑。只改 `package.json`、`pnpm-lock.yaml`、`scripts/` 時跳過假服務控制面板。
     - 比對對象是遠端分支（新分支則是 `origin` 的預設分支）；lefthook 不列出已經不存在的路徑（改名檔案可能完全不出現），所以只刪除或改名檔案的推送可能跳過檢查，由 CI 把關。
 - 換行由 `.gitattributes` 統一（LF；Windows 腳本 CRLF）。
@@ -62,15 +62,15 @@
 ## 每次提交前（PR 的 CI 也跑同一套，只跑 Windows）
 順序：先建置前端（`dist/` 不進版控，`rust-embed` 需要它才編得過），再跑 Rust 檢查。
 CI 只在 PR 上跑；合併進 `main` 不再跑一次，因為 rebase-merge 合併的就是 PR 已檢查過的 commit。合併進 `main` 後，`cache.yml` 只編譯、不檢查，把 Rust 與 pnpm 快取存在 `main`；PR 從 `main` 還原快取，自己不存（各 PR 的快取會擠掉 `main` 的）。GitHub 更新 runner 映像的 Rust 後快取會對不上，到下次合併前可手動觸發 `cache.yml`。
-CI 分成幾個 job：`changes` 依 PR 改到的檔案決定要跑哪些 job；`web` 每次都跑譯文檢查，其餘前端檢查只在需要時跑；`rust` 同時跑 Rust 檢查，自己先建好前端（Host 要內嵌），型別檢查留給 `web`；`deny` 在 `rust` 要跑時另外跑 `cargo deny check`，不用編譯，新的安全公告約一分鐘就會讓 PR 失敗，不必等 `rust` 跑完；`fakes-ui` 也同時跑假服務控制面板的檢查，用自己的快取（iced 不放進主快取）；`prototype` 檢查原型 app（見「原型 app」）；`check` 只確認該跑的 job 都成功、只有確定不必跑的 job 才跳過，`main` 的 ruleset 只要求它。根目錄 `Cargo.toml` 的 dev profile 讓自己的 crate 只留行號、外部套件不產生除錯資訊，本機和 CI 都一樣：連結較快，`target/` 和快取較小，panic 和 backtrace 仍看得到自己程式的檔名和行號；代價是用 debugger 單步進外部套件時看不到原始程式碼。
+CI 分成幾個 job：`changes` 依 PR 改到的檔案決定要跑哪些 job；`web` 每次都跑譯文檢查，其餘前端檢查只在需要時跑；`rust` 同時跑 Rust 檢查，自己先建好前端（Host 要內嵌），型別檢查留給 `web`；`deny` 在 `rust` 要跑時另外跑 `cargo fmt --check` 和 `cargo deny check`，不用編譯，格式沒排好或有新的安全公告，約一分鐘就會讓 PR 失敗，不必等 `rust` 跑完；`fakes-ui` 也同時跑假服務控制面板的檢查，用自己的快取（iced 不放進主快取）；`prototype` 檢查原型 app（見「原型 app」）；`check` 只確認該跑的 job 都成功、只有確定不必跑的 job 才跳過，`main` 的 ruleset 只要求它。根目錄 `Cargo.toml` 的 dev profile 讓自己的 crate 只留行號、外部套件不產生除錯資訊，本機和 CI 都一樣：連結較快，`target/` 和快取較小，panic 和 backtrace 仍看得到自己程式的檔名和行號；代價是用 debugger 單步進外部套件時看不到原始程式碼。
 格式、lint、型別檢查、測試、架構測試、`cargo deny check`（授權與安全公告）、`pnpm check:licenses`（前端授權）、`pnpm test:scripts`（`scripts/` 的 Node 測試）全部成功（Rust：`cargo fmt --check`、`cargo clippy`、`cargo test`；前端：lint、typecheck、test、build）；OpenAPI 與 TS 型別產物必須是最新。
 沒有開啟 `tauri/custom-protocol` 的 cargo 指令都以 dev 模式編譯，所以 CI 另跑 `cargo clippy --features tauri/custom-protocol`，檢查只在正式版編譯的程式碼（只用來檢查，不散布產物）。正式發布一律用 `tauri build`。
 
 CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`；其他檔案和認不得的檔案一律全部照跑）：
 - 只改文件：只跑譯文檢查。
-- 只改原型 app（`apps/web/prototype/`）：只跑譯文檢查和 `prototype`。只改 Rust、E2E 或 `docs/decisions.md` 時跳過 `prototype`；Rust 中 `apps/desktop/Cargo.toml`、`apps/desktop/src/data_folder.rs`、`apps/desktop/src/main.rs`、`apps/desktop/tauri.conf.json`、`crates/host/src/lib.rs` 這五個檔案除外，改到它們照跑。
+- 只改原型 app（`apps/web/prototype/`）：只跑譯文檢查和 `prototype`。只改 Rust、E2E 或 `docs/decisions.md` 時跳過 `prototype`；Rust 中前端或 script 測試會讀的檔案除外（清單是 `scripts/ci-changes.mjs` 的 `WEB_READS_RUST`），改到它們照跑。
 - 只改管理 UI、介面文字（`apps/web/src/locales/`，`errors.json` 除外）或 E2E：跳過 `rust`、`deny` 和 `fakes-ui`。
-- 只改 Rust：`web` 只跑譯文檢查。前端或 script 測試會讀的五個 Rust 端檔案例外（`crates/host/src/lib.rs`、`apps/desktop/src/main.rs`、`apps/desktop/src/data_folder.rs`、`apps/desktop/tauri.conf.json`、`apps/desktop/Cargo.toml`）；Rust 改到 API 時，PR 要一起更新 `apps/web/src/api/`，`web` 也會跑。
+- 只改 Rust：`web` 只跑譯文檢查。改到 `WEB_READS_RUST` 裡的檔案例外；Rust 改到 API 時，PR 要一起更新 `apps/web/src/api/`，`web` 也會跑。
 - 只改 `apps/`、`scripts/`、`crates/host/`、`crates/modules/`、`crates/arch-tests/` 或前端的設定檔：跳過 `fakes-ui`。
 - 改到 `.github/` 或 `scripts/ci-changes*.mjs`：全部照跑。
 - `changes` 先跑 `scripts/ci-changes.test.mjs`：它掃描程式碼，確認前端與 Rust 互相讀取的檔案都符合規則；新增這類讀取時要用寫死的路徑字串，測試才找得到。
@@ -104,14 +104,16 @@ CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`
 - 原型專屬頁：`page.json` 只寫 `route` 和 `fate`。新路由不會出現在分頁列，用網址開。
 - 改共用元件、抽屜或輔助程式：一樣複製並列進 `copies`。`copies` 裡的每個檔案會在 app 匯入它來源的地方取代來源，一個 app 檔案在整個原型只能有一份複製；資料夾不寫 `route`，裡面的新元件由複製檔匯入。改了 `copies` 要重開 dev server；列出的來源檔不存在時只警告並略過（由 `upstream.mjs` 回報搬移），build 結束時沒被用到的複製檔會印警告。型別檢查看不到取代後的介面差異。
 - 字串：`zh-TW.json` 可以覆寫 app 的字串，整句取代。
-- 假資料：`fake.ts` 和手寫清單沒有的請求，依 OpenAPI 產生範例回應；契約沒有的一律回 404；唯一放行的是內建 Overlay 樣板（`/templates/built-in/`），原型伺服器從原始碼提供。`fake.ts` 的路徑、方法和內容依契約定型別（`contract.ts`），只匯入 `../../world`、`../../contract` 和型別，不匯入 app 的程式。兩頁假造同一個操作會在啟動時失敗。事件用 `publish(type, payload)`，`payload` 加上 `satisfies` 對應的 schema 型別。瀏覽器主控台的 `window.__fake` 可以模擬失敗和斷線。
-- 跟上 app：`node apps/web/prototype/upstream.mjs`。exit 1 是壞掉（缺字串、兩頁同一個 key 卻不同字、同一個 key 一邊是文字一邊是群組、樣板傳了元件沒宣告的屬性、`copies` 的檔名跑出該頁資料夾、複製檔還留著 `sync` 的衝突標記），exit 2 只是落後（來源檔改了、搬了或刪了）或 `known.json` 有已經不再出現的項目（`stale`）。落後時看過差異，執行 `sync <名稱>/<檔名> [新路徑]`、解衝突（衝突標記沒清掉之前 `accept` 和再次 `sync` 都會拒絕），再 `accept <名稱>/<檔名> [新路徑]`；`accept <名稱>` 把該頁的 `known.json` 改成目前的項目。打錯子指令會 exit 1 並印出用法。
+- 假資料：`fake.ts` 和手寫清單沒有的請求，依 OpenAPI 產生範例回應；契約沒有的一律回 404；唯一放行的是內建 Overlay 樣板（`/templates/built-in/`），原型伺服器從原始碼提供。`fake.ts` 的路徑、方法和內容依契約定型別（`contract.ts`），只匯入 `../../world`、`../../contract` 和型別，不匯入 app 的程式；例外是本身不匯入任何程式的 app 純函式模組（`checkins`、`themes`），由 `prototype.test.ts` 檢查。兩頁假造同一個操作會在啟動時失敗。事件用 `publish(type, payload)`，`payload` 加上 `satisfies` 對應的 schema 型別。瀏覽器主控台的 `window.__fake` 可以模擬失敗和斷線。
+- 跟上 app：`node apps/web/prototype/upstream.mjs`。exit 1 是壞掉（缺字串、兩頁同一個 key 卻不同字、同一個 key 一邊是文字一邊是群組、樣板傳了元件沒宣告的屬性、`copies` 的檔名跑出該頁資料夾、複製檔還留著 `sync` 的衝突標記），exit 2 只是落後（來源檔改了、搬了或刪了）或 `known.json` 有已經不再出現的項目（`stale`）。落後時看過差異，執行 `sync <名稱>/<檔名> [新路徑]`、解衝突（衝突標記沒清掉之前 `accept` 和再次 `sync` 都會拒絕），再 `accept <名稱>/<檔名> [新路徑]`；`accept <名稱>` 把該頁的 `known.json` 改成目前的項目。打錯子指令會 exit 1 並印出用法。缺字串只認得直接寫 `t('…')` 開頭的 key（樣板字串看 `${` 之前）；三元運算裡的 key、`i18n-t` 的 `keypath` 和資料裡的 key 查不到，要自己開頁面確認。
 - 移回 app：標記和 i18n key 原樣搬過去，不要重寫；沒有後端的頁，後端動作保持停用。移回後沒有原型專屬部分就刪掉資料夾。
   - 樣板編輯器相依：`alerts`、`card-style`、`chat`、`templates` 的 `fate` 雖然是 `app`，但用的是 `template-editor` 資料夾（`fate` 是 `prototype`）的 store、`VarInput`、`TemplateCanvas` 和 `/template-editor` 路由，所以要連同樣板編輯器一起移回，不能單獨移。
   - `dialog-style` 資料夾：它的 CSS 用 `order` 在視覺上重排對話框按鈕（DOM 順序沒變，所以 Tab 順序和畫面順序不同）。移回時改每個對話框的標記，讓 DOM 順序就是畫面順序；不要把那段 CSS 複製進 `apps/web/src/admin/style.css`。
 - 檢查：`pnpm --filter web proto:check`（lint、型別、測試、build、跟上游、啟動、dev server 隔離、對外隔離、Pages 版），第一次先執行 `pnpm --filter web exec playwright install chromium`。改假層或隔離設定時另跑 `node apps/web/prototype/accept.mjs --full`（兩種伺服器逐路由按按鈕，數分鐘）。CI 的 `prototype` job 跑同一套檢查；落後只擋有改到 `apps/web/prototype/` 的 PR。原型專屬的頁面不套用「測試底線」。
 - 介面比對：`pnpm audit:ui`（`node apps/web/prototype/audit.mjs [--out <路徑>] [--json <路徑>] [--routes /,/alerts] [--modern-web]`）用 Playwright 在 1440×900 到 320×640 六種尺寸開原型和 app 的每個路由，比對頁面結構、版面（溢出、塌陷、裁切、遮擋）和操作摩擦，報告預設寫到 `docs/archive/ui-parity-audit-report.md`，`--out` 和 `--json` 的路徑都相對於專案根目錄。Git Bash 會把 `/` 開頭的路由改寫成 Windows 路徑，要加 `MSYS_NO_PATHCONV=1`。不進 CI，也不設門檻。`--modern-web` 預設關閉，加上才用 `pnpx` 下載並執行固定版本的 `modern-web-guidance@1.0.5` 靜態掃描（Apache-2.0，不在 lockfile 裡）。版面檢查和 `e2e/layout.e2e.ts` 共用 `e2e/layoutChecks.ts`。
-- 檢查的範圍：`smoke.mjs` 開每個資料夾的路由、`/setup` 和未做的頁，再開首頁每個磁磚的抽屜一次，最後用 `?many=300` 開首頁一次，失敗條件是頁面錯誤、頁面沒顯示、抽屜沒開或首頁沒有磁磚。`accept.mjs` 載入 app 的每個路由（不按按鈕），檢查沒有對外請求、沒有頁面錯誤，並跑隔離探針；加 `--full` 才在每個路由按最前面最多 12 個按鈕，dev server 也走一遍。三者都不會打開要點了才出現的畫面（對話框、分頁、App 列的選單）。沒有路由的複製資料夾（`shell`、`chat-parts`、`music`、`templates` 等）只有被路由頁或首頁抽屜匯入並顯示的部分才會畫出來，其餘只被 `upstream.mjs` 和型別／樣板檢查看到，改的人要在 `pnpm proto:dev` 自己點過。
+- 操作路徑走查：`pnpm --filter web proto:journeys`（`node apps/web/prototype/journeys.mjs [--all] [--only <id,id>] [--out <路徑>]`）從首頁走過直播中和開播前常做的操作，記錄每一步的截圖、步數、換頁和操作摩擦，報告預設寫到 `docs/archive/ui-journeys/index.html`。`--all` 換資料量、視窗大小和外觀各走一次，要數分鐘。不進 CI，走不完或頁面出錯才回傳 exit 1。
+- 動態資料：左下角的資料量選單最後一列「每秒流入」讓聊天、兌換、點歌、特效、投票、計數與打卡持續進來（各頁 `fake.ts` 的 `flow`），選 0 停止；主控台用 `__fake.flow(<每秒幾拍>)`。壓力測試：先 `proto:build`，再 `pnpm --filter web proto:stress`（`node apps/web/prototype/stress.mjs [--rate <每秒幾拍>] [--seconds <秒>] [--soak <秒>] [--only <路由,路由>]`），在三種寬度開著會動的頁面與抽屜，滑鼠在清單中間的按鈕上持續微動，列出滑鼠指標下的按鈕是否換成別列的、位移、焦點、請求數、長任務與影格時間，再長時間灌資料並換頁（加 `--only` 時不跑這段），列出記憶體、節點與監聽數。不進 CI；只有頁面出錯、超出寬度或量不到才回傳 exit 1，其餘數字自己比較前後。
+- 檢查的範圍：`smoke.mjs` 開每個資料夾的路由、`/setup` 和未做的頁，再在首頁的三個階段各開一次每個磁磚的抽屜（下播後用「遮起來」），最後用 `?many=300` 開首頁一次，失敗條件是頁面錯誤、主控台錯誤（正式版建置把元件丟出的錯只印在主控台，`accept.mjs` 和 `site.mjs` 也一樣算失敗）、頁面沒顯示、抽屜沒開或首頁沒有磁磚。`accept.mjs` 載入 app 的每個路由（不按按鈕），檢查沒有對外請求、沒有頁面錯誤，並跑隔離探針；加 `--full` 才在每個路由按最前面最多 12 個按鈕，dev server 也走一遍。三者都不會打開要點了才出現的畫面（對話框、分頁、App 列的選單）。沒有路由的複製資料夾（`shell`、`chat-parts`、`music`、`templates` 等）只有被路由頁或首頁抽屜匯入並顯示的部分才會畫出來，其餘只被 `upstream.mjs` 和型別／樣板檢查看到，改的人要在 `pnpm proto:dev` 自己點過。
 - 發布：`main` 上的 `apps/web/` 等有改動時，`.github/workflows/pages.yml` 把原型 app 建成 GitHub Pages 版並部署到 `https://lydek.github.io/streamer-toolkit/`（PR 只建置、不部署）。Pages 的網址在子路徑下，所以建置要設 `PROTOTYPE_BASE=streamer-toolkit`（Git Bash 不要寫前後斜線，會被改寫成本機路徑）：資源跟著 Vite 的 `base`，app 寫死 `/admin/`、`/overlay/…`、`/templates/…` 的幾處由 `prototype/vite.config.ts` 的 `SWAPS` 在建置時改寫（app 改了寫法，建置會失敗，補一行即可）。另外會產出內建樣板（HTML 存成 `template.txt`，由假層在被要求 `template.html` 時回應：靜態主機不送 CSP，`.html` 檔誰都能直接開成頁面）、管理頁本身的首頁（多一行把網址換成 `admin/` 的 script，CSP 只放行它的雜湊；轉頁用的首頁會在 app 開始前多一次載入；圖示字型另加 `preload`，不必等樣式表讀完才開始抓）、`404.html`（Pages 沒有 SPA fallback，子頁的連結和重新整理靠它）和 `third-party-licenses.md`（打包進去的套件的授權文字）；音效和音樂的試聽改播一秒靜音（原型沒有檔案，而網站根目錄是另一個網站）。靜態主機不送 CSP header，頁面的 frame 能開網站上任何檔案（每個都是一份帶自己 fetch 的文件，頁面的政策管不到），所以 Pages 版的 CSP 另設 `PROTOTYPE_ORIGIN`（網站的 origin，例如 `https://lydek.github.io`），`frame-src` 只放行該 origin 下 `<base>overlay/`。`node apps/web/prototype/site.mjs` 照 Pages 的行為（子路徑、404.html、回應對任何來源開放）開 router 上的每個路由，不准有載入失敗、404、假層答不出的樣板或音檔請求，或離開該路徑的請求，它會自己建置到 `dist/pages`。單檔 `prototype/ui-v2.html` 不再發布。
 - 隔離：app 永遠不 import 原型（ESLint 先擋；漏掉的由 app 的 build 失敗擋下，包括 `new Worker(new URL(…))`、`new SharedWorker` 和 `?worker`、`?sharedworker` 匯入：Vite 另跑一輪打包，build 守衛也掛在 `worker.plugins`；已知缺口：CSS `url()` 或 HTML 裡以 `?inline` 結尾的資源參照，Vite 不經過 build 守衛，只靠 ESLint 與審查）；假層預設拒絕、不代理任何 Host、每個回應和 HTML 都帶只准同源的 CSP，dev server 的 `fs.deny` 直接沿用 app 的清單。CSP 擋不住連結和 `window.open`。只放假資料，不放個人資料。build 產物在 `apps/web/prototype/dist/`，不會進 app 的建置。
 
@@ -191,7 +193,7 @@ CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`
 
 ## 文件規則
 - 只維護根目錄 `README.md`、`AGENTS.md` 與 `docs/` 下的 `scope.md`、`architecture.md`、`decisions.md`、`dev.md`。
-- 複雜模組（目前是兌換紀錄、打卡簽到、聊天機器人、點歌）在做到該切片時建立 `docs/modules/<模組>.md`，只寫規則、狀態轉換與驗收；薄模組不寫。
+- 複雜模組（目前是兌換紀錄、打卡簽到、聊天機器人、聊天過濾、點歌）在做到該切片時建立 `docs/modules/<模組>.md`，只寫規則、狀態轉換與驗收；薄模組不寫。
 - 跨模組或改動安全規則的設計，寫在 `docs/design/<主題>.md`；其他功能不寫設計文件。
 - 功能範圍改了就改 `scope.md`；分層或模組規則改了就改 `architecture.md`；技術選型改了就在 `decisions.md` 的變更紀錄寫一行。
 - 待辦與想法開 GitHub Issue，不寫進文件。

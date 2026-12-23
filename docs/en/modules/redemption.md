@@ -1,4 +1,4 @@
-<!-- source: docs/modules/redemption.md source-sha256: d4773f8e782e9281625fc33086a85c83e408ebe2ad8408e3b8275bb9cb42f9cb -->
+<!-- source: docs/modules/redemption.md source-sha256: a74a0e2f54c194ad4793a3348c708552eebffcc3c17235111cd0fb98a969d537 -->
 [繁體中文](../../modules/redemption.md) | **English**
 
 # Redemption records
@@ -20,11 +20,11 @@ A complex module (see [architecture.md](../architecture.md) §3). This document 
 - Times are stored in UTC; when Twitch's redemption time cannot be read, the time received is used.
 
 ## Settling by what played
-- A redemption that queued a reward sound or reward media while the switch on the 兌換時播放 page was on gets a settlement, with how many parts to wait for (1 or 2). Only new, unfulfilled redemptions are settled.
+- A redemption that queued a reward sound or reward media while the switch on the 兌換時播放 page was on gets a settlement (in the same transaction as the record), with how many parts to wait for (1 or 2). Only new, unfulfilled redemptions are settled.
 - Each stored playback result (check-in cards do not count) triggers a decision: refunded as soon as one part did not play (file missing, skipped, cleared, emergency stop, turned down by a full queue, overlay not open), fulfilled once all played.
 - The decision and its "decided" mark are in one transaction, tried both when the redemption is stored and when a result is stored; only the first to mark it sends, so each is sent once, also when a result arrives first.
-- A 404 from Twitch (no longer waiting) counts as done; a reward the toolkit did not make, a sign-in without the scope and being signed out are not tried again; an unreachable or busy Twitch is retried, and a final failure keeps its error code on the settlement, which the redemption records show.
-- After an app restart: decided ones not yet sent are sent again; waiting ones are settled after 30 seconds, and a part lost to the restart counts as not played, so they are refunded.
+- A 404 from Twitch (no longer waiting) counts as done, and the redemption's status is read back into the record (the same for the 「完成」 and 「退還」 buttons on the redemption records page and for song requests); when the redemption cannot be found then either, it is recorded as not settled (`rewards.not_found`) and not tried again; a reward the toolkit did not make, a sign-in without the scope and being signed out are not tried again; an unreachable or busy Twitch is retried, and a final failure keeps its error code on the settlement, which the redemption records show.
+- After an app restart: decided ones whose sending has not finished are sent again; waiting ones are settled after 30 seconds, and a part lost to the restart counts as not played, so they are refunded. While the module is disabled, playback results stay in the outbox, so settling waits until 30 seconds after it is enabled. If its switch changes again within those 30 seconds, the wait starts over.
 
 ## Status transitions
 | From | Can become |

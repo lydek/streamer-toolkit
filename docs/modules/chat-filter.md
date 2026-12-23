@@ -25,8 +25,8 @@
 - `*` 代表同一個單字裡的任意字元：`*spoil*` 比對單字的一部分。只有 `*` 的字詞不能新增；每個字詞最多 100 字。
 
 ### 連結
-- `http://`、`https://`、`www.` 開頭，或常見頂級網域（`.com`、`.net`、`.gg`、`.tv`、`.tw` 等）的 `abc.com` 寫法。`3.5`、`hi.how` 不算。
-- 網域以實際連到的主機為準：`https://youtube.com@evil.com`、`youtube.com.evil.com`、`notyoutube.com` 都不算在允許的 `youtube.com` 裡。
+- `http://`、`https://`、`www.` 開頭，或常見頂級網域（`.com`、`.net`、`.gg`、`.tv`、`.tw` 等）的 `abc.com` 寫法。`3.5`、`hi.how` 不算。沒寫 `http://` 時，前面接著冒號或斜線的網域也算（`dc:discord.gg/abc`、`yt/abc.com`），但檔名不算：Windows 路徑（`C:/…`、`C:\…`）的最後一段（第一層除外），以及斜線後面以 `.ai` 結尾的最後一段（`art/logo.ai`）；那一段後面還有斜線，或裡面（結尾的標點除外）有 `:`、`?`、`#`、`=` 或 `..` 時照樣算（`C:/a/evil.com/`、`C:/a/evil.com?x=1`）；已經是網址的，它路徑裡出現的網域不另外算。沒寫 `http://` 時，網域結尾緊接著 `=`、`!`、`@`、`-`、`_` 等符號也算（`abc.com=1`、`abc.com-1`、`abc.com@hi`，所以電子郵件 `@` 前面像網域的部分也算）；這樣接著的不是它的路徑，後面的網域照樣另外看（`youtube.com=1/evil.com`）。
+- 網域以實際連到的主機為準：`https://youtube.com@evil.com`、`youtube.com.evil.com`、`notyoutube.com` 都不算在允許的 `youtube.com` 裡。前面那一段含有網域不能用的字元，或有連續的點，也不算（`https://evil.com=.youtube.com`、`https://evil.com..youtube.com`）。
 - 允許的網址存成網域（去掉 `http://`、`www.` 與路徑），包含它的子網域。
 
 ### 重複訊息
@@ -56,7 +56,7 @@
 
 ## 處理紀錄與解除
 - 每次處理（含沒有權限或 Twitch 拒絕的「失敗」）記一筆到 `chat_filter_actions`：時間、觀眾、訊息、規則、處理。只有真實聊天會進紀錄；保存期限跟聊天紀錄一樣。
-- `GET /api/admin/chat-filter/actions?since=` 回最近 100 筆，以及 `since`（管理視窗傳本機當天 0 點）之後成功的筆數。紀錄有變化時發布只給管理視窗的 `chat_filter.changed`。
+- `GET /api/admin/chat-filter/actions?since=` 回最近 100 筆，以及 `since`（管理視窗傳本機當天 0 點）之後成功的筆數。寫入失敗時等 1、2、4 秒各重試一次，仍失敗就寫進記錄檔，並把本次啟動後累計的失敗筆數放進 `failed_writes`，聊天過濾頁顯示提示。紀錄有變化時發布只給管理視窗的 `chat_filter.changed`。
 - 禁言、封鎖的列可以解除（`POST /api/admin/chat-filter/actions/{id}/undo`），刪除訊息和失敗的列不行。只解除這一列造成的那一次：先讀 Get Banned Users，建立時間與到期時間（比到秒）相同才呼叫 Unban；之後又被禁言或封鎖（含在 Twitch 手動處理）回 409；已經沒有禁言（到期或在 Twitch 解除）算解除完成。
 - 已知限制：Twitch 的 Unban User 不能指定解除哪一次，查詢和解除之間如果剛好又被禁言或封鎖，那一次也會被解除。
 - 遠端主控台沒有解除與過濾設定的路由。
