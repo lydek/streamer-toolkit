@@ -88,6 +88,13 @@ const loadFailed = ref(false)
 let choosing = false
 let next: string | undefined
 
+// The live events each overlay page reads (`OverlayKind::reads` in the Host). The admin stream also carries the Client
+// ID, the paired devices and more, which no preview needs.
+const READS: Record<typeof props.overlay, string[]> = {
+  chat: ['chat.message', 'chat.removed', 'template.changed', 'screen.appearance'],
+  alerts: ['alert', 'template.changed', 'presentation.stopped', 'presentation.skipped', 'screen.appearance'],
+}
+
 // The iframes' origin is `null`, which no targetOrigin can name; what goes in is public overlay data only.
 const post = (msgs: (Incoming | PreviewBadges)[]) => msgs.forEach((m) => frame.value?.contentWindow?.postMessage(m, '*'))
 defineExpose({ repost: () => post(props.start()) })
@@ -96,7 +103,7 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   props.onLive?.(msg)
   // Rebuilt rather than forwarded, so an empty overlay still shows its samples.
   if (msg.type === 'snapshot') post(props.start())
-  else post([msg])
+  else if (READS[props.overlay].includes(msg.type)) post([msg])
   if (msg.type === 'template.changed' && msg.payload.overlay === props.overlay) void refresh()
 })
 

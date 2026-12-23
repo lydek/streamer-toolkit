@@ -124,6 +124,8 @@ describe('ChatPreview', () => {
       payload: { userId: '7', userLogin: 'v', userName: 'V', color: null, text: 'hi', fragments: [], badges: [], highlighted: false },
     }
     calls.listener!(event)
+    // Events no overlay reads (here the Client ID among them) never reach a preview.
+    calls.listener!({ type: 'twitch.status', version: 1, seq: 2, payload: { client_id: 'cid' } } as never)
     for (const p of [post, ...otherPosts]) expect(p).toHaveBeenLastCalledWith(event, '*')
     await wrapper.get('iframe').trigger('load')
     const reloaded = post.mock.calls.at(-1)![0] as Extract<Incoming, { type: 'snapshot' }>
