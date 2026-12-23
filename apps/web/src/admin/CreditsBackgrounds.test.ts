@@ -39,8 +39,11 @@ it('imports pictures, says why one is refused, and removes them', async () => {
   ])
   expect(w.get('.thumbs img').attributes('src')).toBe(stored.url)
 
-  await w.get(`[aria-label="${t('credits.removeBackground')}"]`).trigger('click')
+  // Pressed twice: asked once, so no error for the one already gone.
+  const trash = w.get<HTMLElement>(`[aria-label="${t('credits.removeBackground')}"]`).element
+  for (let i = 0; i < 2; i++) trash.click()
   await flushPromises()
+  expect(del).toHaveBeenCalledTimes(1)
   expect(del).toHaveBeenCalledWith('/api/admin/credits/backgrounds/{name}', { params: { path: { name: stored.name } } })
   expect(w.find('.thumbs').exists()).toBe(false)
 })

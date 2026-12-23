@@ -175,7 +175,7 @@ import { api, ApiError, client, type Schemas } from './api'
 import AppDialog from './AppDialog.vue'
 import { useModules } from './features'
 import { capturedMode, modeDb, type Mode, type ModeSource, type Playlist, sceneSources, sourceKey } from './modes'
-import { successToast } from './toasts'
+import { errorToast, successToast } from './toasts'
 
 type Choice = 'keep' | 'on' | 'off'
 type AudioState = 'keep' | 'mute' | 'on'
@@ -382,13 +382,15 @@ function built(): Mode {
   }
 }
 
-async function put(list: Mode[]) {
+async function put(list: Mode[], same: () => boolean) {
   busy.value = true
   failed.value = ''
   try {
     return (await api(client.PUT('/api/admin/modes', { body: list }))).modes
   } catch (e) {
-    failed.value = errorMessage(e instanceof ApiError ? e.code : 'unknown')
+    const why = errorMessage(e instanceof ApiError ? e.code : 'unknown')
+    if (same()) failed.value = why
+    else toast.add(errorToast(why))
   } finally {
     busy.value = false
   }
@@ -408,19 +410,22 @@ async function save() {
   if (audioRows.value.some((a) => a.state === 'on' && a.db === '')) return (failed.value = errorMessage('modes.invalid_volume'))
   const id = editing.value?.id
   const list = id ? props.modes.map((m) => (m.id === id ? mode : m)) : [...props.modes, mode]
-  const saved = await put(list)
+  // The dialog can be closed and opened on another mode meanwhile.
+  const same = dialog.value!.session()
+  const saved = await put(list, same)
   if (!saved) return
   emit('saved', saved)
-  dialog.value?.close()
+  if (same()) dialog.value?.close()
   toast.add(successToast(t('modes.saved')))
 }
 
 async function remove() {
   const gone = editing.value!
   const index = props.modes.findIndex((m) => m.id === gone.id)
-  const saved = await put(props.modes.filter((m) => m.id !== gone.id))
+  const same = dialog.value!.session()
+  const saved = await put(props.modes.filter((m) => m.id !== gone.id), same)
   if (!saved) return
-  dialog.value?.close()
+  if (same()) dialog.value?.close()
   emit('deleted', saved, index)
   toast.add(successToast(t('modes.deleted', { name: gone.name })))
 }

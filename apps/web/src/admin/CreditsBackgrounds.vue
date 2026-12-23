@@ -63,13 +63,19 @@ async function add(files: File[]) {
   }
 }
 
+const removing = new Set<string>()
 async function remove(b: Background) {
+  // A second press while the first is out would only be told it is gone.
+  if (removing.has(b.name)) return
+  removing.add(b.name)
   failed.value = []
   try {
     await api(client.DELETE('/api/admin/credits/backgrounds/{name}', { params: { path: { name: b.name } } }))
     list.value = list.value?.filter((x) => x.name !== b.name)
   } catch (e) {
     failed.value = [reason(e)]
+  } finally {
+    removing.delete(b.name)
   }
 }
 

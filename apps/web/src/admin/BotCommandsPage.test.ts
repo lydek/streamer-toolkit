@@ -140,6 +140,24 @@ it('puts a switch back to what is saved when the save fails', async () => {
   expect(input.attributes('aria-checked')).toBe('true')
 })
 
+it('keeps a switch changed while the dialog was opening when its command is edited', async () => {
+  let release: (v: unknown) => void = () => {}
+  const put = vi.fn((_: string, { body }: { body: typeof command }) => {
+    list = [{ ...command, ...body }]
+    return put.mock.calls.length === 1 ? new Promise((r) => (release = r)) : ok(command)
+  })
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  await switchOf(w, 'discord').setValue(false)
+  await w.get(`[aria-label="${t('bot.commands.editLabel', { name: 'discord' })}"]`).trigger('click')
+  release(await ok(command))
+  await flushPromises()
+  await w.get('#cmd-form').trigger('submit')
+  await flushPromises()
+  expect(put).toHaveBeenCalledTimes(2)
+  expect(put.mock.lastCall![1].body.enabled).toBe(false)
+})
+
 it('puts a switch back when it was pressed while another row was saving', async () => {
   list = [command, { ...command, id: 'c2', name: 'lurk' }]
   let release: (v: unknown) => void = () => {}
@@ -190,6 +208,20 @@ it('turns a command off from its switch, and deletes one after asking', async ()
   await button(w, t('bot.commands.delete')).trigger('click')
   await flushPromises()
   expect(del).toHaveBeenCalledWith('/api/admin/bot/commands/{id}', { params: { path: { id: 'c1' } } })
+})
+
+it('deletes once, however often its button is pressed before the answer', async () => {
+  let answer!: (r: unknown) => void
+  const del = vi.fn(() => new Promise((done) => (answer = done)))
+  vi.spyOn(client, 'DELETE').mockImplementation(del as never)
+  const w = await open()
+  await w.get(`[aria-label="${t('bot.commands.editLabel', { name: 'discord' })}"]`).trigger('click')
+  await button(w, t('bot.commands.delete')).trigger('click')
+  for (let i = 0; i < 2; i++) await button(w, t('bot.commands.delete')).trigger('click')
+  answer({ response: new Response(null, { status: 204 }) })
+  await flushPromises()
+  expect(del).toHaveBeenCalledTimes(1)
+  expect(toastAdd).not.toHaveBeenCalled()
 })
 
 it('tries the reply with a sample viewer and lists what would not be replaced, without saving or sending', async () => {
@@ -267,4 +299,31 @@ it('says the bot account needs signing in again, or why Twitch refused it', asyn
   account({ state: 'signed_in', login: 'mybot' })
   await flushPromises()
   expect(w.find('[data-bot-refused]').exists()).toBe(false)
+})
+
+it('says in a toast why a save was refused once its dialog is gone, and still shows a command added after', async () => {
+  const answers: ((v: unknown) => void)[] = []
+  vi.spyOn(client, 'POST').mockImplementation((() => new Promise((r) => answers.push(r))) as never)
+  const w = await open()
+  const add = async () => {
+    await button(w, t('bot.commands.add')).trigger('click')
+    await w.get('#cmd-name').setValue('death')
+    await w.get('#cmd-reply').setValue('x')
+    await w.get('#cmd-form').trigger('submit')
+    ;(w.get('.command-dialog').element as HTMLDialogElement).close()
+  }
+  await add()
+  // Opened again, so an open dialog alone does not make the refusal its own.
+  await button(w, t('bot.commands.add')).trigger('click')
+  answers[0](await taken())
+  await flushPromises()
+  expect(w.find('.command-dialog [role="alert"]').exists()).toBe(false)
+  expect(toastAdd).toHaveBeenCalledTimes(1)
+  ;(w.get('.command-dialog').element as HTMLDialogElement).close()
+
+  await add()
+  list = [command, { ...command, id: 'c2', name: 'death' }]
+  answers[1](await ok({ ...command, id: 'c2', name: 'death' }))
+  await flushPromises()
+  expect(document.activeElement).toBe(w.get('[data-command="c2"] td:last-child button').element)
 })

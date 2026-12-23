@@ -106,6 +106,39 @@ describe('自訂身分組', () => {
     expect((w.get('.group-dialog').element as HTMLDialogElement).open).toBe(true)
   })
 
+  it('keeps the chat switch changed after the dialog was opened from the old list', async () => {
+    let release!: (v: unknown) => void
+    put.mockImplementationOnce(() => new Promise((r) => (release = r)))
+    const w = await page()
+    await w.get('tbody input').setValue(false)
+    await w.get('[data-edit="g1"]').trigger('click')
+    await w.get('#gr-name').setValue('畫師')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(body(put)).toEqual({ name: '畫師', color: '#f472b6', show_in_chat: false })
+    release(await answer(204))
+    await flushPromises()
+  })
+
+  it('leaves a group opened meanwhile alone when an earlier save ends', async () => {
+    const answers: ((v: unknown) => void)[] = []
+    put.mockImplementation(() => new Promise((r) => answers.push(r)))
+    const w = await page()
+    const dialog = () => w.get('.group-dialog').element as HTMLDialogElement
+    for (const [status, data] of [[204, undefined], [409, { code: 'viewers.group_name_taken' }]] as const) {
+      await w.get('[data-edit="g1"]').trigger('click')
+      await w.get('form').trigger('submit')
+      dialog().close()
+      await button(w, t('viewers.groups.add')).trigger('click')
+      answers.pop()!(await answer(status, data))
+      await flushPromises()
+      expect(dialog().open).toBe(true)
+      expect(w.find('.group-dialog [role=alert]').exists()).toBe(false)
+      dialog().close()
+    }
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('errors.viewers.group_name_taken') }))
+  })
+
   it('deletes only once confirmed, saying how many are in it', async () => {
     const w = await page()
     await w.get('tbody button[data-edit]').trigger('click')

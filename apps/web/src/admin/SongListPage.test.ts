@@ -467,3 +467,46 @@ it('lets the keyboard pass a long page of songs', async () => {
   // The page's own search box is the only one over the songs.
   expect(w.findAll('.shown-search')).toHaveLength(0)
 })
+
+it('leaves a song opened meanwhile alone when an earlier save ends, and says a refusal in a toast', async () => {
+  const answers: ((v: unknown) => void)[] = []
+  vi.spyOn(client, 'PUT').mockImplementation((() => new Promise((r) => answers.push(r))) as never)
+  const w = await open()
+  const dialog = () => w.get('.song-dialog').element as HTMLDialogElement
+  const edit = (id: string) => w.get(`[data-song="${id}"] td:last-child button`).trigger('click')
+  await edit('s1')
+  await w.get('#song-form').trigger('submit')
+  dialog().close()
+  await edit('s2')
+  answers[0](await ok({}))
+  await flushPromises()
+  expect(dialog().open).toBe(true)
+  expect((w.get('#song-name').element as HTMLInputElement).value).toBe('Lemon')
+
+  await w.get('#song-form').trigger('submit')
+  dialog().close()
+  answers[1](await fail('songs.duplicate'))
+  await flushPromises()
+  expect(w.find('.song-dialog [role="alert"]').exists()).toBe(false)
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: t('errors.songs.duplicate') }))
+})
+
+it('shows the preview of the file picked last', async () => {
+  const answers: ((v: unknown) => void)[] = []
+  vi.spyOn(client, 'POST').mockImplementation((() => new Promise((r) => answers.push(r))) as never)
+  const w = await open()
+  const input = w.get('input[data-import]')
+  const pick = (name: string) => {
+    Object.defineProperty(input.element, 'files', { value: [new File(['x'], name)], configurable: true })
+    return input.trigger('change')
+  }
+  const preview = (added: number) => ok({ added, updated: 0, unchanged: 0, new_categories: [], skipped: [] })
+  await pick('first.csv')
+  ;(w.get('.import-dialog').element as HTMLDialogElement).close()
+  await pick('second.csv')
+  answers[1](await preview(2))
+  await flushPromises()
+  answers[0](await preview(1))
+  await flushPromises()
+  expect(w.get('[data-preview]').text()).toBe(t('songList.importSummary', { added: 2, updated: 0, unchanged: 0 }))
+})

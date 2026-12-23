@@ -27,7 +27,7 @@ import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import limits from '../api/limits.json'
-import { successToast, warnToast } from './toasts'
+import { successToast, warnToast, errorToast } from './toasts'
 import { vFilled } from './validity'
 import { formatList } from '../format'
 
@@ -61,9 +61,12 @@ async function takeOver() {
   if (!reward || problem.value) return
   busy.value = true
   failed.value = ''
+  const same = dialog.value!.session()
+  // The dialog may be open for another reward by the time this one answers.
+  const newName = title.value.trim()
   try {
     const done = await api(
-      client.POST('/api/admin/rewards/{id}/takeover', { params: { path: { id: reward.id } }, body: { title: title.value.trim() } }),
+      client.POST('/api/admin/rewards/{id}/takeover', { params: { path: { id: reward.id } }, body: { title: newName } }),
     )
     const name = reward.title
     if (done.not_moved.length) {
@@ -72,11 +75,13 @@ async function takeOver() {
     } else {
       toast.add(successToast(t('rewards.takeover.done', { name })))
     }
-    if (done.pause_failed) toast.add(warnToast(t('rewards.takeover.notPaused', { name: title.value.trim() })))
-    dialog.value?.close()
+    if (done.pause_failed) toast.add(warnToast(t('rewards.takeover.notPaused', { name: newName })))
+    if (same()) dialog.value?.close()
     emit('done')
   } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+    const why = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+    if (same()) failed.value = why
+    else toast.add(errorToast(why))
   } finally {
     busy.value = false
   }

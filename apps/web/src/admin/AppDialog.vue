@@ -13,9 +13,11 @@ import { ref } from 'vue'
 const emit = defineEmits<{ close: [] }>()
 const el = ref<HTMLDialogElement>()
 let opener: Element | null = null
+let opened = 0
 
 /** Opens with an empty `returnValue`, and remembers what had focus to give it back on close. */
 function open() {
+  opened++
   opener = document.activeElement
   el.value!.returnValue = ''
   el.value!.showModal()
@@ -23,6 +25,12 @@ function open() {
 
 function close(returnValue?: string) {
   el.value?.close(returnValue)
+}
+
+/** Whether the dialog is still on screen as it was opened now, for what finishes after a request. */
+function session() {
+  const mine = opened
+  return () => mine === opened && !!el.value?.open
 }
 
 function onClose() {
@@ -34,6 +42,7 @@ function onClose() {
 defineExpose({
   open,
   close,
+  session,
   get isOpen() {
     return el.value?.open ?? false
   },

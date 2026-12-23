@@ -1,6 +1,6 @@
 <template>
   <!-- 虛擬形象 › an interaction: its name, 1 to 5 steps and what starts it. 測試 sends the form as it is now, saved or not. -->
-  <AppDialog ref="dialog" data-fields class="sheet vtp-dialog" aria-labelledby="vtp-title" @close="onClose">
+  <AppDialog ref="dialog" data-fields class="sheet vtp-dialog" aria-labelledby="vtp-title" @close="announce">
     <template v-if="!deleting">
       <h2 id="vtp-title">{{ t(editing ? 'avatar.editTitle' : 'avatar.addTitle') }}</h2>
       <form id="vtp-form" class="form-grid" @submit.prevent="submit">
@@ -99,7 +99,7 @@
       <h2 id="vtp-title">{{ t('avatar.deleteTitle', { name: editing?.name }) }}</h2>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button :label="t('avatar.delete')" severity="danger" @click="remove" />
+        <Button :label="t('avatar.delete')" severity="danger" :disabled="busy" @click="remove" />
         <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
       </div>
     </template>
@@ -137,7 +137,8 @@ import {
   type Trigger,
   withAct,
 } from './avatarSteps'
-import { infoToast, successToast } from './toasts'
+import { keepFocusWhile } from './page'
+import { errorToast, infoToast, successToast } from './toasts'
 import { filled, vFilled } from './validity'
 import limits from '../api/limits.json'
 
@@ -147,7 +148,7 @@ defineProps<{ running?: string | null }>()
 const emit = defineEmits<{ changed: []; added: [id: string] }>()
 // A new interaction is announced once the dialog has closed and given focus back, so the page can move focus to its row.
 let added = ''
-function onClose() {
+function announce() {
   if (added) emit('added', added)
   added = ''
 }
@@ -157,6 +158,7 @@ const dialog = ref<InstanceType<typeof AppDialog>>()
 const editing = ref<Interaction>()
 const deleting = ref(false)
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 const failed = ref('')
 const name = ref('')
 let nextKey = 0
@@ -252,11 +254,13 @@ const body = () => ({ name: name.value, steps: steps.value.map((s) => toStep(s.f
 
 async function test() {
   failed.value = ''
+  const same = dialog.value!.session()
   try {
     await api(client.POST('/api/admin/avatar/interactions/test', { body: { steps: body().steps, id: editing.value?.id } }))
     toast.add(successToast(t('avatar.sentDraft')))
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   }
 }
 
@@ -272,6 +276,7 @@ async function submit() {
     return
   }
   busy.value = true
+  const same = dialog.value!.session()
   try {
     const id = editing.value?.id
     const saved = await api(
@@ -280,11 +285,13 @@ async function submit() {
         : client.POST('/api/admin/avatar/interactions', { body: body() }),
     )
     if (!id) added = saved?.id ?? ''
-    dialog.value?.close()
+    if (same()) dialog.value?.close()
+    else announce()
     // A new interaction is loaded by the page's @added handler, which also brings it into view.
     if (id) emit('changed')
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   } finally {
     busy.value = false
   }
@@ -292,12 +299,17 @@ async function submit() {
 
 async function remove() {
   const id = editing.value!.id
+  const same = dialog.value!.session()
+  busy.value = true
   try {
     await api(client.DELETE('/api/admin/avatar/interactions/{id}', { params: { path: { id } } }))
-    dialog.value?.close()
+    if (same()) dialog.value?.close()
     emit('changed')
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
+  } finally {
+    busy.value = false
   }
 }
 

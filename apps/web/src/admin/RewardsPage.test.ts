@@ -202,6 +202,20 @@ describe('taking over a reward made in the Twitch dashboard', () => {
     // The original was paused but the new one is not: viewers can redeem it now, so it says so.
     expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warn', summary: t('rewards.takeover.notPaused', { name: 'Hydrate! 2' }) }))
   })
+
+  it('names the reward it made, whatever is typed before the answer', async () => {
+    let answer = () => {}
+    vi.spyOn(client, 'POST').mockImplementation((() =>
+      new Promise((resolve) => (answer = () => resolve(ok({ id: 'r-new', moved: [], not_moved: [], pause_failed: true }) as never)))) as never)
+    const w = await open()
+    await row(w, 'r-dash').get('button').trigger('click')
+    await w.get('#tk-name').setValue('Hydrate! 2')
+    await w.get('#tk-form').trigger('submit')
+    await w.get('#tk-name').setValue('Hydrate! 3')
+    answer()
+    await flushPromises()
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('rewards.takeover.notPaused', { name: 'Hydrate! 2' }) }))
+  })
 })
 
 describe('opened from the home drawer’s 新增獎勵 (?new=1)', () => {

@@ -78,6 +78,19 @@ describe('AppDialog', () => {
     wrapper.unmount()
   })
 
+  it('tells what finishes later whether the dialog is still on the same opening', async () => {
+    const { wrapper } = setup()
+    const dlg = wrapper.vm.dlg as InstanceType<typeof AppDialog>
+    await wrapper.get('#opener').trigger('click')
+    const same = dlg.session()
+    expect(same()).toBe(true)
+    dlg.close()
+    expect(same()).toBe(false)
+    await wrapper.get('#opener').trigger('click')
+    expect(same()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('stays open on a click on the backdrop, as the prototype', async () => {
     const { wrapper, dialog } = setup()
     await wrapper.get('#opener').trigger('click')

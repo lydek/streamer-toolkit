@@ -448,15 +448,17 @@ async function saveSong() {
   failed.value = ''
   const body = { title: draft.title, artist: draft.artist, category_id: draft.category_id || null, youtube_url: draft.youtube_url }
   let added: string | undefined
+  const same = songDialog.value!.session()
   try {
     const id = editing.value?.id
     if (id) await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
     else added = (await api(client.POST('/api/admin/song-list/songs', { body })))?.id
-    songDialog.value?.close()
+    if (same()) songDialog.value?.close()
     await load()
     if (added) reveal(added)
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   } finally {
     busy.value = false
   }
@@ -476,12 +478,14 @@ function reveal(id: string) {
 
 async function deleteSong() {
   const id = editing.value!.id
+  const same = songDialog.value!.session()
   try {
     await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
-    songDialog.value?.close()
+    if (same()) songDialog.value?.close()
     await load()
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   }
 }
 
@@ -509,22 +513,27 @@ async function pick(e: Event) {
   importDialog.value!.open()
   // The Host refuses a larger body before reading it, without an error code.
   if (file.size > limits.songs.importMaxBytes) return (failed.value = errorMessage('songs.unreadable_file'))
+  // Another file can be picked before this one's preview comes.
+  const same = importDialog.value!.session()
   try {
-    preview.value = await send('/api/admin/song-list/import/preview', file)
+    const found = await send('/api/admin/song-list/import/preview', file)
+    if (same()) preview.value = found
   } catch (err) {
-    failed.value = message(err)
+    if (same()) failed.value = message(err)
   }
 }
 
 async function applyImport() {
   busy.value = true
+  const same = importDialog.value!.session()
   try {
     const done = await send('/api/admin/song-list/import', picked.value!)
-    importDialog.value?.close()
+    if (same()) importDialog.value?.close()
     toast.add(successToast(t('songList.imported', { added: done.added, updated: done.updated })))
     await load()
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   } finally {
     busy.value = false
   }
