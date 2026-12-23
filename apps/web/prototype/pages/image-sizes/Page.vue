@@ -49,6 +49,7 @@
             <span v-for="f in FIELDS" :key="f" class="crop-field">
               <label :for="`crop-${f}`">{{ f === 'w' ? t('imageSizes.cropW') : f === 'h' ? t('imageSizes.cropH') : f.toUpperCase() }}</label>
               <InputNumber
+                :key="keys[`crop-${f}`] ?? 0"
                 :input-id="`crop-${f}`"
                 :model-value="crop[f]"
                 :min="0"
@@ -169,6 +170,7 @@ import {
 } from '../../../src/admin/imageSizes'
 import { saveFile } from '../../../src/admin/save'
 import { zipOf } from './zip'
+import { useRedraw } from '../shell/redraw'
 
 const pngBytes = (dataUrl: string) => Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0))
 
@@ -182,6 +184,7 @@ const BACKGROUNDS = ['dark', 'light']
 const SIZES: Record<ImageKind, number[]> = { badge: [72, 36, 18], points: [112, 56, 28] }
 
 const { t } = useI18n()
+const { keys, redraw } = useRedraw()
 const route = useRoute()
 /** `?kind=badge|points` (the home drawer's two entries) opens that kind; anything else opens the badge. */
 const kindAsked = () => (KINDS.find((k) => k === route.query.kind) ?? 'badge')
@@ -214,6 +217,7 @@ const FIELDS = ['x', 'y', 'w', 'h'] as const
 function setField(field: keyof Crop, value: number | null) {
   if (value === null || !source.value) return
   crop.value = setCropField(crop.value, field, value, source.value.width, source.value.height, ratio.value)
+  if (crop.value[field] !== value) void redraw(`crop-${field}`)
   void run()
 }
 

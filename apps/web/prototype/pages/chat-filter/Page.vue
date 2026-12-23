@@ -16,7 +16,9 @@
                 <template #n>{{ terms.length }}</template>
                 <template v-for="(_, k) in rules[r].limits" :key="k" #[k]>
                   <InputNumber
+                    :key="keys[`cf-${r}-${String(k)}`] ?? 0"
                     v-model="rules[r].limits[k]"
+                    :input-id="`cf-${r}-${String(k)}`"
                     :max-fraction-digits="0"
                     :use-grouping="false"
                     :allow-empty="false"
@@ -31,7 +33,9 @@
               <Select v-model="rules[r].action" :input-id="`cf-${r}`" :aria-label="t('chatFilter.actionFor', { name: t(`chatFilter.rule.${r}.name`) })" :options="ACTIONS" :option-label="(a: string) => t(`chatFilter.actions.${a}`)" />
               <span v-if="rules[r].action === 'timeout'" class="dur">
                 <InputNumber
+                  :key="keys[`cf-${r}-length`] ?? 0"
                   v-model="rules[r].duration"
+                  :input-id="`cf-${r}-length`"
                   :min="1"
                   :max-fraction-digits="0"
                   :use-grouping="false"
@@ -112,7 +116,7 @@
       </div>
       <!-- What was handled is its own page: the rules are set once, the log is read, and undone, while live. -->
       <div v-else class="log">
-      <h2 id="cf-recent" class="sr-only">{{ t('chatFilter.recent') }}</h2>
+      <h2 id="cf-recent" class="sr-only" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <ShownList v-slot="{ items: rows }" :items="recent" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(r) => `${r.viewer} ${r.message}`">
         <table class="fixed-cols act-beside table">
@@ -130,7 +134,7 @@
             <tr v-for="r in rows" :key="r.at + r.viewer">
               <td :data-label="t('chatFilter.time')" class="muted">{{ r.at }}</td>
               <td :data-label="t('chatFilter.viewer')" class="to-end" :title="r.viewer">{{ r.viewer }}</td>
-              <td class="msg" :data-label="t('chatFilter.message')" :title="r.message"><span class="clamp" tabindex="0">{{ r.message }}</span></td>
+              <td class="msg" :data-label="t('chatFilter.message')" :title="r.message"><span v-focus-if-clipped class="clamp">{{ r.message }}</span></td>
               <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${r.rule}.name`) }}</td>
               <td :data-label="t('chatFilter.actionColumn')">
                 {{ actionText(r) }} <span v-if="r.failed" class="failed">{{ t('chatFilter.failed') }}</span>
@@ -143,7 +147,8 @@
                   :aria-label="t('chatFilter.revokeLabel', { name: r.viewer, action: t(`chatFilter.short.${r.action}`) })"
                   text
                   size="small"
-                  @click="undo(r)"
+                  data-revoke
+                  @click="undo(r, $event)"
                 />
               </td>
             </tr>
@@ -190,6 +195,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, reactive, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from '../shell/ShownList.vue'
+import { useRedraw } from '../shell/redraw'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
@@ -211,17 +217,20 @@ withDefaults(defineProps<{ part?: 'rules' | 'log' }>(), { part: 'rules' })
 const { t } = useI18n()
 const toast = useToast()
 const info = (summary: string) => toast.add({ severity: 'info', summary, life: 3000 })
+const { keys, redraw } = useRedraw()
 
 function atLeast(r: Rule, limit: string) {
   const { limits, least } = rules[r]
   if (limits[limit]! >= least[limit]!) return
   limits[limit] = least[limit]!
+  void redraw(`cf-${r}-${limit}`)
   info(t('chatFilter.least', { n: least[limit] }))
 }
 function cap(r: Rule) {
   const max = (MAX_TIMEOUT_DAYS * SECONDS.d!) / SECONDS[rules[r].unit]!
   if (rules[r].duration <= max) return
   rules[r].duration = max
+  void redraw(`cf-${r}-length`)
   info(t('chatFilter.longest', { n: MAX_TIMEOUT_DAYS }))
 }
 
@@ -291,9 +300,33 @@ const actionText = (r: Handled) =>
   r.action === 'timeout'
     ? t('chatFilter.timeoutFor', { action: t('chatFilter.actions.timeout'), n: r.duration, unit: t(`chatFilter.units.${r.unit}`) })
     : t(`chatFilter.short.${r.action}`)
-function undo(r: Handled) {
+// The pressed button becomes words: the focus goes to the next row's, else to the search box (a long list has one),
+// else to the log's heading.
+async function undo(r: Handled, event: Event) {
+  const button = event.currentTarget as HTMLElement
+  const section = button.closest('section')!
+  const at = [...section.querySelectorAll('[data-revoke]')].indexOf(button)
   r.undone = r.undo ?? 'done'
   if (r.undone === 'done') toast.add(successToast(t('chatFilter.unblocked', { name: r.viewer, action: t(`chatFilter.short.${r.action}`) })))
+  await nextTick()
+  const left = section.querySelectorAll<HTMLElement>('[data-revoke]')
+  ;(left[Math.min(at, left.length - 1)] ?? section.querySelector<HTMLElement>('.shown-search') ?? document.getElementById('cf-recent'))?.focus()
+}
+
+// A message cut off by the two-line clamp takes a Tab stop, to be read in full; one shown whole does not.
+const clipped = new WeakMap<Element, ResizeObserver>()
+const vFocusIfClipped = {
+  mounted(el: HTMLElement) {
+    const observer = new ResizeObserver(() => {
+      // Focused it is shown whole, which is no reason to take the focus from it.
+      if (el === document.activeElement) return
+      if (el.scrollHeight > el.clientHeight + 1) el.tabIndex = 0
+      else el.removeAttribute('tabindex')
+    })
+    observer.observe(el)
+    clipped.set(el, observer)
+  },
+  unmounted: (el: HTMLElement) => clipped.get(el)?.disconnect(),
 }
 
 </script>
@@ -659,23 +692,23 @@ function undo(r: Handled) {
   width: 3.5rem;
 }
 
-.fixed-cols thead th:nth-child(1) {
+.act-beside thead th:nth-child(1) {
   width: 6.5rem;
 }
 
-.fixed-cols thead th:nth-child(2) {
+.act-beside thead th:nth-child(2) {
   width: 10rem;
 }
 
-.fixed-cols thead th:nth-child(4) {
+.act-beside thead th:nth-child(4) {
   width: 8rem;
 }
 
-.fixed-cols thead th:nth-child(5) {
+.act-beside thead th:nth-child(5) {
   width: 9rem;
 }
 
-.fixed-cols thead th:nth-child(6) {
+.act-beside thead th:nth-child(6) {
   width: 5.5rem;
 }
 </style>
