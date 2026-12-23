@@ -3,8 +3,16 @@
        (docs/modules/songs.md). Each change is saved at once and applies to requests from then on. -->
   <FullPage :status="t('songRules.summary')">
     <p v-if="!form" :role="loadFailed ? 'alert' : undefined">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
-    <div v-else class="song-rules">
-      <FormPanel :heading="t('pages.songRules.name')">
+    <!-- The rules and the bot's replies are not set at once: one at a time. -->
+    <Tabs v-else v-model:value="section" class="page-sections">
+      <TabList>
+        <Tab value="rules">{{ t('pages.songRules.name') }}</Tab>
+        <Tab value="replies">{{ t('songRules.replies') }}</Tab>
+      </TabList>
+      <TabPanels>
+    <TabPanel value="rules">
+      <div class="song-rules">
+      <FormPanel>
         <FormRow :label="t('songRules.fuzzy')" label-id="sr-fuzzy" end>
           <ToggleSwitch v-model="form.rules.fuzzy" :aria-label="t('songRules.spoken.fuzzy')" @update:model-value="save" />
         </FormRow>
@@ -134,8 +142,11 @@
           </template>
         </FormRow>
       </FormPanel>
-
-      <FormPanel :heading="t('songRules.replies')">
+      </div>
+    </TabPanel>
+    <TabPanel value="replies">
+      <div class="song-rules">
+      <FormPanel>
         <FormRow v-for="key in REPLIES" :key="key" :label="t(`songRules.reply.${key}`)" :input-id="`sr-reply-${key}`">
           <InputText
             :id="`sr-reply-${key}`"
@@ -151,7 +162,10 @@
           <p class="muted">{{ t('songRules.variables') }}</p>
         </template>
       </FormPanel>
-    </div>
+      </div>
+    </TabPanel>
+      </TabPanels>
+    </Tabs>
   </FullPage>
 </template>
 
@@ -160,6 +174,11 @@ import Button from 'openvue/button'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { nextTick, ref, shallowRef } from 'vue'
@@ -194,6 +213,7 @@ const REPLIES = [
 const REWARDS = ['reward_id', 'random_reward_id'] as const
 
 const { t } = useI18n()
+const section = ref<string | number>('rules')
 const toast = useToast()
 const form = ref<Body>()
 const loadFailed = ref(false)
