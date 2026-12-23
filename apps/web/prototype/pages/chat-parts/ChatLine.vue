@@ -181,8 +181,9 @@ const ownBadge = computed(
   transform: translateY(-50%);
 }
 
+/* Not every focus inside: a button pressed with the mouse keeps it, and would keep its line's buttons up. */
 .line:hover .acts,
-.line:focus-within .acts {
+.line:has(:focus-visible) .acts {
   opacity: 1;
   pointer-events: auto;
 }
@@ -217,6 +218,8 @@ const ownBadge = computed(
    unseen, as with a mouse, so a keyboard or a screen reader still reaches them. */
 @media (hover: none) {
   .line:focus-within .acts {
+    opacity: 1;
+    pointer-events: auto;
     position: static;
     display: inline-flex;
     margin-left: 0.375rem;
