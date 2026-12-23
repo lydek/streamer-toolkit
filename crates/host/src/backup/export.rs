@@ -20,8 +20,17 @@ use toolkit_core::{
     time::{self, Timestamp},
 };
 
-/// The backup file of the kinds in `contents`, in `cache/` until it is dropped or persisted. The snapshot goes to
-/// `cache/` too and is removed afterwards.
+/// Starts the name of every file an export makes in `cache/`; one left by an export cut short goes on the next start.
+pub(super) const TEMP_PREFIX: &str = "backup-";
+
+/// A copy of the database in `cache/`, removed when it drops, and what it holds.
+pub(super) struct Snapshot {
+    file: tempfile::TempPath,
+    schema_version: i64,
+    records: Records,
+}
+
+/// The backup file of the kinds in `contents`, in `cache/` until it is dropped or persisted.
 pub(super) async fn export_file(
     pool: &SqlitePool,
     data_dir: &Path,
@@ -29,34 +38,70 @@ pub(super) async fn export_file(
     contents: &[Content],
     limits: Limits,
 ) -> Result<tempfile::NamedTempFile, BackupError> {
-    let cache = data_dir.join(paths::CACHE);
-    std::fs::create_dir_all(&cache).map_err(export_failed)?;
-    let snapshot = cache.join(format!("backup-{}.db", uuid::Uuid::now_v7()));
-    let result = export_snapshot(pool, data_dir, app_version, contents, &snapshot, limits).await;
-    let _ = std::fs::remove_file(&snapshot);
-    result
+    room_for(data_dir, contents, limits).await?;
+    let snapshot = match contents.contains(&Content::Data) {
+        true => Some(snapshot(pool, data_dir).await?),
+        false => None,
+    };
+    pack(data_dir, app_version, contents, snapshot, limits).await
 }
 
-async fn export_snapshot(
-    pool: &SqlitePool,
+/// Refuses before anything is written: the snapshot of the data, then a backup file about as large as what it holds.
+pub(super) async fn room_for(
+    data_dir: &Path,
+    contents: &[Content],
+    limits: Limits,
+) -> Result<(), BackupError> {
+    let cache = data_dir.join(paths::CACHE);
+    fs::create_dir_all(&cache).map_err(export_failed)?;
+    let (dir, contents) = (data_dir.to_owned(), contents.to_vec());
+    let needed = tokio::task::spawn_blocking(move || {
+        let data = match contents.contains(&Content::Data) {
+            true => data_size(&dir).saturating_mul(2),
+            false => 0,
+        };
+        let media = match contents.contains(&Content::Media) {
+            true => media_size(&dir)?,
+            false => 0,
+        };
+        Ok::<_, BackupError>(data.saturating_add(media))
+    })
+    .await
+    .map_err(export_failed)??;
+    room(needed, (limits.free_space)(&cache))
+}
+
+pub(super) async fn snapshot(pool: &SqlitePool, data_dir: &Path) -> Result<Snapshot, BackupError> {
+    let name = format!("{TEMP_PREFIX}{}.db", uuid::Uuid::now_v7());
+    let file = tempfile::TempPath::try_from_path(data_dir.join(paths::CACHE).join(name))
+        .map_err(export_failed)?;
+    db::snapshot(pool, &file).await.map_err(export_failed)?;
+    let (schema_version, records) = describe(&file).await.map_err(export_failed)?;
+    Ok(Snapshot {
+        file,
+        schema_version,
+        records,
+    })
+}
+
+/// Packs `contents`, the data from `snapshot`.
+pub(super) async fn pack(
     data_dir: &Path,
     app_version: &str,
     contents: &[Content],
-    snapshot: &Path,
+    snapshot: Option<Snapshot>,
     limits: Limits,
 ) -> Result<tempfile::NamedTempFile, BackupError> {
-    let with_data = contents.contains(&Content::Data);
-    let (schema_version, records) = if with_data {
-        db::snapshot(pool, snapshot).await.map_err(export_failed)?;
-        describe(snapshot).await.map_err(export_failed)?
-    } else {
-        (
+    let (snapshot, schema_version, records) = match snapshot {
+        Some(s) => (Some(s.file), s.schema_version, s.records),
+        None => (
+            None,
             0,
             Records {
                 redemptions: 0,
                 checkins: 0,
             },
-        )
+        ),
     };
     let manifest = Manifest {
         format: FORMAT.into(),
@@ -69,12 +114,33 @@ async fn export_snapshot(
         files: Vec::new(),
     };
     let data_dir = data_dir.to_owned();
-    let snapshot = with_data.then(|| snapshot.to_owned());
+    // The snapshot goes along, so it is removed once packed even when the request is gone by then.
     tokio::task::spawn_blocking(move || {
         write_archive(&data_dir, snapshot.as_deref(), manifest, limits)
     })
     .await
     .map_err(export_failed)?
+}
+
+/// The bytes of a plain file, 0 for anything else.
+fn plain_size(path: &Path) -> u64 {
+    match fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_file() => m.len(),
+        _ => 0,
+    }
+}
+
+pub(super) fn data_size(data_dir: &Path) -> u64 {
+    let items = Content::Data.items().iter();
+    items.map(|item| plain_size(&data_dir.join(item))).sum()
+}
+
+pub(super) fn media_size(data_dir: &Path) -> Result<u64, BackupError> {
+    let mut files = Vec::new();
+    for folder in FOLDERS {
+        collect(&data_dir.join(folder), folder, &mut files)?;
+    }
+    Ok(files.iter().map(|(_, path)| plain_size(path)).sum())
 }
 
 /// The snapshot's schema version and record counts, read through the modules' public counts.
@@ -136,7 +202,10 @@ fn write_archive(
     // The backup file is at most about as large as what it holds.
     room(total, (limits.free_space)(&cache))?;
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    let mut file = tempfile::NamedTempFile::new_in(&cache).map_err(export_failed)?;
+    let mut file = tempfile::Builder::new()
+        .prefix(TEMP_PREFIX)
+        .tempfile_in(&cache)
+        .map_err(export_failed)?;
     let mut output = LimitedWriter {
         file: file.as_file_mut(),
         remaining: MAX_ARCHIVE_BYTES,
