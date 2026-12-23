@@ -253,9 +253,10 @@ function askRemove() {
 
 async function remove(v: Schemas['ViewerDetails']) {
   busy.value = true
+  const same = dialog.value!.session()
   try {
     await api(client.DELETE('/api/admin/viewers/{twitch_user_id}', { params: { path: { twitch_user_id: v.twitch_user_id } } }))
-    dialog.value?.close()
+    if (same()) dialog.value?.close()
     toast.add(successToast(t('viewers.deletedDone', { name: v.display_name })))
     emit('removed')
   } catch (e) {
@@ -268,10 +269,15 @@ async function remove(v: Schemas['ViewerDetails']) {
 const deduct = () =>
   change(async (v) => {
     const n = amount.value ?? 0
+    const why = reason.value
+    const same = dialog.value!.session()
     const id = await checkinId(v)
-    const { available } = await api(client.POST('/api/admin/checkin/viewers/{id}/deductions', { params: { path: { id } }, body: { amount: n, reason: reason.value } }))
-    amount.value = 1
-    reason.value = ''
+    const { available } = await api(client.POST('/api/admin/checkin/viewers/{id}/deductions', { params: { path: { id } }, body: { amount: n, reason: why } }))
+    // The next deduction may be being typed by now, for this viewer or another.
+    if (same() && amount.value === n && reason.value === why) {
+      amount.value = 1
+      reason.value = ''
+    }
     toast.add(successToast(t('checkin.deduct.done', { name: v.display_name, n, left: available })))
   })
 </script>

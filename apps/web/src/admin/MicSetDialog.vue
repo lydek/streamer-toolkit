@@ -205,7 +205,7 @@ async function save() {
     if (mine === opening) dialog.value?.close()
     emit('changed')
   } catch (e) {
-    if (mine === opening) error.value = reason(e)
+    if (mine === opening && dialog.value?.isOpen) error.value = reason(e)
     else toast.add(errorToast(reason(e)))
   } finally {
     if (mine === opening) busy.value = false
@@ -231,7 +231,7 @@ async function remove() {
     dialog.value?.close()
     emit('removed')
   } catch (e) {
-    if (mine === opening) error.value = reason(e)
+    if (mine === opening && dialog.value?.isOpen) error.value = reason(e)
     else toast.add(errorToast(reason(e)))
   } finally {
     if (mine === opening) busy.value = false

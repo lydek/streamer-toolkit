@@ -128,6 +128,8 @@ const path = (g: Group) => ({ params: { path: { group_id: g.id } } })
 const switches = useSwitchValues()
 const show = (g: Group, on: boolean) =>
   switches.click(g.id, on, async () => {
+    // Its name or colour is being saved: the switch goes back rather than send the old ones.
+    if (busy.value) return
     try {
       await api(client.PUT('/api/admin/viewers/groups/{group_id}', { ...path(g), body: { name: g.name, color: g.color, show_in_chat: on } }))
     } catch (e) {
@@ -154,8 +156,12 @@ async function save() {
   busy.value = true
   const edited = editing.value
   const body = { name: name.value.trim(), color: color.value }
+  // The switch may have been changed since the dialog opened, or be saving now.
+  const stored = list.value?.find((g) => g.id === edited?.id) ?? edited
+  // The dialog can be closed and opened on another group meanwhile.
+  const same = dialog.value!.session()
   try {
-    if (edited) await api(client.PUT('/api/admin/viewers/groups/{group_id}', { ...path(edited), body: { ...body, show_in_chat: edited.show_in_chat } }))
+    if (edited) await api(client.PUT('/api/admin/viewers/groups/{group_id}', { ...path(edited), body: { ...body, show_in_chat: switches.of(edited.id, stored!.show_in_chat) } }))
     else {
       const created = await api(client.POST('/api/admin/viewers/groups', { body }))
       // Before the dialog closes, so the row is there to take the focus.
@@ -164,17 +170,20 @@ async function save() {
     }
   } catch (e) {
     // The Host's rules are the only ones: what it refuses is said in the dialog.
-    error.value = message(e)
+    if (same()) error.value = message(e)
+    else toast.add(errorToast(message(e)))
     return
   } finally {
     busy.value = false
   }
-  dialog.value?.close()
+  const shown = same()
+  if (shown) dialog.value?.close()
+  else reveal()
   toast.add(successToast(t('viewers.groups.saved', { name: body.name })))
   if (edited) await load()
   await nextTick()
   // The row was drawn again: the focus goes back to it by ID.
-  if (edited) document.querySelector<HTMLElement>(`[data-edit="${edited.id}"]`)?.focus()
+  if (edited && shown) document.querySelector<HTMLElement>(`[data-edit="${edited.id}"]`)?.focus()
 }
 
 function askRemove() {
@@ -189,12 +198,13 @@ function askRemove() {
 }
 
 async function remove(group: Group) {
+  const same = dialog.value!.session()
   try {
     await api(client.DELETE('/api/admin/viewers/groups/{group_id}', path(group)))
   } catch (e) {
     return void toast.add(errorToast(message(e)))
   }
-  dialog.value?.close()
+  if (same()) dialog.value?.close()
   toast.add(successToast(t('viewers.groups.deleted', { name: group.name })))
   await load()
   await nextTick()

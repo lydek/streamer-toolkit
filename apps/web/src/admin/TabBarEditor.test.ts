@@ -6,6 +6,9 @@ import { reactive } from 'vue'
 import { i18n } from '../i18n'
 import TabBarEditor from './TabBarEditor.vue'
 
+const toastAdd = vi.hoisted(() => vi.fn())
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+
 const t = i18n.global.t
 const bar = reactive({ groups: null as string[] | null, position: 'top' as const })
 const saveTabBar = vi.fn<(next: unknown) => Promise<void>>(async () => {})

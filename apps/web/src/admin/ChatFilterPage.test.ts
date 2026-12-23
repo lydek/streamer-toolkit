@@ -119,6 +119,23 @@ describe('聊天過濾', () => {
     w.unmount()
   })
 
+  it('a refused write takes back only its own change, not one made since', async () => {
+    const w = await page()
+    let refuse!: () => void
+    client.PUT.mockImplementationOnce(() => new Promise((done) => (refuse = () => done({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) }))))
+    const on = (rule: string) => w.get<HTMLInputElement>(`[data-rule="${rule}"] [role="switch"]`)
+    await on('links').setValue(true)
+    await flushPromises()
+    await on('caps').setValue(true)
+    refuse()
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledTimes(2)
+    expect(sent()).toMatchObject({ links: { enabled: false }, caps: { enabled: true } })
+    expect(on('links').element.checked).toBe(false)
+    expect(on('caps').element.checked).toBe(true)
+    w.unmount()
+  })
+
   it('a refused entry stays in the box, and the list shows what is saved', async () => {
     const w = await page()
     client.PUT.mockResolvedValue({ error: { code: 'chat_filter.invalid_term' }, response: new Response(null, { status: 400 }) })

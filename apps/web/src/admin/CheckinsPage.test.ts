@@ -173,6 +173,28 @@ describe('CheckinsPage', () => {
     expect(toastAdd.mock.calls.at(-1)?.[0].summary).toBe(t('checkin.deduct.done', { name: 'Ann', n: 2, left: 1 }))
   })
 
+  it('gives the open deduction form the numbers as they are after a refusal', async () => {
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    let available = 3
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/checkin/deductions' ? ok([]) : ok({ items: [{ ...viewer, available }], total: 1 }),
+    )
+    client.POST.mockImplementation(async () => {
+      available = 1
+      return { error: { code: 'checkin.not_enough_stamps' }, response: new Response(null, { status: 409 }) }
+    })
+    const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
+    await router.push('/checkins')
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
+    await flushPromises()
+    await wrapper.get(`button[aria-label='${t('checkin.deduct.for', { name: 'Ann' })}']`).trigger('click')
+    await wrapper.get('dialog.deduct form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('dialog.deduct').text()).toContain(t('checkin.deduct.available', { n: 1 }))
+  })
+
   it('draws the card from its slot setting: a dot a slot up to 20, a bar above, and the stamps on it', async () => {
     const rows = [
       { ...viewer, id: 'a', user_name: 'A', user_login: 'a', stamps: 1, card_slots: 1 },

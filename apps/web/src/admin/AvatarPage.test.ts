@@ -135,6 +135,23 @@ describe('AvatarPage', () => {
     })
   })
 
+  it('shows an interaction added after its dialog was closed', async () => {
+    let list: unknown[] = []
+    client.GET.mockImplementation(async (path?: string) => ({ data: path === '/api/admin/avatar/interactions' ? list : [], response: new Response(null, { status: 200 }) }) as never)
+    let done!: (v: unknown) => void
+    client.POST.mockImplementationOnce((() => new Promise((r) => (done = r))) as never)
+    const w = await page()
+    await flushPromises()
+    await w.findAll('button').find((b) => b.text() === t('avatar.add'))!.trigger('click')
+    await w.get('#vtp-name').setValue('砸鐵砧')
+    await w.get('#vtp-form').trigger('submit')
+    ;(w.get('.vtp-dialog').element as HTMLDialogElement).close()
+    list = [anvil]
+    done({ data: anvil, response: new Response(null, { status: 200 }) })
+    await flushPromises()
+    expect(w.text()).toContain('砸鐵砧')
+  })
+
   it('keeps a typed or pasted count whole', async () => {
     client.GET.mockImplementation(async () => ({ data: [], response: new Response(null, { status: 200 }) }) as never)
     const w = await page()
