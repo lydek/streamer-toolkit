@@ -1,7 +1,8 @@
 <template>
   <!-- One chat message as the admin UI shows it (chat log page, docked panel); the display settings decide what shows.
        Viewer input only ever goes in as text ({{ }}) or as an attribute, never as markup. -->
-  <div class="line" :class="[`style-${display.style}`, { highlighted: p.highlighted, 'from-shared': p.sharedFrom }]">
+  <!-- Focusable by a tap (not by Tab), so a touch screen shows the line's buttons only for the tapped line. -->
+  <div class="line" tabindex="-1" :class="[`style-${display.style}`, { highlighted: p.highlighted, 'from-shared': p.sharedFrom }]">
     <time v-if="display.time" :datetime="message.occurredAt">{{ clockText(message.occurredAt) }}</time>
     <!-- Shared chat: the channel the line came from, ahead of the viewer. -->
     <span v-if="p.sharedFrom" class="tag from" :title="t('chat.sharedFrom', { channel: p.sharedFrom.userName })">
@@ -74,7 +75,7 @@ import { emoteUrl } from '../../../src/emote'
 import { formatList } from '../../../src/format'
 import { ROLES_SHOWN } from '../../../src/overlay/chat/chat'
 
-const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean; moderate?: boolean }>()
+const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean; moderate?: boolean; expired?: boolean }>()
 const emit = defineEmits<{ pin: [messageId: string]; act: [action: 'reply' | 'delete' | 'timeout' | 'ban'] }>()
 const { t } = useI18n()
 
@@ -85,14 +86,19 @@ const demo = computed(() => p.value as { initial?: string; demoEmote?: boolean }
 const returningDays = computed(() => props.message.returningDays ?? (p.value as { returningDays?: number }).returningDays)
 // The custom roles the 身分組 page shows in chat.
 const roles = computed(() => viewers.find((v) => v.name === p.value.userName)?.groups.filter((g) => g.show) ?? [])
+const hasBadge = (id: string) => (p.value.twitchBadges ?? []).some((b) => b.setId === id)
+// Twitch acts on neither the broadcaster nor their messages, and refuses to delete a moderator's; the broadcaster may still
+// time out or ban a moderator.
+const own = computed(() => (!!props.broadcasterId && p.value.userId === props.broadcasterId) || hasBadge('broadcaster'))
+const deletable = computed(() => !own.value && !hasBadge('moderator') && !hasBadge('lead_moderator') && !props.expired)
 const actions = computed(() =>
   (
     [
       ['reply', 'pi pi-reply', t('chat.reply'), props.moderate],
       ['pin', 'pi pi-thumbtack', t('chat.pin'), props.pinnable],
-      ['delete', 'pi pi-trash', t('chat.deleteMessage'), props.moderate],
-      ['timeout', 'pi pi-clock', t('chat.timeout'), props.moderate],
-      ['ban', 'pi pi-ban', t('chat.ban'), props.moderate],
+      ['delete', 'pi pi-trash', t('chat.deleteMessage'), props.moderate && deletable.value],
+      ['timeout', 'pi pi-clock', t('chat.timeout'), props.moderate && !own.value],
+      ['ban', 'pi pi-ban', t('chat.ban'), props.moderate && !own.value],
     ] as const
   ).flatMap(([id, icon, label, on]) => (on ? [{ id, icon, label }] : [])),
 )
@@ -207,17 +213,20 @@ const ownBadge = computed(
   outline: 2px solid var(--p-primary-color);
 }
 
-/* Nothing hovers on a touch screen. */
+/* Nothing hovers on a touch screen: the tapped line shows its buttons after its text. Until then they are only
+   unseen, as with a mouse, so a keyboard or a screen reader still reaches them. */
 @media (hover: none) {
-  .acts {
+  .line:focus-within .acts {
     position: static;
     display: inline-flex;
     margin-left: 0.375rem;
-    opacity: 1;
-    pointer-events: auto;
     transform: none;
     vertical-align: middle;
   }
+}
+
+.line:focus {
+  outline: none;
 }
 
 .style-compact {

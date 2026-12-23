@@ -65,7 +65,11 @@
                 <span v-if="line.avatar" class="av" aria-hidden="true">{{ firstChar(line.name!) }}</span>
                 <b :style="{ color: line.color }">{{ line.name }}</b>
                 <template v-if="look.show.badges">
-                  <RoleChip v-for="g in rolesOf(line.name!)" :key="g.name" :name="g.name" :color="g.color" />
+                  <RoleChip v-for="g in rolesOf(line.name!).slice(0, ROLES_SHOWN)" :key="g.name" :name="g.name" :color="g.color" />
+                  <span v-if="rolesOf(line.name!).length > ROLES_SHOWN" class="more-roles" :title="formatList(rolesOf(line.name!).slice(ROLES_SHOWN).map((g) => g.name))"
+                    ><span aria-hidden="true">+{{ rolesOf(line.name!).length - ROLES_SHOWN }}</span
+                    ><span class="sr-only">{{ t('viewers.moreRoles', { n: rolesOf(line.name!).length - ROLES_SHOWN }) }}</span></span
+                  >
                 </template>
                 <span class="text">{{ line.text }}</span>
                 <span v-if="line.first && look.show.firstChat" class="tag">{{ t('chatWindow.items.firstChat') }}</span>
@@ -98,6 +102,8 @@ import HotkeyDialog from '../settings-hotkeys/HotkeyDialog.vue'
 import KeyCombo from '../settings-hotkeys/KeyCombo.vue'
 import { hotkeys } from '../settings-hotkeys/hotkeys'
 import RoleChip from '../viewers/RoleChip.vue'
+import { ROLES_SHOWN } from '../../../src/overlay/chat/chat'
+import { formatList } from '../../../src/format'
 import { viewers } from '../viewers/store'
 import { firstChar } from '../../../src/admin/viewerAvatar'
 import limits from '../../../src/api/limits.json'
@@ -311,8 +317,26 @@ kbd {
   padding: 0.75rem 1rem;
   border-radius: 6px;
   list-style: none;
+  /* The window is dark in either admin theme, so role chips take light text here. */
+  --p-text-color: #fff;
+  --p-text-muted-color: #a1a1aa;
   color: #fff;
   font-size: 0.875rem;
+}
+
+.more-roles {
+  margin-left: 0.25rem;
+  color: #a1a1aa;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.chat :deep(.role) {
+  margin-left: 0.25rem;
+}
+
+.chat .text {
+  margin-left: 0.375rem;
 }
 
 .win time {
@@ -399,6 +423,7 @@ kbd {
 
 .style-bubble .chat .text {
   display: block;
+  margin-left: 0;
 }
 
 .taken {

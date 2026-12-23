@@ -33,7 +33,7 @@
       <p v-if="!rows.length">{{ t('home.chatEmpty') }}</p>
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. Alerts sit among the lines by time. -->
       <template v-for="r in rows" :key="r.id">
-        <p v-if="r.alert" class="msg alert" :class="r.alert.kind" data-alert>
+        <p v-if="r.alert" class="msg alert" :class="[r.alert.kind, `style-${chatDisplay.style}`]" data-alert>
           <i :class="EVENT_ICONS[r.alert.kind ?? ''] ?? 'pi pi-bolt'" aria-hidden="true"></i>{{ r.alert.title }}
           <span v-if="r.alert.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </p>
@@ -263,6 +263,17 @@ defineExpose({ jump })
   border-left: 3px solid var(--event, var(--p-yellow-400));
   border-radius: 4px;
   background: color-mix(in srgb, var(--event, var(--p-yellow-400)) 12%, transparent);
+}
+
+/* Alerts follow the chat's style as messages do (ChatLine): tighter when compact, more room when comfortable. */
+.log .alert.style-compact {
+  margin-block: 0.125rem;
+  padding-block: 0;
+  line-height: 1.3;
+}
+
+.log .alert.style-comfortable {
+  padding-block: 0.375rem;
 }
 
 .log .alert .pi {

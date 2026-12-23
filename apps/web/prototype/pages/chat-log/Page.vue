@@ -90,7 +90,7 @@
         <li
           v-for="(e, i) in shown"
           :key="shownKeys[i]"
-          :class="e.kind"
+          :class="[e.kind, e.kind === 'event' && `style-${chatDisplay.style}`]"
           :style="e.kind === 'event' ? { '--event-color': EVENT_LOOKS[e.event.kind].color } : undefined"
         >
           <ChatLine
@@ -101,6 +101,7 @@
             pinnable
             moderate
             @pin="pin"
+            :expired="periodKey !== LIVE && tooOldToDelete(e.message)"
             @act="act($event, e.message)"
           />
           <template v-else>
@@ -151,7 +152,7 @@ import {
 import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, wantAvatars } from '../../../src/admin/chatDisplay'
 import ChatDisplayMenu from '../chat-parts/ChatDisplayMenu.vue'
 import ChatLine from '../chat-parts/ChatLine.vue'
-import type { LoggedChat } from '../../../src/admin/chatLog'
+import type { ChatUpdate, LoggedChat } from '../../../src/admin/chatLog'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import ChatPinnedBar from '../../../src/admin/ChatPinnedBar.vue'
 import { useChatPin } from '../../../src/admin/chatPin'
@@ -207,6 +208,11 @@ void api(client.GET('/api/admin/chat/log'))
   .then((body) => (liveAlerts.value = [...body.events, ...liveAlerts.value]))
   .catch(() => {})
 const costOf = (e: LogEvent) => (e as LogEvent & { cost?: number }).cost
+// Twitch only deletes messages from the last 6 hours.
+// shortcut: judged on past sessions only, as the demo's live lines carry fixed past dates; judge the live view too once the
+// lines carry real times.
+const DELETABLE_MS = 6 * 60 * 60_000
+const tooOldToDelete = (m: LoggedChat) => Date.now() - Date.parse(m.occurredAt) >= DELETABLE_MS
 const replyTo = ref('')
 const confirm = ref<InstanceType<typeof DangerConfirm>>()
 // No contract for these three yet: the line is marked or the action only announced.
@@ -224,7 +230,13 @@ function act(action: 'reply' | 'delete' | 'timeout' | 'ban', message: LoggedChat
     ok: t(`chat.confirm.${action}.ok`),
     then: () => {
       if (action === 'delete') {
-        accept({ type: 'chat.removed', payload: { messageId: message.id } } as Parameters<typeof accept>[0])
+        // Newer than every line shown, so the log applies it whatever the line's own number.
+        const removed: ChatUpdate = {
+          type: 'chat.removed', id: crypto.randomUUID(), version: 1, seq: Number.MAX_SAFE_INTEGER,
+          occurredAt: new Date().toISOString(), source: 'system', payload: { messageId: message.id },
+        }
+        accept(removed)
+        updatePast(removed)
         // The row's buttons go with the message, and the focus the dialog gave back to them with it.
         void nextTick(() => linesEl.value?.focus())
       }
@@ -712,9 +724,19 @@ time {
 /* An event line: its kind's stripe, tint and icon, reaching a little past the messages' edges. */
 .lines li.event {
   margin-inline: -0.5rem;
-  padding: 0.25rem 0.5rem;
+  padding: 0.125rem 0.5rem;
   background: color-mix(in srgb, var(--event-color) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--event-color);
+}
+
+/* Events follow the chat's style as messages do (ChatLine): tighter lines when compact, more room when comfortable. */
+.lines li.event.style-compact {
+  padding-block: 0;
+  line-height: 1.3;
+}
+
+.lines li.event.style-comfortable {
+  padding-block: 0.375rem;
 }
 
 /* A shared-chat message reaches as far, so its stripe and time line up with the events'. */
