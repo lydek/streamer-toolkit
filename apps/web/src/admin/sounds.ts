@@ -63,3 +63,9 @@ export function slotLabel(slot: string, t: ComposerTranslation, rewards = new Ma
   if (slot === 'checkin.full') return t('sound.where.checkinFull')
   return slot
 }
+
+/** The sounds in a slot: one ID, several, or none (empty or silent). */
+export function slotSounds(chosen: string | string[] | null | undefined): string[] {
+  if (Array.isArray(chosen)) return chosen
+  return chosen && chosen !== 'silent' ? [chosen] : []
+}
