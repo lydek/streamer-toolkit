@@ -124,6 +124,9 @@ export default defineConfig(({ mode }) => ({
     cors: false,
     proxy: hostProxy(devDataDir()),
     fs: {
+      // The app and what it imports, not the whole workspace: the null origin may read whatever Vite serves, and the
+      // repo holds local files no one committed.
+      allow: [import.meta.dirname, resolve(import.meta.dirname, '../../node_modules'), resolve(import.meta.dirname, '../desktop/tauri.conf.json')],
       // Vite's defaults (this list replaces them; dev-server.test.ts keeps it a superset) plus Cargo's target folder:
       // the dev data folder (settings, logs, WebView2 profile) is inside it, and the null origin may read what Vite serves.
       // A DEV_DATA_DIR elsewhere is denied too.
