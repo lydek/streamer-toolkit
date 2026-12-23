@@ -6,7 +6,7 @@ use std::{collections::VecDeque, convert::Infallible, sync::Arc, time::Duration}
 use futures_util::StreamExt;
 use rustls::ClientConfig;
 use serde::Deserialize;
-use tokio::net::TcpStream;
+use tokio::{net::TcpStream, task::JoinSet};
 use tokio_tungstenite::{Connector, MaybeTlsStream, WebSocketStream, tungstenite};
 use toolkit_core::events::{
     Alert, AlertKind, ChannelPointsRedemption, ChatBadge, ChatMessage, ChatRemoval, ChatReply,
@@ -220,9 +220,17 @@ impl EventSub {
         // Removals the new connection delivered while the old one is still read. They can overtake the messages they
         // take down, which the old connection sent first.
         let mut overtaking = Vec::new();
+        // Subscriptions Twitch could not make just now, tried again while the session lasts; `trying` ends with the
+        // one it made or gave up.
+        let mut missing: Vec<serde_json::Value> = Vec::new();
+        let mut trying = JoinSet::new();
         loop {
             let message = tokio::select! {
                 result = receive(&mut socket, limit(keepalive)) => result?,
+                Some(tried) = trying.join_next() => {
+                    settle(&mut missing, tried)?;
+                    continue;
+                }
                 Some(late) = drain_old(&mut old) => {
                     if late.metadata.message_type == "notification" {
                         self.notify(late, &mut seen, &overtaking).await;
@@ -237,7 +245,10 @@ impl EventSub {
                         .session
                         .ok_or(EventSubError::InvalidMessage)?;
                     keepalive = session.keepalive()?;
-                    self.subscribe(user_id, &session.id).await?;
+                    missing = self.subscribe(user_id, &session.id).await?;
+                    for body in &missing {
+                        trying.spawn(subscribe_later(self.helix.clone(), body.clone()));
+                    }
                     (self.connected)(true);
                     backoff.up();
                 }
@@ -253,6 +264,15 @@ impl EventSub {
                         .move_session(&mut socket, &mut next, limit(keepalive), &mut seen)
                         .await?;
                     keepalive = welcome.keepalive()?;
+                    // One made just now is carried over; those still missing never were on the old session.
+                    while let Some(tried) = trying.try_join_next() {
+                        settle(&mut missing, tried)?;
+                    }
+                    trying = JoinSet::new();
+                    for body in &mut missing {
+                        body["transport"]["session_id"] = welcome.id.clone().into();
+                        trying.spawn(subscribe_later(self.helix.clone(), body.clone()));
+                    }
                     // Frames the old connection already sent are still on their way: read them for a while.
                     let closing = std::mem::replace(&mut socket, next);
                     old = Some((closing, tokio::time::Instant::now() + OLD_CONNECTION_DRAIN));
@@ -385,10 +405,27 @@ impl EventSub {
     }
 
     /// One session subscribes once; a reconnect URL keeps its subscriptions and does not count as a new connection.
-    async fn subscribe(&self, user_id: &str, session_id: &str) -> Result<(), EventSubError> {
+    /// Returns the requests Twitch answered with a server error, still to be made; chat is never among them.
+    async fn subscribe(
+        &self,
+        user_id: &str,
+        session_id: &str,
+    ) -> Result<Vec<serde_json::Value>, EventSubError> {
+        let mut missing = Vec::new();
         let chat = serde_json::json!({ "broadcaster_user_id": user_id, "user_id": user_id });
-        self.create("channel.chat.message", "1", chat.clone(), session_id)
-            .await?;
+        let request = |kind: &str, version: &str, condition: serde_json::Value| {
+            serde_json::json!({
+                "type": kind,
+                "version": version,
+                "condition": condition,
+                "transport": { "method": "websocket", "session_id": session_id },
+            })
+        };
+        create(
+            &self.helix,
+            &request("channel.chat.message", "1", chat.clone()),
+        )
+        .await?;
         let granted = self
             .helix
             .auth()
@@ -408,40 +445,76 @@ impl EventSub {
                 CHAT_DELETE | CHAT_CLEAR_USER | CHAT_CLEAR => chat.clone(),
                 _ => serde_json::json!({ "broadcaster_user_id": user_id }),
             };
-            match self.create(kind, version, condition, session_id).await {
+            let body = request(kind, version, condition);
+            match create(&self.helix, &body).await {
                 // E.g. a channel Twitch does not offer it to (channel points need Affiliate or Partner), or an
                 // EventSub limit (a 429 with points left, or one without a reset time); chat and the others carry
-                // on. An empty points bucket with a reset time ends the session, which waits for the reset and
-                // subscribes again; sign-in failures end it too.
-                Err(EventSubError::Helix(
-                    e @ (HelixError::Refused(_) | HelixError::RateLimited(None)),
-                )) => {
+                // on. After a 5xx the session does too, and this one is tried again meanwhile. A 401 ends the session,
+                // which subscribes again after a backoff; so does an empty points bucket with a reset time, waited
+                // for first.
+                Err(EventSubError::Helix(e)) if not_offered(&e) => {
                     tracing::warn!(subscription = kind, error = ?e, "EventSub subscription refused");
                 }
+                Err(EventSubError::Helix(HelixError::Refused(500..600))) => missing.push(body),
                 other => other?,
             }
         }
-        Ok(())
+        Ok(missing)
     }
+}
 
-    async fn create(
-        &self,
-        kind: &str,
-        version: &str,
-        condition: serde_json::Value,
-        session_id: &str,
-    ) -> Result<(), EventSubError> {
-        let body = serde_json::json!({
-            "type": kind,
-            "version": version,
-            "condition": condition,
-            "transport": { "method": "websocket", "session_id": session_id },
-        });
-        Ok(self
-            .helix
-            .post_json("/eventsub/subscriptions", &body)
-            .await?)
+async fn create(helix: &Helix, body: &serde_json::Value) -> Result<(), EventSubError> {
+    Ok(helix.post_json("/eventsub/subscriptions", body).await?)
+}
+
+/// Makes a subscription Twitch answered with a server error, trying until it is made or refused for good; gives `body`
+/// back then. The session it belongs to works without it, so nothing but a lost sign-in ends that one.
+async fn subscribe_later(
+    helix: Helix,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, EventSubError> {
+    let kind = body["type"].as_str().unwrap_or_default();
+    let mut backoff = crate::Backoff::default();
+    let mut reset = Duration::ZERO;
+    loop {
+        let wait = backoff.ended().max(reset);
+        tracing::warn!(subscription = kind, retry_in = ?wait, "EventSub subscription not made yet");
+        tokio::time::sleep(wait).await;
+        match create(&helix, &body).await {
+            Err(EventSubError::Helix(HelixError::RateLimited(Some(wait)))) => reset = wait,
+            // A new token that could not be stored is still in use.
+            Err(EventSubError::Helix(
+                HelixError::Refused(500..600)
+                | HelixError::Auth(AuthError::Unreachable | AuthError::StorageFailed),
+            )) => reset = Duration::ZERO,
+            Err(EventSubError::Helix(e)) if not_offered(&e) => {
+                tracing::warn!(subscription = kind, error = ?e, "EventSub subscription refused");
+                return Ok(body);
+            }
+            other => return other.map(|()| body),
+        }
     }
+}
+
+/// Takes a subscription [`subscribe_later`] made or gave up out of `missing`.
+fn settle(
+    missing: &mut Vec<serde_json::Value>,
+    tried: Result<Result<serde_json::Value, EventSubError>, tokio::task::JoinError>,
+) -> Result<(), EventSubError> {
+    match tried {
+        Ok(settled) => {
+            let settled = settled?;
+            missing.retain(|body| *body != settled);
+        }
+        Err(e) => tracing::error!(error = %e, "EventSub subscription no longer tried"),
+    }
+    Ok(())
+}
+
+/// Whether Twitch refused one subscription for good, so the session can do without it.
+fn not_offered(e: &HelixError) -> bool {
+    matches!(e, HelixError::Refused(status) if (400..500).contains(status) && *status != 401)
+        || matches!(e, HelixError::RateLimited(None))
 }
 
 /// A chat removal notification; `None` when a field it needs is missing.

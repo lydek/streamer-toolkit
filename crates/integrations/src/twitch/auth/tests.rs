@@ -122,6 +122,23 @@ async fn refresh_rotates_and_skips_a_stale_rejection() {
 }
 
 #[tokio::test]
+async fn a_refresh_while_twitch_is_down_or_busy_can_be_tried_again() {
+    for status in [
+        StatusCode::SERVICE_UNAVAILABLE,
+        StatusCode::TOO_MANY_REQUESTS,
+    ] {
+        let store = Arc::new(MemoryStore::default());
+        let auth = auth(&fake_oauth(status).await, store.clone());
+        auth.start_login(&[]).await.unwrap();
+        wait_signed_in(&auth).await;
+
+        assert_eq!(auth.refresh("access-1").await, Err(AuthError::Unreachable));
+        assert!(matches!(auth.status(), AuthStatus::SignedIn { .. }));
+        assert!(store.value.lock().unwrap().is_some());
+    }
+}
+
+#[tokio::test]
 async fn rejected_refresh_signs_out_and_clears_the_store() {
     let store = Arc::new(MemoryStore::default());
     let auth = auth(&fake_oauth(StatusCode::BAD_REQUEST).await, store.clone());
@@ -555,8 +572,8 @@ struct Attempts {
     hold: Option<Arc<tokio::sync::Notify>>,
     /// Notified as each `/device` request arrives.
     arrived: Arc<tokio::sync::Notify>,
-    /// `/device` from the second request on answers 500.
-    refuse_after_first: bool,
+    /// What `/device` answers from the second request on.
+    refuse_after_first: Option<StatusCode>,
     expires_in: u64,
     interval: u64,
 }
@@ -583,8 +600,8 @@ async fn attempts_oauth(a: Attempts) -> String {
                     hold.notified().await;
                 }
                 let n = a.devices.fetch_add(1, Ordering::SeqCst) + 1;
-                if a.refuse_after_first && n > 1 {
-                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                if let Some(status) = a.refuse_after_first.filter(|_| n > 1) {
+                    return status.into_response();
                 }
                 Json(
                     json!({"device_code": format!("dev{n}"), "user_code": format!("CODE-{n}"),
@@ -622,6 +639,8 @@ enum Reply {
     Refused,
     /// A Twitch outage with a page instead of JSON.
     Outage,
+    /// 429.
+    Busy,
     /// Headers go out, then the connection drops.
     Cut,
     Tokens,
@@ -641,6 +660,7 @@ fn reply(r: Reply) -> axum::response::Response {
         )
             .into_response(),
         Reply::Outage => (StatusCode::SERVICE_UNAVAILABLE, "<html>down</html>").into_response(),
+        Reply::Busy => StatusCode::TOO_MANY_REQUESTS.into_response(),
         Reply::Cut => axum::body::Body::from_stream(futures_util::stream::once(async {
             Err::<Bytes, _>(std::io::Error::other("cut"))
         }))
@@ -687,8 +707,8 @@ async fn a_sign_in_keeps_waiting_through_temporary_errors() {
     let store = Arc::new(MemoryStore::default());
     let auth = auth(
         &scripted_oauth(
-            vec![Outage, Cut, Pending, Tokens],
-            vec![Cut, Outage, Identity],
+            vec![Outage, Cut, Busy, Pending, Tokens],
+            vec![Cut, Outage, Busy, Identity],
         )
         .await,
         store.clone(),
@@ -799,23 +819,27 @@ async fn a_newer_sign_in_stops_the_older_one_and_a_failed_one_leaves_no_old_code
         "the older sign-in stopped asking (one poll may already have been on its way)"
     );
 
-    // A newer sign-in whose device request fails: the older code is not left showing.
-    let refusing = Attempts {
-        refuse_after_first: true,
-        expires_in: 30,
-        ..Attempts::default()
-    };
-    let auth = super::tests::auth(
-        &attempts_oauth(refusing).await,
-        Arc::new(MemoryStore::default()),
-    );
-    auth.start_login(&[]).await.unwrap();
-    assert_eq!(pending_code(&auth).as_deref(), Some("CODE-1"));
-    assert!(matches!(
-        auth.start_login(&[]).await,
-        Err(AuthError::SignInRefused)
-    ));
-    assert_eq!(pending_code(&auth), None);
+    // A newer sign-in whose device request fails: the older code is not left showing. Only a refusal blames the
+    // Client ID; a busy or broken Twitch can be asked again.
+    for (status, error) in [
+        (StatusCode::BAD_REQUEST, AuthError::SignInRefused),
+        (StatusCode::TOO_MANY_REQUESTS, AuthError::Unreachable),
+        (StatusCode::SERVICE_UNAVAILABLE, AuthError::Unreachable),
+    ] {
+        let refusing = Attempts {
+            refuse_after_first: Some(status),
+            expires_in: 30,
+            ..Attempts::default()
+        };
+        let auth = super::tests::auth(
+            &attempts_oauth(refusing).await,
+            Arc::new(MemoryStore::default()),
+        );
+        auth.start_login(&[]).await.unwrap();
+        assert_eq!(pending_code(&auth).as_deref(), Some("CODE-1"));
+        assert_eq!(auth.start_login(&[]).await.unwrap_err(), error, "{status}");
+        assert_eq!(pending_code(&auth), None);
+    }
 }
 
 #[tokio::test]
