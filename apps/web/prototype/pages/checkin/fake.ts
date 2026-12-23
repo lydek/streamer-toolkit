@@ -1,12 +1,16 @@
 // 打卡名單 and its dialogs, with the old file's four demo viewers and 308 filler ones (312 in all, as its pager showed).
 import { Fail, type Handlers } from '../../contract'
 import type { components } from '../../../src/api/schema'
+import { businessDay as dayOf } from '../../../src/admin/checkins'
+import { daysOf } from './days'
 import { amount, before, grow, login, many, name, person } from '../../many'
 
 type S = components['schemas']
-const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-// The Host's day starts at reset_hour (6), so before 06:00 it is still yesterday.
-const businessDay = () => day(new Date(Date.now() - 6 * 36e5))
+let settings: S['CheckinSettingsBody'] = {
+  allowed: 'everyone', card_slots: 10, command: '打卡', reset_hour: 6, time_zone: 'Asia/Taipei', reward_id: 'r-checkin',
+}
+// Judged by the saved rules, as the Host and the page do: before reset_hour it is still yesterday.
+const businessDay = () => dayOf(settings.time_zone, settings.reset_hour)
 
 const viewer = (id: string, user_name: string, user_login: string, total: number, available: number, stamps: number, last: string): S['CheckinViewer'] =>
   ({ id, user_name, user_login, total, available, stamps, card_slots: 10, last_check_in: last })
@@ -26,9 +30,6 @@ let failedWrites = 1
 const deductions: S['CheckinDeduction'][] = [
   { id: 'd1', viewer_id: 'v1', user_name: '小魚', amount: 2, reason: '換一首點歌', deducted_at: '2026-11-18T21:05:00+08:00' },
 ]
-let settings: S['CheckinSettingsBody'] = {
-  allowed: 'everyone', card_slots: 10, command: '打卡', reset_hour: 6, time_zone: 'Asia/Taipei', reward_id: 'r-checkin',
-}
 deductions.push(...grow<S['CheckinDeduction']>([], Infinity, (i) => ({ id: `dm${i}`, viewer_id: `v${i + 5}`, user_name: person(i), amount: 1 + (i % 3), reason: name(i), deducted_at: before(i, 90) })))
 const at = (h: number, m: number) => new Date(new Date().setHours(h, m, 0, 0)).toISOString()
 const failed = (event_id: string, user_name: string, time: string): S['CheckinDeadLetter'] =>
@@ -59,8 +60,11 @@ export default {
       const v = find(id)
       if (!v) return missing()
       const date = body.date ?? businessDay()
-      if (v.last_check_in === date) return { result: 'already_checked_in' }
-      v.last_check_in = date
+      const days = daysOf(v)
+      if (days.has(date)) return { result: 'already_checked_in' }
+      days.add(date)
+      // A day filled in later leaves the last one as it is.
+      if (date > (v.last_check_in ?? '')) v.last_check_in = date
       v.total++
       v.available++
       v.stamps = (v.stamps % v.card_slots) + 1

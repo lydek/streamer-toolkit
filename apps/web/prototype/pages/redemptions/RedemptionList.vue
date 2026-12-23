@@ -32,7 +32,7 @@
       <tbody>
         <tr v-for="r in records" :key="r.id" :data-record="r.id" tabindex="-1">
           <td class="when" :data-label="t('redemption.cols.time')"><time :datetime="r.redeemed_at">{{ shortTime(r.redeemed_at) }}</time></td>
-          <td :data-label="t('redemption.cols.viewer')"><span class="who"><!-- The old file's avatar letter skips a leading 小 or 阿. --><ViewerAvatar :name="r.user_name.replace(/^[小阿](?=.)/, '')" /><span class="name">{{ r.user_name }}</span></span></td>
+          <td :data-label="t('redemption.cols.viewer')"><span class="who"><ViewerAvatar :name="r.user_name" /><span class="name">{{ r.user_name }}</span></span></td>
           <td class="wrap" :data-label="t('redemption.cols.reward')">{{ r.reward_title }}</td>
           <td class="num" :data-label="t('redemption.cols.cost')">{{ t('redemption.cost', { n: r.reward_cost.toLocaleString('zh-TW') }) }}</td>
           <td class="note wrap" :data-label="t('redemption.cols.input')">{{ r.user_input }}</td>
@@ -269,7 +269,7 @@ const shortTime = (iso: string) => {
   return `${d.getMonth() + 1}/${d.getDate()} ${d.toTimeString().slice(0, 5)}`
 }
 const tableEntry = (p: Played) => {
-  const what = p.what === 'media' ? '影片' : t(`redemption.played.what.${p.what}`)
+  const what = p.what === 'media' ? t('redemption.played.videoShort') : t(`redemption.played.what.${p.what}`)
   return p.result === 'played' ? what : `${what}${t(`redemption.played.result.${p.result}`)}`
 }
 const formatTime = (iso: string) =>

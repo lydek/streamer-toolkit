@@ -33,11 +33,6 @@
       <div class="buttons">
         <Button type="submit" :label="t('checkin.page.apply')" icon="pi pi-search" />
       </div>
-      <span class="sep" aria-hidden="true"></span>
-      <div class="field">
-        <label for="cf-date">{{ t('checkin.page.date') }}</label>
-        <InputText id="cf-date" v-model="date" type="date" :max="today" />
-      </div>
     </form>
     <TablePager v-if="page" compact :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     </ListBar>
@@ -61,7 +56,7 @@
       <tr v-for="v in page.items" :key="v.id">
         <th scope="row" class="who" :data-label="t('checkin.page.cols.viewer')">
           <span class="viewer">
-            <ViewerAvatar class="avatar" :name="v.user_name.replace(/^[小阿](?=.)/, '')" />
+            <ViewerAvatar class="avatar" :name="v.user_name" />
             <span class="name">
               {{ v.user_name }} <span v-if="v.user_name.toLowerCase() !== v.user_login.toLowerCase()" class="login">{{ v.user_login }}</span>
             </span>
@@ -98,14 +93,14 @@
           :aria-label="t('checkin.deduct.for', { name: v.user_name })"
           @click="openDeduct(v)"
         />
-        <!-- Always open: the last check-in date may be an imported one, which never blocks the day (docs/modules/checkin.md);
-             the Host answers a repeat with 已經打過卡. -->
         <Button
-          :label="date === today ? t('checkin.page.registerToday') : t('checkin.page.registerDay', { date })"
+          icon="pi pi-calendar-plus"
           size="small"
-          severity="secondary"
-          :disabled="busy || !date"
-          @click="register(v)"
+          text
+          :title="t('checkin.backfill.open')"
+          :aria-label="t('checkin.backfill.for', { name: v.user_name })"
+          aria-haspopup="dialog"
+          @click="openCalendar(v)"
         />
         </td>
       </tr>
@@ -113,6 +108,27 @@
     </table>
     </div>
     </SkipList>
+    <!-- One calendar for every row: the viewer's days marked, past days picked to register at once. The picker keeps Esc
+         to itself while a day has the focus. -->
+    <AppDialog ref="calendar" class="sheet backfill" aria-labelledby="backfill-title" @close="calViewer = undefined">
+      <div v-if="calViewer" @keydown.esc.capture="calendar?.close()">
+        <h2 id="backfill-title">{{ t('checkin.backfill.for', { name: calViewer.user_name }) }}</h2>
+        <DatePicker ref="picker" :model-value="picked" inline selection-mode="multiple" :max-date="maxDay" :disabled-dates="checkedDates" @update:model-value="pick">
+          <template #date="{ date: d }">
+            <span :class="{ checked: isChecked(d) }" :title="isChecked(d) ? t('checkin.backfill.checked') : undefined">{{ d.day }}</span>
+          </template>
+        </DatePicker>
+        <div class="sheet-actions">
+          <Button
+            :label="picked.length ? t('checkin.backfill.register', { n: picked.length }) : t('checkin.backfill.pick')"
+            icon="pi pi-check"
+            :disabled="busy || !picked.length"
+            @click="registerPicked"
+          />
+          <Button :label="t('checkin.deduct.cancel')" text @click="calendar?.close()" />
+        </div>
+      </div>
+    </AppDialog>
 
     <!-- 異動紀錄 opens from the page's header; closing it returns focus to that button (the browser's dialog). -->
     <AppDialog ref="historyEl" class="sheet history" aria-labelledby="deductions-heading">
@@ -159,9 +175,10 @@
 import Button from 'openvue/button'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
+import DatePicker from 'openvue/datepicker'
 import Menu from 'openvue/menu'
 import { useToast } from 'openvue/usetoast'
-import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
@@ -182,6 +199,7 @@ import { TOAST_MS, errorToast, infoToast, successToast } from '../../../src/admi
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
 import limits from '../../../src/api/limits.json'
+import { daysOf, iso } from './days'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -201,8 +219,6 @@ const search = ref('')
 /** The search of the list shown; the form applies on submit. */
 const applied = ref('')
 const today = ref(localDate())
-/** Day the buttons register: today, or a past day to back-fill. */
-const date = ref(today.value)
 const pageIndex = ref(0)
 const size = ref(PROTO_PAGE_SIZE)
 const sort = shallowRef(DEFAULT_SORT)
@@ -309,35 +325,74 @@ function currentDay() {
 function refreshToday() {
   const now = currentDay()
   if (now === today.value) return
-  if (date.value === today.value) date.value = now
   today.value = now
   void loadToday()
 }
 
 const lastDay = (day: string) => (day === today.value ? t('checkin.page.today') : day.slice(5).replace('-', '/'))
 
-async function register(v: Schemas['CheckinViewer']) {
-  busy.value = true
+// The back-fill calendar: one viewer at a time, the days already recorded marked and not pickable.
+const calendar = useTemplateRef<InstanceType<typeof AppDialog>>('calendar')
+const picker = useTemplateRef<{ currentMonth: number; currentYear: number }>('picker')
+const calViewer = shallowRef<Schemas['CheckinViewer']>()
+const picked = ref<Date[]>([])
+const maxDay = computed(() => new Date(`${today.value}T23:59:59`))
+const checkedDates = computed(() => (calViewer.value ? [...daysOf(calViewer.value)].map((d) => new Date(`${d}T12:00:00`)) : []))
+const isChecked = (d: { day: number; month: number; year: number }) =>
+  !!calViewer.value && daysOf(calViewer.value).has(iso(new Date(d.year, d.month, d.day)))
+
+function openCalendar(v: Schemas['CheckinViewer']) {
   refreshToday()
-  const day = date.value === today.value ? null : date.value
+  calViewer.value = v
+  picked.value = []
+  calendar.value?.open()
+}
+
+// Whenever the days change, the picker goes to the month of the first one: back to the month on screen.
+watch(picked, async () => {
+  const el = picker.value
+  if (!el) return
+  const { currentMonth, currentYear } = el
+  await nextTick()
+  Object.assign(el, { currentMonth, currentYear })
+})
+
+// Multiple selection only ever gives an array; the picker's type covers its other modes too.
+const pick = (v: unknown) => (picked.value = Array.isArray(v) ? v.filter((d): d is Date => d instanceof Date) : [])
+
+async function registerPicked() {
+  const v = calViewer.value
+  if (!v) return
+  busy.value = true
+  // The calendar can be closed and opened for another viewer meanwhile.
+  const same = calendar.value!.session()
+  const days = picked.value.map(iso).sort()
+  let added = 0
   try {
-    const { result } = await api(
-      client.POST('/api/admin/checkin/viewers/{id}/check-ins', {
-        params: { path: { id: v.id } },
-        body: { date: day },
-      }),
-    )
-    const shown = day ?? today.value
+    // One request a day, as the Host takes them; today goes without a date, as the chat command does.
+    for (const day of days) {
+      const { result } = await api(
+        client.POST('/api/admin/checkin/viewers/{id}/check-ins', {
+          params: { path: { id: v.id } },
+          body: { date: day === today.value ? null : day },
+        }),
+      )
+      if (result === 'checked_in') added++
+      // Saved: a retry after a later day fails sends only the rest.
+      if (same()) picked.value = picked.value.filter((d) => iso(d) !== day)
+    }
     toast.add(
-      result === 'checked_in'
-        ? successToast(t('checkin.page.registered', { name: v.user_name, date: shown }))
-        : { ...infoToast(t('checkin.page.already', { name: v.user_name, date: shown })), life: TOAST_MS.notice },
+      added
+        ? successToast(t('checkin.backfill.done', { name: v.user_name, n: added }))
+        : { ...infoToast(t('checkin.page.already', { name: v.user_name, date: days.join('、') })), life: TOAST_MS.notice },
     )
-    await load()
+    if (same()) calendar.value?.close()
   } catch (e) {
-    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+    const reason = e instanceof ApiError ? errorMessage(e.code) : String(e)
+    toast.add(errorToast(added ? t('checkin.backfill.partial', { n: added, reason }) : reason))
   } finally {
     busy.value = false
+    await load()
   }
 }
 
@@ -455,10 +510,6 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 
   form.filters .buttons :deep(.p-button) {
     align-self: flex-start;
-  }
-
-  .sep {
-    display: none;
   }
 }
 
@@ -636,5 +687,47 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 
 .deduct {
   max-width: 28rem;
+}
+
+/* The back-fill calendar's seven columns share the dialog's width, so large text on a phone does not push it out. */
+.backfill {
+  max-width: 24rem;
+}
+
+.backfill :deep(.p-datepicker),
+.backfill :deep(.p-datepicker-day-view) {
+  width: 100%;
+}
+
+.backfill :deep(.p-datepicker-day-view) {
+  table-layout: fixed;
+}
+
+.backfill :deep(:is(.p-datepicker-day-cell, .p-datepicker-weekday-cell)) {
+  padding-inline: 1px;
+}
+
+.backfill :deep(.p-datepicker-day) {
+  width: min(100%, 2.25rem);
+  height: auto;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  padding: 0;
+  line-height: 1;
+}
+
+.backfill :deep(.p-datepicker-title button) {
+  white-space: nowrap;
+}
+
+/* A day already recorded: not pickable, and ringed so it reads as done, not as out of range. */
+.backfill .checked {
+  display: inline-grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--p-primary-color);
+  border-radius: 50%;
+  color: var(--p-text-color);
 }
 </style>

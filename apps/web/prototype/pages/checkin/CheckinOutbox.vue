@@ -40,11 +40,11 @@
     <!-- 略過 cannot be undone, so it asks first; Esc or 取消 sends nothing. -->
     <AppDialog ref="skipEl" class="sheet" aria-labelledby="skip-title" aria-describedby="skip-body">
       <div class="stack">
-        <h2 id="skip-title">略過這筆兌換？</h2>
-        <p id="skip-body">這筆兌換不會再處理，打卡紀錄不會補上。這個動作不能復原。</p>
+        <h2 id="skip-title">{{ t('checkin.outbox.skipTitle') }}</h2>
+        <p id="skip-body">{{ t('checkin.outbox.skipBody') }}</p>
         <div class="buttons sheet-actions">
-          <Button label="取消" text autofocus @click="skipEl?.close()" />
-          <Button label="略過" severity="danger" outlined @click="skip" />
+          <Button :label="t('checkin.deduct.cancel')" text autofocus @click="skipEl?.close()" />
+          <Button :label="t('checkin.outbox.skip')" severity="danger" outlined @click="skip" />
         </div>
       </div>
     </AppDialog>
@@ -103,7 +103,7 @@ function askSkip(eventId: string) {
 }
 async function skip() {
   skipEl.value?.close()
-  if (await act(skipping, 'skip')) toast.add({ severity: 'info', summary: '已略過這筆兌換。', life: 4000 })
+  if (await act(skipping, 'skip')) toast.add({ severity: 'info', summary: t('checkin.outbox.skipped'), life: 4000 })
 }
 
 onMounted(() => load().catch((e) => emit('error', e)))

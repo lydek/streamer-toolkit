@@ -17,6 +17,31 @@
     "push": {
       "shown": "已把集點卡推到畫面（不寫紀錄）。",
       "hidden": "已隱藏畫面上的集點卡。"
+    },
+    "backfill": {
+      "open": "補登打卡",
+      "for": "補登 {name} 的打卡",
+      "checked": "已打卡",
+      "pick": "選要補登的日子",
+      "register": "補登 {n} 天",
+      "done": "已幫 {name} 補登 {n} 天。",
+      "partial": "已補登 {n} 天，其餘沒有存下：{reason}"
+    },
+    "calendar": {
+      "chooseDate": "選日期",
+      "chooseMonth": "選月份",
+      "chooseYear": "選年份",
+      "prevMonth": "上個月",
+      "nextMonth": "下個月",
+      "prevYear": "前一年",
+      "nextYear": "後一年",
+      "prevDecade": "前十年",
+      "nextDecade": "後十年"
+    },
+    "outbox": {
+      "skipTitle": "略過這筆兌換？",
+      "skipBody": "這筆兌換不會再處理，打卡紀錄不會補上。這個動作不能復原。",
+      "skipped": "已略過這筆兌換。"
     }
   }
 }
