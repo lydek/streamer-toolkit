@@ -309,7 +309,7 @@ async function saveOptions(volume: number, shuffle: boolean) {
   flex-direction: column;
   gap: 0.375rem;
   flex: 0 1 15rem;
-  min-width: 12rem;
+  min-width: min(12rem, 100%);
 }
 
 .vol-row {
@@ -326,6 +326,11 @@ async function saveOptions(volume: number, shuffle: boolean) {
 
 .vol-row output {
   text-align: right;
+}
+
+/* Large text on a small phone: the five buttons take a second line rather than run out of the card. */
+.controls {
+  flex-wrap: wrap;
 }
 
 /* The prototype's big yellow play button; dark icon on yellow for contrast (WCAG 1.4.11 and 1.4.3). */
