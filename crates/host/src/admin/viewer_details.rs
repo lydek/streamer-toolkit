@@ -94,6 +94,9 @@ pub(crate) struct ViewerHistoryEntry {
     user_name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_day: Option<String>,
+    /// For a check-in: recorded for a named day, not as that day's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    backfilled: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     amount: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -117,12 +120,20 @@ async fn history_of(
     let mut history: Vec<ViewerHistoryEntry> = records
         .into_iter()
         .map(|r| {
-            let (kind, business_day, amount, reason) = match r.change {
-                checkin::HandChange::CheckIn { business_day } => {
-                    (ViewerChangeKind::CheckIn, Some(business_day), None, None)
-                }
+            let (kind, business_day, backfilled, amount, reason) = match r.change {
+                checkin::HandChange::CheckIn {
+                    business_day,
+                    backfilled,
+                } => (
+                    ViewerChangeKind::CheckIn,
+                    Some(business_day),
+                    Some(backfilled),
+                    None,
+                    None,
+                ),
                 checkin::HandChange::Deduction { amount, reason } => (
                     ViewerChangeKind::Deduction,
+                    None,
                     None,
                     Some(amount),
                     Some(reason),
@@ -134,6 +145,7 @@ async fn history_of(
                 twitch_user_id: r.twitch_user_id,
                 user_name: r.user_name,
                 business_day,
+                backfilled,
                 amount,
                 reason,
                 group: None,
@@ -152,6 +164,7 @@ async fn history_of(
         twitch_user_id: c.twitch_user_id,
         user_name: c.display_name,
         business_day: None,
+        backfilled: None,
         amount: None,
         reason: None,
         group: c.group_name,

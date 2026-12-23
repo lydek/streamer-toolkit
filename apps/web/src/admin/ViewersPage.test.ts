@@ -330,7 +330,9 @@ describe('觀眾詳細', () => {
         path === '/api/admin/viewers/history'
           ? [
               { kind: 'deduction', at: '2026-11-15T13:00:00.000Z', twitch_user_id: '1', user_name: '阿凱', amount: 2, reason: '換獎品' },
-              { kind: 'check_in', at: '2026-11-15T12:00:00.000Z', twitch_user_id: '2', user_name: '莓莓', business_day: '2026-11-10' },
+              { kind: 'check_in', at: '2026-11-15T12:00:00.000Z', twitch_user_id: '2', user_name: '莓莓', business_day: '2026-11-10', backfilled: true },
+              // Today's before the reset hour: the business day is still yesterday.
+              { kind: 'check_in', at: '2026-11-14T17:00:00.000Z', twitch_user_id: '3', user_name: '小魚', business_day: '2026-11-14', backfilled: false },
             ]
           : structuredClone(answer),
       ),
@@ -339,7 +341,8 @@ describe('觀眾詳細', () => {
     await button(w, t('viewers.history')).trigger('click')
     await flushPromises()
     const lines = w.findAll('.history li').map((li) => li.text())
-    expect(lines).toHaveLength(2)
+    expect(lines).toHaveLength(3)
+    expect(lines[2]).toContain(`小魚 ${t('viewers.registered')}`)
     expect(lines[0]).toContain(`阿凱 ${t('viewers.deducted', { n: 2 })}`)
     expect(lines[0]).toContain('換獎品')
     expect(lines[1]).toContain(`莓莓 ${t('viewers.backfilled', { day: '11/10' })}`)

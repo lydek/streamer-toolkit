@@ -28820,6 +28820,13 @@
             "type": "string",
             "description": "RFC 3339."
           },
+          "backfilled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "For a check-in: recorded for a named day, not as that day's own."
+          },
           "business_day": {
             "type": [
               "string",
