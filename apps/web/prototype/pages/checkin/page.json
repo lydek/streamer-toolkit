@@ -4,6 +4,7 @@
   "copies": {
     "Page.vue": "apps/web/src/admin/CheckinsPage.vue",
     "CheckinOutbox.vue": "apps/web/src/admin/CheckinOutbox.vue",
-    "CheckinDeductions.vue": "apps/web/src/admin/CheckinDeductions.vue"
+    "CheckinDeductions.vue": "apps/web/src/admin/CheckinDeductions.vue",
+    "openVueLocale.ts": "apps/web/src/admin/openVueLocale.ts"
   }
 }

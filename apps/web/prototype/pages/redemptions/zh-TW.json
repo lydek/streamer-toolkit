@@ -5,6 +5,9 @@
     "fulfilled": "已標成完成。",
     "refunded": "已退還 {points} 點。",
     "fulfilShort": "完成",
-    "refundShort": "退還"
+    "refundShort": "退還",
+    "played": {
+      "videoShort": "影片"
+    }
   }
 }
