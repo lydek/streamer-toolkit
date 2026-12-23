@@ -324,6 +324,21 @@ async fn at_most_twenty_go_out_in_thirty_seconds_counting_the_streamer_and_the_r
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_command_still_cooling_down_never_counts_as_dropped() {
+    let b = bot(&[("!hi", Allowed::Everyone, "hi", 60, true)]);
+    b.service
+        .receive_chat(&message("0", "7", "!hi", vec![]), Source::Twitch);
+    // Fill the queue before the worker takes any.
+    while b.service.dropped() == 0 {
+        b.service.say("x".into());
+    }
+    let dropped = b.service.dropped();
+    b.service
+        .receive_chat(&message("1", "7", "!hi", vec![]), Source::Twitch);
+    assert_eq!(b.service.dropped(), dropped);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_message_waiting_over_two_minutes_is_dropped() {
     let b = bot(&[("hi", Allowed::Everyone, "嗨", 0, true)]);
     b.sender.hold.store(true, Ordering::SeqCst);
@@ -413,6 +428,44 @@ async fn a_timer_with_no_minimum_posts_every_interval_from_the_stream_start() {
     assert_eq!(posted(&b).len(), 1);
     wait_minutes(5).await;
     assert_eq!(posted(&b).len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn timers_that_came_due_while_the_bot_was_off_are_not_posted_when_it_is_on_again() {
+    let b = timed(5, 0);
+    b.service.stream_status(Some(Timestamp::now()));
+    b.service.modules.set_enabled(modules::BOT, false).unwrap();
+    wait_minutes(12).await;
+    b.service.modules.set_enabled(modules::BOT, true).unwrap();
+    settle().await;
+    wait_minutes(1).await;
+    assert!(posted(&b).is_empty());
+    wait_minutes(3).await;
+    assert_eq!(posted(&b).len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_command_that_could_not_be_answered_starts_no_cooldown() {
+    let b = bot(&[("dc", Allowed::Everyone, "discord", 3600, true)]);
+    b.sender.signed_in.store(false, Ordering::SeqCst);
+    b.service
+        .receive_chat(&message("1", "7", "!dc", vec![]), Source::Twitch);
+    b.sender.signed_in.store(true, Ordering::SeqCst);
+    b.service
+        .receive_chat(&message("2", "7", "!dc", vec![]), Source::Twitch);
+    settle().await;
+    assert_eq!(posted(&b), ["discord"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_command_whose_reply_came_out_empty_starts_no_cooldown() {
+    let b = bot(&[("說", Allowed::Everyone, "{args}", 60, true)]);
+    for (id, text) in [("1", "!說"), ("2", "!說 你好"), ("3", "!說 再一次")] {
+        b.service
+            .receive_chat(&message(id, "7", text, vec![]), Source::Twitch);
+        settle().await;
+    }
+    assert_eq!(posted(&b), ["你好"], "only the reply posted counts");
 }
 
 fn alert(id: &str, name: Option<&str>, kind: AlertKind) -> Alert {
