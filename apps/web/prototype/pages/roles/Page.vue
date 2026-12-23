@@ -10,7 +10,7 @@
         <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="found?.reveal(), add()" />
       </template>
       <template #default="{ items }">
-      <table class="fixed-cols table">
+      <table class="fixed-cols act-beside table">
         <thead>
           <tr>
             <th scope="col">{{ t('viewers.groups.name') }}</th>
@@ -23,7 +23,7 @@
         <tbody>
           <tr v-for="g in items" :key="g.name" v-memo="[g.name, g.color, g.count, g.show]">
             <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
-            <td :data-label="t('viewers.groups.color')"><RoleChip :name="g.name" :color="g.color" /></td>
+            <td :data-label="t('viewers.groups.color')" class="to-end"><RoleChip :name="g.name" :color="g.color" /></td>
             <td :data-label="t('viewers.groups.count')" class="num">{{ g.count }}</td>
             <td :data-label="t('viewers.groups.inChat')"><ToggleSwitch v-model="g.show" :aria-label="t('viewers.groups.show', { name: g.name })" /></td>
             <td class="end"><Button icon="pi pi-pencil" text :data-edit="g.name" :aria-label="t('viewers.groups.editLabel', { name: g.name })" @click="open(g)" /></td>

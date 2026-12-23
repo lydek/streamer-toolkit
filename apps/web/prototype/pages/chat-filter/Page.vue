@@ -115,7 +115,7 @@
       <h2 id="cf-recent" class="sr-only">{{ t('chatFilter.recent') }}</h2>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <ShownList v-slot="{ items: rows }" :items="recent" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(r) => `${r.viewer} ${r.message}`">
-        <table class="fixed-cols table">
+        <table class="fixed-cols act-beside table">
           <thead>
             <tr>
               <th scope="col">{{ t('chatFilter.time') }}</th>
@@ -129,7 +129,7 @@
           <tbody>
             <tr v-for="r in rows" :key="r.at + r.viewer">
               <td :data-label="t('chatFilter.time')" class="muted">{{ r.at }}</td>
-              <td :data-label="t('chatFilter.viewer')" :title="r.viewer">{{ r.viewer }}</td>
+              <td :data-label="t('chatFilter.viewer')" class="to-end" :title="r.viewer">{{ r.viewer }}</td>
               <td class="msg" :data-label="t('chatFilter.message')" :title="r.message"><span class="clamp" tabindex="0">{{ r.message }}</span></td>
               <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${r.rule}.name`) }}</td>
               <td :data-label="t('chatFilter.actionColumn')">

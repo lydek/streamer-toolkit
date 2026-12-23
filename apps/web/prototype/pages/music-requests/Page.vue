@@ -200,10 +200,50 @@ function skip() {
   font-size: 0.875rem;
 }
 
-/* The prototype's narrow card reads from the top. */
+/* The prototype's narrow card reads from the top: the place (or ▷) at the left of the title, which takes the first line
+   without its column name; who asked and the length under it, the buttons at that line's end. */
 @container view (max-width: 45rem) {
   .table.table.table tbody tr > td {
     align-self: start;
+  }
+
+  .tbl-wrap .table.table.table tbody tr {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 8rem;
+    padding-left: 2.75rem;
+  }
+
+  .table.table.table tbody tr > td.num:first-child {
+    position: absolute;
+    top: 0.625rem;
+    left: 0.75rem;
+    width: 1.5rem;
+    grid-column: auto;
+    text-align: center;
+  }
+
+  .table.table.table tbody tr > td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .table.table.table tbody tr > :is(td.num:first-child, td:nth-child(2))::before {
+    content: none;
+  }
+
+  .table.table.table tbody tr > td.acts {
+    grid-column: 3;
+    align-self: end;
+  }
+}
+
+/* A small phone, or large text: the buttons take a line of their own, so who asked is not squeezed. */
+@container view (max-width: 20rem) {
+  .tbl-wrap .table.table.table tbody tr {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+
+  .table.table.table tbody tr > td.acts {
+    grid-column: 1 / -1;
   }
 }
 </style>

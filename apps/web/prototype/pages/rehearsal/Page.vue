@@ -191,12 +191,6 @@ async function stop() {
   gap: 1rem;
 }
 
-/* The old prototype counts 600px itself as a phone. */
-@media (max-width: 600px) {
-  .mode-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 .mode-card {
   display: flex;
@@ -228,6 +222,26 @@ async function stop() {
 .mode-act {
   display: flex;
   padding-top: 0.25rem;
+}
+
+/* The old prototype counts 600px itself as a phone: one card a row, its name and words on the left, 開始 at the right. */
+@media (max-width: 600px) {
+  .mode-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mode-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem 1rem;
+    align-items: center;
+  }
+
+  .mode-act {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    padding-top: 0;
+  }
 }
 
 .own-card {

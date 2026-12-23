@@ -874,9 +874,18 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  /* Narrow enough that the warning and simulate stay on this line. */
+  /* Narrow enough that the warning and simulate stay on this line: square icon buttons, the group as tall as the
+     live pill beside it (40px buttons, a touch target the group's 2px edge rounds up to 44px). */
+  .modes {
+    padding: 0.125rem;
+  }
+
   .modes button {
-    padding: 0.375rem;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    min-height: 0;
+    padding: 0;
   }
 }
 

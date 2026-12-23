@@ -251,8 +251,8 @@ async function afterRemoved() {
   }
 }
 
-/* A phone: 詳細 on its own line in every row, not only where the numbers leave no room. */
-@container view (max-width: 28rem) {
+/* Large text on a phone: 詳細 on its own line in every row, not only where the numbers leave no room. */
+@container view (max-width: 17rem) {
   .table.table tbody tr > td:last-child {
     flex-basis: 100%;
     justify-content: flex-end;

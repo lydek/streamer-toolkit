@@ -174,9 +174,15 @@ async function focusAdd() {
   }
 }
 
+/* A prototype switch, not a control of the app: no touch-size radios stretching its lines. */
+.demo input {
+  min-height: 0;
+}
+
 .demo {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.25rem 0.875rem;
   max-width: 90rem;
   margin: 0 0 0.75rem;

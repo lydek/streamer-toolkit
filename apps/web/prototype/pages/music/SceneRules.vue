@@ -13,7 +13,7 @@
     <p v-if="!obsScenes.length" class="muted notice">{{ t('scene.notConnected') }}</p>
 
     <div v-if="draft.length" class="tbl-wrap">
-      <table class="table">
+      <table class="act-beside table">
         <thead>
           <tr>
             <th scope="col">{{ t('music.rules.name') }}</th>
@@ -36,7 +36,7 @@
                 <Tag v-if="rule.id === playingRule" class="playing" :value="t('music.rules.playing')" severity="success" />
               </span>
             </th>
-            <td :data-label="t('music.rules.scenes')">
+            <td :data-label="t('music.rules.scenes')" class="to-end">
               <span v-if="rule.scenes.length" class="chips">
                 <Tag v-for="s in rule.scenes" :key="s" :value="s" severity="secondary" />
               </span>
@@ -46,9 +46,9 @@
               <span v-if="!rule.playlist" class="gone">{{ t('music.rules.playlistGone') }}</span>
               <span v-else>{{ playlistLabel(rule.playlist) }}</span>
             </td>
-            <td :data-label="t('music.rules.order')">{{ t(rule.shuffle ? 'music.rules.shuffle' : 'music.rules.inOrder') }}</td>
+            <td :data-label="t('music.rules.order')" class="to-end">{{ t(rule.shuffle ? 'music.rules.shuffle' : 'music.rules.inOrder') }}</td>
             <td :data-label="t('music.rules.volume')" class="num">{{ rule.volume }}%</td>
-            <td :data-label="t('music.rules.autoplay')">
+            <td :data-label="t('music.rules.autoplay')" class="to-end">
               <ToggleSwitch
                 v-model="rule.autoplay"
                 :input-id="`rule-autoplay-${i}`"

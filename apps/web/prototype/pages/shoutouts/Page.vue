@@ -77,7 +77,7 @@
             </template>
             <template #default="{ items }">
             <div class="tbl-wrap">
-            <table v-if="clips.queue.length" class="fixed-cols queue-cols table">
+            <table v-if="clips.queue.length" class="fixed-cols queue-cols two-up table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.clip') }}</th>
@@ -110,7 +110,7 @@
             <template #default="{ items }">
             <div class="tbl-wrap">
             <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
-            <table v-if="history.length" class="fixed-cols history-cols table">
+            <table v-if="history.length" class="fixed-cols history-cols two-up table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.time') }}</th>

@@ -5,11 +5,21 @@
     <p v-if="periodKey === LIVE && historyFailed" role="alert">{{ t('chat.historyRetry') }}</p>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-if="pastFailed" role="alert">{{ pastFailed }}</p>
-    <section class="chatpage">
-      <div class="controls">
+    <section ref="chatEl" class="chatpage">
+      <div class="controls" :class="{ 'tools-open': toolsShown }">
+        <!-- A phone: search, period and filter wait behind this until asked for (or while one of them is in use). -->
+        <Button
+          class="tools-toggle"
+          icon="pi pi-search"
+          severity="secondary"
+          :aria-label="t('chatLog.searchLabel')"
+          :aria-expanded="toolsShown"
+          :disabled="toolsShown && !toolsOpen"
+          @click="toolsOpen = !toolsOpen"
+        />
         <InputText v-model="query" class="search" type="search" :aria-label="t('chatLog.searchLabel')" :placeholder="t('chatLog.search')" />
         <label for="chat-period" class="sr-only">{{ t('chatLog.period') }}</label>
-        <Select v-model="periodKey" input-id="chat-period" :aria-label="t('chatLog.period')" :options="periodOptions" option-label="label" option-value="value" />
+        <Select v-model="periodKey" class="period" input-id="chat-period" :aria-label="t('chatLog.period')" :options="periodOptions" option-label="label" option-value="value" />
         <Select v-model="filter" class="filter" :aria-label="t('chatLog.filters')" :options="filterOptions" option-label="label" option-value="value" />
         <ChatDisplayMenu popover>
           <template #checks>
@@ -20,6 +30,7 @@
           </template>
         </ChatDisplayMenu>
         <Button
+          class="open-twitch"
           :aria-label="t('chatLog.openTwitch')"
           :title="t('chatLog.openTwitch')"
           icon="pi pi-external-link"
@@ -295,6 +306,8 @@ const dayClock = (at: string) => `${dayText(at)} ${clockText(at)}`
 const periodDay = (at: string) =>
   periods.value.filter((p) => dayText(p.firstAt ?? p.from ?? p.to ?? at) === dayText(at)).length > 1 ? dayClock(at) : dayText(at)
 const periodKey = ref(LIVE)
+const toolsOpen = ref(false)
+const toolsShown = computed(() => toolsOpen.value || !!query.value || filter.value !== 'all' || periodKey.value !== LIVE)
 const periodOptions = computed(() => [
   { value: LIVE, label: t('chatLog.live') },
   ...periods.value.map((p) => ({
@@ -405,6 +418,30 @@ async function openTwitch() {
 
 // The old prototype colours names in the log too, fitted to the card behind it (as the chat panel does).
 const linesEl = ref<HTMLElement>()
+// The card reaches the window's bottom (above a phone's bottom tabs, which the body's bottom padding makes room for): its
+// top is measured, as notices above it come and go, and the page's and body's bottom padding count with it.
+const chatEl = ref<HTMLElement>()
+const fitChat = () => {
+  const el = chatEl.value
+  if (!el?.parentElement) return
+  const pad = (parseFloat(getComputedStyle(el.parentElement).paddingBottom) || 0) + (parseFloat(getComputedStyle(document.body).paddingBottom) || 0)
+  el.style.setProperty('--chat-top', `${el.getBoundingClientRect().top + scrollY + pad}px`)
+}
+const fitObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitChat)
+watch(
+  chatEl,
+  (el) => {
+    fitObserver?.disconnect()
+    if (el?.parentElement) fitObserver?.observe(el.parentElement)
+    fitChat()
+  },
+  { flush: 'post' },
+)
+addEventListener('resize', fitChat)
+onScopeDispose(() => {
+  fitObserver?.disconnect()
+  removeEventListener('resize', fitChat)
+})
 const surface = ref<Rgb>([0x15, 0x17, 0x25])
 watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroundOf(linesEl.value, surface.value)), { flush: 'post' })
 </script>
@@ -412,7 +449,7 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
 <style scoped>
 .chatpage {
   display: flex;
-  min-height: calc(100dvh - var(--appbar-h, 0px) - 10rem);
+  min-height: calc(100dvh - var(--chat-top, calc(var(--appbar-h, 0px) + 10rem)));
   flex-direction: column;
   margin-top: 0.75rem;
   border: 1px solid var(--p-surface-800);
@@ -444,6 +481,10 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
   min-width: 7rem;
 }
 
+.tools-toggle {
+  display: none;
+}
+
 /* In the controls' row, not a row of their own: the lines get the height it took. */
 .notices {
   display: contents;
@@ -462,6 +503,116 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* A phone: one short row (search toggle, 顯示 and the notices as words only); search, period and filter open in a row
+   under it. No count or Twitch pop-out, and the pinned message on one line, so the lines get the height. */
+@container view (max-width: 36rem) {
+  .controls {
+    gap: 0.375rem;
+    padding: 0.375rem 0.5rem;
+  }
+
+  .tools-toggle {
+    display: inline-flex;
+    order: -2;
+  }
+
+  /* Small tools, still above the 24px target size. */
+  .tools-toggle,
+  .controls :deep(.display-menu > .p-button) {
+    width: 2.25rem;
+    height: 2.25rem;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .controls :deep(.display-menu) {
+    order: -1;
+  }
+
+  .controls:not(.tools-open) > :is(.search, .period, .filter) {
+    display: none;
+  }
+
+  .controls > :is(.search, .period, .filter) {
+    order: 1;
+  }
+
+  .controls .p-select {
+    min-width: 0;
+  }
+
+  .controls .search {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .controls .period,
+  .controls .filter {
+    flex: 1 1 0;
+  }
+
+  .controls .count,
+  .controls .open-twitch {
+    display: none;
+  }
+
+  .controls :deep(.display-menu > .p-button .p-button-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .notices :deep(.p-button) {
+    min-height: 2.25rem;
+    padding: 0 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .notices :deep(.p-button-icon) {
+    display: none;
+  }
+
+  .chatpage :deep(.pinned) {
+    gap: 0.375rem;
+    padding: 0.125rem 0.25rem 0.125rem 0.625rem;
+    font-size: 0.8125rem;
+  }
+
+  .chatpage :deep(.pinned .text) {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  .chatpage :deep(.pinned .p-button) {
+    min-height: 2.25rem;
+    padding: 0 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .lines {
+    padding: 0.375rem 0.625rem;
+  }
+}
+
+/* A phone: the card ends just above the bottom tabs (FullPage's main is this page's root); the title and page tabs stay
+   where the other chat pages have them. */
+@media (max-width: 599.98px) {
+  main {
+    padding-bottom: 0.5rem;
+  }
+
+  main :deep(.page-top) {
+    padding-bottom: 0.5rem;
+  }
+
+  .chatpage {
+    margin-top: 0;
+  }
 }
 
 .shared {

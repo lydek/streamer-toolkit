@@ -91,12 +91,38 @@
   }
 }
 
-/* A card row's icon-only buttons (edit, delete) take the last column of the last line instead of a line of their own;
-   a cell with worded buttons keeps its own line. */
+/* A card row's icon-only buttons (edit, delete), or its one worded button, take the last column of the last line
+   instead of a line of their own; a cell with several worded buttons keeps its own line. */
 @container view (max-width: 45rem) {
-  .table:has(td[data-label]) tbody td:not([data-label], [colspan]):has(.p-button-icon-only):not(:has(.p-button:not(.p-button-icon-only))) {
+  .table:has(td[data-label]) tbody td:not([data-label], [colspan]):has(.p-button-icon-only):not(:has(.p-button:not(.p-button-icon-only))),
+  .table:has(td[data-label]) tbody td:not([data-label], [colspan]):has(.p-button):not(:has(.p-button ~ .p-button)) {
     grid-column: -2 / -1;
     align-self: end;
+  }
+}
+
+/* Cards whose values fill the last line: two columns and one for the button, which a value in the second column spans
+   (`to-end`) except on the last line; three columns when there is room. */
+@container view (19.5rem <= width < 29rem) {
+  .table.act-beside:has(td[data-label]) tbody tr {
+    grid-template-columns: calc(50% - 0.5rem) minmax(0, 1fr) auto;
+  }
+
+  .table.act-beside td.to-end {
+    grid-column: 2 / -1;
+  }
+}
+
+@container view (29rem <= width <= 45rem) {
+  .table.act-beside:has(td[data-label]) tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Cards of three values and a button: always two columns, so the button ends the second line. */
+@container view (19.5rem <= width <= 45rem) {
+  .table.two-up:has(td[data-label]) tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

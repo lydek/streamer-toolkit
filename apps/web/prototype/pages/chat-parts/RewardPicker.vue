@@ -218,20 +218,30 @@ const simulate = (r: Schemas['Reward']) =>
   background: var(--p-surface-800);
 }
 
+/* A long name wraps; its cost and the two buttons keep their width. */
 .name {
   display: flex;
+  flex: 1 1 auto;
   align-items: baseline;
   gap: 0.375rem;
   min-width: 0;
   margin-right: auto;
 }
 
+.name b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .name small {
+  flex: none;
   color: var(--p-text-muted-color);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .list :deep(.p-button) {
+  flex: none;
   padding: 0.125rem 0.5rem;
   font-size: 0.8125rem;
   white-space: nowrap;
