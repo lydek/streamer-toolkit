@@ -109,6 +109,10 @@ impl StreamService {
                 if let Err(e) = result {
                     tracing::error!(error = %e, "stream session not stored");
                 }
+                // Also when a check ended it first.
+                if let (StreamChange::Offline, Some(s)) = (&change, &mut current) {
+                    s.told_ended = Some(now);
+                }
                 let live = current.as_ref().filter(|s| s.live());
                 if let (Some(s), StreamChange::Checked(Some(checked))) = (live, &change)
                     && s.twitch_id == checked.id

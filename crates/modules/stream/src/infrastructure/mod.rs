@@ -227,4 +227,38 @@ mod tests {
             .unwrap();
         assert_eq!(count, 2);
     }
+
+    #[tokio::test]
+    async fn an_end_twitch_tells_of_after_a_check_keeps_a_late_check_from_reopening_the_stream() {
+        let pool = db::tests::pool().await;
+        let ago = |mins| {
+            time::micros(
+                toolkit_core::time::Timestamp::now()
+                    - toolkit_core::time::SignedDuration::from_mins(mins),
+            )
+        };
+        sqlx::query(
+            "INSERT INTO stream_sessions (id, twitch_stream_id, started_at, ended_at) VALUES ('s', '9001', ?, ?)",
+        )
+        .bind(ago(60))
+        .bind(ago(5))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let bus = Arc::new(EventBus::default());
+        let (_, mut rx) = bus.subscribe();
+        let service = start(pool, bus);
+        next_status(&mut rx).await;
+        let listed = || {
+            StreamChange::Checked(Some(LiveStream {
+                id: "9001".into(),
+                started_at: ago(60),
+                viewers: 5,
+            }))
+        };
+        service.receive(StreamChange::Offline);
+        next_status(&mut rx).await;
+        service.receive(listed());
+        assert_eq!(next_status(&mut rx).await["payload"]["state"], "offline");
+    }
 }
