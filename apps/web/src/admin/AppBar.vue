@@ -356,7 +356,8 @@ async function measureModes(row: HTMLElement, run: number) {
     return row.scrollWidth > row.clientWidth ? Infinity : row.offsetHeight
   }
   const base = await height(1)
-  if (run !== modesRun) return
+  // Not even one fits (large text in a narrow window): the rest stay in "More".
+  if (run !== modesRun || base === Infinity) return
   const fits = async (n: number) => (await height(n)) <= base
   let low = 1
   let high = modes.value.length
