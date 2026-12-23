@@ -37,6 +37,7 @@ import { useDrawer } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { latestOnly } from './latest'
+import { keepFocusWhile } from './page'
 
 /** `changed` goes up when the live socket says the requests changed (or reconnects). */
 const props = defineProps<{ title: string; changed: number }>()
@@ -46,6 +47,7 @@ const drawer = useDrawer()
 const board = shallowRef<Schemas['RequestBoard']>()
 const loadFailed = ref('')
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 
 const load = latestOnly(
   () => api(client.GET('/api/admin/song-requests')),
