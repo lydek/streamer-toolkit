@@ -187,7 +187,7 @@ impl Console {
         let listener = match TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).await
         {
             Ok(l) => l,
-            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            Err(e) if crate::port_taken(e.kind()) => {
                 self.fail(port, "console.port_in_use");
                 return;
             }

@@ -165,6 +165,15 @@ fn main() {
                     tracing::error!(code = "backup.put_back_failed", error = %e, "data not put back");
                     fail(&text::restore_put_back_failed(&data_dir.display().to_string(), &e))
                 }
+                Err(e @ host::BackupError::IdDamaged(_)) => {
+                    tracing::error!(code = "backup.restore_id_damaged", error = %e, "restore cannot go on");
+                    fail(&text::restore_id_damaged(&data_dir.display().to_string()))
+                }
+                Err(host::BackupError::Kept(kept)) => {
+                    tracing::error!(code = "backup.previous_kept", kept = %kept.display(), "data of an unfinished restore kept");
+                    let moved = kept.parent() != Some(data_dir.as_path());
+                    message_box(&text::restore_previous_kept(&kept.display().to_string(), moved), true);
+                }
                 Err(e @ host::BackupError::MarkerLeft(_)) => {
                     tracing::error!(code = "backup.marker_left", error = %e, "restore marker left behind");
                     message_box(&text::restore_marker_left(&data_dir.display().to_string(), &e), true);
@@ -585,8 +594,11 @@ async fn retry_with_port(app: AppHandle, port: u16) -> Result<(), &'static str> 
         Err(HostError::PortInUse(_)) => return Err("port.in_use"),
         Err(_) => return Err("port.bind_failed"),
     };
-    settings::update(&app.state::<AppState>().data_dir, |s| s.port = port)
-        .map_err(|_| "settings.save_failed")?;
+    // The Host's background work already runs: stopping here would leave it behind, and another try would start a second
+    // one. As at startup, an unsaved port only means asking again next time.
+    if let Err(e) = settings::update(&app.state::<AppState>().data_dir, |s| s.port = port) {
+        tracing::error!(code = "settings.save_failed", error = %e, "port not saved");
+    }
     start(&app, bound).map_err(|_| "port.start_failed")?;
     if let Some(w) = app.get_webview_window(PORT_PAGE) {
         let _ = w.close();
@@ -1001,8 +1013,13 @@ fn show_main_window(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
+    // Still starting: a second copy can hand off while a restore's message box is open, before there is any state. The
+    // window opens once the start goes on.
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
     // No window yet (WebView2 was missing, or the port page was closed): create the one that fits now.
-    let port = *app.state::<AppState>().host_port.lock().unwrap();
+    let port = *state.host_port.lock().unwrap();
     let opened = match port {
         Some(port) => open_admin_window(app, port),
         None => open_port_page(app),
