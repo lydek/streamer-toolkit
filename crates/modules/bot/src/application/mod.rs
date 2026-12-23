@@ -74,6 +74,9 @@ struct Outgoing {
 
 /// Who typed a command, and what came after its name.
 struct Typed {
+    /// The command's ID, and when its cooldowns were taken.
+    command_id: String,
+    taken: std::time::Instant,
     user_id: String,
     args: String,
 }
@@ -251,9 +254,8 @@ impl BotService {
     /// Posts each timer that is due, unless chat was too quiet since its last send; either way it waits for its
     /// next interval, with nothing saved up.
     fn post_due_timers(&self) {
-        if !self.on() {
-            return;
-        }
+        // Off, the timers still move on, so turning the bot back on does not post every one that came due.
+        let on = self.on();
         let now = Instant::now();
         let timers = self.bot_timers.read().unwrap().clone();
         let mut post = Vec::new();
@@ -269,7 +271,7 @@ impl BotService {
                 if now < *due {
                     continue;
                 }
-                if *lines >= t.min_chat_lines {
+                if on && *lines >= t.min_chat_lines {
                     post.push(t.message.clone());
                     *lines = 0;
                 }
@@ -312,13 +314,17 @@ impl BotService {
             return;
         }
         if self.tx.try_send(message).is_err() {
-            self.state.lock().unwrap().dropped += 1;
-            tracing::warn!(
-                code = "bot.dropped",
-                reason = "queue_full",
-                "chat bot message dropped"
-            );
+            self.drop_one();
         }
+    }
+
+    fn drop_one(&self) {
+        self.state.lock().unwrap().dropped += 1;
+        tracing::warn!(
+            code = "bot.dropped",
+            reason = "queue_full",
+            "chat bot message dropped"
+        );
     }
 
     /// One of the bot's own messages: one it posted (by Twitch's ID), or the one being posted coming back before
@@ -379,20 +385,38 @@ impl BotService {
         let Some(command) = found else {
             return;
         };
-        let ready = self.state.lock().unwrap().cooldowns.take(
-            &command.id,
-            &m.user_id,
+        // A reply that cannot be queued starts no cooldown.
+        if !self.sender.can_send() {
+            return;
+        }
+        let (shared, own) = (
             Duration::from_secs(command.cooldown_seconds.into()),
             Duration::from_secs(command.viewer_cooldown_seconds.into()),
-            Instant::now().into_std(),
         );
+        let now = Instant::now().into_std();
+        // Still cooling down: no reply was due, so a full queue drops none.
+        if !(self.state.lock().unwrap().cooldowns).ready(&command.id, &m.user_id, shared, own, now)
+        {
+            return;
+        }
+        let Ok(place) = self.tx.try_reserve() else {
+            return self.drop_one();
+        };
+        let ready =
+            self.state
+                .lock()
+                .unwrap()
+                .cooldowns
+                .take(&command.id, &m.user_id, shared, own, now);
         if ready {
             let args = m.text.trim_start().split_once(char::is_whitespace);
-            self.push(Outgoing {
+            place.send(Outgoing {
                 template: command.reply,
                 viewer: Some(m.user_name.clone()),
                 amount: None,
                 command: Some(Typed {
+                    command_id: command.id,
+                    taken: now,
                     user_id: m.user_id.clone(),
                     args: args.map_or("", |(_, rest)| rest.trim()).to_owned(),
                 }),
@@ -506,6 +530,13 @@ async fn post(
     lookups: Arc<dyn BotLookups>,
 ) {
     let expired = |m: &Outgoing| m.queued.elapsed() > QUEUE_EXPIRY;
+    // A command's cooldowns count from its reply; without one, they do not run.
+    let settle = |m: &Outgoing, posted| {
+        if let Some(c) = &m.command {
+            let mut state = state.lock().unwrap();
+            (state.cooldowns).settle(&c.command_id, &c.user_id, c.taken, posted);
+        }
+    };
     while let Some(message) = rx.recv().await {
         loop {
             let wait = state.lock().unwrap().rate.wait(Instant::now().into_std());
@@ -515,9 +546,11 @@ async fn post(
             sleep(wait).await;
         }
         if !modules.is_enabled(modules::BOT) || !sender.can_send() {
+            settle(&message, None);
             continue;
         }
         if expired(&message) {
+            settle(&message, None);
             state.lock().unwrap().dropped += 1;
             tracing::warn!(
                 code = "bot.dropped",
@@ -528,6 +561,7 @@ async fn post(
         }
         let text = render(&message, &state, lookups.as_ref()).await;
         let Some(text) = text else {
+            settle(&message, None);
             continue;
         };
         // The bot account's own echo never reaches here (the Host drops it), so only a broadcaster's is matched.
@@ -542,6 +576,7 @@ async fn post(
         s.in_flight = None;
         s.rate.record(now);
         drop(s);
+        settle(&message, result.is_ok().then_some(now));
         if let Err(e) = result {
             tracing::warn!(code = "bot.send_failed", error = %e, "chat bot message not posted");
         }

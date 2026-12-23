@@ -268,13 +268,35 @@ pub(crate) fn next_due(start: Instant, every: Duration, now: Instant) -> Instant
     start + every * (passed as u32 + 1)
 }
 
-/// When each command last replied: to anyone (no user ID), and to each viewer (by Twitch user ID).
+/// When each command last replied: to anyone (no user ID), and to each viewer (by Twitch user ID); `true` while that
+/// reply still waits to be posted.
 #[derive(Default)]
 pub(crate) struct Cooldowns {
-    last: HashMap<(String, Option<String>), Instant>,
+    last: HashMap<(String, Option<String>), (Instant, bool)>,
 }
 
 impl Cooldowns {
+    /// Whether neither the shared cooldown of command `id` nor `user_id`'s own is still running. One whose reply waits
+    /// to be posted has not begun, so it has not run out either.
+    pub(crate) fn ready(
+        &self,
+        id: &str,
+        user_id: &str,
+        shared: Duration,
+        per_viewer: Duration,
+        now: Instant,
+    ) -> bool {
+        let running = |user: Option<&str>, cooldown| {
+            self.last
+                .get(&(id.to_owned(), user.map(str::to_owned)))
+                .is_some_and(|(at, waits)| {
+                    let left = now.saturating_duration_since(*at) < cooldown;
+                    left || (*waits && !cooldown.is_zero())
+                })
+        };
+        !running(None, shared) && !running(Some(user_id), per_viewer)
+    }
+
     /// Starts both cooldowns of command `id` and says yes, unless either the shared one or `user_id`'s own is still
     /// running (then neither starts again). Entries no cooldown can reach any more are dropped.
     pub(crate) fn take(
@@ -287,22 +309,37 @@ impl Cooldowns {
     ) -> bool {
         let longest = Duration::from_secs(COOLDOWN_MAX_SECONDS.into());
         self.last
-            .retain(|_, t| now.saturating_duration_since(*t) < longest);
-        let everyone = (id.to_owned(), None);
-        let viewer = (id.to_owned(), Some(user_id.to_owned()));
-        let running = |key, cooldown| {
-            self.last
-                .get(key)
-                .is_some_and(|t| now.saturating_duration_since(*t) < cooldown)
-        };
-        if running(&everyone, shared) || running(&viewer, per_viewer) {
+            .retain(|_, (at, _)| now.saturating_duration_since(*at) < longest);
+        if !self.ready(id, user_id, shared, per_viewer, now) {
             return false;
         }
-        self.last.insert(everyone, now);
+        self.last.insert((id.to_owned(), None), (now, true));
         if !per_viewer.is_zero() {
-            self.last.insert(viewer, now);
+            self.last
+                .insert((id.to_owned(), Some(user_id.to_owned())), (now, true));
         }
         true
+    }
+
+    /// The reply [`Self::take`] let through at `taken` was posted at `posted`, which both cooldowns now count from;
+    /// `None`: it was not, so neither runs.
+    pub(crate) fn settle(
+        &mut self,
+        id: &str,
+        user_id: &str,
+        taken: Instant,
+        posted: Option<Instant>,
+    ) {
+        for user in [None, Some(user_id.to_owned())] {
+            let key = (id.to_owned(), user);
+            // Taken again since: that reply settles its own.
+            if self.last.get(&key).is_some_and(|(at, _)| *at == taken) {
+                match posted {
+                    Some(at) => self.last.insert(key, (at, false)),
+                    None => self.last.remove(&key),
+                };
+            }
+        }
     }
 }
 
@@ -551,8 +588,14 @@ mod tests {
         let mut cooldowns = Cooldowns::default();
         let thirty = Duration::from_secs(30);
         let none = Duration::ZERO;
-        let mut take =
-            |id, user, shared, own, at| cooldowns.take(id, user, shared, own, start + at);
+        // Each reply is posted at once.
+        let mut take = |id, user, shared, own, at| {
+            let ready = cooldowns.take(id, user, shared, own, start + at);
+            if ready {
+                cooldowns.settle(id, user, start + at, Some(start + at));
+            }
+            ready
+        };
         assert!(take("c", "1", thirty, none, none));
         assert!(!take("c", "2", thirty, none, Duration::from_secs(29)));
         assert!(take("other", "1", thirty, none, none));
@@ -574,7 +617,24 @@ mod tests {
         assert!(!take("both", "3", thirty, minute, Duration::from_secs(59)));
         assert!(take("both", "1", thirty, minute, minute));
 
-        // Nothing is kept past the longest cooldown.
+        // From when the reply was posted, and not at all when it was not.
+        assert!(cooldowns.take("sent", "1", thirty, minute, start));
+        assert!(cooldowns.take("unsent", "1", thirty, minute, start));
+        // While it waits to be posted, no other goes out, however short the cooldown.
+        assert!(!cooldowns.take("sent", "1", none, thirty, start + minute));
+        assert!(!cooldowns.take("sent", "2", thirty, none, start + minute));
+        assert!(cooldowns.ready("sent", "1", none, none, start));
+        let ten = Duration::from_secs(10);
+        cooldowns.settle("sent", "1", start, Some(start + ten));
+        cooldowns.settle("unsent", "1", start, None);
+        let mut take =
+            |id, user, shared, own, at| cooldowns.take(id, user, shared, own, start + at);
+        assert!(!take("sent", "2", thirty, minute, thirty));
+        assert!(take("sent", "2", thirty, minute, thirty + ten));
+        assert!(!take("sent", "1", none, minute, minute));
+        assert!(take("unsent", "1", thirty, minute, ten));
+
+        // Nothing is kept past the longest cooldown, not even a reply never heard of again.
         let later = Duration::from_secs(u64::from(COOLDOWN_MAX_SECONDS)) + minute;
         assert!(take("last", "9", none, none, later));
         assert_eq!(cooldowns.last.len(), 1);
