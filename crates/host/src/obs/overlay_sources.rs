@@ -284,12 +284,11 @@ pub(crate) async fn add_overlay(
     let state = link.state();
     let mut taken: Vec<String> = browser.iter().map(|s| s.name.clone()).collect();
     taken.extend(state.inputs.iter().map(|i| i.name.clone()));
-    taken.extend(
-        state
-            .scenes
-            .iter()
-            .flat_map(|s| s.items.iter().map(|i| i.source.clone())),
-    );
+    // OBS names scenes and sources from one pool.
+    for scene in &state.scenes {
+        taken.push(scene.name.clone());
+        taken.extend(scene.items.iter().map(|i| i.source.clone()));
+    }
     let existing = sources_of(browser, &body.overlay, link.port);
     let held = state
         .scenes

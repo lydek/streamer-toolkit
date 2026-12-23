@@ -497,7 +497,7 @@ pub(crate) async fn upload_picture(
     let name = format!("{}.{}", uuid::Uuid::now_v7(), format.extension());
     let saved = async {
         tokio::fs::create_dir_all(&s.dir).await?;
-        tokio::fs::write(s.dir.join(&name), &bytes).await
+        crate::file_name::write_new(s.dir.join(&name), bytes).await
     };
     match saved.await {
         Ok(()) => Json(MicPicture::of(&name)).into_response(),

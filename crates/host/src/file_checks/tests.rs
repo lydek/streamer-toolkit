@@ -13,6 +13,10 @@ fn scripts_are_refused_naming_the_file_or_the_place() {
         ("<div>\n  <SCRIPT>alert(1)</SCRIPT>", "t.html:2:3"),
         ("<img src=x onerror = alert(1)>", "t.html:1:12"),
         ("<a href=\"javascript:alert(1)\">x</a>", "t.html:1:10"),
+        // Whole comments to a browser, so the tag after them is live.
+        ("<!--><img src=x onerror=alert(1)>", "t.html:1:17"),
+        ("<!---><img src=x onerror=alert(1)>", "t.html:1:18"),
+        ("<!-- a --!><img src=x onerror=alert(1)>", "t.html:1:23"),
     ] {
         assert_eq!(
             html_ok("t.html", html),
@@ -50,7 +54,23 @@ fn scripts_are_refused_naming_the_file_or_the_place() {
     ] {
         assert_eq!(html_ok("t.html", html), Err(refusal(kind, at)), "{html}");
     }
-    assert_eq!(html_ok("t.html", "<div data-part=\"a\">hi</div>"), Ok(()));
+    for fine in [
+        "<div data-part=\"a\">hi</div>",
+        "<!-- <img onerror=x> --><p>",
+        "<!-- <img onerror=x>",
+    ] {
+        assert_eq!(html_ok("t.html", fine), Ok(()), "{fine}");
+    }
+}
+
+#[test]
+fn a_file_full_of_comments_is_checked_quickly() {
+    let comments = "<!-- a --->".repeat(100_000);
+    let started = std::time::Instant::now();
+    assert_eq!(html_ok("t.html", &comments), Ok(()));
+    let script = comments + "<b onclick=x>";
+    assert!(html_ok("t.html", &script).is_err());
+    assert!(started.elapsed() < std::time::Duration::from_secs(10));
 }
 
 #[test]
@@ -207,4 +227,38 @@ fn a_file_is_read_from_the_handle_inside_the_folder_and_only_up_to_the_limit() {
         read_in(&moved.canonicalize().unwrap(), "leak/a.css", 100),
         None
     );
+}
+
+#[test]
+fn a_comment_opened_in_raw_text_hides_nothing() {
+    for bad in [
+        "<style><!--</style><img src=x onerror=alert(1)>",
+        "<TITLE><!--</Title><img src=x onerror=alert(1)>",
+        "<textarea><!--</textarea><img src=x onerror=alert(1)>",
+        "<style></stylex><!--</style><img src=x onerror=alert(1)>",
+        "<style><a b=\"</style><img src=x onerror=alert(1)>",
+        "<style></style a=\"<!--\"><img src=x onerror=alert(1)>",
+        "</p a=\"<!--\"><img src=x onerror=alert(1)>",
+        "<?<b c=\"><img src=x onerror=alert(1)>",
+        "</ <b c=\"><img src=x onerror=alert(1)>",
+        // In an SVG, a browser reads what is in a <style> as tags.
+        "<svg><style><img src=x onerror=alert(1)></style></svg>",
+        "<svg><style><!-- <a b=\" --><img src=x onerror=alert(1)></style></svg>",
+        "<svg><title><!-- <a b=\" --><img src=x onerror=alert(1)></title></svg>",
+        "<svg><style></p a=\"</style><!--\"><img onerror=1></svg>",
+        "<svg><![CDATA[><a b=\"]]><img src=x onerror=alert(1)></svg>",
+        "<svg><![CDATA[><a b=\"]]></svg><style>\" x><!-- </style><img src=x onerror=alert(1)>-->",
+        // Read as tags too where scripts are off, and in a <select>, which ignores the <title>.
+        "<noscript><!-- <a b=\" --><img src=x onerror=alert(1)></noscript>",
+        "<select><title><!-- <a b=\" --><img src=x\nONERROR\n=alert(1)>",
+        "<svg><style><!-- <a b=\" --><a href = ' &#106;ava&Tab;script&colon;alert(1)'>",
+    ] {
+        assert!(html_ok("a.html", bad).is_err(), "{bad}");
+    }
+    for fine in [
+        "<style>a{}</style><!-- <img onerror=1> --><p>",
+        "<style>/* <b> */ a[href=\"on\"]{}</style><p title=\"=\">on = 1</p><a href=\"https://a.b\">",
+    ] {
+        assert_eq!(html_ok("a.html", fine), Ok(()), "{fine}");
+    }
 }

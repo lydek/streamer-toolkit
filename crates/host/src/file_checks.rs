@@ -132,22 +132,75 @@ impl Tag {
     }
 }
 
+/// Elements whose content a browser reads as text up to their end tag: a `<!--` in them opens no comment.
+const RAW_TEXT: [&str; 7] = [
+    "style", "title", "textarea", "xmp", "noembed", "noframes", "noscript",
+];
+
 /// The start tags of `html` with their attributes, the way a browser reads them: comments are skipped, names are
-/// lowercase, any HTML whitespace separates, values are quoted or bare, and character references are decoded.
+/// lowercase, any HTML whitespace separates, values are quoted or bare, and character references are decoded. Tags in
+/// [`RAW_TEXT`] are listed too: inside an SVG, a browser does read them as tags.
+/// An end tag has attributes as well, which are read over, not listed.
 pub(crate) fn tags(html: &str) -> Vec<Tag> {
+    read(html).0
+}
+
+/// [`tags`], and from where on they cannot be trusted. What is in a [`RAW_TEXT`] element is text in HTML and tags in
+/// an SVG or a `<select>`, and a `<![CDATA[` ends elsewhere in each; telling them apart takes a whole HTML parser, and
+/// a quote or comment opened there hides what follows from one reading or the other.
+fn read(html: &str) -> (Vec<Tag>, Option<usize>) {
     let b = html.as_bytes();
+    let mut unsure = None;
     let mut out = Vec::new();
     let mut i = 0;
+    let mut raw_text: Option<&str> = None;
+    // Whether the end tag of `name` starts at `at`.
+    let ends = |name: &str, at: usize| {
+        let end = at + 2 + name.len();
+        html[at..].starts_with("</")
+            && (html.get(at + 2..end)).is_some_and(|n| n.eq_ignore_ascii_case(name))
+            && b.get(end)
+                .is_none_or(|&c| ws(c) || matches!(c, b'/' | b'>'))
+    };
     while i < b.len() {
         if b[i] != b'<' {
             i += 1;
-        } else if html[i..].starts_with("<!--") {
-            i = html[i + 4..].find("-->").map_or(b.len(), |e| i + 4 + e + 3);
-        } else if b.get(i + 1).is_some_and(u8::is_ascii_alphabetic) {
+            continue;
+        }
+        let ended = raw_text.is_some_and(|name| ends(name, i));
+        if ended {
+            raw_text = None;
+        }
+        if raw_text.is_some() || starts_with_ignoring_case(&html[i..], "<![CDATA[") {
+            unsure = unsure.or(Some(i));
+        }
+        let closes = b.get(i + 1) == Some(&b'/');
+        let named = b
+            .get(i + 1 + usize::from(closes))
+            .is_some_and(u8::is_ascii_alphabetic);
+        if raw_text.is_none()
+            && let Some(comment) = html[i..].strip_prefix("<!--")
+        {
+            i = b.len() - after_comment(comment).len();
+        } else if raw_text.is_none()
+            && !named
+            && (closes || matches!(b.get(i + 1), Some(b'!' | b'?')))
+        {
+            // A comment to a browser, which ends at the first `>`.
+            i = html[i..].find('>').map_or(b.len(), |end| i + end + 1);
+        } else if named && (raw_text.is_none() || !closes) {
             let at = i;
-            i += 1;
+            i += 1 + usize::from(closes);
+            let named_at = i;
             while i < b.len() && !ws(b[i]) && b[i] != b'/' && b[i] != b'>' {
                 i += 1;
+            }
+            let name = &html[named_at..i];
+            let inside = raw_text;
+            if !closes && raw_text.is_none() {
+                raw_text = RAW_TEXT
+                    .into_iter()
+                    .find(|raw| raw.eq_ignore_ascii_case(name));
             }
             let mut attrs = Vec::new();
             loop {
@@ -201,12 +254,73 @@ pub(crate) fn tags(html: &str) -> Vec<Tag> {
                     value_at,
                 });
             }
-            out.push(Tag { attrs, at });
+            // In raw text this may be no tag at all: an end tag its attributes seem to hold counts.
+            if let Some(name) = inside
+                && let Some(end) = (at + 1..i).find(|&j| b[j] == b'<' && ends(name, j))
+            {
+                i = end;
+            }
+            if !closes {
+                out.push(Tag { attrs, at });
+            }
         } else {
             i += 1;
         }
     }
-    out
+    (out, unsure)
+}
+
+fn starts_with_ignoring_case(text: &str, start: &str) -> bool {
+    text.get(..start.len())
+        .is_some_and(|s| s.eq_ignore_ascii_case(start))
+}
+
+/// Where anything that could be an `on*=` attribute or a `javascript:` value starts in `text` from `from` on, whatever
+/// surrounds it.
+fn script_anywhere(text: &str, from: usize) -> Option<usize> {
+    let b = text.as_bytes();
+    let handler = (from.max(1)..b.len()).find(|&i| {
+        let letters = |at: usize| {
+            b[at..]
+                .iter()
+                .take_while(|c| c.is_ascii_alphabetic())
+                .count()
+        };
+        (ws(b[i - 1]) || matches!(b[i - 1], b'/' | b'"' | b'\''))
+            && b[i..]
+                .get(..2)
+                .is_some_and(|on| on.eq_ignore_ascii_case(b"on"))
+            && letters(i) > 2
+            && b[i + letters(i)..].iter().find(|c| !ws(**c)) == Some(&b'=')
+    });
+    // A `javascript:` holds no `=`, so each value is read up to the next one.
+    let mut at = from;
+    let mut url = None;
+    for part in text[from..].split('=') {
+        let value = part.trim_start_matches(|c: char| c.is_ascii() && ws(c as u8));
+        let value = value.strip_prefix(['"', '\'']).unwrap_or(value);
+        if at > from && is_script_url(&decode(value)) {
+            url = Some(at + part.len() - value.len());
+            break;
+        }
+        at += part.len() + 1;
+    }
+    handler.into_iter().chain(url).min()
+}
+
+/// What follows a comment, given the text after its `<!--`. As in browsers, `<!-->` and `<!--->` are whole comments, and
+/// `--!>` ends one as `-->` does.
+fn after_comment(text: &str) -> &str {
+    if let Some(rest) = text.strip_prefix('>').or_else(|| text.strip_prefix("->")) {
+        return rest;
+    }
+    // One pass to the first end, so a file full of comments is not read to its end for each.
+    text.match_indices('-')
+        .find_map(|(at, _)| {
+            let rest = text[at..].strip_prefix("--")?;
+            rest.strip_prefix('>').or_else(|| rest.strip_prefix("!>"))
+        })
+        .unwrap_or_default()
 }
 
 /// Character references in an attribute value: numeric ones (with or without the closing `;`) and the named ones
@@ -291,7 +405,11 @@ pub(crate) fn html_scan(text: &str) -> Option<(Refused, usize, usize)> {
         .into_iter()
         .flatten()
         .min();
-    for tag in tags(text) {
+    let (tags, unsure) = read(text);
+    if let Some(at) = unsure.and_then(|from| script_anywhere(text, from)) {
+        found = Some(found.map_or(at, |f| f.min(at)));
+    }
+    for tag in tags {
         for a in &tag.attrs {
             let handler = a
                 .name
