@@ -126,6 +126,7 @@ pub(crate) fn start(obs: Arc<ObsLink>) -> PerformanceState {
         let me = Pid::from_u32(std::process::id());
         let mut readings: VecDeque<Reading> = VecDeque::new();
         let mut tick = tokio::time::interval(EVERY);
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             tick.tick().await;
             system.refresh_cpu_usage();

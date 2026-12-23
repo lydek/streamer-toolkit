@@ -85,6 +85,13 @@ pub(crate) async fn set_services(
     if repeated || !valid_parked(&choice.parked) {
         return error(StatusCode::BAD_REQUEST, "services.invalid");
     }
+    // In a task of its own: a page reload drops this request, which must not leave the saved choice half applied.
+    tokio::spawn(apply(state, choice))
+        .await
+        .expect("applying the services does not panic")
+}
+
+async fn apply(state: ServicesState, choice: ServiceUse) -> Response {
     // One choice at a time, saved and applied together; only a service whose use changes is stopped or started
     // again, the other keeps its connection.
     static APPLYING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
