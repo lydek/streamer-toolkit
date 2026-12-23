@@ -14,11 +14,16 @@
             <FormRow :label="t('cardStyle.description')" input-id="ce-sub" top>
               <VarInput id="ce-sub" v-model="cardContent.sub" :chips="FIELDS" hash :maxlength="limits.checkin.cardTextMax" />
             </FormRow>
-            <FormRow :label="t('cardStyle.perRow')" input-id="ce-cols">
-              <span class="range">
-                <input id="ce-cols" v-model.number="cardContent.cols" type="range" min="1" :max="limits.checkin.cardPerRowMax" />
-                <output>{{ cardContent.cols }}</output>
-              </span>
+            <!-- The per-rows that fill every row of the card's slots (打卡規則), and the one saved. -->
+            <FormRow :label="t('cardStyle.perRow')" label-id="ce-cols-label">
+              <Select
+                v-model="cardContent.cols"
+                input-id="ce-cols"
+                :options="rowOptions"
+                option-label="label"
+                option-value="value"
+                aria-labelledby="ce-cols-label"
+              />
             </FormRow>
             <FormRow :label="t('cardStyle.repeatHeading')" label-id="ce-rep">
               <SelectButton v-model="repeat" :options="REPEAT" option-label="label" option-value="value" :allow-empty="false" aria-labelledby="ce-rep" />
@@ -30,7 +35,7 @@
           </div>
         </div>
         <!-- The app's own preview: the check-in overlay in a sandbox, in the default template's colors. -->
-        <CardPreview class="preview" :style="style" :slots="10" />
+        <CardPreview class="preview" :style="style" :slots="slots" />
       </div>
     </section>
   </FullPage>
@@ -38,6 +43,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref } from 'vue'
@@ -45,12 +51,14 @@ import { useI18n } from 'vue-i18n'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import CardPreview from '../../../src/admin/CardPreview.vue'
-import type { Schemas } from '../../../src/admin/api'
+import { api, client } from '../../../src/admin/api'
 import TemplatePicker from '../templates/TemplatePicker.vue'
 import { infoToast, successToast } from '../../../src/admin/toasts'
 import limits from '../../../src/api/limits.json'
-import { cardContent, library, lookOf } from '../template-editor/store'
+import { cardContent } from '../template-editor/store'
 import VarInput from '../template-editor/VarInput.vue'
+import { perRowChoices } from './perRow'
+import { cardStyleOf } from './previewStyle'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -60,20 +68,19 @@ const REPEAT = computed(() => [
   { value: 'hide', label: t('cardStyle.repeatHide') },
 ])
 const repeat = ref('show')
+
+// The card's slots are a check-in rule; the preview and the per-row choices follow them.
+const slots = ref(10)
+api(client.GET('/api/admin/checkin/settings'))
+  .then((s) => (slots.value = s.card_slots))
+  .catch(() => {})
+// As it was on opening: another choice does not take it off the list.
+const savedCols = cardContent.cols
+const rowOptions = computed(() =>
+  perRowChoices(slots.value, limits.checkin.cardPerRowMax, savedCols).map((n) => ({ value: n, label: t('cardStyle.perRowOption', { n, rows: Math.ceil(slots.value / n) }) })),
+)
 // The default template's colors and entrance, with the content typed here.
-const style = computed<Schemas['CardStyleBody']>(() => {
-  const { vals } = lookOf(library.defaults.checkin)
-  return {
-    preset: library.defaults.checkin === 'checkin:journal' ? 'journal' : 'simple',
-    animation: String(vals.anim),
-    background_color: String(vals.cardBg),
-    stamp_color: String(vals.stampColor),
-    title: cardContent.title,
-    description: cardContent.sub,
-    per_row: cardContent.cols,
-    show_repeat: repeat.value === 'show',
-  }
-})
+const style = computed(() => cardStyleOf(repeat.value === 'show'))
 </script>
 
 <style scoped>
@@ -117,30 +124,14 @@ h2 {
   background: var(--p-content-background);
 }
 
-/* The old file's text boxes stop at 20rem. */
-.rows :deep(.var-input) {
+/* The old file's text boxes stop at 20rem; the per-row choice too, so the column's fields end together. */
+.rows :deep(.var-input),
+.rows :deep(.p-select) {
   max-width: 20rem;
 }
 
 .preview :deep(.p-selectbutton) {
   justify-self: start;
-}
-
-.range {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.range input {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--p-primary-color);
-}
-
-.range output {
-  min-width: 2rem;
-  text-align: right;
 }
 
 .preview {

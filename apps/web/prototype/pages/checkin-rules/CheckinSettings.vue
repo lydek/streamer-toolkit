@@ -1,6 +1,6 @@
 <template>
   <p v-if="!loaded">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
-  <FormPanel v-else class="rules-panel" fit>
+  <FormPanel v-else class="rules-panel">
     <FormRow :label="t('settings.checkin.command')" input-id="checkin-command">
       <div class="command">
         <span aria-hidden="true">!</span>
@@ -44,7 +44,6 @@
       <InputText
         id="checkin-slots"
         v-model="slots.value.value"
-        class="slots-input"
         inputmode="numeric"
         autocomplete="off"
         @keydown.enter="slots.commit()"
@@ -157,6 +156,17 @@ const slots = useDrawerSetting(slotsSaved, (text) => {
     : Promise.reject(new ApiError('checkin.invalid_settings'))
 })
 
+// What the page's preview shows, as typed: not only what was saved.
+defineExpose({
+  preview: computed(() => ({
+    loaded: loaded.value,
+    command: command.value.value.trim().replace(/^!/, ''),
+    allowed: allowed.value.value,
+    reward: reward.value.value === NONE ? null : (rewardOptions.value.find((o) => o.value === reward.value.value)?.label ?? null),
+    slots: Number(slots.value.value),
+  })),
+})
+
 const hours = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))
 // The browser's IANA list; the saved zone stays selectable even if this engine does not list it.
 const zones = computed(() => {
@@ -221,10 +231,6 @@ onMounted(async () => {
 /* Every box ends where the menus do: 20rem, as the other settings cards. */
 .rules-panel :deep(.field .row) {
   max-width: min(20rem, 100%);
-}
-
-.slots-input {
-  max-width: 8rem;
 }
 
 .more {
