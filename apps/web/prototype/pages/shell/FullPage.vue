@@ -497,6 +497,17 @@ main {
   white-space: nowrap;
 }
 
+/* A narrow page has no room for the whole line, and a touch screen no tooltip to read the rest in: two lines. */
+@container view (max-width: 45rem) {
+  .status {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
 /* Under the page tabs: the header's buttons and chip from the line's start. */
 .page-bar:not(:empty) {
   margin-top: 0.75rem;

@@ -187,6 +187,23 @@ async function remove() {
   font-variant-numeric: tabular-nums;
 }
 
+/* A small phone, or large text: the name has the first line to itself beside the play button, the length and delete the
+   second, the playlists the third. */
+@container view (max-width: 20rem) {
+  .sound-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .title-input,
+  .playlists {
+    grid-column: 2 / -1;
+  }
+
+  .length {
+    grid-column: 2;
+  }
+}
+
 /* Where the play button is on an imported file's row, the same size. */
 .yt-mark {
   display: inline-grid;

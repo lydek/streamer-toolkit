@@ -366,6 +366,11 @@ small {
     grid-column: auto;
   }
 
+  /* The read-only note shares its line with 接管. */
+  .table.table tbody td.muted:not([data-label]) {
+    grid-column: 1 / -2;
+  }
+
   .table th[data-label]::before {
     content: attr(data-label);
     color: var(--p-text-muted-color);

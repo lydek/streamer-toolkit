@@ -36,7 +36,7 @@
     <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
       <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="removeSelected" />
-      <table v-if="items.length" class="fixed-cols table">
+      <table v-if="items.length" class="fixed-cols two-up table">
         <thead>
           <tr>
             <th scope="col" class="pick">
@@ -355,11 +355,6 @@ void refresh()
     left: 0.75rem;
     width: auto;
     padding: 0;
-  }
-
-  /* The first cell takes one column like the others (outweighs the shared labelled-card rule). */
-  .table.table.table tbody tr > th {
-    grid-column: auto;
   }
 
   .table tbody th::before {

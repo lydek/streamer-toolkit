@@ -22,7 +22,7 @@
         />
         <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
         <div v-else-if="loaded && !timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
-        <table v-if="timers.length" class="fixed-cols table">
+        <table v-if="timers.length" class="fixed-cols act-beside table">
           <thead>
             <tr>
               <th scope="col">
@@ -60,7 +60,7 @@
               </th>
               <td :data-label="t('bot.timers.message')" class="message">{{ tm.message }}</td>
               <td :data-label="t('bot.timers.every')" class="quiet">{{ t('bot.minutes', { n: tm.every_minutes }) }}</td>
-              <td :data-label="t('bot.timers.minLines')" class="quiet">{{ t('bot.timers.lines', { n: tm.min_chat_lines }) }}</td>
+              <td :data-label="t('bot.timers.minLines')" class="quiet to-end">{{ t('bot.timers.lines', { n: tm.min_chat_lines }) }}</td>
               <td :data-label="t('bot.timers.next')" class="quiet" data-next>{{ nextText(tm) }}</td>
               <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch

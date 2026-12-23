@@ -11,7 +11,7 @@
     <!-- A table in a card, as the prototype; one outcome per alert, as the Host records it. -->
     <div v-else-if="recent" class="tbl-wrap">
       <ShownList v-slot="{ items }" :items="compact ? recent.slice(0, COMPACT_ROWS) : recent" head-class="tbl-top" :label="t('shownList.search.alerts')" :text="(r) => alertTitle(r.payload)">
-      <table class="table recent">
+      <table class="table recent" :class="{ 'two-up': !compact }">
         <thead>
           <tr>
             <th scope="col">{{ t('alerts.recent.cols.when') }}</th>

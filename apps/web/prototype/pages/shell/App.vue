@@ -68,6 +68,14 @@ void measureUnmeasured().catch(() => {})
   min-height: 100vh;
 }
 
+/* A phone: the body's bottom padding already clears the bottom tabs, so the column is that much shorter and a short page
+   does not scroll into blank space. */
+@media (max-width: 599.98px) {
+  .app-main {
+    min-height: calc(100dvh - 4rem - env(safe-area-inset-bottom));
+  }
+}
+
 /* A page sizes by its container (`container: inline-size`, so no width of its own) and centers with auto margins,
    which in this column would shrink it to nothing: it takes the full width, up to its max-width. */
 .app-main > main {
