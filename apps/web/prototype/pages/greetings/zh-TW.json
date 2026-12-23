@@ -15,7 +15,9 @@
       "returning": {
         "after": "多久沒來算「回訪」：",
         "daysLabel": "天數"
-      }
+      },
+      "reset": "還原預設",
+      "resetFor": "把{name}還原成預設"
     }
   }
 }
