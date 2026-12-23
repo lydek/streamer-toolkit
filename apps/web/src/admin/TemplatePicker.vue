@@ -58,6 +58,7 @@ import type { Incoming } from '../overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from './api'
 import PreviewReplay from './PreviewReplay.vue'
 import { errorToast } from './toasts'
+import { latestOnly } from './latest'
 import { useLiveEvents } from './liveState'
 import { WS_RETRY_MS } from '../overlay/socket'
 
@@ -99,7 +100,8 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'template.changed' && msg.payload.overlay === props.overlay) void refresh()
 })
 
-const read = () =>
+type Status = { selected: string; error?: string | null }
+const read = (): Promise<Status> =>
   props.overlay === 'chat'
     ? api(client.GET('/api/admin/templates/chat'))
     : api(client.GET('/api/admin/templates/alerts'))
@@ -110,18 +112,18 @@ const save = (id: string) =>
     : api(client.PUT('/api/admin/templates/alerts', { body: { selected: id as Schemas['AlertTemplate'] } }))
 
 /** The selected template, and (chat only) why the user template is not in use: the overlay shows the default. */
-async function refresh() {
-  try {
-    const status = await read()
-    // A switch still in flight wins over an older answer.
-    if (!choosing) selected.value = status.selected
-    templateError.value = 'error' in status ? status.error : null
+const refresh = latestOnly(
+  read,
+  (status) => {
+    // A switch still in flight wins over an older answer, and reads again once it is over.
+    if (choosing) return
+    selected.value = status.selected
+    templateError.value = status.error ?? null
     loadFailed.value = false
-  } catch {
-    // Say so instead of showing no template picked; the next template change tries again.
-    loadFailed.value = true
-  }
-}
+  },
+  // Say so instead of showing no template picked; the next template change tries again.
+  () => void (loadFailed.value = true),
+)
 
 /** Saves one pick at a time and then only the latest, so quick arrow-key moves cannot land out of order. */
 async function choose(id: string) {

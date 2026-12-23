@@ -51,6 +51,7 @@ import { useLiveEvents } from './liveState'
 import { BOARDS as KINDS, PERIODS, leaderboardUrl, obsPresence, useObsSources } from './obsSources'
 import { formatNumber, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
+import { latestOnly } from './latest'
 
 type Period = Schemas['Period']
 type Kind = Schemas['BoardKind']
@@ -75,14 +76,14 @@ const inObs = (k: Kind) =>
     return presence.kind === 'in' || presence.kind === 'duplicate'
   }).map((p) => t(`leaderboard.periods.${p}`))
 
-async function load() {
-  try {
-    boards.value = await api(client.GET('/api/admin/leaderboard'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/leaderboard')),
+  (now) => {
+    boards.value = now
     failed.value = ''
-  } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
-  }
-}
+  },
+  (e) => (failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)),
+)
 
 void load()
 // The Host works the boards out again only while something shows them: this page says so on a socket of its own,

@@ -109,6 +109,7 @@ import RewardDialog from './RewardDialog.vue'
 import TakeoverDialog from './TakeoverDialog.vue'
 import { EMPTY } from './units'
 import { keepFocusWhile } from './page'
+import { latestOnly } from './latest'
 
 type Reward = Schemas['ChannelReward']
 
@@ -165,11 +166,13 @@ function usedBy(id: string) {
   return uses
 }
 
-async function load() {
-  const list = await api(client.GET('/api/admin/rewards'))
-  rewardsWritten()
-  rewards.value = list
-}
+const load = latestOnly(
+  () => api(client.GET('/api/admin/rewards')),
+  (list) => {
+    rewardsWritten()
+    rewards.value = list
+  },
+)
 
 function edit(r?: Reward) {
   dialog.value?.open(r, titles.value, r ? usedBy(r.id) : [])

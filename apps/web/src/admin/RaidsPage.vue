@@ -121,6 +121,7 @@ import { requestScopes } from './scopes'
 import { filled, vFilled } from './validity'
 import { SCOPES } from './twitch'
 import { formatList } from '../format'
+import { latestOnly } from './latest'
 
 // A login, plus an optional `@`.
 const CHANNEL_MAX = limits.twitch.loginMax + 1
@@ -188,15 +189,19 @@ async function saveNow() {
 }
 
 /** The followed channels that are live now, without the ones raided lately. */
-async function loadLive() {
-  if (!canFollow.value) return
-  try {
-    live.value = await api(client.GET('/api/admin/raids/live'))
+const readLive = latestOnly(
+  () => api(client.GET('/api/admin/raids/live')),
+  (now) => {
+    live.value = now
     liveFailed.value = ''
-  } catch (e) {
+  },
+  (e) => {
     live.value = undefined
     liveFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-  }
+  },
+)
+async function loadLive() {
+  if (canFollow.value) await readLive()
 }
 
 async function saveExclude() {

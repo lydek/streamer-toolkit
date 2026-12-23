@@ -43,6 +43,7 @@ import { useDrawer } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { keepFocusWhile } from './page'
+import { latestOnly } from './latest'
 
 defineProps<{ title: string }>()
 const { t } = useI18n()
@@ -55,15 +56,15 @@ keepFocusWhile(() => busy.value)
 // A refused change redraws the switches from what Twitch saved.
 const resets = ref(0)
 
-async function load() {
-  try {
-    rewards.value = await api(client.GET('/api/admin/rewards'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/rewards')),
+  (list) => {
+    rewards.value = list
     loadFailed.value = ''
-  } catch (e) {
-    // The same words as the full page (a missing Twitch permission included).
-    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-  }
-}
+  },
+  // The same words as the full page (a missing Twitch permission included).
+  (e) => (loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)),
+)
 // Read each time the drawer opens, so it matches Twitch.
 watch(drawer.current, (id) => id === 'rewards' && void load(), { immediate: true })
 

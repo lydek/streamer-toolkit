@@ -19,20 +19,21 @@ import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import { latestOnly } from './latest'
 
 const { t, locale } = useI18n()
 const items = shallowRef<Schemas['CheckinDeduction'][]>()
 const failed = ref('')
 const formatTime = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 
-async function load() {
-  try {
-    items.value = await api(client.GET('/api/admin/checkin/deductions'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/checkin/deductions')),
+  (list) => {
+    items.value = list
     failed.value = ''
-  } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
-  }
-}
+  },
+  (e) => (failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)),
+)
 
 void load()
 defineExpose({ load })

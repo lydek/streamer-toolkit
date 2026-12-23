@@ -209,6 +209,7 @@ import { vFilled } from './validity'
 import { EMPTY } from './units'
 import { formatList } from '../format'
 import limits from '../api/limits.json'
+import { latestOnly } from './latest'
 
 type Song = Schemas['SongView']
 type Category = Schemas['CategoryView']
@@ -391,18 +392,20 @@ function skipText(s: Schemas['ImportSkipped']) {
   return t('app.labelled', { label: where, value: t(`songList.skip.${s.reason}`, skipLimits) })
 }
 
-async function load() {
-  const library = await api(client.GET('/api/admin/song-list'))
-  songs.value = library.songs
-  categories.value = library.categories
-  loaded.value = true
-  loadFailed.value = ''
-  // Songs to pick a link for follow the list: gone or linked since (in the song dialog) leave, renamed ones update.
-  unsure.value = unsure.value.flatMap((u) => {
-    const song = library.songs.find((s) => s.id === u.song.id)
-    return song && !song.youtube_url ? [{ ...u, song }] : []
-  })
-}
+const load = latestOnly(
+  () => api(client.GET('/api/admin/song-list')),
+  (library) => {
+    songs.value = library.songs
+    categories.value = library.categories
+    loaded.value = true
+    loadFailed.value = ''
+    // Songs to pick a link for follow the list: gone or linked since (in the song dialog) leave, renamed ones update.
+    unsure.value = unsure.value.flatMap((u) => {
+      const song = library.songs.find((s) => s.id === u.song.id)
+      return song && !song.youtube_url ? [{ ...u, song }] : []
+    })
+  },
+)
 
 async function run(action: () => Promise<unknown>) {
   try {

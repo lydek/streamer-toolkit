@@ -36,6 +36,7 @@ import AppDrawer from './AppDrawer.vue'
 import { useDrawer } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
+import { latestOnly } from './latest'
 
 /** `changed` goes up when the live socket says the requests changed (or reconnects). */
 const props = defineProps<{ title: string; changed: number }>()
@@ -46,14 +47,14 @@ const board = shallowRef<Schemas['RequestBoard']>()
 const loadFailed = ref('')
 const busy = ref(false)
 
-async function load() {
-  try {
-    board.value = await api(client.GET('/api/admin/song-requests'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/song-requests')),
+  (now) => {
+    board.value = now
     loadFailed.value = ''
-  } catch (e) {
-    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-  }
-}
+  },
+  (e) => (loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)),
+)
 // Read each time the drawer opens.
 watch(drawer.current, (id) => id === 'songs' && void load(), { immediate: true })
 // A request from chat or another window changes the list while the drawer is open.

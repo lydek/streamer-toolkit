@@ -125,6 +125,7 @@ import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import limits from '../api/limits.json'
+import { latestOnly } from './latest'
 
 type Count = Schemas['ViewerCountBody']
 // What follows a request is a prop, not an emit: a search can unmount the row while the request is out, and Vue drops
@@ -202,9 +203,10 @@ const rows = computed(() => found.value ?? all.value)
 // A long count list opens fifty rows a press, as the other long lists do.
 const STEP = 50
 const limit = ref(STEP)
-async function loadAll() {
-  all.value = await api(client.GET('/api/admin/counters/viewers/{id}/counts', path))
-}
+const loadAll = latestOnly(
+  () => api(client.GET('/api/admin/counters/viewers/{id}/counts', path)),
+  (counts) => (all.value = counts),
+)
 async function toggleAll() {
   if (all.value) {
     all.value = undefined

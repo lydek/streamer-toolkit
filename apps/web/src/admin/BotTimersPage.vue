@@ -158,6 +158,7 @@ import { vFilled } from './validity'
 import { EMPTY } from './units'
 import limits from '../api/limits.json'
 import { keepFocusWhile } from './page'
+import { latestOnly } from './latest'
 
 type Timer = Schemas['BotTimerView']
 type Body = Schemas['BotTimerBody']
@@ -228,11 +229,14 @@ function nextText(tm: Timer) {
 }
 
 const loaded = ref(false)
-async function load() {
-  timers.value = await api(client.GET('/api/admin/bot/timers'))
-  loaded.value = true
-  loadFailed.value = ''
-}
+const load = latestOnly(
+  () => api(client.GET('/api/admin/bot/timers')),
+  (list) => {
+    timers.value = list
+    loaded.value = true
+    loadFailed.value = ''
+  },
+)
 const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 function edit(tm?: Timer) {
