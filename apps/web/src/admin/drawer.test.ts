@@ -152,6 +152,74 @@ describe('useDrawerSetting', () => {
     expect(s.saved.value).toBe('new')
   })
 
+  it('keeps a change made while the previous one is saving, and saves it too', async () => {
+    let release = () => {}
+    const save = vi.fn<(v: string) => Promise<void>>(() => new Promise<void>((r) => (release = r)))
+    const s = setting(save)
+    s.value.value = 'new'
+    const first = s.commit()
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    // Back to what was saved before, as a switch clicked twice.
+    s.value.value = 'old'
+    const second = s.commit()
+    release()
+    await first
+    expect(s.value.value).toBe('old')
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    release()
+    await second
+    expect(save).toHaveBeenLastCalledWith('old')
+    expect(s.saved.value).toBe('old')
+  })
+
+  it('takes what the Host made of the value', async () => {
+    const saved = ref('old')
+    const scope = effectScope()
+    const s = scope.run(() =>
+      useDrawerSetting(saved, async (v) => {
+        saved.value = v.trim()
+      }),
+    )!
+    s.value.value = ' new '
+    expect(await s.commit()).toBe(true)
+    expect([saved.value, s.value.value]).toEqual(['new', 'new'])
+    scope.stop()
+  })
+
+  it('keeps a change made while a save that fails is in flight', async () => {
+    let fail = () => {}
+    const s = setting(() => new Promise((_, reject) => (fail = () => reject(new Error('boom')))))
+    s.value.value = 'new'
+    const first = s.commit()
+    await vi.waitFor(() => expect(fail.toString()).toContain('boom'))
+    s.value.value = 'newer'
+    fail()
+    expect(await first).toBe(false)
+    expect(s.value.value).toBe('newer')
+  })
+
+  it('resets to the value on its way, not to the one it replaces', async () => {
+    let release = () => {}
+    const save = vi.fn<(v: string) => Promise<void>>(() => new Promise<void>((r) => (release = r)))
+    const s = setting(save)
+    s.value.value = 'typed'
+    s.reset()
+    expect(s.value.value).toBe('old')
+
+    s.value.value = 'new'
+    const first = s.commit()
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    s.value.value = 'newer'
+    s.reset()
+    expect(s.value.value).toBe('new')
+    // The field going away commits once more: nothing is left to send.
+    const second = s.commit()
+    release()
+    expect(await Promise.all([first, second])).toEqual([true, true])
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(s.saved.value).toBe('new')
+  })
+
   it('restores the saved value and shows the error when the save fails', async () => {
     const s = setting(async () => {
       throw new Error('boom')

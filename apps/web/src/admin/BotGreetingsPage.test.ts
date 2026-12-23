@@ -139,3 +139,39 @@ it('saves a number of days typed and left with the mouse', async () => {
   await flushPromises()
   expect(sent?.returning.days).toBe(30)
 })
+
+it('sends one save at a time, in order', async () => {
+  const sent: { sub: { message: string } }[] = []
+  const answers: (() => void)[] = []
+  vi.spyOn(client, 'PUT').mockImplementation(((_: string, init: { body: unknown }) => {
+    const body = JSON.parse(JSON.stringify(init.body)) as (typeof sent)[number]
+    sent.push(body)
+    return new Promise((resolve) => answers.push(() => resolve(ok(body))))
+  }) as never)
+  const w = await open()
+  await w.get('#greet-sub').setValue('一')
+  await w.get('#greet-sub').trigger('change')
+  await flushPromises()
+  await w.get('#greet-sub').setValue('二')
+  await w.get('#greet-sub').trigger('change')
+  await flushPromises()
+  expect(sent.map((s) => s.sub.message)).toEqual(['一'])
+  answers[0]!()
+  await flushPromises()
+  expect(sent.map((s) => s.sub.message)).toEqual(['一', '二'])
+})
+
+it('keeps what is typed while the saved greetings are read again after a refusal', async () => {
+  vi.spyOn(client, 'PUT').mockImplementation((() =>
+    Promise.resolve({ error: { code: 'bot.invalid_greetings' }, response: new Response(null, { status: 400 }) })) as never)
+  const w = await open()
+  let answer = () => {}
+  vi.spyOn(client, 'GET').mockImplementation((() => new Promise((resolve) => (answer = () => resolve(ok(saved()))))) as never)
+  await w.get('#greet-sub').setValue('')
+  await w.get('#greet-sub').trigger('change')
+  await flushPromises()
+  await w.get('#greet-sub').setValue('謝謝')
+  answer()
+  await flushPromises()
+  expect((w.get('#greet-sub').element as HTMLInputElement).value).toBe('謝謝')
+})

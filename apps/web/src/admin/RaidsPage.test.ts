@@ -52,6 +52,21 @@ async function open(scopes: string[]) {
 }
 const button = (w: Awaited<ReturnType<typeof open>>, label: string) => w.findAll('button').find((b) => b.text() === label)!
 
+it('keeps the message typed while the number of days is saving', async () => {
+  const answers: (() => void)[] = []
+  vi.spyOn(client, 'PUT').mockImplementation(((_: string, init: { body: object }) => {
+    const body = { ...init.body }
+    return new Promise((resolve) => answers.push(() => resolve({ data: body, response: new Response(null, { status: 200 }) })))
+  }) as never)
+  const w = await open(ALL)
+  await w.get('#raid-exclude').trigger('blur')
+  await flushPromises()
+  await w.get('.message').setValue('走囉')
+  answers[0]()
+  await flushPromises()
+  expect((w.get('.message').element as HTMLInputElement).value).toBe('走囉')
+})
+
 it('starts a raid with the chat message first, and cancels it', async () => {
   const post = vi.fn(() => ok({ display_name: '鋼琴貓', announce_error: null }))
   const del = vi.fn(() => ok())
@@ -302,4 +317,18 @@ it('says when the credits overlay is not in OBS and raids straight away', async 
   await flushPromises()
   expect(post).toHaveBeenCalledTimes(1)
   expect(post).toHaveBeenCalledWith('/api/admin/raids', expect.anything())
+})
+
+it('keeps the message typed while the saved settings are read again after a refusal', async () => {
+  vi.spyOn(client, 'PUT').mockImplementation((() => refused('raids.invalid')) as never)
+  const w = await open(ALL)
+  let answer = () => {}
+  vi.spyOn(client, 'GET').mockImplementation((() => new Promise((resolve) => (answer = () => resolve(ok({ message: '舊的', exclude_days: 7 }))))) as never)
+  await w.get('.message').setValue('')
+  await w.get('.message').trigger('change')
+  await flushPromises()
+  await w.get('.message').setValue('走囉')
+  answer()
+  await flushPromises()
+  expect((w.get('.message').element as HTMLInputElement).value).toBe('走囉')
 })

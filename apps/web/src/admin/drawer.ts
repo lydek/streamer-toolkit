@@ -111,11 +111,21 @@ export const settingQueue = () => ({ chain: Promise.resolve(true) })
 
 /**
  * An immediately applied drawer setting (no Save button): bind `value`, call `commit()` on toggle, or on Enter
- * and blur for text. A failed save restores the saved value and shows the error at the top of the drawer.
+ * and blur for text. A failed save restores the saved value and shows the error at the top of the drawer. `reset()`
+ * drops what was typed since: a value already on its way stays, since it cannot be taken back.
  */
 export function useDrawerSetting<T>(saved: Ref<T>, save: (value: T) => Promise<unknown>, queue = settingQueue()) {
   const value = ref(saved.value) as Ref<T>
-  watch(saved, (v) => (value.value = v))
+  // What a save in flight has sent: an answer (or a read) never takes back a value changed since.
+  let sending: { value: T } | undefined
+  watch(
+    saved,
+    (v) => {
+      if (!sending || Object.is(value.value, sending.value)) value.value = v
+    },
+    // At once, while `sending` still says whether this is that save's own write.
+    { flush: 'sync' },
+  )
   // The error this setting showed, so another setting's success does not hide it (and this one's does).
   let shown = ''
   // A failure nobody awaited yet (a blur commit), reported by the next close/switch so the drawer stays open.
@@ -123,18 +133,24 @@ export function useDrawerSetting<T>(saved: Ref<T>, save: (value: T) => Promise<u
   async function apply(): Promise<boolean> {
     const next = value.value
     if (Object.is(next, saved.value)) return true
+    const before = saved.value
+    sending = { value: next }
     try {
       await save(next)
-      saved.value = next
+      // `save` may have written what the Host made of it (an address without its spaces).
+      if (Object.is(saved.value, before)) saved.value = next
       if (shown && error.value === shown) error.value = ''
       shown = ''
       unreported = false
       return true
     } catch (e) {
-      value.value = saved.value
+      // A value changed since stays; the commit queued for it saves it.
+      if (Object.is(value.value, next)) value.value = saved.value
       error.value = shown = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
       unreported = true
       return false
+    } finally {
+      sending = undefined
     }
   }
   // Chained, so blur followed at once by Esc saves once: the second call sees the value already saved.
@@ -145,7 +161,8 @@ export function useDrawerSetting<T>(saved: Ref<T>, save: (value: T) => Promise<u
     unreported = false
     return ok && !failed
   })
-  return { value, commit }
+  const reset = () => void (value.value = sending ? sending.value : saved.value)
+  return { value, commit, reset }
 }
 
 /** How many rows a list in a drawer shows: a drawer is for a quick look, the rest is on the full page. */
