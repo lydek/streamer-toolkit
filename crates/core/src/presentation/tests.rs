@@ -814,3 +814,94 @@ async fn an_emergency_stop_reaches_every_stage() {
     }
     assert_eq!(presenter.stops(), 1);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsals_stop_leaves_real_items_alone() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let recent = Recent::default();
+    let push = |stage, n, simulated| {
+        presenter.push(Item {
+            simulated,
+            ..recorded(stage, Shown::Yes, &recent, n)
+        });
+    };
+    // A real alert plays with one of each kind behind it; a simulated card plays with a real one behind it.
+    push(Stage::Alerts, 0, false);
+    push(Stage::Alerts, 1, true);
+    push(Stage::Alerts, 2, false);
+    push(Stage::Checkin, 3, true);
+    push(Stage::Checkin, 4, false);
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    let mut told = Vec::new();
+    presenter.stop_simulated(|stage| told.push(stage));
+    assert_eq!(told, [Stage::Checkin], "the real alert is not stopped");
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let outcomes: Vec<_> = recent.list().iter().rev().map(|r| r.outcome).collect();
+    assert_eq!(
+        outcomes,
+        [
+            Outcome::Played,
+            Outcome::Stopped,
+            Outcome::Played,
+            Outcome::Stopped,
+            Outcome::Played,
+        ]
+        .map(Some)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_simulated_item_stopped_while_getting_ready_is_recorded_as_stopped() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let recent = Recent::default();
+    presenter.push(Item {
+        simulated: true,
+        ready: Some(Box::pin(std::future::pending())),
+        ..recorded(Stage::Alerts, Shown::Yes, &recent, 0)
+    });
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    presenter.stop_simulated(|_| {});
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    assert_eq!(recent.list()[0].outcome, Some(Outcome::Stopped));
+}
+
+#[tokio::test(start_paused = true)]
+async fn simulated_items_never_take_every_place() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let recent = Recent::default();
+    for n in 0..=u32::try_from(MAX_WAITING_SIMULATED).unwrap() {
+        presenter.push(Item {
+            simulated: true,
+            ..recorded(Stage::Alerts, Shown::Yes, &recent, n)
+        });
+    }
+    assert_eq!(recent.list()[0].outcome, Some(Outcome::QueueFull));
+    presenter.push(recorded(Stage::Alerts, Shown::Yes, &recent, 999));
+    assert_eq!(recent.list()[0].outcome, None, "a real one still queues");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_real_item_takes_the_place_of_the_latest_simulated_one_when_the_queue_is_full() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let ended = Arc::new(Mutex::new(Vec::new()));
+    let full = u32::try_from(MAX_WAITING).unwrap();
+    let push = |n: u32| {
+        let ended = ended.clone();
+        presenter.push(Item {
+            simulated: n % 2 == 1 && n < full,
+            done: Some(Box::new(move |outcome| {
+                ended.lock().unwrap().push((n, outcome))
+            })),
+            ..recorded(Stage::Alerts, Shown::Yes, &Recent::default(), n)
+        });
+    };
+    // Not awaited, so nothing starts playing: every other one is simulated.
+    for n in 0..=full {
+        push(n);
+    }
+    assert_eq!(
+        *ended.lock().unwrap(),
+        [(full - 1, Outcome::QueueFull)],
+        "the latest simulated one"
+    );
+}

@@ -247,15 +247,18 @@ async fn skip_all(State(s): State<QueueState>) -> Json<Skipped> {
 
 fn skip(s: &QueueState, only: Option<Stage>) -> Skipped {
     // Published by skip() itself, under the queue's lock, like the emergency stop.
-    let bus = s.bus.clone();
-    let skipped = s.presenter.skip(only, move |stage| {
-        publish(
-            &bus,
-            SKIPPED_EVENT,
-            serde_json::to_value(SkippedPayload { stage }).expect("serializes"),
-        )
-    });
+    let skipped = s
+        .presenter
+        .skip(only, |stage| publish_skipped(&s.bus, stage));
     Skipped { skipped }
+}
+
+fn publish_skipped(bus: &EventBus, stage: Stage) {
+    publish(
+        bus,
+        SKIPPED_EVENT,
+        serde_json::to_value(SkippedPayload { stage }).expect("serializes"),
+    );
 }
 
 /// Cancels every waiting item of one overlay's queue (`stage`) or of every queue; the ones playing finish. Records
@@ -309,6 +312,11 @@ pub(crate) fn stop_all(presenter: &Presenter, bus: &Arc<EventBus>) -> Stopped {
         )
     });
     Stopped { stopped, cancelled }
+}
+
+/// A rehearsal's stop: ends and drops only what the simulator queued.
+pub(crate) fn stop_simulated(presenter: &Presenter, bus: &EventBus) {
+    presenter.stop_simulated(|stage| publish_skipped(bus, stage));
 }
 
 #[cfg(test)]

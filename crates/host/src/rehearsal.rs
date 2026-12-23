@@ -332,7 +332,7 @@ fn play(s: &RehearsalState, step: Step) {
             user_name, stamps, ..
         } => send_checkin(&s.admin, &user_name, stamps),
         Step::Stop { .. } => {
-            queue::stop_all(&s.presenter, &s.bus);
+            queue::stop_simulated(&s.presenter, &s.bus);
             Ok(())
         }
     };
