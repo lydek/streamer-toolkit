@@ -67,29 +67,47 @@
           </div>
         </FormPanel>
 
+        <!-- One card, a tab per list; beside the rules it is as tall as they are and its rows scroll inside. -->
         <div class="side">
-          <section v-for="list in lists" :key="list.id" class="tbl-wrap" :aria-labelledby="`cf-${list.id}`">
-            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" :sizes="[10, 20, 40]" :items="list.items" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
-              <template #head>
-                <h3 :id="`cf-${list.id}`" class="tbl-head">{{ t(`chatFilter.${list.id}`) }}</h3>
-              </template>
+          <Tabs v-model:value="listTab" class="tbl-wrap lists">
+            <TabList>
+              <Tab v-for="list in lists" :key="list.id" :value="list.id">{{ t(`chatFilter.${list.id}`) }}</Tab>
+            </TabList>
+            <TabPanels>
+            <TabPanel v-for="list in lists" :key="list.id" :value="list.id">
+            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" whole unpin :items="sorted(list)" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
               <template #default="{ items: rows }">
-                <!-- Above the chips: adding does not mean going past them first. -->
+                <!-- Above the rows: adding does not mean going past them first. -->
                 <form class="cf-add" @submit.prevent="add(list)">
                   <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
                   <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
                 </form>
-                <p v-if="list.items.length" class="chips">
-                  <span v-for="item in rows" :key="item" class="chip">
-                    {{ item }}
-                    <button type="button" :aria-label="t('chatFilter.removeItem', { item })" @click="remove(list, item, $event)">×</button>
-                  </span>
-                </p>
+                <!-- One row each, the remove button always at the row's end; every row, in a box of its own height that scrolls. -->
+                <div v-if="list.items.length" class="list-box" :data-list="list.id">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <SortTh column="item" :sort="sortOf(list)" @sort="(s) => (sorts[list.id] = s)">{{ t(`chatFilter.column.${list.id}`) }}</SortTh>
+                        <th scope="col"><span class="sr-only">{{ t('chatFilter.remove') }}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="item in rows" :key="item" :data-item="item">
+                        <td>{{ item }}</td>
+                        <td class="end">
+                          <Button icon="pi pi-times" text rounded size="small" data-remove :aria-label="t('chatFilter.removeItem', { item })" @click="remove(list, item, $event)" />
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
                 <p v-else class="empty-cell">{{ t(list.empty) }}</p>
             <p v-if="list.note" class="note below">{{ t(list.note) }}</p>
             </template>
             </ShownList>
-          </section>
+            </TabPanel>
+            </TabPanels>
+          </Tabs>
         </div>
       </div>
       <!-- What was handled is its own page: the rules are set once, the log is read, and undone, while live. -->
@@ -162,14 +180,21 @@ import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, ref, nextTick } from 'vue'
+import { computed, reactive, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from '../shell/ShownList.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
+import SortTh from '../../../src/admin/SortTh.vue'
+import type { TableSort } from '../../../src/admin/tableSort'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import limits from '../../../src/api/limits.json'
 import { formatList } from '../../../src/format'
@@ -204,7 +229,18 @@ type List = (typeof lists)[number]
 type Revealer = { reveal: (match: (item: string) => boolean) => void } | null
 const shownLists: Record<string, Revealer> = {}
 const terms = computed(() => lists[0]!.items)
-function add(to: List) {
+// In the order they were added until the column is pressed, then by their text.
+const listTab = ref<string | number>(lists[0]!.id)
+const sorts = reactive<Record<string, TableSort<'added' | 'item'>>>({})
+const sortOf = (list: List): TableSort<'added' | 'item'> => sorts[list.id] ?? { by: 'added', order: 'asc' }
+const byText = new Intl.Collator('zh-TW', { numeric: true }).compare
+function sorted(list: List) {
+  const sort = sortOf(list)
+  if (sort.by === 'added') return list.items
+  const rows = [...list.items].sort(byText)
+  return sort.order === 'asc' ? rows : rows.reverse()
+}
+async function add(to: List) {
   const item = to.clean(to.typed)
   if (!to.valid(item)) return toast.add(errorToast(t(to.bad)))
   if (to.items.some((x) => x.toLowerCase() === item.toLowerCase())) return info(t('chatFilter.listed', { item }))
@@ -212,16 +248,19 @@ function add(to: List) {
   to.typed = ''
   shownLists[to.id]?.reveal((x) => x === item)
   toast.add(successToast(t(to.added, { item })))
+  // Added last, at the foot of the box: scrolled into sight.
+  await nextTick()
+  document.querySelector(`.list-box[data-list="${to.id}"]`)?.querySelector<HTMLElement>(`tr[data-item="${CSS.escape(item)}"]`)?.scrollIntoView({ block: 'nearest' })
 }
-// Focus goes to the chip that took its place, else to the card's input.
+// Focus goes to the remove button of the row that took its place, else to the card's input.
 async function remove(from: List, item: string, event: Event) {
   const button = event.currentTarget as HTMLElement
-  const card = button.closest('section')!
-  const at = [...card.querySelectorAll('.chip button')].indexOf(button)
+  const card = button.closest('[role="tabpanel"]')!
+  const at = [...card.querySelectorAll('[data-remove]')].indexOf(button)
   from.items.splice(from.items.indexOf(item), 1)
   info(t(from.removed, { item }))
   await nextTick()
-  const left = card.querySelectorAll<HTMLElement>('.chip button')
+  const left = card.querySelectorAll<HTMLElement>('[data-remove]')
   ;(left[Math.min(at, left.length - 1)] ?? card.querySelector('.cf-add input'))?.focus()
 }
 
@@ -269,6 +308,29 @@ function undo(r: Handled) {
   margin-bottom: 0.75rem;
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+/* Columns of ticks, as many as fit; a long list of groups scrolls in its own box, under the search. */
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  gap: 0.5rem 1.5rem;
+  max-height: min(24rem, 50vh);
+  overflow-y: auto;
+  margin: 0 0 0.75rem;
+  padding-block: 0.25rem;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.pick label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .chat-filter {
@@ -464,13 +526,104 @@ function undo(r: Handled) {
   width: 4rem;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  max-width: none;
-  margin: 0;
-  padding: 0.75rem 1.25rem 1rem;
+/* Its table never scrolls sideways (it scrolls down, in .list-box), so the card is no scroll box: a pinned heading would bind
+   to the card and sit pushed down over the add form (ShownList's rule for cards without a table). */
+.side .tbl-wrap {
+  overflow-x: clip;
+}
+
+/* Every row, in a box of its own height: a long list scrolls instead of running down the page. */
+.list-box {
+  max-height: 15rem;
+  overflow-y: auto;
+  margin: 0.75rem 0 1rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+/* The tabs are the card's heading: the size of the rules card's. */
+.lists :deep(.p-tab) {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.lists :deep(.p-tabpanels) {
+  padding: 0;
+  background: none;
+}
+
+/* Beside the rules the card is as tall as they are and adds no height of its own; the rows fill what is left and scroll. */
+@container view (min-width: 64.02rem) {
+  .split {
+    align-items: stretch;
+  }
+
+  .side {
+    position: relative;
+  }
+
+  .lists {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lists :deep(.p-tabpanels),
+  .lists :deep(.p-tabpanel) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .list-box {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+/* The column name stays at the top of the box while its rows scroll. */
+.list-box .table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  background: var(--p-surface-900);
+  box-shadow: inset 0 -1px 0 var(--p-content-border-color);
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.list-box .table td {
+  padding: 0.25rem 0.5rem 0.25rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.list-box .table td.end {
+  width: 1%;
+  padding-inline: 0 0.75rem;
+}
+
+/* A narrow page turns table rows into lines (style.css); the remove button stays on the item's line. */
+.list-box .table tbody tr {
+  flex-wrap: nowrap;
+}
+
+.list-box .table tbody tr > td:first-child {
+  flex: 1 1 0;
+}
+
+@container view (max-width: 45rem) {
+  .list-box .table td.end {
+    flex: none;
+    width: auto;
+  }
+}
+
+.list-box .table tr:last-child td {
+  border-bottom: 0;
 }
 
 .cf-add {
@@ -488,29 +641,6 @@ function undo(r: Handled) {
 .note.below {
   margin: 0;
   padding: 0 1.25rem 1rem;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.375rem 0.125rem 0.625rem;
-  border-radius: 999px;
-  background: var(--p-surface-800);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-
-.chip button {
-  min-width: 1.5rem;
-  min-height: 1.5rem;
-  margin: -0.125rem -0.25rem -0.125rem 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--p-surface-400);
-  font: inherit;
-  cursor: pointer;
 }
 
 .end {

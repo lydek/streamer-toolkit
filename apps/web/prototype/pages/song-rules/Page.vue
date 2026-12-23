@@ -69,7 +69,7 @@
         </FormRow>
         <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open" end>
           <div class="open-categories">
-          <ShownList :items="categories" skip no-search :label="t('songRules.open')" :text="(c) => c.name">
+          <ShownList :items="categories" whole skip no-search :label="t('songRules.open')" :text="(c) => c.name">
           <template #default="{ items: shownCategories }">
           <div class="chips" role="group" aria-labelledby="sr-open">
             <Button
@@ -370,10 +370,14 @@ api(client.GET('/api/admin/rewards')).then(
   min-width: 0;
 }
 
+/* Every chip, in a box of its own height: pages of chips wrap to a different height each. */
 .chips {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 0.375rem;
+  max-height: 15rem;
+  overflow-y: auto;
 }
 
 .open-categories {
