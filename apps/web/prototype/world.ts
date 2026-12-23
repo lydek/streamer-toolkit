@@ -11,6 +11,9 @@ export interface PageFake {
   default?: Handlers
   /** Seeds for the lists the admin socket's first message carries. */
   snapshot?: () => Partial<Record<Channel, unknown>>
+  /** What comes in while data flows (`startFlow`): the `i`th arrival, once every `every` beats. It changes what the page's
+   *  requests answer, then publishes the events the Host would. */
+  flow?: { every: number; arrive: (i: number) => void }
 }
 
 export interface FakeAdminSocket {
@@ -27,10 +30,17 @@ export const pattern = (path: string) => new RegExp(`^${path.replace(/\{[^}]+\}/
 type Handler = (id: string, body: unknown, query: URLSearchParams) => unknown
 let handlers = new Map<string, Record<string, Handler>>()
 let seeds: NonNullable<PageFake['snapshot']>[] = []
+let flows: NonNullable<PageFake['flow']>[] = []
+
+let beats = 0
+let timer: ReturnType<typeof setInterval> | undefined
 
 export function register(fakes: Record<string, PageFake>) {
+  startFlow(0)
+  beats = 0
   handlers = new Map()
   seeds = []
+  flows = Object.values(fakes).flatMap((fake) => fake.flow ?? [])
   const seeded = new Map<string, string>()
   for (const [file, fake] of Object.entries(fakes)) {
     for (const [path, methods] of Object.entries(fake.default ?? {})) {
@@ -108,10 +118,26 @@ export const connect = (socket: FakeAdminSocket) => {
 }
 export const disconnect = (socket: FakeAdminSocket) => void sockets.delete(socket)
 
+/** One beat of the flow: whatever is due arrives. */
+export function beat() {
+  beats++
+  for (const { every, arrive } of flows) if (beats % every === 0) arrive(beats / every)
+}
+/** Lets data come in `perSecond` beats a second, until called again; 0 stops it. */
+export function startFlow(perSecond: number) {
+  clearInterval(timer)
+  if (!Number.isFinite(perSecond)) throw new Error(`prototype: ${perSecond} is no rate`)
+  // A timer cannot fire much faster than every 4 ms: past 100 a second, several beats share one tick.
+  const each = Math.ceil(perSecond / 100)
+  timer = perSecond > 0 ? setInterval(() => { for (let i = 0; i < each; i++) beat() }, (1000 * each) / perSecond) : undefined
+}
+
 /** What a test or a design session can do to the fake from the console (`window.__fake`). */
 export const controls = {
   fail: (prefix: string) => void failing.push(prefix),
   publish,
+  flow: startFlow,
+  beats: () => beats,
   drop: () => {
     for (const socket of [...sockets]) socket.drop()
     sockets.clear()

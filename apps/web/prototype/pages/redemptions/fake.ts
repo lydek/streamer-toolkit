@@ -2,7 +2,7 @@
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
 import type { components } from '../../../src/api/schema'
-import { amount, line, login, many, name, person } from '../../many'
+import { FLOW_KEPT, amount, line, login, many, name, person } from '../../many'
 
 type Schemas = components['schemas']
 type Record_ = Schemas['RedemptionRecord']
@@ -33,6 +33,19 @@ const items: Record_[] = [
 ]
 
 if (many) for (const [i, r] of items.slice(7).entries()) r.user_login = login(i)
+
+let last = items.length
+export const flow = {
+  every: 10,
+  arrive(i: number) {
+    const [id, title, cost] = FILLER[i % FILLER.length]!
+    const found = row(++last, new Date().toISOString(), person(i), id, i % 11 === 5 ? name(i) : title, cost, i % 3 === 0 ? line(i) : '', i % 2 ? 'fulfilled' : 'unfulfilled')
+    // Newest first: past the cap the oldest goes.
+    items.unshift(found)
+    if (items.length > FLOW_KEPT) items.pop()
+    publish('redemption.changed', { id: found.id } satisfies Schemas['RedemptionChangedPayload'])
+  },
+}
 
 export default {
   '/api/admin/redemptions': {

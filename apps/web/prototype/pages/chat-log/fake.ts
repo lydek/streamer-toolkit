@@ -3,7 +3,7 @@
 import type { components } from '../../../src/api/schema'
 import type { Handlers } from '../../contract'
 import { publish } from '../../world'
-import { grow, line, person } from '../../many'
+import { FLOW_KEPT, at as pick, grow, line, person } from '../../many'
 
 type Schemas = components['schemas']
 type Payload = Schemas['ChatMessagePayload'] & { returningDays?: number; demo?: 'log' | 'dock' | 'earlier'; demoEmote?: boolean; initial?: string }
@@ -135,6 +135,26 @@ let pinned: Schemas['PinnedMessage'] | null = { messageId: 'pin-0', userName: 's
 const pin = (next: Schemas['PinnedMessage'] | null) => {
   pinned = next
   publish('chat.pinned', { pinned })
+}
+
+const FLOW_EVENTS = ['redemption', 'cheer', 'resubscribe'] as const
+const FLOW_COLORS = ['#7dd3fc', '#86efac', '#f9a8d4', '#fdba74', '#1e3a8a', null]
+/** A chat line on every beat, one of the names too dark to read as it is; now and then a first message, an event or a removal. */
+export const flow = {
+  every: 1,
+  arrive(i: number) {
+    const now = new Date().toISOString()
+    const sent = message(person(i % 200), line(i), now, { color: pick(FLOW_COLORS, i), firstChat: i % 40 === 0, highlighted: i % 25 === 0 })
+    history = [...history, sent].slice(-2000)
+    publish('chat.message', sent.payload satisfies Schemas['ChatMessagePayload'], { id: sent.id })
+    if (i % 12 === 0) events.push(event(pick(FLOW_EVENTS, i / 12), person(i), now, { reward: '喝水提醒', bits: 100, months: 6 }, `ev-flow${i}`))
+    if (events.length > FLOW_KEPT) events.shift()
+    if (i % 60 === 0) {
+      const gone = history.at(-10)!
+      gone.deleted = true
+      publish('chat.removed', { messageId: gone.id } satisfies Schemas['ChatRemovedPayload'])
+    }
+  },
 }
 
 export const snapshot = () => ({ 'chat.pinned': [{ payload: { pinned } }] })

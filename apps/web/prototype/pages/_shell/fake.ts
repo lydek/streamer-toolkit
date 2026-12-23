@@ -3,7 +3,7 @@
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import { controls, publish } from '../../world'
-import { before, grow, name, person } from '../../many'
+import { FLOW_KEPT, at as pick, before, grow, name, person } from '../../many'
 import { THEME_IDS } from '../../../src/admin/themes'
 
 type Schemas = components['schemas']
@@ -115,6 +115,24 @@ const feed: Schemas['FeedItem'][] = [
 
 feed.push(...grow<Schemas['FeedItem']>([], Infinity, (i) => ({ at: before(i + 1, 3), viewer: person(i), simulated: false, event: { kind: 'redemption', reward: name(i) }, result: null })))
 queues.alerts.waiting.push(...grow<Schemas['Waiting']>([], Infinity, (i) => ({ subject: { kind: 'alert', alert: 'follow', viewer: person(i) }, stage: 'alerts', showMs: 6000, onAir: true })))
+
+/** An alert joins the queue and the feed, and past 8 waiting the first one plays; the viewer count moves with it. */
+export const flow = {
+  every: 8,
+  arrive(i: number) {
+    const q = queues.alerts
+    const alert = pick(['follow', 'subscribe', 'cheer', 'raid'] as const, i)
+    q.waiting.push({ subject: { kind: 'alert', alert, viewer: person(i) }, stage: 'alerts', showMs: 6000, onAir: true })
+    if (q.waiting.length > 8) {
+      const { subject, stage, showMs } = q.waiting.shift()!
+      q.current = { subject, stage, showMs, startedAt: new Date().toISOString(), problem: null }
+    }
+    feed.unshift({ at: new Date().toISOString(), viewer: person(i), simulated: false, event: i % 2 ? { kind: 'alert', alert } : { kind: 'redemption', reward: name(i) }, result: null })
+    if (feed.length > FLOW_KEPT) feed.pop()
+    queueChanged([q])
+    publish('stream.status', { state: 'live', startedAt: STARTED, viewers: 42 + (i % 90) } satisfies Schemas['StreamStatusPayload'])
+  },
+}
 
 let alertSent = false
 

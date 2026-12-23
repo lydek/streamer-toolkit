@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { type Page, addPages, overlayMessages } from './pages'
 import { zipOf } from './pages/image-sizes/zip'
-import { connect, disconnect, handle, publish, register } from './world'
+import { connect, disconnect, handle, publish, register, startFlow } from './world'
 
 const old = () => Promise.resolve({ render: () => null })
 const next = () => Promise.resolve({ render: () => null })
@@ -87,6 +87,47 @@ describe('published events', () => {
     publish('chat.removed', { a: 5 })
     expect(heard[4].seq).toBe(heard[2].seq + 1)
   })
+
+  it('flow in at the rate asked for, each fake at its own pace, until stopped', () => {
+    vi.useFakeTimers()
+    try {
+      const got: string[] = []
+      register({ chat: { flow: { every: 1, arrive: (i) => void got.push(`chat ${i}`) } }, songs: { flow: { every: 50, arrive: (i) => void got.push(`song ${i}`) } } })
+      startFlow(200)
+      vi.advanceTimersByTime(1000)
+      expect(got.filter((x) => x.startsWith('chat'))).toEqual(Array.from({ length: 200 }, (_, i) => `chat ${i + 1}`))
+      expect(got.filter((x) => x.startsWith('song'))).toEqual(['song 1', 'song 2', 'song 3', 'song 4'])
+      startFlow(0)
+      vi.advanceTimersByTime(1000)
+      expect(got).toHaveLength(204)
+      // Not left running at some rate nobody asked for.
+      expect(() => startFlow(NaN)).toThrow()
+    } finally {
+      startFlow(0)
+      vi.useRealTimers()
+    }
+  })
+})
+
+it('has fakes run no app code before they are installed, but for modules that import nothing themselves', () => {
+  const fakes = import.meta.glob<string>('./pages/*/fake.ts', { query: '?raw', import: 'default', eager: true })
+  const app = import.meta.glob<string>('../src/admin/*.ts', { query: '?raw', import: 'default', eager: true })
+  // A static import (never past the next one's line), a dynamic one, or an eager glob that does not read plain text.
+  const RUNS = [
+    /^(?:import|export) (?!type\b)(?:(?:(?!^(?:import|export)\b)[^;'"])*?from )?['"]([^'"]+)['"]/gm,
+    /\bimport\(\s*['"]([^'"]+)['"]/g,
+    /\bimport\.meta\.glob(?:<[^>]*>)?\(\s*['"]([^'"]+)['"]\s*,\s*\{(?![^}]*query)[^}]*eager: true/g,
+  ]
+  const runs = (code: string) => RUNS.flatMap((re) => [...code.matchAll(re)].map((m) => m[1]!))
+  expect(runs("import './a'\nimport type { B } from './b'\nexport { c } from './c'\nconst d = await import('./d')")).toEqual(['./a', './c', './d'])
+  expect(runs("export const N = 3\nimport type { B } from './b'\nimport {\n  c,\n} from './c'\nvoid import('./d')\nconst e = await import(\n  \"./e\"\n)")).toEqual(['./c', './d', './e'])
+  expect(runs("import.meta.glob('./f/*.ts', { eager: true })\nimport.meta.glob<string>('./g', { query: '?raw', eager: true })\nimport.meta.glob('./h')")).toEqual(['./f/*.ts'])
+  const taken = Object.values(fakes).flatMap(runs).filter((from) => from.includes('/src/'))
+  expect(taken.length).toBeGreaterThan(0)
+  for (const from of taken) {
+    const code = app[`${from.replace('../../../', '../')}.ts`]
+    expect([from, code && runs(code)]).toEqual([from, []])
+  }
 })
 
 describe('page strings', () => {

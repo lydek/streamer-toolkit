@@ -1,7 +1,8 @@
 // The prototype's own corner switch for how much made-up data the fakes hold (many.ts). The fakes fill their lists once,
-// when their modules are evaluated, so a new amount is a new URL and a reload.
+// when their modules are evaluated, so a new amount is a new URL and a reload. Its last row lets data flow in (world.ts).
 import { router } from '../src/admin/router'
 import { MAX_AMOUNT, amount, withAmount } from './many'
+import { startFlow } from './world'
 import './many-switch.css'
 
 const CHOICES: [string, number | null][] = [['預設', null], ['少 10', 10], ['中 30', 30], ['多 100', 100], ['很多 300', 300], ['極多 1000', 1000]]
@@ -37,6 +38,22 @@ if (window === window.top) {
     go(Math.max(1, input.valueAsNumber))
   })
   panel.append(form)
+  const flow = document.createElement('div')
+  flow.setAttribute('role', 'group')
+  flow.setAttribute('aria-label', '每秒流入幾筆')
+  flow.append('每秒流入')
+  for (const rate of [0, 1, 10, 50]) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = String(rate)
+    button.setAttribute('aria-pressed', String(rate === 0))
+    button.addEventListener('click', () => {
+      startFlow(rate)
+      for (const b of flow.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
+    })
+    flow.append(button)
+  }
+  panel.append(flow)
   box.append(summary, panel)
   // Escape is the switch's only while it is open and focused: dialogs and drawers keep theirs.
   box.addEventListener('keydown', (e) => {

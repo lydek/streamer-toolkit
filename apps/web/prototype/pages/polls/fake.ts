@@ -27,6 +27,18 @@ const change = (patch: Partial<S['ContestPayload']>) => {
   return contest
 }
 
+/** Votes for the running poll and points for the prediction. */
+export const flow = {
+  every: 4,
+  arrive(i: number) {
+    const { poll, prediction } = contest
+    change({
+      poll: poll?.status === 'active' ? { ...poll, choices: poll.choices.map((c, n) => (n === i % poll.choices.length ? { ...c, votes: c.votes + 1 } : c)) } : poll,
+      prediction: prediction?.status === 'active' ? { ...prediction, outcomes: prediction.outcomes.map((o, n) => (n === i % 2 ? { ...o, points: o.points + 100, users: o.users + 1 } : o)) } : prediction,
+    })
+  },
+}
+
 export const snapshot = () => ({ 'twitch.contest': [{ payload: contest }] })
 
 export default {

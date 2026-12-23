@@ -59,6 +59,10 @@ const problems = []
 let opened = 0
 const note = (text) => problems.length < 30 && problems.push(text)
 page.on('pageerror', (e) => note(`page error: ${e.message.split('\n')[0]}`))
+// A production build only logs what a component throws. What failed to load is judged by the response below: a sub-page's
+// own 404 is how this host answers a link to it.
+const onConsole = (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && note(`console error: ${m.text().split('\n')[0]} (${new URL(page.url()).pathname})`)
+page.on('console', onConsole)
 // Leaving a page cancels what its iframes were still loading.
 page.on('requestfailed', (r) => r.failure()?.errorText !== 'net::ERR_ABORTED' && note(`request failed: ${r.url()} ${r.failure()?.errorText}`))
 page.on('request', (r) => {
@@ -123,6 +127,8 @@ try {
   const font = /<link rel="preload" as="font"[^>]*href="([^"]+\.woff2)"/.exec(front)?.[1]
   if (!font || !existsSync(join(out, font.replace(BASE, '')))) note('the icon font is not preloaded from the front page')
   if (existsSync(join(out, 'templates/built-in/chat/bubble/template.html'))) note('a template is stored as a .html page')
+  // What follows breaks the policy on purpose, which the console reports.
+  page.off('console', onConsole)
   // Frames: the overlays only. Any other file of the site is a document with a fetch of its own that the page's policy
   // would not cover, and a static host sends no CSP header of its own.
   const framed = await page.evaluate(

@@ -477,13 +477,15 @@ function summarizeUx(side, f) {
 const protoMeta = readPrototypeMeta()
 const appRoutes = readAppRoutes()
 
-if (filterRoutes) {
-  const unknown = filterRoutes.filter((r) => !appRoutes.built.includes(r))
-  if (filterRoutes.length === 0) throw new Error('--routes lists no route')
-  if (unknown.length) throw new Error(`--routes has routes the app does not build: ${unknown.join(', ')}`)
-}
-const allShared = appRoutes.built.filter((r) => !filterRoutes || filterRoutes.includes(r))
 const protoOnly = [...protoMeta.byRoute.keys()].filter((r) => !appRoutes.built.includes(r))
+// Prototype-only routes have no app side to compare with, but their layout is checked all the same.
+const everyRoute = [...appRoutes.built, ...protoOnly]
+if (filterRoutes) {
+  const unknown = filterRoutes.filter((r) => !everyRoute.includes(r))
+  if (filterRoutes.length === 0) throw new Error('--routes lists no route')
+  if (unknown.length) throw new Error(`--routes has routes neither side has: ${unknown.join(', ')}`)
+}
+const checked = everyRoute.filter((r) => !filterRoutes || filterRoutes.includes(r))
 const appOnly = appRoutes.built.filter((r) => !protoMeta.byRoute.has(r))
 
 // Whatever started is closed again, also when a later start fails, so a failed run never hangs on a server.
@@ -515,7 +517,7 @@ try {
   await closeAll()
   throw e
 }
-console.log(`audit: servers ready (proto=${protoOrigin}, app=${appOrigin}), checking ${allShared.length} routes...`)
+console.log(`audit: servers ready (proto=${protoOrigin}, app=${appOrigin}), checking ${checked.length} routes...`)
 
 try {
   const protoCtx = await browser.newContext({ locale: 'zh-TW' })
@@ -525,25 +527,25 @@ try {
   await installAppMock(appPage)
 
   const routes = []
-  for (const route of allShared) {
+  for (const route of checked) {
     const [p, a] = await Promise.all([
       visitAndInspect(protoPage, protoOrigin, route, AUDIT_VIEWPORTS),
-      visitAndInspect(appPage, appOrigin, route, AUDIT_VIEWPORTS),
+      protoOnly.includes(route) ? null : visitAndInspect(appPage, appOrigin, route, AUDIT_VIEWPORTS),
     ])
-    const parityDiffs = diffStructures(p.structure, a.structure)
-    const uxSignals = [...summarizeUx('Prototype', p.structure.friction), ...summarizeUx('前端', a.structure.friction)]
+    const parityDiffs = a ? diffStructures(p.structure, a.structure) : []
+    const uxSignals = [...summarizeUx('Prototype', p.structure.friction), ...(a ? summarizeUx('前端', a.structure.friction) : [])]
     const modernWebSignals = [
       ...summarizeModernWeb('Prototype', p.structure.modernWeb),
-      ...summarizeModernWeb('前端', a.structure.modernWeb),
+      ...(a ? summarizeModernWeb('前端', a.structure.modernWeb) : []),
     ]
     routes.push({
       route,
       protoCopies: protoMeta.byRoute.get(route)?.copies ?? [],
       parityDiffs,
       protoLayout: p.layoutByViewport,
-      appLayout: a.layoutByViewport,
+      appLayout: a?.layoutByViewport ?? [],
       protoErrors: p.errors,
-      appErrors: a.errors,
+      appErrors: a?.errors ?? [],
       uxSignals,
       modernWebSignals,
     })

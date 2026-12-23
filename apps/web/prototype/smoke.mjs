@@ -1,4 +1,5 @@
-// Does the built prototype start, does each page folder's route show its page, and does each home tile open its drawer?
+// Does the built prototype start, does each page folder's route show its page, and does each home tile open its drawer in
+// every stage?
 // Run after a build; it also opens the home page with `?many`. It renders only what a route or
 // a home tile reaches: a copy that shows behind another click (a dialog, a tab, the app bar's menus) is not opened here
 // (docs/dev.md says what accept.mjs adds).
@@ -24,6 +25,8 @@ const page = await browser.newPage()
 const errors = []
 let drawers = 0
 page.on('pageerror', (e) => errors.push(e.message.split('\n')[0]))
+// A production build only logs what a component throws in render, a watcher or a handler.
+page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text().split('\n')[0]} (${new URL(page.url()).pathname})`))
 try {
   // `/setup` is a page of the app's that every build has. An unbuilt page (its route has a guard) must open too: the
   // app only lets them in dev mode, which this build has to claim.
@@ -61,28 +64,39 @@ try {
     const unknown = await page.evaluate(() => window.__fake.unknown)
     if (unknown.length) console.log(`unanswered on ${route}: ${[...new Set(unknown)].join(', ')}`)
   }
-  // The shell's drawers (pages/shell) are no route: open each tile of the home page once.
+  // The shell's drawers (pages/shell) are no route: open each tile of the home page once in every stage.
   await page.goto('about:blank')
   await page.goto(`${origin}/admin/`)
-  const tiles = await page
-    .waitForSelector('button[data-drawer-tile]', { timeout: 10_000 })
-    .then(() => page.$$eval('button[data-drawer-tile]', (buttons) => buttons.map((b) => b.dataset.drawerTile)))
-    .catch(() => [])
-  if (!tiles.length) errors.push('the home page shows no tile')
-  for (const id of tiles) {
-    await page.click(`button[data-drawer-tile="${id}"]`)
-    const closer = '[data-drawer-close]'
-    const opened = await page.waitForSelector(closer, { state: 'visible', timeout: 5000 }).then(
-      () => true,
-      () => false,
-    )
-    if (!opened) {
-      errors.push(`the ${id} tile did not open its drawer`)
-      continue
+  await page.waitForSelector('button[data-drawer-tile]', { timeout: 10_000 }).catch(() => {})
+  const stages = page.locator('.stage-tabs button')
+  const count = await stages.count()
+  if (!count) errors.push('the home page shows no stage')
+  for (let at = 0; at < count; at++) {
+    await stages.nth(at).click()
+    const stage = await stages.nth(at).innerText()
+    // 下播後 can mask its numbers: 遮起來 has more to go wrong than 顯示.
+    const numbers = page.locator('.stage-switch .p-togglebutton')
+    if (await numbers.count()) {
+      await numbers.nth(1).click()
+      await page.waitForSelector('button[data-drawer-tile]', { timeout: 5000 }).catch(() => {})
+    } else if (at === count - 1) errors.push(`${stage} has no switch for its numbers`)
+    const tiles = await page.$$eval('button[data-drawer-tile]', (buttons) => buttons.map((b) => b.dataset.drawerTile))
+    if (!tiles.length) errors.push(`the home page shows no tile in ${stage}`)
+    for (const id of tiles) {
+      await page.click(`button[data-drawer-tile="${id}"]`)
+      const closer = '[data-drawer-close]'
+      const opened = await page.waitForSelector(closer, { state: 'visible', timeout: 5000 }).then(
+        () => true,
+        () => false,
+      )
+      if (!opened) {
+        errors.push(`the ${id} tile did not open its drawer in ${stage}`)
+        continue
+      }
+      drawers++
+      await page.click(closer)
+      await page.waitForSelector(closer, { state: 'detached', timeout: 5000 }).catch(() => errors.push(`the ${id} drawer did not close in ${stage}`))
     }
-    drawers++
-    await page.click(closer)
-    await page.waitForSelector(closer, { state: 'detached', timeout: 5000 }).catch(() => errors.push(`the ${id} drawer did not close`))
   }
   const unknown = await page.evaluate(() => window.__fake.unknown)
   if (unknown.length) console.log(`unanswered on the home page: ${[...new Set(unknown)].join(', ')}`)
@@ -95,6 +109,8 @@ try {
     () => false,
   )
   if (!shown) errors.push(`the home page with ${query} shows no tile`)
+  // Its lists come after the tiles: what they throw has to arrive before the browser closes.
+  await page.waitForTimeout(500)
 } finally {
   await browser.close()
   await new Promise((done) => site.httpServer.close(done))

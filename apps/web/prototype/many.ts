@@ -3,6 +3,9 @@
 // it is kept, so it survives a reload and needs no storage (a sandboxed frame has none). Imports nothing: fakes use
 // this, and they are evaluated before any app code.
 export const MAX_AMOUNT = 2000
+/** Rows a list keeps while data flows into it (the Host keeps or sends no more either), so a long run measures the app's
+ *  memory and not the fakes'. A list that starts longer keeps its length. */
+export const FLOW_KEPT = 200
 
 /** The amount a query string asks for; `null` for the default data. */
 export function amountOf(search: string): number | null {

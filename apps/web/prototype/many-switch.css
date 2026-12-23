@@ -61,8 +61,11 @@
   color: var(--p-primary-color);
   border-color: var(--p-primary-color);
 }
-.proto-amount form {
+.proto-amount form,
+.proto-amount > div > div {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 2px;
 }
 .proto-amount input {
@@ -70,11 +73,11 @@
   flex: 1;
   border-color: var(--p-content-border-color);
 }
-/* A phone: just above the bottom tab bar (the body's bottom padding), still out of the page's flow, so no page ends
+/* A phone: just above the bottom tab bar (the body's bottom padding) and the sub-tabs when they are there too, still out of the page's flow, so no page ends
    in a blank line for it. */
 @media (max-width: 599.98px) {
   .proto-amount {
-    bottom: calc(4rem + env(safe-area-inset-bottom) + 2px);
+    bottom: calc(4rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px) + 2px);
   }
 }
 @media print {

@@ -78,6 +78,9 @@ async function open(origin) {
   const page = await context.newPage()
   page.on('websocket', (ws) => mine(ws.url()) || seen.outside.add(ws.url()))
   page.on('pageerror', (e) => seen.errors.add(e.message.split('\n')[0].slice(0, 160)))
+  // A production build only logs what a component throws. The probes' blocked requests land here too, but only the walk
+  // over the routes is judged, and it runs before them.
+  page.on('console', (m) => m.type() === 'error' && seen.errors.add(`console: ${m.text().split('\n')[0].slice(0, 160)}`))
   context.on('page', (p) => void p.close())
   const go = async (route) => {
     await page.goto('about:blank')
