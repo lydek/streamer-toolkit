@@ -121,6 +121,7 @@ import { revealFocus } from './revealFocus'
 import { errorToast, infoToast, successToast } from './toasts'
 import { EMPTY } from './units'
 import { formatList } from '../format'
+import { latestOnly } from './latest'
 
 type Interaction = Schemas['InteractionBody']
 
@@ -144,15 +145,15 @@ const interactions = ref<Interaction[]>([])
 const loadFailed = ref('')
 const loaded = ref(false)
 const dialog = ref<InstanceType<typeof AvatarInteractionDialog>>()
-async function load() {
-  try {
-    interactions.value = await api(client.GET('/api/admin/avatar/interactions'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/avatar/interactions')),
+  (list) => {
+    interactions.value = list
     loaded.value = true
     loadFailed.value = ''
-  } catch (e) {
-    loadFailed.value = message(e)
-  }
-}
+  },
+  (e) => (loadFailed.value = message(e)),
+)
 async function showAdded(id: string) {
   await load()
   found.value?.reveal((i) => i.id === id)

@@ -50,6 +50,7 @@ import { useDrawer } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { keepFocusWhile } from './page'
+import { latestOnly } from './latest'
 
 type Timer = Schemas['BotTimerView']
 type Greetings = Schemas['BotGreetings']
@@ -68,15 +69,16 @@ keepFocusWhile(() => busy.value)
 // A refused change redraws the switches from what is saved.
 const resets = ref(0)
 
-async function load() {
-  try {
-    ;[timers.value, greetings.value] = await Promise.all([api(client.GET('/api/admin/bot/timers')), api(client.GET('/api/admin/bot/greetings'))])
+const load = latestOnly(
+  () => Promise.all([api(client.GET('/api/admin/bot/timers')), api(client.GET('/api/admin/bot/greetings'))]),
+  ([list, saved]) => {
+    timers.value = list
+    greetings.value = saved
     loadFailed.value = ''
-  } catch (e) {
-    // The same words as the pages (the bot being off or a missing Twitch permission included).
-    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-  }
-}
+  },
+  // The same words as the pages (the bot being off or a missing Twitch permission included).
+  (e) => (loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)),
+)
 watch(drawer.current, (id) => id === 'commands' && void load(), { immediate: true })
 
 /** Runs a change, then reads both lists again, so a refused one shows what is saved. */

@@ -85,6 +85,7 @@ import { revealFocus } from './revealFocus'
 import { useSwitchValues } from './switchValues'
 import { errorToast, successToast } from './toasts'
 import limits from '../api/limits.json'
+import { latestOnly } from './latest'
 
 type Group = Schemas['ViewerGroup']
 
@@ -113,14 +114,14 @@ function reveal() {
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
-async function load() {
-  try {
-    list.value = await api(client.GET('/api/admin/viewers/groups'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/viewers/groups')),
+  (groups) => {
+    list.value = groups
     failed.value = ''
-  } catch (e) {
-    failed.value = message(e)
-  }
-}
+  },
+  (e) => (failed.value = message(e)),
+)
 
 const path = (g: Group) => ({ params: { path: { group_id: g.id } } })
 

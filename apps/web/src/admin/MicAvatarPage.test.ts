@@ -109,10 +109,35 @@ describe('跳跳 image sets', () => {
     expect(w.get('.none').text()).toBe(t('avatar.mic.noSets'))
   })
 
-  it('says why the sets could not be read', async () => {
-    client.GET.mockImplementation(async (path: string) => (path === '/api/admin/mic-avatar/sets' ? refused('mic_avatar.unreadable', 500) : done([])))
+  it('says why the sets could not be read, and asks again', async () => {
+    const answers = client.GET.getMockImplementation()!
+    client.GET.mockImplementation(async (path: string) => (path === '/api/admin/mic-avatar/sets' ? refused('mic_avatar.unreadable', 500) : answers(path)))
     const w = await page()
-    expect(w.get('[role="alert"]').text()).toBe(t('errors.mic_avatar.unreadable'))
+    expect(w.get('[role="alert"] span').text()).toBe(t('errors.mic_avatar.unreadable'))
+    client.GET.mockImplementation(answers)
+    await w.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(w.findAll('.list > li')).toHaveLength(2)
+    expect(w.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('says why the mic settings could not be read, though the sets answer after them, and asks again', async () => {
+    let failing = true
+    const answers = client.GET.getMockImplementation()!
+    client.GET.mockImplementation(async (path: string) => {
+      if (path === '/api/admin/mic-avatar/detect' && failing) return refused('request.failed', 500)
+      if (path === '/api/admin/mic-avatar/sets') await new Promise((done) => setTimeout(done))
+      return answers(path)
+    })
+    const w = await page()
+    await vi.waitFor(() => expect(w.findAll('.list > li')).toHaveLength(2))
+    expect(w.find('#av-threshold').exists()).toBe(false)
+    expect(w.findAll('[role="alert"]')).toHaveLength(1)
+    failing = false
+    await w.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(w.find('#av-threshold').exists()).toBe(true)
+    expect(w.find('[role="alert"]').exists()).toBe(false)
   })
 
   it('switches the set in use', async () => {

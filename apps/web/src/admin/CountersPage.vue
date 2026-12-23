@@ -156,6 +156,7 @@ import { keepFocus } from './page'
 import ViewerCounterRow from './ViewerCounterRow.vue'
 import { vFilled } from './validity'
 import limits from '../api/limits.json'
+import { latestOnly } from './latest'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -248,14 +249,14 @@ async function closeAddViewer() {
   addViewerBtn.value?.$el.focus()
 }
 
-async function load() {
-  try {
-    counters.value = await api(client.GET('/api/admin/counters'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/counters')),
+  (list) => {
+    counters.value = list
     failed.value = ''
-  } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code) : t('counter.loadFailed')
-  }
-}
+  },
+  (e) => (failed.value = e instanceof ApiError ? errorMessage(e.code) : t('counter.loadFailed')),
+)
 
 async function create() {
   busy.value = true
@@ -279,13 +280,11 @@ async function create() {
   }
 }
 
-async function loadViewerCounters() {
-  try {
-    viewerCounters.value = await api(client.GET('/api/admin/counters/viewers'))
-  } catch (e) {
-    report(e)
-  }
-}
+const loadViewerCounters = latestOnly(
+  () => api(client.GET('/api/admin/counters/viewers')),
+  (list) => (viewerCounters.value = list),
+  report,
+)
 
 async function createViewerCounter() {
   busy.value = true

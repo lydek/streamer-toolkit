@@ -219,6 +219,7 @@ import { formatMinSec } from '../clock'
 import { SCOPES } from './twitch'
 import { WS_RETRY_MS } from '../overlay/socket'
 import limits from '../api/limits.json'
+import { latestOnly } from './latest'
 
 type Command = 'play' | 'replay' | 'skip'
 
@@ -348,14 +349,14 @@ async function suggest(query: string) {
   ].filter((g) => g.items.length)
 }
 
-async function loadHistory() {
-  try {
-    history.value = await api(client.GET('/api/admin/shoutouts'))
+const loadHistory = latestOnly(
+  () => api(client.GET('/api/admin/shoutouts')),
+  (list) => {
+    history.value = list
     historyLoaded.value = true
-  } catch (e) {
-    toast.add(errorToast(message(e)))
-  }
-}
+  },
+  (e) => toast.add(errorToast(message(e))),
+)
 
 async function sendShoutout() {
   if (sending.value) return

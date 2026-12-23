@@ -212,6 +212,7 @@ import { useSwitchValues } from './switchValues'
 import { vFilled } from './validity'
 import limits from '../api/limits.json'
 import { keepFocusWhile } from './page'
+import { latestOnly } from './latest'
 
 type Command = Schemas['BotCommandView']
 type Body = Schemas['BotCommandBody']
@@ -294,14 +295,15 @@ function ask(on: boolean) {
 }
 
 const loaded = ref(false)
-async function load() {
-  ;[commands.value, others.value] = await Promise.all([
-    api(client.GET('/api/admin/bot/commands')),
-    api(client.GET('/api/admin/bot/other-commands')),
-  ])
-  loaded.value = true
-  loadFailed.value = ''
-}
+const load = latestOnly(
+  () => Promise.all([api(client.GET('/api/admin/bot/commands')), api(client.GET('/api/admin/bot/other-commands'))]),
+  ([own, elsewhere]) => {
+    commands.value = own
+    others.value = elsewhere
+    loaded.value = true
+    loadFailed.value = ''
+  },
+)
 const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 function edit(c?: Command) {

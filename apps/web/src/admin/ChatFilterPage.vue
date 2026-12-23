@@ -184,6 +184,7 @@ import { twitchOverview } from './status'
 import { errorToast, infoToast, successToast } from './toasts'
 import { formatDayClock, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
+import { latestOnly } from './latest'
 
 type Settings = Schemas['ChatFilterSettings']
 
@@ -228,7 +229,7 @@ function keep(next: Settings) {
   s.value = next
   kept = JSON.stringify(next)
 }
-const load = async () => keep(await api(client.GET('/api/admin/chat-filter')))
+const load = latestOnly(() => api(client.GET('/api/admin/chat-filter')), keep)
 
 /** Writes go one at a time, so an older answer never lands on a newer change. */
 let writing: Promise<unknown> = Promise.resolve()
