@@ -253,12 +253,19 @@ pub struct BoundHost {
     hotkeys: Arc<Hotkeys>,
 }
 
+/// Another program has the port, or Windows keeps it for one (Hyper-V, WSL or Docker reserve ranges; binding there
+/// answers "permission denied"). Either way only another port helps.
+pub(crate) fn port_taken(kind: std::io::ErrorKind) -> bool {
+    use std::io::ErrorKind::{AddrInUse, PermissionDenied};
+    matches!(kind, AddrInUse | PermissionDenied)
+}
+
 /// Binds before serving so the caller can open the port-change page when the port is taken.
 /// Port 0 picks a free port; the Host and Origin allowlists use the port actually bound.
 pub async fn bind(mut config: HostConfig) -> Result<BoundHost, HostError> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, config.port));
     let listener = TcpListener::bind(addr).await.map_err(|e| match e.kind() {
-        std::io::ErrorKind::AddrInUse => HostError::PortInUse(config.port),
+        kind if port_taken(kind) => HostError::PortInUse(config.port),
         _ => HostError::Io(e),
     })?;
     config.port = listener.local_addr()?.port();
