@@ -294,6 +294,8 @@ impl<R: CounterRepository> CounterService<R> {
             .into_iter()
             .find(|c| c.id == id)
             .ok_or(CounterError::NotFound)?;
+        // Written back only when `apply` takes a new one.
+        let session = counter.reset_session.take();
         let previous = self.commands.saved(&domain::command_key(id));
         self.apply(&mut counter, settings).await?;
         match self.repo.update(&counter).await {
@@ -309,6 +311,7 @@ impl<R: CounterRepository> CounterService<R> {
                 return Err(e.into());
             }
         }
+        counter.reset_session = counter.reset_session.or(session);
         self.announce_all().await;
         Ok(counter)
     }
