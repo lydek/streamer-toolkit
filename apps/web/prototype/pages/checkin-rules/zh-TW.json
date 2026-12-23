@@ -1,0 +1,7 @@
+{
+  "checkinRules": {
+    "preview": "直播上的樣子",
+    "chat": "聊天室",
+    "redeemed": "{name} 兌換了「{reward}」"
+  }
+}
