@@ -1,6 +1,7 @@
 //! Settling redemptions: marking them fulfilled or refunded, on request or by themselves.
 
 use super::*;
+use toolkit_core::events::{ChannelPointsRedemption, RedemptionStatus};
 
 /// What a redemption becomes: fulfilled, or refunded (Twitch gives the points back).
 #[derive(Deserialize, ToSchema, Clone, Copy)]
@@ -64,9 +65,45 @@ pub(in crate::admin) async fn set_redemption_status(
             }
             StatusCode::NO_CONTENT.into_response()
         }
-        // Twitch answers 404 for a redemption that is no longer waiting, too.
-        Err(HelixError::Refused(404)) => error(StatusCode::NOT_FOUND, "redemptions.not_pending"),
+        // Twitch answers 404 for a redemption that is no longer waiting, too: no update is coming for it, so the
+        // record takes what Twitch says now.
+        Err(HelixError::Refused(404)) => {
+            match read_redemption(&helix, &id, &redemption, &body.reward_id).await {
+                Ok(Some(r)) => s.redemption.receive(r, Source::Twitch),
+                Ok(None) => {}
+                Err(e) => {
+                    tracing::warn!(error = %e, "could not read a redemption settled on Twitch")
+                }
+            }
+            error(StatusCode::NOT_FOUND, "redemptions.not_pending")
+        }
         Err(e) => rewards_error(e),
+    }
+}
+
+/// One redemption as Twitch has it now; `None` when Twitch no longer has it, and an error when its answer cannot be
+/// read.
+async fn read_redemption(
+    helix: &Helix,
+    broadcaster: &str,
+    redemption: &str,
+    reward: &str,
+) -> Result<Option<ChannelPointsRedemption>, HelixError> {
+    let path = format!(
+        "{CUSTOM_REWARDS}/redemptions?id={redemption}&broadcaster_id={broadcaster}&reward_id={reward}"
+    );
+    match helix.get_json(&path).await {
+        Ok(answer) => {
+            let unreadable = || HelixError::Auth(AuthError::InvalidResponse);
+            let found = answer["data"].as_array().ok_or_else(unreadable)?;
+            found
+                .first()
+                .cloned()
+                .map(|r| integrations::twitch::eventsub::helix_redemption(r).ok_or_else(unreadable))
+                .transpose()
+        }
+        Err(HelixError::Refused(404)) => Ok(None),
+        Err(e) => Err(e),
     }
 }
 
@@ -95,7 +132,7 @@ pub(crate) fn settler(
     http: HttpsClient,
     twitch: Arc<RwLock<TwitchAuth>>,
 ) -> redemption::Settle {
-    use redemption::SettleOutcome::{Done, Failed, Refused};
+    use redemption::SettleOutcome::{Done, Elsewhere, Failed, Refused};
     Arc::new(move |r| {
         let (base, http, twitch) = (helix_base.clone(), http.clone(), twitch.clone());
         Box::pin(async move {
@@ -112,8 +149,27 @@ pub(crate) fn settler(
             match patch_redemption(&helix, &id, &r.twitch_redemption_id, &r.reward_id, r.fulfil)
                 .await
             {
-                // 404: no longer waiting, so handled on Twitch already.
-                Ok(_) | Err(HelixError::Refused(404)) => Done,
+                Ok(_) => Done,
+                // 404: no longer waiting, so handled on Twitch already; how, for the record.
+                Err(HelixError::Refused(404)) => {
+                    match read_redemption(&helix, &id, &r.twitch_redemption_id, &r.reward_id).await
+                    {
+                        Ok(Some(found))
+                            if matches!(
+                                found.status,
+                                RedemptionStatus::Fulfilled | RedemptionStatus::Canceled
+                            ) =>
+                        {
+                            Elsewhere(found.status)
+                        }
+                        // Not settled after all, as far as Twitch can tell now.
+                        Ok(Some(_)) => Failed("twitch.request_refused".into()),
+                        // Not this channel's (another account signed in since), or its reward was deleted: the
+                        // points may not be back, so it is told, never taken as done.
+                        Ok(None) => Refused("rewards.not_found".into()),
+                        Err(e) => Failed(e.to_string()),
+                    }
+                }
                 Err(HelixError::Refused(403)) => Refused("rewards.not_ours".into()),
                 Err(HelixError::Refused(401)) => Refused("twitch.scope_required".into()),
                 Err(HelixError::Refused(400)) => Refused("rewards.refused".into()),

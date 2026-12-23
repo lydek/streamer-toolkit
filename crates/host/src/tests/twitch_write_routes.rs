@@ -58,6 +58,8 @@ struct Fake {
     redemptions: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
     /// Status they answer with; 0: done.
     redemption_status: Arc<Mutex<u16>>,
+    /// The status a redemption read back has; unset: Twitch does not have it.
+    redemption_found: Arc<Mutex<Option<&'static str>>>,
     /// Poll requests: method, body.
     polls: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
     /// Prediction requests: method, body.
@@ -243,7 +245,18 @@ async fn fake_helix(fake: Fake) -> String {
                         code => StatusCode::from_u16(code).unwrap().into_response(),
                     }
                 },
-            ),
+            )
+            .get(|AxumState(f): AxumState<Fake>| async move {
+                let found = f.redemption_found.lock().unwrap().map(|status| {
+                    serde_json::json!({
+                        "broadcaster_id": "42", "id": "rd-2", "user_id": "7", "user_login": "fish",
+                        "user_name": "小魚", "user_input": "", "status": status,
+                        "redeemed_at": "2026-11-26T12:00:00Z",
+                        "reward": { "id": "r-own", "title": "每日打卡", "prompt": "", "cost": 100 }
+                    })
+                });
+                Json(serde_json::json!({ "data": found.into_iter().collect::<Vec<_>>() }))
+            }),
         )
         .route(
             "/polls",
@@ -790,6 +803,21 @@ async fn a_dashboard_reward_is_taken_over_and_what_used_it_moves_to_the_new_one(
         )
     };
 
+    let res = app
+        .clone()
+        .oneshot(req(
+            Method::POST,
+            "/api/admin/avatar/interactions",
+            Some(serde_json::json!({
+                "name": "喝水",
+                "steps": [{ "kind": "expression", "face": "joy" }],
+                "triggers": [{ "kind": "reward", "reward_id": "r-dash", "title": "Hydrate!" }]
+            })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
     // The original's title is still taken while it exists.
     let res = app
         .clone()
@@ -813,7 +841,7 @@ async fn a_dashboard_reward_is_taken_over_and_what_used_it_moves_to_the_new_one(
     assert_eq!(
         json(res).await,
         serde_json::json!({
-            "id": "r-new", "moved": ["checkin", "random_song", "sound"], "not_moved": [], "pause_failed": false
+            "id": "r-new", "moved": ["checkin", "random_song", "avatar", "sound"], "not_moved": [], "pause_failed": false
         })
     );
     // The list and the manageable list, read once each.
@@ -854,6 +882,15 @@ async fn a_dashboard_reward_is_taken_over_and_what_used_it_moves_to_the_new_one(
             rules["random_reward_id"].clone()
         ),
         (serde_json::Value::Null, "r-new".into())
+    );
+    let res = app
+        .clone()
+        .oneshot(req(Method::GET, "/api/admin/avatar/interactions", None))
+        .await
+        .unwrap();
+    assert_eq!(
+        json(res).await[0]["triggers"],
+        serde_json::json!([{ "kind": "reward", "reward_id": "r-new", "title": "Hydrate! 2" }])
     );
     let res = app
         .oneshot(req(Method::GET, "/api/admin/sounds", None))
@@ -913,6 +950,35 @@ async fn a_redemption_of_an_own_reward_is_fulfilled_or_refunded_and_the_record_f
     let res = app.clone().oneshot(set("fulfilled")).await.unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
     assert_eq!(json(res).await["code"], "redemptions.not_pending");
+    // What Twitch says became of it reaches the record.
+    *fake.redemption_found.lock().unwrap() = Some("FULFILLED");
+    let res = app
+        .clone()
+        .oneshot(req(
+            Method::PUT,
+            "/api/admin/redemptions/rd-2/status",
+            Some(serde_json::json!({ "reward_id": "r-own", "status": "canceled" })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let res = app
+            .clone()
+            .oneshot(req(Method::GET, "/api/admin/redemptions", None))
+            .await
+            .unwrap();
+        let page = json(res).await;
+        if page["total"] == 2 {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the record did not follow: {page}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
     // Not a status Twitch takes from here.
     let res = app.oneshot(set("unfulfilled")).await.unwrap();
     assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -1122,8 +1188,8 @@ async fn redemptions_are_settled_on_twitch_and_a_refusal_is_told_from_a_failure(
         ]
     );
     for (status, outcome) in [
-        // Handled on Twitch already.
-        (404, SettleOutcome::Done),
+        // Not found at all, e.g. another channel's: never taken as given back.
+        (404, SettleOutcome::Refused("rewards.not_found".into())),
         (403, SettleOutcome::Refused("rewards.not_ours".into())),
         (503, SettleOutcome::Failed("twitch.request_refused".into())),
     ] {
@@ -1132,6 +1198,20 @@ async fn redemptions_are_settled_on_twitch_and_a_refusal_is_told_from_a_failure(
             manage(request(true)).await,
             outcome,
             "Twitch answered {status}"
+        );
+    }
+    *fake.redemption_status.lock().unwrap() = 404;
+    *fake.redemption_found.lock().unwrap() = Some("CANCELED");
+    assert_eq!(
+        manage(request(true)).await,
+        SettleOutcome::Elsewhere(toolkit_core::events::RedemptionStatus::Canceled)
+    );
+    // Not found to settle, yet still waiting: tried again, never taken as settled.
+    for status in ["UNFULFILLED", "NEW"] {
+        *fake.redemption_found.lock().unwrap() = Some(status);
+        assert_eq!(
+            manage(request(true)).await,
+            SettleOutcome::Failed("twitch.request_refused".into())
         );
     }
     // Without the scope nothing is sent.

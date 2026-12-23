@@ -84,7 +84,8 @@ impl Redemption {
     }
 
     /// Only an unfulfilled redemption becomes fulfilled or canceled; a canceled one never becomes valid again.
-    /// A record stored as `Unknown` takes the first known status. Returns whether the status changed.
+    /// A record stored as `Unknown` takes the first known status. Returns whether the status changed. `db::close_record`
+    /// has the same rule in SQL, so change both.
     pub(crate) fn change_status(
         &mut self,
         to: Status,

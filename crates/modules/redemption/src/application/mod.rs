@@ -1,21 +1,12 @@
 //! Records redemptions from Twitch: one record per Twitch redemption ID, status changes checked by the aggregate.
 //! Events are handled one at a time, in arrival order.
 
-use std::{
-    collections::HashSet,
-    future::Future,
-    pin::Pin,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
-    time::Duration,
-};
+use std::{collections::HashSet, future::Future, pin::Pin, sync::Arc};
 
 use toolkit_core::{
     events::{ChannelPointsRedemption, RedemptionChange, RedemptionStatus, Source},
     modules::{self, Modules},
-    writes::{self, QueueSender},
+    writes::{self, FailedWrites, QueueSender},
 };
 
 use crate::domain::{Redemption, Reward, Status, TwitchRedemptionId, Viewer};
@@ -27,8 +18,13 @@ pub(crate) struct RepositoryError(pub(crate) String);
 
 /// Storage port; the SQLite implementation lives in `infrastructure::db`.
 pub(crate) trait RedemptionRepository: Send + Sync + 'static {
-    /// `false` when a record with the same Twitch redemption ID already exists; nothing is written then.
-    fn insert(&self, r: &Redemption) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
+    /// `false` when a record with the same Twitch redemption ID already exists; nothing is written then. With
+    /// `parts` above 0, what its settlement waits for is kept in the same transaction.
+    fn insert(
+        &self,
+        r: &Redemption,
+        parts: u8,
+    ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
     fn find_by_twitch_id(
         &self,
         id: &TwitchRedemptionId,
@@ -38,13 +34,6 @@ pub(crate) trait RedemptionRepository: Send + Sync + 'static {
         r: &Redemption,
     ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
 }
-
-/// Waits before each retry of a failed write (e.g. the database busy); the queue waits too, so order holds.
-const RETRY_DELAYS: [Duration; 3] = [
-    Duration::from_secs(1),
-    Duration::from_secs(2),
-    Duration::from_secs(4),
-];
 
 /// One redemption to settle on Twitch: mark it fulfilled (`fulfil`) or refund it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +48,8 @@ pub struct SettleRequest {
 pub enum SettleOutcome {
     /// Done, or no longer waiting on Twitch (handled there already).
     Done,
+    /// No longer waiting on Twitch, which says it ended like this; the record follows.
+    Elsewhere(RedemptionStatus),
     /// Refused for good (signed out, scope missing, a reward the toolkit did not make): not tried again.
     Refused(String),
     /// Worth trying again (Twitch unreachable or busy).
@@ -78,32 +69,30 @@ pub type ManagedRewards =
 pub struct RedemptionService {
     tx: QueueSender<(ChannelPointsRedemption, u8)>,
     modules: Arc<Modules>,
-    failed: Arc<AtomicU64>,
+    failed: FailedWrites,
 }
 
 impl RedemptionService {
     /// Spawns the worker that stores events in order and calls `changed` after a record is created or changes
-    /// status, with the parts to settle it by when it was just created (0 otherwise); needs a Tokio runtime.
+    /// status; needs a Tokio runtime.
     pub(crate) fn start<R, F>(repo: R, modules: Arc<Modules>, changed: F) -> Self
     where
         R: RedemptionRepository,
-        F: Fn(&Redemption, u8) + Send + 'static,
+        F: Fn(&Redemption) + Send + 'static,
     {
         let (tx, mut rx) = writes::queue("redemption");
-        let failed = Arc::new(AtomicU64::new(0));
+        let failed = FailedWrites::default();
         let failures = failed.clone();
         tokio::spawn(async move {
             while let Some((event, parts)) = rx.recv().await {
                 let event: ChannelPointsRedemption = event;
-                let added = event.change == RedemptionChange::Added;
-                match record_retrying(&repo, event).await {
-                    // Only a new redemption is settled: a repeat or a status change comes with nothing to settle.
-                    Ok(Some(r)) => changed(&r, if added { parts } else { 0 }),
-                    Ok(None) => {}
-                    Err(e) => {
-                        failures.fetch_add(1, Ordering::Relaxed);
-                        tracing::error!(code = "redemption.storage_failed", error = %e, "redemption not stored")
-                    }
+                // A write that went through is never repeated: the redemption ID keeps one record.
+                let stored = writes::retrying("redemption.storage_failed", &failures, || {
+                    record(&repo, event.clone(), Timestamp::now(), parts)
+                })
+                .await;
+                if let Ok(Some(r)) = stored {
+                    changed(&r);
                 }
             }
         });
@@ -116,7 +105,7 @@ impl RedemptionService {
 
     /// Redemptions not stored since the app started, even after retries.
     pub fn failed_writes(&self) -> u64 {
-        self.failed.load(Ordering::Relaxed)
+        self.failed.count()
     }
 
     /// Only redemptions from Twitch go into the records, never simulated ones. While the module is disabled, redemptions are dropped
@@ -140,27 +129,6 @@ impl RedemptionService {
     }
 }
 
-/// [`record`], retried after each of [`RETRY_DELAYS`]; a write that went through is never repeated (the
-/// redemption ID keeps one record).
-async fn record_retrying<R: RedemptionRepository>(
-    repo: &R,
-    event: ChannelPointsRedemption,
-) -> Result<Option<Redemption>, RepositoryError> {
-    let mut delays = RETRY_DELAYS.iter();
-    loop {
-        match record(repo, event.clone(), Timestamp::now()).await {
-            Err(e) => {
-                let Some(delay) = delays.next() else {
-                    return Err(e);
-                };
-                tracing::warn!(code = "redemption.storage_failed", error = %e, retry_in = ?delay, "retrying");
-                tokio::time::sleep(*delay).await;
-            }
-            done => return done,
-        }
-    }
-}
-
 /// Stores a new redemption, or applies the status of one already stored. Twitch may send the same event twice, or
 /// an update before the redemption itself; the update carries the whole redemption, so it can create the record.
 /// Returns the record when it was created or its status changed.
@@ -168,6 +136,7 @@ pub(crate) async fn record<R: RedemptionRepository>(
     repo: &R,
     event: ChannelPointsRedemption,
     now: Timestamp,
+    parts: u8,
 ) -> Result<Option<Redemption>, RepositoryError> {
     let twitch_id = TwitchRedemptionId(event.id);
     let status = status(event.status);
@@ -193,7 +162,9 @@ pub(crate) async fn record<R: RedemptionRepository>(
         redeemed_at,
         now,
     );
-    if repo.insert(&new).await? {
+    // Only a new, unfulfilled redemption waits to be settled.
+    let waits = event.change == RedemptionChange::Added && status == Status::Unfulfilled;
+    if repo.insert(&new, if waits { parts } else { 0 }).await? {
         return Ok(Some(new));
     }
     // Already stored: a repeated `add` changes nothing; an update goes through the status rules.
@@ -266,7 +237,13 @@ fn status(s: RedemptionStatus) -> Status {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
+    use std::{
+        sync::{
+            Mutex,
+            atomic::{AtomicU64, Ordering},
+        },
+        time::Duration,
+    };
 
     use toolkit_core::events::{RedemptionChange::Added, RedemptionStatus::Unfulfilled};
 
@@ -280,7 +257,7 @@ mod tests {
     }
 
     impl RedemptionRepository for Flaky {
-        async fn insert(&self, _: &Redemption) -> Result<bool, RepositoryError> {
+        async fn insert(&self, _: &Redemption, _: u8) -> Result<bool, RepositoryError> {
             *self.inserts.lock().unwrap() += 1;
             if self.failures.load(Ordering::SeqCst) == 0 {
                 return Ok(true);
@@ -307,7 +284,7 @@ mod tests {
             failures: AtomicU64::new(failures),
             inserts: inserts.clone(),
         };
-        let service = RedemptionService::start(repo, modules(), move |r, _| {
+        let service = RedemptionService::start(repo, modules(), move |r| {
             seen.lock().unwrap().push(r.twitch_id.0.clone())
         });
         service.receive(event("r-1", Added, Unfulfilled), Source::Twitch);
@@ -329,7 +306,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_write_still_failing_after_the_retries_is_counted() {
         let (service, inserts, stored) = run(u64::MAX).await;
-        assert_eq!(inserts, 1 + RETRY_DELAYS.len() as u64);
+        assert_eq!(inserts, 1 + writes::RETRY_DELAYS.len() as u64);
         assert!(stored.is_empty());
         assert_eq!(service.failed_writes(), 1);
     }

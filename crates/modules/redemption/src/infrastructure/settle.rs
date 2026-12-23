@@ -5,10 +5,16 @@
 use std::{sync::Arc, time::Duration};
 
 use sqlx::SqlitePool;
-use toolkit_core::{bus::EventBus, time::Timestamp};
+use toolkit_core::{
+    bus::EventBus,
+    events::RedemptionStatus,
+    modules::{self, Modules},
+    time::Timestamp,
+};
 
 use crate::{
     application::{RepositoryError, Settle, SettleOutcome, SettleRequest},
+    domain::Status,
     infrastructure::{db, publish_changed_id},
 };
 
@@ -23,8 +29,18 @@ const SECOND_MS: u64 = 10;
 pub(crate) const RETRY_DELAYS: [Duration; 5] = toolkit_core::twitch::settle_retry_delays(SECOND_MS);
 
 /// How long after the app starts redemptions left waiting by the restart are settled: results reported before it
-/// still reach the records through the outbox first.
-pub(crate) const RESUME_AFTER: Duration = Duration::from_millis(30 * SECOND_MS);
+/// still reach the records through the outbox first. In tests, long enough to write a result within it.
+pub(crate) const RESUME_AFTER: Duration =
+    Duration::from_millis(if cfg!(test) { 100 } else { 30 } * SECOND_MS);
+
+/// How a redemption Twitch no longer holds open ended; `None` when it does not say.
+pub(crate) fn ended(status: RedemptionStatus) -> Option<Status> {
+    match status {
+        RedemptionStatus::Fulfilled => Some(Status::Fulfilled),
+        RedemptionStatus::Canceled => Some(Status::Canceled),
+        RedemptionStatus::Unfulfilled | RedemptionStatus::Unknown => None,
+    }
+}
 
 #[derive(Clone)]
 pub(crate) struct Settling {
@@ -34,21 +50,6 @@ pub(crate) struct Settling {
 }
 
 impl Settling {
-    /// A new redemption queued `parts` things to play: kept, then settled if its results are in already.
-    pub(crate) async fn expect(
-        &self,
-        twitch_id: &str,
-        reward_id: &str,
-        parts: u8,
-    ) -> Result<(), RepositoryError> {
-        if let Some(request) =
-            db::expect_settlement(&self.pool, twitch_id, reward_id, parts, Timestamp::now()).await?
-        {
-            self.send(request);
-        }
-        Ok(())
-    }
-
     /// A result was kept for `twitch_id`: settled if that was the last one it waited for.
     pub(crate) async fn check(&self, twitch_id: &str) -> Result<(), RepositoryError> {
         if let Some(request) = db::decide(&self.pool, twitch_id, false).await? {
@@ -58,30 +59,56 @@ impl Settling {
     }
 
     /// At startup: sends what was decided but not sent, then, after [`RESUME_AFTER`], settles what still waits from
-    /// before `launched_at` (a part lost to the restart never played, so those are refunded).
-    pub(crate) fn resume(&self, launched_at: Timestamp) {
+    /// before `launched_at` (a part lost to the restart never played, so those are refunded). While the module is
+    /// off, its results are held back in the outbox, so nothing is judged until it has been on that long.
+    pub(crate) fn resume(&self, launched_at: Timestamp, modules: Arc<Modules>) {
         let this = self.clone();
         tokio::spawn(async move {
             match db::decided_before(&this.pool, launched_at).await {
                 Ok(requests) => requests.into_iter().for_each(|r| this.send(r)),
                 Err(e) => tracing::error!(code = %e, "unsent redemption settlements not read"),
             }
-            tokio::time::sleep(RESUME_AFTER).await;
-            let waiting = match db::waiting_before(&this.pool, launched_at).await {
-                Ok(ids) => ids,
-                Err(e) => {
-                    tracing::error!(code = %e, "waiting redemption settlements not read");
-                    return;
-                }
-            };
-            for id in waiting {
-                match db::decide(&this.pool, &id, true).await {
-                    Ok(Some(request)) => this.send(request),
-                    Ok(None) => {}
-                    Err(e) => {
-                        tracing::error!(code = %e, redemption = %id, "redemption not settled")
+            let mut switches = modules.changes();
+            // Switched off while waiting: results may have been held back again, so the wait starts over.
+            'wait: loop {
+                while !modules.is_enabled(modules::REDEMPTION) {
+                    if switches.changed().await.is_err() {
+                        return;
                     }
                 }
+                let on_long_enough = tokio::time::sleep(RESUME_AFTER);
+                tokio::pin!(on_long_enough);
+                loop {
+                    tokio::select! {
+                        () = &mut on_long_enough => break,
+                        changed = switches.changed() => match changed {
+                            Err(_) => return,
+                            Ok(()) if !modules.is_enabled(modules::REDEMPTION) => continue 'wait,
+                            // Another module's switch.
+                            Ok(()) => {}
+                        }
+                    }
+                }
+                let waiting = match db::waiting_before(&this.pool, launched_at).await {
+                    Ok(ids) => ids,
+                    Err(e) => {
+                        tracing::error!(code = %e, "waiting redemption settlements not read");
+                        return;
+                    }
+                };
+                for id in waiting {
+                    if !modules.is_enabled(modules::REDEMPTION) {
+                        continue 'wait;
+                    }
+                    match db::decide(&this.pool, &id, true).await {
+                        Ok(Some(request)) => this.send(request),
+                        Ok(None) => {}
+                        Err(e) => {
+                            tracing::error!(code = %e, redemption = %id, "redemption not settled")
+                        }
+                    }
+                }
+                return;
             }
         });
     }
@@ -94,9 +121,14 @@ impl Settling {
     async fn send_retrying(&self, request: SettleRequest) {
         let id = request.twitch_redemption_id.clone();
         let mut delays = RETRY_DELAYS.iter();
+        let mut ended = None;
         let failed = loop {
             match (self.settle)(request.clone()).await {
                 SettleOutcome::Done => break None,
+                SettleOutcome::Elsewhere(status) => {
+                    ended = Some(status);
+                    break None;
+                }
                 SettleOutcome::Refused(code) => break Some(code),
                 SettleOutcome::Failed(code) => match delays.next() {
                     Some(delay) => {
@@ -110,9 +142,15 @@ impl Settling {
         if let Some(code) = &failed {
             tracing::warn!(code = %code, redemption = %id, "redemption not settled");
         }
-        if let Err(e) = db::finish_settlement(&self.pool, &id, failed.as_deref()).await {
-            tracing::error!(code = %e, redemption = %id, "redemption settlement not kept");
-            return;
+        // Settled on Twitch already: no update is coming, so the record takes Twitch's answer with the settlement.
+        let status = ended.and_then(self::ended);
+        match db::finish_settlement(&self.pool, &id, failed.as_deref(), status).await {
+            Ok(Some(record)) => publish_changed_id(&self.bus, record),
+            Ok(None) => {}
+            Err(e) => {
+                tracing::error!(code = %e, redemption = %id, "redemption settlement not kept");
+                return;
+            }
         }
         // A success shows when Twitch's update comes in; a failure only shows here.
         if failed.is_some()

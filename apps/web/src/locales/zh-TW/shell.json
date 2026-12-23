@@ -188,7 +188,8 @@
     },
     "redemption": {
       "name": "兌換紀錄",
-      "desc": "查詢頻道點數兌換"
+      "desc": "查詢頻道點數兌換",
+      "affects": "用頻道點數打卡會失效"
     },
     "counters": {
       "name": "計數器",

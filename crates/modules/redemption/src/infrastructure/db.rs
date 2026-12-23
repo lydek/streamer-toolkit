@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use sqlx::{QueryBuilder, Sqlite, SqlitePool, migrate::Migrator};
+use sqlx::{QueryBuilder, Sqlite, SqliteConnection, SqlitePool, migrate::Migrator};
 use toolkit_core::{
     outbox::{Outbox, OutboxEvent},
     presentation::{PlayResult, PlayedKind, RedemptionPlayed},
@@ -227,15 +227,14 @@ pub(crate) async fn record_id(
         .map_err(storage)
 }
 
-/// Keeps what the Twitch redemption `twitch_id` waits for (once), then [`decide`]s it, in case its results are in
-/// already.
+/// Keeps what the Twitch redemption `twitch_id` waits for, once.
 pub(crate) async fn expect_settlement(
-    pool: &SqlitePool,
+    db: impl sqlx::SqliteExecutor<'_>,
     twitch_id: &str,
     reward_id: &str,
     parts: u8,
     now: Timestamp,
-) -> Result<Option<SettleRequest>, RepositoryError> {
+) -> Result<(), RepositoryError> {
     sqlx::query(
         "INSERT INTO redemption_settlements (twitch_redemption_id, reward_id, expected_parts, arrived_at) \
          VALUES (?, ?, ?, ?) ON CONFLICT (twitch_redemption_id) DO NOTHING",
@@ -244,10 +243,29 @@ pub(crate) async fn expect_settlement(
     .bind(reward_id)
     .bind(i64::from(parts))
     .bind(time_text(now))
-    .execute(pool)
+    .execute(db)
     .await
     .map_err(storage)?;
-    decide(pool, twitch_id, false).await
+    Ok(())
+}
+
+/// Gives the record of `twitch_id` the status Twitch says it ended with, while it is still open (a canceled one
+/// never comes back): `Redemption::change_status` in SQL, so change both. The record ID when it changed.
+async fn close_record(
+    tx: &mut SqliteConnection,
+    twitch_id: &str,
+    status: Status,
+) -> Result<Option<String>, RepositoryError> {
+    sqlx::query_scalar(
+        "UPDATE redemption_records SET status = ?, updated_at = ? \
+         WHERE twitch_redemption_id = ? AND status IN ('unfulfilled', 'unknown') RETURNING id",
+    )
+    .bind(status_text(status))
+    .bind(time_text(Timestamp::now()))
+    .bind(twitch_id)
+    .fetch_optional(tx)
+    .await
+    .map_err(storage)
 }
 
 /// Decides a waiting redemption by the sound and media results kept for it, and marks it decided in the same
@@ -343,12 +361,15 @@ pub(crate) async fn waiting_before(
     .map_err(storage)
 }
 
-/// Ends a decided settlement as `done`, or `failed` with its error code.
+/// Ends a decided settlement as `done`, or `failed` with its error code. `ended`: Twitch had it end this way already,
+/// which its record takes in the same transaction; the record ID when it changed.
 pub(crate) async fn finish_settlement(
     pool: &SqlitePool,
     twitch_id: &str,
     failed: Option<&str>,
-) -> Result<(), RepositoryError> {
+    ended: Option<Status>,
+) -> Result<Option<String>, RepositoryError> {
+    let mut tx = pool.begin().await.map_err(storage)?;
     sqlx::query(
         "UPDATE redemption_settlements SET state = ?, error = ? \
          WHERE twitch_redemption_id = ? AND state = 'decided'",
@@ -356,10 +377,15 @@ pub(crate) async fn finish_settlement(
     .bind(if failed.is_some() { "failed" } else { "done" })
     .bind(failed)
     .bind(twitch_id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await
-    .map(|_| ())
-    .map_err(storage)
+    .map_err(storage)?;
+    let changed = match ended {
+        Some(status) => close_record(&mut tx, twitch_id, status).await?,
+        None => None,
+    };
+    tx.commit().await.map_err(storage)?;
+    Ok(changed)
 }
 
 /// Why settling each of these Twitch redemptions failed for good, by Twitch redemption ID.
@@ -525,7 +551,7 @@ impl TryFrom<RedemptionRow> for Redemption {
 }
 
 impl RedemptionRepository for SqliteRedemptions {
-    async fn insert(&self, r: &Redemption) -> Result<bool, RepositoryError> {
+    async fn insert(&self, r: &Redemption, parts: u8) -> Result<bool, RepositoryError> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
         let result = sqlx::query(
             "INSERT INTO redemption_records (id, twitch_redemption_id, user_id, user_login, user_name, reward_id, \
@@ -553,6 +579,16 @@ impl RedemptionRepository for SqliteRedemptions {
                 .publish(&mut tx, &recorded(r))
                 .await
                 .map_err(storage)?;
+            if parts > 0 {
+                expect_settlement(
+                    &mut *tx,
+                    &r.twitch_id.0,
+                    &r.reward.id,
+                    parts,
+                    Timestamp::now(),
+                )
+                .await?;
+            }
         }
         tx.commit().await.map_err(storage)?;
         if created {
