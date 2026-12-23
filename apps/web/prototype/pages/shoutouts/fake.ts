@@ -68,7 +68,7 @@ export default {
     post: (_id, body) => {
       const sent = shoutout(`h${next++}`, body.channel, new Date().toISOString(), false)
       history = [sent, ...history]
-      return { shoutout: sent, clipError: null }
+      return { shoutout: sent, clipError: null, notRecorded: false }
     },
   },
   '/api/admin/shoutouts/{id}/replay': {

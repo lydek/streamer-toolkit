@@ -222,6 +222,7 @@ import { formatMinSec } from '../../../src/clock'
 import { SCOPES } from '../../../src/admin/twitch'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
 import limits from '../../../src/api/limits.json'
+import { latestOnly } from '../../../src/admin/latest'
 
 type Command = 'play' | 'replay' | 'skip'
 
@@ -351,20 +352,21 @@ async function suggest(query: string) {
   ].filter((g) => g.items.length)
 }
 
-async function loadHistory() {
-  try {
-    history.value = await api(client.GET('/api/admin/shoutouts'))
+const loadHistory = latestOnly(
+  () => api(client.GET('/api/admin/shoutouts')),
+  (list) => {
+    history.value = list
     historyLoaded.value = true
-  } catch (e) {
-    toast.add(errorToast(message(e)))
-  }
-}
+  },
+  (e) => toast.add(errorToast(message(e))),
+)
 
 async function sendShoutout() {
   if (sending.value) return
   sending.value = true
   await change(async () => {
-    const { shoutout, clipError } = await api(client.POST('/api/admin/shoutouts', { body: { channel: channel.value.trim() } }))
+    const { shoutout, clipError, notRecorded } = await api(client.POST('/api/admin/shoutouts', { body: { channel: channel.value.trim() } }))
+    if (notRecorded) toast.add(errorToast(t('shoutouts.notRecorded')))
     channel.value = ''
     if (shoutout.shoutoutError) toast.add(errorToast(t('shoutouts.notSentReason', { reason: errorMessage(shoutout.shoutoutError) })))
     if (clipError) toast.add(errorToast(t('shoutouts.noClipReason', { reason: errorMessage(clipError) })))

@@ -69,6 +69,7 @@ let reviews: Schemas['ReviewView'][] = [
 queued = grow(queued, Infinity, (i) => request(`qm${i}`, made(i).title, made(i).artist, person(i), '21:30', { points: i % 3 === 0 }))
 sung = grow(sung, Infinity, (i) => request(`dm${i}`, made(i + 50).title, made(i + 50).artist, person(i + 50), '20:10', { finished_at: today('20:30') }))
 reviews = grow(reviews, Infinity, (i) => ({ id: `vm${i}`, viewer: person(i + 20), words: `${made(i).title} ${made(i).artist}`, points: i % 2 === 0, score: (i * 13) % 100, requested_at: today('21:25'), song: i % 3 ? { id: `sm${i + 4}`, title: made(i + 4).title, artist: made(i + 4).artist } : null }))
+let unsettled: Board['unsettled'] = [{ id: 'u1', fulfil: false, viewer: '小雨', asked: '告白氣球' }]
 const count = { sung: 14, byViewers: 6 }
 
 const booth = new Map<string, Schemas['BoothState']>([['r0', 'ready'], ['q1', 'ready'], ['q2', 'preparing'], ['q3', 'missing'], ['q4', 'failed'], ['q5', 'no_link']])
@@ -84,6 +85,7 @@ function board(): Board {
     }),
     sung,
     reviews,
+    unsettled,
     today: { ...count },
   }
 }
@@ -130,8 +132,8 @@ export default {
     },
   },
   '/api/admin/song-requests/finish': {
-    post: () => {
-      if (!singing) return new Fail('songs.not_allowed', 409)
+    post: (_, body) => {
+      if (singing?.id !== body.id) return new Fail('songs.not_allowed', 409)
       sung = [{ ...singing, finished_at: new Date().toISOString() }, ...sung]
       count.sung++
       if (!singing.by_hand) count.byViewers++
@@ -140,6 +142,7 @@ export default {
       singing = first ? { ...first, started_at: new Date().toISOString() } : null
     },
   },
+  '/api/admin/song-requests/unsettled/dismiss': { post: (_, body) => void (unsettled = unsettled.filter((u) => !body.ids.includes(u.id))) },
   '/api/admin/song-requests/order': {
     put: (_, body) => {
       queued = body.ids.flatMap((rid) => queued.filter((r) => r.id === rid))

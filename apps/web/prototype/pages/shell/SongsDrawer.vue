@@ -51,6 +51,8 @@ import { useHomeDrawer } from '../../../src/admin/homeDrawer'
 import BoothChip from '../../../src/admin/BoothChip.vue'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
 import { useSingingBooth } from '../../../src/admin/singingBooth'
+import { latestOnly } from '../../../src/admin/latest'
+import { keepFocusWhile } from '../../../src/admin/page'
 
 /** `changed` goes up when the live socket says the requests changed (or reconnects). */
 const props = defineProps<{ title: string; changed: number }>()
@@ -60,6 +62,7 @@ const drawer = useDrawer()
 const board = shallowRef<Schemas['RequestBoard']>()
 const loadFailed = ref('')
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 const { on: boothOn, states, refresh: refreshBooth } = useSingingBooth(() => drawer.current.value === 'songs')
 const singingLine = computed(() => {
   const s = board.value?.singing
@@ -81,23 +84,24 @@ async function prepare(id: string) {
   await refreshBooth()
 }
 
-async function load() {
-  try {
-    board.value = await api(client.GET('/api/admin/song-requests'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/song-requests')),
+  (now) => {
+    board.value = now
     loadFailed.value = ''
-  } catch (e) {
-    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-  }
-}
+  },
+  (e) => (loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)),
+)
 // Read each time the drawer opens.
 watch(drawer.current, (id) => id === 'songs' && void load(), { immediate: true })
 // A request from chat or another window changes the list while the drawer is open.
 watch(() => props.changed, () => drawer.current.value === 'songs' && void load())
 
 async function finish() {
+  const { id } = board.value!.singing!
   busy.value = true
   try {
-    await api(client.POST('/api/admin/song-requests/finish'))
+    await api(client.POST('/api/admin/song-requests/finish', { body: { id } }))
     notify(t('appBar.drawer.songDone'), false)
   } catch (e) {
     failed(e)

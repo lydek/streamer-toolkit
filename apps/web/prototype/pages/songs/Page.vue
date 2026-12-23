@@ -3,6 +3,17 @@
   <FullPage overlay="songs">
     <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
 
+    <!-- Song redemptions Twitch refused to refund or complete: only Twitch can settle them now. -->
+    <div v-if="board.unsettled?.length" class="banner warn page unsettled" role="status" data-unsettled>
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <ul>
+        <li v-for="u in board.unsettled" :key="u.id">
+          {{ t(u.fulfil ? 'songs.notFulfilled' : 'songs.notRefunded', { what: [u.viewer && `@${u.viewer}`, u.asked].filter(Boolean).join(' · ') }) }}
+        </li>
+      </ul>
+      <Button :label="t('songs.unsettledSeen')" size="small" severity="secondary" @click="dismissUnsettled" />
+    </div>
+
     <!-- As the prototype's own layout: the stage, what comes next and what was sung on the left; adding a song and
          練唱台 on the right; one column in a narrow window. -->
     <div class="song-board">
@@ -60,7 +71,7 @@
               class="st-done"
               :label="t('songs.finishNext')"
               icon="pi pi-check"
-              :disabled="!board.singing"
+              :disabled="!board.singing || busy"
               @click="keepRow($event, '.st-done', finish)"
             />
             <template v-if="board.singing">
@@ -179,7 +190,7 @@
                 v-for="{ r, i } in numbered(queueRows)"
                 :key="r.id"
                 :data-request="r.id"
-                :class="{ over: over === r.id, next: i === 0 }"
+                :class="{ [`drop-${dropSide}`]: over === r.id, next: i === 0 }"
                 draggable="true"
                 @dragstart="onDragstart($event, r.id)"
                 @dragover="onDragover($event, r.id)"
@@ -330,6 +341,7 @@ import BoothChip from '../../../src/admin/BoothChip.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import type { Board, Library, Request, Song } from './extra'
 import FullPage from '../../../src/admin/FullPage.vue'
+import { keepFocusWhile } from '../../../src/admin/page'
 import ShownList from '../shell/ShownList.vue'
 import { preparable, useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
@@ -359,7 +371,7 @@ async function copyTitle(title: string) {
     toast.add(errorToast(t('songs.copyFailed')))
   }
 }
-const board = shallowRef<Board>({ singing: null, queued: [], sung: [], reviews: [] })
+const board = shallowRef<Board>({ singing: null, queued: [], sung: [], reviews: [], unsettled: [] })
 const boardLoaded = ref(false)
 // What each review would queue: the suggested song until the streamer types or picks another.
 const edits = reactive(new Map<string, { title: string; artist: string }>())
@@ -370,8 +382,11 @@ const loadFailed = ref('')
 const query = ref('晴')
 const viewer = ref('')
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 const dragged = ref<string | null>(null)
 const over = ref<string | null>(null)
+// Which side of that row the dragged one would go.
+const dropSide = ref<'before' | 'after'>('before')
 // 待審核 only; back to all once the last review is handled, so the list never looks empty for no reason.
 const reviewsOnly = ref(false)
 watch(
@@ -595,14 +610,24 @@ async function keepRow(e: Event, sel: string, action: () => Promise<unknown>) {
   })
 }
 
+// Names the song on screen, so a second press or another window cannot finish the next one unsung.
 async function finish() {
-  const done = board.value.singing?.title
+  const { id, title: done } = board.value.singing!
   const upNext = board.value.queued[0]?.title
+  busy.value = true
   await run(async () => {
-    await api(client.POST('/api/admin/song-requests/finish'))
-    if (done) toast.add(successToast(upNext ? t('songs.finishedNext', { title: done, next: upNext }) : t('songs.finished', { title: done })))
+    await api(client.POST('/api/admin/song-requests/finish', { body: { id } }))
+    toast.add(successToast(upNext ? t('songs.finishedNext', { title: done, next: upNext }) : t('songs.finished', { title: done })))
   })
+  busy.value = false
   await loadSongs().catch(() => {})
+}
+
+// Only those on screen: one refused since has not been seen.
+async function dismissUnsettled() {
+  await run(() => api(client.POST('/api/admin/song-requests/unsettled/dismiss', { body: { ids: board.value.unsettled.map((u) => u.id) } })))
+  // The notice goes with its button.
+  await refocus(() => document.querySelector<HTMLElement>('.st-done:not(:disabled)') ?? searchBox.value?.$el)
 }
 
 async function redraw(id: string) {
@@ -659,6 +684,8 @@ function onDragstart(e: DragEvent, id: string) {
 function onDragover(e: DragEvent, id: string) {
   if (!dragged.value || dragged.value === id) return
   e.preventDefault()
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  dropSide.value = e.clientY < box.top + box.height / 2 ? 'before' : 'after'
   over.value = id
 }
 
@@ -672,8 +699,11 @@ function onDrop(e: DragEvent, target: string) {
   dragged.value = over.value = null
   if (!from || from === target) return
   e.preventDefault()
-  const ids = board.value.queued.map((r) => r.id).filter((id) => id !== from)
-  ids.splice(ids.indexOf(target), 0, from)
+  const queued = board.value.queued.map((r) => r.id)
+  // Finished or removed from chat or another window while it was dragged.
+  if (!queued.includes(from) || !queued.includes(target)) return
+  const ids = queued.filter((id) => id !== from)
+  ids.splice(ids.indexOf(target) + (dropSide.value === 'after' ? 1 : 0), 0, from)
   void reorder(ids)
 }
 
@@ -750,6 +780,13 @@ api(client.GET('/api/admin/song-rules'))
 
 .booth-state .dot.on {
   background: var(--p-green-400);
+}
+
+.unsettled ul {
+  flex: 1 1 14rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .song-board {
@@ -952,9 +989,12 @@ p {
   box-shadow: inset 3px 0 0 var(--p-green-400);
 }
 
-.timeline li.over {
-  outline: 2px dashed var(--p-primary-color);
-  outline-offset: -2px;
+.timeline li.drop-before {
+  box-shadow: inset 0 2px 0 var(--p-primary-color);
+}
+
+.timeline li.drop-after {
+  box-shadow: inset 0 -2px 0 var(--p-primary-color);
 }
 
 /* The old prototype's pills. */
