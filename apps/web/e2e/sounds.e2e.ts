@@ -171,10 +171,14 @@ test('the page imports, renames, changes the volume and deletes sounds', async (
   await expect(row.getByLabel(zh.sound.label)).toHaveValue('Ding')
   await row.getByRole('button', { name: zh.sound.delete }).click()
   await expect(row.getByText(zh.sound.notUsed)).toBeVisible()
-  await expect(row.getByRole('button', { name: zh.sound.confirmDelete })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Enter')
-  await expect(row.getByRole('button', { name: zh.sound.delete })).toBeFocused()
+  // Enter pressed twice, or Escape, deletes nothing.
+  for (const back of ['Enter', 'Escape']) {
+    await expect(row.getByRole('button', { name: zh.sound.cancel })).toBeFocused()
+    await page.keyboard.press(back)
+    await expect(row.getByRole('button', { name: zh.sound.delete })).toBeFocused()
+    await expect(row.getByRole('button', { name: zh.sound.confirmDelete })).toHaveCount(0)
+    if (back === 'Enter') await page.keyboard.press('Enter')
+  }
   await row.getByRole('button', { name: zh.sound.delete }).click()
   await row.getByRole('button', { name: zh.sound.confirmDelete }).click()
   await expect(page.getByLabel(zh.sound.label)).toHaveCount(1)

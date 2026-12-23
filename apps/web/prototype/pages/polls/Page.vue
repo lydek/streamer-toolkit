@@ -148,11 +148,11 @@
         </template>
         <div v-else-if="!templates.length" class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('polls.noSaved') }}</b></div>
         <ul v-else class="saved">
-          <li v-for="tpl in shownTemplates" :key="templates.indexOf(tpl)">
+          <li v-for="(tpl, at) in shownTemplates" :key="savedKeys[templates.indexOf(tpl)]">
             <button type="button" class="link" :title="t('polls.fill')" @click="fill(tpl)">{{ tpl.title }}</button>
             <span class="sub">{{ tpl.choices.join(' / ') }} · {{ duration(tpl.seconds) }}</span>
             <Button :label="startLabel" size="small" severity="secondary" :disabled="busy" @click="start(tpl)" />
-            <Button icon="pi pi-trash" size="small" text :aria-label="t('polls.deleteSaved', { name: tpl.title })" :disabled="busy" @click="remove(templates.indexOf(tpl))" />
+            <DeleteButton :label="t('polls.deleteSaved', { name: tpl.title })" :disabled="busy" @delete="remove(templates.indexOf(tpl), at)" />
           </li>
         </ul>
           </template>
@@ -181,12 +181,14 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import type { Incoming } from '../../../src/overlay/chat/chat'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
+import DeleteButton from '../../../src/admin/DeleteButton.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import limits from '../../../src/api/limits.json'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
+import { keepFocus } from '../../../src/admin/page'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { shortClockText } from '../../../src/clock'
@@ -367,6 +369,11 @@ const endPoll = () =>
   })
 
 const savedList = ref<{ reveal: (match: (tpl: Template) => boolean) => void }>()
+// By content, so a row keeps its open 確定刪除 to itself when another one goes; the same poll saved twice counts up.
+const savedKeys = computed(() => {
+  const all = (templates.value ?? []).map((tpl) => JSON.stringify(tpl))
+  return all.map((key, i) => `${all.slice(0, i).filter((k) => k === key).length} ${key}`)
+})
 const savedText = (tpl: Template) => [tpl.title, ...tpl.choices].join(' ')
 const saveTemplates = (next: Template[], done?: string) =>
   run(async () => {
@@ -385,9 +392,13 @@ const save = async () => {
   await saveTemplates([...templates.value!, draft()], t('polls.savedDone'))
   showSaved(had)
 }
-const remove = async (i: number) => {
+/** `at`: its place among the rows shown. The row that takes it gets the focus, or the heading once none is left. */
+const remove = async (i: number, at: number) => {
   await saveTemplates(templates.value!.filter((_, n) => n !== i))
-  void focusHead('polls-saved')
+  await keepFocus(() => {
+    const rows = document.querySelectorAll<HTMLElement>('.saved .link')
+    return rows[Math.min(at, rows.length - 1)] ?? document.getElementById('polls-saved')
+  })
 }
 </script>
 

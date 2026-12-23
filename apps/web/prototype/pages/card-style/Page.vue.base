@@ -108,6 +108,7 @@
                 <Button :label="t('cardStyle.packs.help')" icon="pi pi-book" text @click="help!.open()" />
                 <Button :label="t('cardStyle.packs.sample')" icon="pi pi-download" severity="secondary" @click="sample" />
                 <FilePick
+                  ref="packPick"
                   input-id="cs-pack"
                   :label="t('cardStyle.packs.upload')"
                   :hint="t('cardStyle.packs.uploadHint', { mb: mb(limits.checkin.cardPackMaxBytes) })"
@@ -121,14 +122,7 @@
               <li v-for="p in packs" :key="p.id">
                 <span class="pack-name">{{ p.name }}</span>
                 <Tag v-if="form.preset === `pack:${p.id}`" :value="t('cardStyle.packs.inUse')" severity="success" />
-                <Button
-                  class="pack-del"
-                  icon="pi pi-trash"
-                  text
-                  severity="danger"
-                  :aria-label="t('cardStyle.packs.delete', { name: p.name })"
-                  @click="deletePack(p)"
-                />
+                <DeleteButton class="pack-del" :label="t('cardStyle.packs.delete', { name: p.name })" @delete="deletePack(p)" />
               </li>
             </ul>
           </section>
@@ -161,11 +155,13 @@ import { ApiError, type Schemas, api, client } from './api'
 import CardPreview from './CardPreview.vue'
 import CardPackHelp from './CardPackHelp.vue'
 import { downloadSamplePack, importCardImage, IMAGE_ACCEPT, PRESET_COLORS, uploadCardPack } from './cardStyle'
+import DeleteButton from './DeleteButton.vue'
 import { onDrawerSubmit } from './drawer'
 import FilePick from './FilePick.vue'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { keepFocus } from './page'
 import { errorToast, successToast } from './toasts'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
@@ -252,14 +248,22 @@ async function uploadPack(files: File[]) {
   }
 }
 
+const packPick = ref<InstanceType<typeof FilePick>>()
+// Asked again while it is on its way, it would fail as already gone.
+const deleting = new Set<string>()
 async function deletePack(p: Schemas['CardPack']) {
+  if (deleting.has(p.id)) return
+  deleting.add(p.id)
   try {
     await api(client.DELETE('/api/admin/checkin/packs/{id}', { params: { path: { id: p.id } } }))
     packs.value = packs.value.filter((x) => x.id !== p.id)
     // The style falls back to the simple one on screen; pick it here too so saving stays valid.
     if (form.value?.preset === `pack:${p.id}`) pickPreset('simple')
+    await keepFocus(() => packPick.value?.element())
   } catch (err) {
     toast.add(errorToast(message(err)))
+  } finally {
+    deleting.delete(p.id)
   }
 }
 

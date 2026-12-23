@@ -141,9 +141,45 @@ it('keeps saved polls to start in one click, and says why Twitch refused one', a
   expect(put).toHaveBeenCalledWith('/api/admin/polls/templates', {
     body: [templates[0], { title: '喝什麼？', choices: ['拉麵', '咖哩'], seconds: 60 }],
   })
-  await w.get(`[aria-label="${t('polls.deleteSaved', { name: '吃什麼？' })}"]`).trigger('click')
+  await w.get(`button[aria-label="${t('polls.deleteSaved', { name: '吃什麼？' })}"]`).trigger('click')
+  expect(put).toHaveBeenCalledTimes(1)
+  await button(w, t('deleteButton.confirm')).trigger('click')
   await flushPromises()
   expect(put).toHaveBeenLastCalledWith('/api/admin/polls/templates', { body: [{ title: '喝什麼？', choices: ['拉麵', '咖哩'], seconds: 60 }] })
+})
+
+it('keeps an open question to its own saved poll, and the focus on the list, as others are deleted', async () => {
+  const saved = (title: string) => ({ title, choices: ['拉麵', '咖哩'], seconds: 60 })
+  templates = [saved('一'), saved('二'), saved('三'), saved('三')]
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(path === '/api/admin/polls' ? { poll: null } : templates)) as never)
+  vi.spyOn(client, 'PUT').mockImplementation(((_: string, init: { body: unknown[] }) => ok(init.body)) as never)
+  const w = await open()
+
+  const rows = () => w.findAll('.saved li')
+  const asked = () => rows().map((r) => r.text().includes(t('deleteButton.confirm')))
+  const press = async (row: number, label: string) => {
+    const pressed = rows()[row]!.findAll<HTMLElement>('button').find((b) => (b.attributes('aria-label') ?? b.text()).startsWith(label))!.element
+    // A browser focuses what is pressed.
+    pressed.focus()
+    pressed.click()
+    await flushPromises()
+  }
+  const ask = (row: number) => press(row, t('polls.deleteSaved', { name: '' }))
+  await ask(1)
+  await ask(0)
+  await press(0, t('deleteButton.confirm'))
+  expect(asked()).toEqual([true, false, false])
+  expect(document.activeElement).toBe(rows()[0]!.get('.link').element)
+  // The last row went: the one above it.
+  await ask(2)
+  await press(2, t('deleteButton.confirm'))
+  expect(asked()).toEqual([true, false])
+  expect(document.activeElement).toBe(rows()[1]!.get('.link').element)
+  await ask(1)
+  await press(1, t('deleteButton.confirm'))
+  await press(0, t('deleteButton.confirm'))
+  expect(rows()).toHaveLength(0)
+  expect(document.activeElement?.id).toBe('polls-saved')
 })
 
 it('keeps a just-saved poll when a reread sent before the save answers late', async () => {

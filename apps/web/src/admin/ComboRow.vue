@@ -32,12 +32,12 @@
       </ul>
       <span v-else class="used unused">{{ t('sound.unused') }}</span>
     </div>
-    <div v-if="confirming" class="confirm" role="group" :aria-label="t('sound.delete')">
+    <div v-if="confirming" class="confirm" role="group" :aria-label="t('sound.delete')" @keydown.esc.prevent.stop="cancel">
       <p v-if="usedBy.length">{{ t('sound.usedBy', { uses: formatList(usedBy) }) }}</p>
       <p v-else>{{ t('sound.notUsed') }}</p>
       <div class="buttons">
-        <Button ref="confirmButton" :label="t('sound.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
-        <Button :label="t('sound.cancel')" text @click="cancel" />
+        <Button :label="t('sound.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
+        <Button ref="cancelButton" :label="t('sound.cancel')" text @click="cancel" />
       </div>
     </div>
   </li>
@@ -66,11 +66,11 @@ onBeforeUnmount(() => stopPreview(key))
 const confirming = ref(false)
 const busy = ref(false)
 const deleteButton = ref<{ $el: HTMLElement }>()
-const confirmButton = ref<{ $el: HTMLElement }>()
+const cancelButton = ref<{ $el: HTMLElement }>()
 async function ask() {
   confirming.value = true
   await nextTick()
-  confirmButton.value?.$el.focus()
+  cancelButton.value?.$el.focus()
 }
 async function cancel() {
   confirming.value = false

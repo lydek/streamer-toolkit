@@ -202,3 +202,21 @@ it('waits for the save on its way when leaving, then saves what was changed mean
   await flushPromises()
   expect(left).toHaveBeenCalled()
 })
+
+it('asks before deleting an animation pack, and leaves the one that takes its place alone', async () => {
+  const packs = ['1', '2'].map((n) => ({ id: `0190a1b2-0000-7000-8000-00000000000${n}`, name: `包${n}` }))
+  const answers = vi.mocked(client.GET).getMockImplementation()!
+  vi.mocked(client.GET).mockImplementation(((path: string) => (path === '/api/admin/checkin/packs' ? ok(packs) : (answers as (p: string) => unknown)(path))) as never)
+  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  const names = () => wrapper.findAll('.pack-name').map((n) => n.text())
+  // The first button of the first pack, where the pointer stays.
+  for (let i = 0; i < 3; i++) {
+    await wrapper.get('.pack-list li button').trigger('click')
+    await flushPromises()
+  }
+  expect(names()).toEqual(['包2'])
+  expect(del).toHaveBeenCalledTimes(1)
+  expect(del).toHaveBeenCalledWith('/api/admin/checkin/packs/{id}', { params: { path: { id: packs[0]!.id } } })
+})
