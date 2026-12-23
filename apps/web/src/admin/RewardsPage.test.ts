@@ -38,6 +38,10 @@ const GETS: Record<string, unknown> = {
   ],
   '/api/admin/checkin/settings': { reward_id: 'r-own' },
   '/api/admin/song-rules': { rules: { reward_id: 'r-own', random_reward_id: 'r-gone' } },
+  '/api/admin/avatar/interactions': [
+    { id: 'i1', name: '砸鐵砧', steps: [], triggers: [{ kind: 'reward', reward_id: 'r-own', title: '喝水提醒' }] },
+    { id: 'i2', name: '轉圈', steps: [], triggers: [{ kind: 'follow' }] },
+  ],
   '/api/admin/sounds': { sounds: [{ id: 's1', label: '喝水' }], slots: { 'reward.r-own': 's1' } },
   '/api/admin/screen-tools/media': [{ id: 'm1', title: '驚嚇' }],
   '/api/admin/screen-tools/media-rules': [{ reward_id: 'r-own', media_id: 'm1', position: 'center' }],
@@ -77,6 +81,7 @@ it('lists the rewards, what uses each, and leaves those made in the Twitch dashb
   expect(own.findAll('.used span').map((s) => s.text())).toEqual([
     t('rewards.used.checkin'),
     t('rewards.used.songs'),
+    t('rewards.used.avatar', { name: '砸鐵砧' }),
     t('rewards.used.sound', { name: '喝水' }),
     t('rewards.used.media', { name: '驚嚇' }),
   ])
@@ -99,6 +104,19 @@ it('pauses or resumes one of its own rewards on Twitch, and says why Twitch refu
   await flushPromises()
   expect(patch).toHaveBeenLastCalledWith('/api/admin/rewards/{id}', { params: { path: { id: 'r-own' } }, body: { is_enabled: false } })
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: t('errors.twitch.scope_required') }))
+})
+
+it('puts a switch back when Twitch refuses the change', async () => {
+  patch.mockImplementation(() => refused('twitch.scope_required'))
+  const w = await open()
+  for (const [label, on] of [['rewards.enableLabel', true], ['rewards.pauseLabel', true]] as const) {
+    const input = w.get<HTMLInputElement>(`[aria-label="${t(label, { name: '喝水提醒' })}"]`)
+    expect(input.element.checked).toBe(on)
+    await input.setValue(!on)
+    await flushPromises()
+    expect(input.element.checked).toBe(on)
+    expect(input.attributes('aria-checked')).toBe(String(on))
+  }
 })
 
 describe('adding, editing and deleting', () => {
@@ -273,4 +291,16 @@ it('reads the rewards again once Twitch is signed in, clearing the error', async
   await flushPromises()
   expect(w.find('[role="alert"]').exists()).toBe(false)
   expect(w.find('[data-reward="r-own"]').exists()).toBe(true)
+})
+
+it('names every sound of a reward that has several', async () => {
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    ok(
+      path === '/api/admin/sounds'
+        ? { sounds: [{ id: 's1', label: '喝水' }, { id: 's2', label: '鼓掌' }], slots: { 'reward.r-own': ['s1', 's2'] } }
+        : GETS[path],
+    )) as never)
+  const w = await open()
+  expect(row(w, 'r-own').text()).toContain(t('rewards.used.sound', { name: '喝水' }))
+  expect(row(w, 'r-own').text()).toContain(t('rewards.used.sound', { name: '鼓掌' }))
 })

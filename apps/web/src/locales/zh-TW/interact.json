@@ -346,6 +346,7 @@
       "checkin": "打卡",
       "songs": "點歌",
       "random_song": "隨機點歌",
+      "avatar": "虛擬形象：{name}",
       "sound": "音效：{name}",
       "media": "影片：{name}"
     },

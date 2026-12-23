@@ -53,18 +53,18 @@
               <template v-if="r.manageable">
                 <td :data-label="t('rewards.enabled')" class="sw">
                   <ToggleSwitch
-                    :model-value="r.is_enabled"
+                    :model-value="switches.of(`${r.id}:enabled`, r.is_enabled)"
                     :disabled="busy === r.id"
                     :aria-label="t('rewards.enableLabel', { name: r.title })"
-                    @update:model-value="change(r, { is_enabled: $event })"
+                    @update:model-value="(on: boolean) => switches.click(`${r.id}:enabled`, on, () => change(r, { is_enabled: on }))"
                   />
                 </td>
                 <td :data-label="t('rewards.paused')" class="sw">
                   <ToggleSwitch
-                    :model-value="r.is_paused"
+                    :model-value="switches.of(`${r.id}:paused`, r.is_paused)"
                     :disabled="busy === r.id || !r.is_enabled"
                     :aria-label="t('rewards.pauseLabel', { name: r.title })"
-                    @update:model-value="change(r, { is_paused: $event })"
+                    @update:model-value="(on: boolean) => switches.click(`${r.id}:paused`, on, () => change(r, { is_paused: on }))"
                   />
                 </td>
                 <td class="num">
@@ -110,6 +110,8 @@ import TakeoverDialog from './TakeoverDialog.vue'
 import { EMPTY } from './units'
 import { keepFocusWhile } from './page'
 import { latestOnly } from './latest'
+import { slotSounds } from './sounds'
+import { useSwitchValues } from './switchValues'
 
 type Reward = Schemas['ChannelReward']
 
@@ -119,9 +121,11 @@ const toast = useToast()
 const rewards = shallowRef<Reward[]>()
 const busy = ref<string>()
 keepFocusWhile(() => busy.value)
-// What uses each reward: check-in, 點歌, 隨機點歌, a reward sound, a reward video or GIF.
+const switches = useSwitchValues()
+// What uses each reward: check-in, 點歌, 隨機點歌, VTuber Plus interactions, a reward sound, a reward video or GIF.
 const checkinReward = ref<string | null>(null)
 const songRewards = shallowRef<{ reward_id?: string | null; random_reward_id?: string | null }>({})
+const interactions = shallowRef<Schemas['InteractionBody'][]>([])
 const library = shallowRef<Schemas['SoundLibrary']>()
 const media = shallowRef<Schemas['MediaItem'][]>([])
 const rules = shallowRef<Schemas['MediaRuleBody'][]>([])
@@ -157,9 +161,13 @@ function usedBy(id: string) {
   if (checkinReward.value === id) uses.push(t('rewards.used.checkin'))
   if (songRewards.value.reward_id === id) uses.push(t('rewards.used.songs'))
   if (songRewards.value.random_reward_id === id) uses.push(t('rewards.used.random_song'))
-  const sound = library.value?.slots[`reward.${id}`]
-  const soundName = library.value?.sounds.find((s) => s.id === sound)?.label
-  if (soundName) uses.push(t('rewards.used.sound', { name: soundName }))
+  for (const i of interactions.value) {
+    if (i.triggers.some((x) => x.kind === 'reward' && x.reward_id === id)) uses.push(t('rewards.used.avatar', { name: i.name }))
+  }
+  for (const sound of slotSounds(library.value?.slots[`reward.${id}`])) {
+    const name = library.value?.sounds.find((s) => s.id === sound)?.label
+    if (name) uses.push(t('rewards.used.sound', { name }))
+  }
   const rule = rules.value.find((r) => r.reward_id === id)
   const mediaName = media.value.find((m) => m.id === rule?.media_id)?.title
   if (mediaName) uses.push(t('rewards.used.media', { name: mediaName }))
@@ -198,6 +206,7 @@ async function change(r: Reward, body: { is_enabled?: boolean; is_paused?: boole
 function loadUses() {
   void api(client.GET('/api/admin/checkin/settings')).then((s) => (checkinReward.value = s.reward_id ?? null), () => {})
   void api(client.GET('/api/admin/song-rules')).then((s) => (songRewards.value = s.rules), () => {})
+  void api(client.GET('/api/admin/avatar/interactions')).then((list) => (interactions.value = list), () => {})
   void api(client.GET('/api/admin/sounds')).then((l) => (library.value = l), () => {})
   void api(client.GET('/api/admin/screen-tools/media')).then((m) => (media.value = m), () => {})
   void api(client.GET('/api/admin/screen-tools/media-rules')).then((r) => (rules.value = r), () => {})
