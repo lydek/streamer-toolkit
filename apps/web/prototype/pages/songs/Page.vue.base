@@ -132,9 +132,11 @@
           </div>
           </template>
           <template #default="{ items: queueRows }">
+          <!-- One element around both, so going from a review down to the queue lets nothing in on the way. -->
+          <div v-on="on">
           <!-- 待審核: requests from chat no song matched for sure. -->
-          <ShownList v-slot="{ items: reviewRows }" :items="board.reviews" :label="t('songs.searchReviews')" :text="(r) => `${r.viewer ?? ''} ${r.words}`">
-          <ul v-if="board.reviews.length" class="timeline reviews" :aria-label="t('songs.review')">
+          <ShownList v-slot="{ items: reviewRows }" :items="reviews" :label="t('songs.searchReviews')" :text="(r) => `${r.viewer ?? ''} ${r.words}`">
+          <ul v-if="reviews.length" class="timeline reviews" :aria-label="t('songs.review')">
             <li v-for="r in reviewRows" :key="r.id" :data-review="r.id" data-fields>
               <i class="pi pi-inbox q-mark" aria-hidden="true"></i>
               <div class="q-rv">
@@ -237,6 +239,7 @@
               </li>
             </ol>
           </template>
+          </div>
           </template>
           </ShownList>
         </section>
@@ -336,6 +339,7 @@ import { preparable, useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 import { lastSungText } from './lastSung'
 import { useLiveEvents } from './liveState'
+import { useSteadyRows } from './steadyRows'
 import { filled, vFilled } from './validity'
 import { formatClock, formatList } from '../format'
 import { EMPTY } from './units'
@@ -364,6 +368,9 @@ async function copyTitle(title: string) {
 }
 const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [], unsettled: [] })
 const boardLoaded = ref(false)
+// A new review pushes the queue under it down, so it waits while either is in use. With the
+// reviews alone there is nothing under them.
+const { rows: reviews, drop, on } = useSteadyRows(() => board.value.reviews, (r) => r.id, { more: () => reviewsOnly.value })
 // What each review would queue: the suggested song until the streamer types or picks another.
 const edits = reactive(new Map<string, { title: string; artist: string }>())
 const songs = shallowRef<Song[]>([])
@@ -489,7 +496,7 @@ async function load() {
   const read = ++reads
   const next = await api(client.GET('/api/admin/song-requests'))
   if (read !== reads) return
-  for (const id of edits.keys()) if (!next.reviews.some((r) => r.id === id)) edits.delete(id)
+  for (const id of edits.keys()) if (![...next.reviews, ...reviews.value].some((r) => r.id === id)) edits.delete(id)
   for (const r of next.reviews) if (!edits.has(r.id)) edits.set(r.id, { title: r.song?.title ?? '', artist: r.song?.artist ?? '' })
   board.value = next
   boardLoaded.value = true
@@ -514,6 +521,7 @@ async function accept(r: Review) {
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
+  drop(r.id)
   // Still busy until the queue is read again, so the same review is not sent twice.
   await load().catch(() => {})
   busy.value = false
@@ -521,6 +529,7 @@ async function accept(r: Review) {
 
 async function skip(r: Review) {
   busy.value = true
+  drop(r.id)
   await run(() => api(client.DELETE('/api/admin/song-requests/reviews/{id}', { params: { path: { id: r.id } } })))
   busy.value = false
 }

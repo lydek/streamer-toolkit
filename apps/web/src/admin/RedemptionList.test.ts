@@ -193,13 +193,25 @@ describe('handling a waiting redemption', () => {
     await flushPromises()
     const fulfil = (i: number) => w.findAll('.row')[i].findAll('button').find((x) => x.text() === t('redemption.fulfil'))!.element
 
+    // Handling one disables its buttons, which drops focus to <body> in a browser.
+    vi.spyOn(client, 'PUT').mockImplementation((() => {
+      ;(document.activeElement as HTMLElement).blur()
+      return ok()
+    }) as never)
+    const handle = async (i: number) => {
+      fulfil(i).focus()
+      fulfil(i).click()
+      await flushPromises()
+    }
+
     // The middle one goes: focus moves to the one that took its place.
-    fulfil(1).focus()
+    await handle(1)
     await w.setProps({ records: [a, c] })
     expect(document.activeElement).toBe(fulfil(1))
     expect(w.findAll('.row')[1].text()).toContain(t('redemption.fulfil'))
 
     // The last one goes: focus moves up to the one before it.
+    await handle(1)
     await w.setProps({ records: [a] })
     expect(document.activeElement).toBe(fulfil(0))
 
@@ -207,15 +219,9 @@ describe('handling a waiting redemption', () => {
     await w.setProps({ records: [] })
     expect(document.activeElement?.textContent).toBe('沒有紀錄')
 
-    // Handling one disables its buttons, which drops focus to <body> in a browser; it comes back once done.
+    // It comes back to the one handled while that is still listed.
     await w.setProps({ records: [a, b] })
-    vi.spyOn(client, 'PUT').mockImplementation((() => {
-      ;(document.activeElement as HTMLElement).blur()
-      return ok()
-    }) as never)
-    fulfil(1).focus()
-    fulfil(1).click()
-    await flushPromises()
+    await handle(1)
     expect(document.activeElement).toBe(fulfil(1))
 
     // Another one going while focus is elsewhere leaves focus alone.
@@ -238,6 +244,107 @@ describe('handling a waiting redemption', () => {
     await w.setProps({ records: [a, { ...b, status: 'fulfilled' }] })
     expect(w.findAll('.record')[1].find('button').exists()).toBe(false)
     expect(document.activeElement).toBe(w.findAll('.record')[1].element)
+  })
+
+  it('keeps each button under the pointer on its own viewer while new redemptions come in', async () => {
+    signedIn(['channel:manage:redemptions'])
+    vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
+    vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
+    const [a, b, n] = [record(), record({ id: 'r2', twitch_id: 'rd-2' }), record({ id: 'r3', twitch_id: 'rd-3' })]
+    for (const layout of ['table', 'rows', undefined] as const) {
+      const w = mount(RedemptionList, { props: { records: [a, b], empty: '', layout }, global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+      await flushPromises()
+      const shown = () => w.findAll('[data-record]').map((r) => r.attributes('data-record'))
+      await w.get('[data-record]').trigger('pointermove')
+      await w.setProps({ records: [n, a, b] })
+      expect(shown()).toEqual(['r1', 'r2'])
+      // The one handled here goes with the next read; the new one still waits.
+      await w.findAll('button').find((x) => x.text() === t('redemption.fulfil'))!.trigger('click')
+      await flushPromises()
+      await w.setProps({ records: [n, b] })
+      expect(shown()).toEqual(['r2'])
+      document.body.click()
+      await flushPromises()
+      expect(shown()).toEqual(['r3', 'r2'])
+      w.unmount()
+    }
+  })
+
+  it('never puts the keyboard on another viewer’s button when newer ones push the focused one off', async () => {
+    signedIn(['channel:manage:redemptions'])
+    vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
+    const w = list([record(), record({ id: 'r2', twitch_id: 'rd-2' })])
+    await flushPromises()
+    w.findAll('.record')[1].find<HTMLElement>('button').element.focus()
+    await w.setProps({ records: [record({ id: 'r3', twitch_id: 'rd-3' }), record()] })
+    expect(document.activeElement).toBe(w.findAll('.record')[1].element)
+  })
+
+  it('puts the keyboard on no other viewer’s button when the focused one was settled on Twitch', async () => {
+    signedIn(['channel:manage:redemptions'])
+    vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
+    const [a, b, c] = [record(), record({ id: 'r2', twitch_id: 'rd-2' }), record({ id: 'r3', twitch_id: 'rd-3' })]
+    // `none`: not pressed here at all; else pressed, and refused as no longer waiting, `before` or after the read without it.
+    for (const pressed of ['none', 'before', 'after'] as const) {
+      const w = mount(RedemptionList, { props: { records: [a, b, c], empty: '', layout: 'rows' }, global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+      vi.spyOn(client, 'PUT').mockImplementation((async () => {
+        ;(document.activeElement as HTMLElement).blur()
+        if (pressed === 'before') await w.setProps({ records: [a, c] })
+        return { error: { code: 'redemptions.not_pending' }, response: new Response(null, { status: 404 }) }
+      }) as never)
+      await flushPromises()
+      const fulfil = w.findAll('.row')[1]!.find<HTMLElement>('button').element
+      fulfil.focus()
+      if (pressed !== 'none') fulfil.click()
+      await flushPromises()
+      if (pressed !== 'before') await w.setProps({ records: [a, c] })
+      document.body.click()
+      await flushPromises()
+      expect(w.findAll('.row').map((r) => r.attributes('data-record')), pressed).toEqual(['r1', 'r3'])
+      expect(document.activeElement, pressed).toBe(w.findAll('.row')[1]!.element)
+      w.unmount()
+    }
+  })
+
+  it('puts the keyboard on no other viewer’s button either when handling the focused one failed, or it stayed listed', async () => {
+    signedIn(['channel:manage:redemptions'])
+    vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
+    const second = record({ id: 'r2', twitch_id: 'rd-2' })
+    const newer = record({ id: 'r3', twitch_id: 'rd-3' })
+    for (const refused of [true, false]) {
+      vi.spyOn(client, 'PUT').mockImplementation((() => (refused ? Promise.resolve({ error: { code: 'twitch.unreachable' }, response: new Response(null, { status: 502 }) }) : ok())) as never)
+      const w = list([record(), second])
+      await flushPromises()
+      const fulfil = w.findAll('.record')[1].find<HTMLElement>('button').element
+      fulfil.focus()
+      fulfil.click()
+      await flushPromises()
+      if (!refused) await w.setProps({ records: [record(), { ...second, status: 'fulfilled' }] })
+      await w.setProps({ records: [newer, record()] })
+      expect(document.activeElement).toBe(w.findAll('.record')[1].element)
+      w.unmount()
+    }
+  })
+
+  it('keeps the keyboard in the list when a refund’s record was read anew while it was confirmed', async () => {
+    signedIn(['channel:manage:redemptions'])
+    vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
+    const [a, b] = [record(), record({ id: 'r2', twitch_id: 'rd-2' })]
+    const w = list([a, b])
+    vi.spyOn(client, 'PUT').mockImplementation((async () => {
+      ;(document.activeElement as HTMLElement).blur()
+      await w.setProps({ records: [{ ...a }] })
+      return ok()
+    }) as never)
+    await flushPromises()
+    const refund = w.findAll('.record')[1].findAll<HTMLElement>('button').find((x) => x.text() === t('redemption.refund'))!.element
+    refund.focus()
+    refund.click()
+    await w.setProps({ records: [{ ...a }, { ...b }] })
+    refund.focus()
+    ;[...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((x) => x.textContent === t('redemption.refund'))!.click()
+    await flushPromises()
+    expect(document.activeElement?.closest('[data-record]')?.getAttribute('data-record')).toBe('r1')
   })
 
   it('reads the rewards only when something is waiting', async () => {

@@ -42,8 +42,8 @@
     <TablePager v-if="page" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
-    <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
-    <SkipList v-else :rows="page.items.length">
+    <p v-else-if="!shown.length">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
+    <SkipList v-else :rows="shown.length">
     <div class="tbl-wrap card">
     <table class="table viewers">
       <thead>
@@ -56,8 +56,8 @@
           <th scope="col"><span class="sr-only">{{ t('checkin.page.cols.actions') }}</span></th>
         </tr>
       </thead>
-      <tbody>
-      <tr v-for="v in page.items" :key="v.id">
+      <tbody v-on="on">
+      <tr v-for="v in shown" :key="v.id">
         <th scope="row" class="who">
           <ViewerAvatar class="avatar" :name="v.user_name" />
           <span class="name">
@@ -172,10 +172,12 @@ import SkipList from './SkipList.vue'
 import TablePager from './TablePager.vue'
 import { DEFAULT_PAGE_SIZE, sortQuery } from './tableSort'
 import FullPage from './FullPage.vue'
+import { keepFocusWhile } from './page'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { latestOnly } from './latest'
 import { useLiveEvents } from './liveState'
+import { useSteadyRows } from './steadyRows'
 import { WS_RETRY_MS } from '../overlay/socket'
 import limits from '../api/limits.json'
 
@@ -204,10 +206,15 @@ const size = ref(DEFAULT_PAGE_SIZE)
 const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`checkin.page.cols.${c.value}`) })))
 const page = shallowRef<Schemas['CheckinViewerPage']>()
+/** What `page` answers. */
+const view = ref('')
+// A check-in reorders the viewers: that waits while the list is in use, so a press never reaches another one.
+const { rows: shown, on } = useSteadyRows(() => page.value?.items ?? [], (v) => v.id, { view: () => view.value })
 const failed = ref('')
 // A filter the Host refused is answered the same again: the streamer changes it instead.
 const rejected = ref(false)
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 // The viewer whose deduction form is open.
 const deductEl = ref<InstanceType<typeof AppDialog>>()
 const deducting = ref<Schemas['CheckinViewer']>()
@@ -251,6 +258,8 @@ const loadPage = latestOnly(
     ),
   (result) => {
     page.value = result
+    // The newest read's answer, so the query as it is now.
+    view.value = JSON.stringify([applied.value, pageIndex.value, size.value, sort.value])
     failed.value = ''
     rejected.value = false
   },

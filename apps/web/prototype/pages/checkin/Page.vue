@@ -38,8 +38,8 @@
     </ListBar>
     <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
-    <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
-    <SkipList v-else :rows="page.items.length">
+    <p v-else-if="!shown.length">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
+    <SkipList v-else :rows="shown.length">
     <div class="tbl-wrap card">
     <table class="fixed-cols table viewers">
       <thead>
@@ -52,8 +52,8 @@
           <th scope="col"><span class="sr-only">{{ t('checkin.page.cols.actions') }}</span></th>
         </tr>
       </thead>
-      <tbody>
-      <tr v-for="v in page.items" :key="v.id">
+      <tbody v-on="on">
+      <tr v-for="v in shown" :key="v.id">
         <th scope="row" class="who" :data-label="t('checkin.page.cols.viewer')">
           <span class="viewer">
             <ViewerAvatar class="avatar" :name="v.user_name" />
@@ -187,6 +187,7 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import CheckinDeductions from '../../../src/admin/CheckinDeductions.vue'
 import CheckinImport from '../../../src/admin/CheckinImport.vue'
 import { type CheckinSort, DEFAULT_SORT, SORT_COLUMNS, businessDay, changesCheckins, localDate, viewerQuery } from '../../../src/admin/checkins'
+import { keepFocusWhile } from '../../../src/admin/page'
 import SortTh from '../../../src/admin/SortTh.vue'
 import SkipList from '../../../src/admin/SkipList.vue'
 import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
@@ -197,6 +198,7 @@ import FullPage from '../../../src/admin/FullPage.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import { TOAST_MS, errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { useSteadyRows } from '../../../src/admin/steadyRows'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
 import limits from '../../../src/api/limits.json'
 import { daysOf, iso } from './days'
@@ -224,10 +226,15 @@ const size = ref(PROTO_PAGE_SIZE)
 const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`checkin.page.cols.${c.value}`) })))
 const page = shallowRef<Schemas['CheckinViewerPage']>()
+/** What `page` answers. */
+const view = ref('')
+// A check-in reorders the viewers: that waits while the list is in use, so a press never reaches another one.
+const { rows: shown, on } = useSteadyRows(() => page.value?.items ?? [], (v) => v.id, { view: () => view.value })
 const failed = ref('')
 // A filter the Host refused is answered the same again: the streamer changes it instead.
 const rejected = ref(false)
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 // The viewer whose deduction form is open.
 const deductEl = ref<InstanceType<typeof AppDialog>>()
 const deducting = ref<Schemas['CheckinViewer']>()
@@ -277,6 +284,8 @@ async function load() {
     // A slower earlier answer never replaces a newer one.
     if (mine !== request) return false
     page.value = result
+    // The newest read's answer, so the query as it is now.
+    view.value = JSON.stringify([applied.value, pageIndex.value, size.value, sort.value])
     failed.value = ''
     rejected.value = false
     return true
@@ -371,6 +380,8 @@ async function registerPicked() {
   try {
     // One request a day, as the Host takes them; today goes without a date, as the chat command does.
     for (const day of days) {
+      // The day may have turned over since it was picked: it is then a past one, sent with its date.
+      refreshToday()
       const { result } = await api(
         client.POST('/api/admin/checkin/viewers/{id}/check-ins', {
           params: { path: { id: v.id } },
@@ -475,14 +486,17 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   display: none;
 }
 
-/* The header's line shows the counts, so here they are only read out. */
-.counts {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+/* The header's line shows the counts, so here they are only read out; a short window drops that line (FullPage.vue),
+   and they show here again. */
+@media (min-height: 760.02px) {
+  .counts {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 600px) {

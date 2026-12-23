@@ -80,16 +80,16 @@
             <label :for="`viewer-search-${counter.id}`">{{ t('counter.viewers.search') }}</label>
             <InputText :id="`viewer-search-${counter.id}`" ref="searchInput" v-model="query" type="search" autocomplete="off" @input="searchSoon" />
           </div>
-          <p v-if="query.trim() && found?.length === 0" class="muted">{{ t('counter.viewers.noMatch') }}</p>
-          <p v-else-if="rows?.length === 0" class="muted">{{ t('counter.viewers.none') }}</p>
+          <p v-if="query.trim() && found && !shown.length" class="muted">{{ t('counter.viewers.noMatch') }}</p>
+          <p v-else-if="rows && !shown.length" class="muted">{{ t('counter.viewers.none') }}</p>
           <!-- Everyone's number, or only the searched-for viewers'. Not a <table>: the outer one's styles would reach it. -->
-          <div v-if="rows?.length" class="viewers" role="table" :aria-label="name.value.value">
+          <div v-if="shown.length" class="viewers" role="table" :aria-label="name.value.value" v-on="on">
             <div class="vhead" role="row">
               <span role="columnheader">{{ t('counter.viewers.person') }}</span>
               <span role="columnheader" class="num">{{ t('counter.viewers.value') }}</span>
               <span role="columnheader"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></span>
             </div>
-            <div v-for="v in rows.slice(0, limit)" :key="v.twitch_user_id" class="vrow" role="row">
+            <div v-for="v in shown.slice(0, limit)" :key="v.twitch_user_id" class="vrow" role="row">
               <span class="who" role="cell">{{ t('counter.viewers.entry', { name: v.display_name, login: v.login }) }}</span>
               <span class="num" role="cell"><output class="value">{{ v.value }}</output></span>
               <span class="acts" role="cell">
@@ -105,8 +105,8 @@
               </span>
             </div>
           </div>
-          <div v-if="rows && rows.length > limit">
-            <Button :label="t('shownList.more', { n: Math.min(STEP, rows.length - limit) })" text @click="limit += STEP" />
+          <div v-if="shown.length > limit">
+            <Button :label="t('shownList.more', { n: Math.min(STEP, shown.length - limit) })" text @click="limit += STEP" />
           </div>
           <Menu ref="menu" :model="menuItems" popup />
         </div>
@@ -126,6 +126,7 @@ import { type Schemas, api, client } from '../../../src/admin/api'
 import { useDrawerSetting } from '../../../src/admin/drawer'
 import limits from '../../../src/api/limits.json'
 import { latestOnly } from '../../../src/admin/latest'
+import { useSteadyRows } from '../../../src/admin/steadyRows'
 
 type Count = Schemas['ViewerCountBody']
 // What follows a request is a prop, not an emit: a search can unmount the row while the request is out, and Vue drops
@@ -174,7 +175,8 @@ async function toggleSearch() {
     searchButton.value?.$el.focus()
   }
 }
-const found = shallowRef<Count[]>()
+/** What the last search found, and for what. */
+const found = shallowRef<{ q: string; counts: Count[] }>()
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(searchTimer))
 /** Searches once typing pauses, so each key press does not ask the Host. */
@@ -189,9 +191,9 @@ async function search() {
     return
   }
   try {
-    const result = await api(client.GET('/api/admin/counters/viewers/{id}/search', { params: { ...path.params, query: { q } } }))
+    const counts = await api(client.GET('/api/admin/counters/viewers/{id}/search', { params: { ...path.params, query: { q } } }))
     // A slower answer to an older query never replaces a newer one.
-    if (q === query.value.trim()) found.value = result
+    if (q === query.value.trim()) found.value = { q, counts }
   } catch (e) {
     props.onError(e)
   }
@@ -199,7 +201,9 @@ async function search() {
 
 // "See everyone": loaded when opened, `undefined` while closed.
 const all = shallowRef<Count[]>()
-const rows = computed(() => found.value ?? all.value)
+const rows = computed(() => found.value?.counts ?? all.value)
+// Highest first, so +1 can move a viewer: not while the list is in use, or the next press would count for another.
+const { rows: shown, drop, on } = useSteadyRows(() => rows.value ?? [], (v) => v.twitch_user_id, { view: () => found.value?.q })
 // A long count list opens fifty rows a press, as the other long lists do.
 const STEP = 50
 const limit = ref(STEP)
@@ -223,6 +227,8 @@ async function toggleAll() {
 async function step(v: Count, delta: 1 | -1) {
   try {
     await api(client.POST('/api/admin/counters/viewers/{id}/add', { ...path, body: { twitch_user_id: v.twitch_user_id, delta } }))
+    // Down to none, a viewer leaves the list.
+    drop(v.twitch_user_id)
     await Promise.all([found.value && search(), all.value && loadAll()])
     props.onChanged()
   } catch (e) {

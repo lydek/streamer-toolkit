@@ -1,15 +1,15 @@
 <template>
   <!-- The full page's empty state takes the table's place, in its card (prototype .empty). -->
-  <div v-if="!records.length && layout === 'table'" class="tbl-wrap">
+  <div v-if="!shown.length && layout === 'table'" class="tbl-wrap">
     <div ref="emptyText" class="empty" tabindex="-1">
       <i :class="['pi', emptyIcon ?? 'pi-gift']" aria-hidden="true"></i><b>{{ empty }}</b><slot name="empty" />
     </div>
   </div>
-  <p v-else-if="!records.length" ref="emptyText" tabindex="-1">{{ empty }}</p>
+  <p v-else-if="!shown.length" ref="emptyText" tabindex="-1">{{ empty }}</p>
   <!-- Viewer and Twitch text only ever goes in as text ({{ }}), never as markup. -->
   <!-- One line each with its buttons (home's 還沒處理的兌換). -->
-  <ul v-else-if="layout === 'rows'" class="rows" :data-list="listId">
-    <li v-for="r in records" :key="r.id" class="row" :data-record="r.id" tabindex="-1">
+  <ul v-else-if="layout === 'rows'" class="rows" :data-list="listId" v-on="on">
+    <li v-for="r in shown" :key="r.id" class="row" :data-record="r.id" tabindex="-1">
       <span class="row-text">{{ t(r.user_input ? 'redemption.lineWithInput' : 'redemption.line', { name: r.user_name, reward: r.reward_title, input: r.user_input }) }}</span>
       <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
       <p v-if="r.settle_error" class="settle-error">
@@ -29,8 +29,8 @@
           <th scope="col"><span class="sr-only">{{ t('redemption.cols.actions') }}</span></th>
         </tr>
       </thead>
-      <tbody>
-        <tr v-for="r in records" :key="r.id" :data-record="r.id" tabindex="-1">
+      <tbody v-on="on">
+        <tr v-for="r in shown" :key="r.id" :data-record="r.id" tabindex="-1">
           <td class="when" :data-label="t('redemption.cols.time')"><time :datetime="r.redeemed_at">{{ shortTime(r.redeemed_at) }}</time></td>
           <td :data-label="t('redemption.cols.viewer')"><span class="who"><ViewerAvatar :name="r.user_name" /><span class="name">{{ r.user_name }}</span></span></td>
           <td class="wrap" :data-label="t('redemption.cols.reward')">{{ r.reward_title }}</td>
@@ -57,8 +57,8 @@
       </tbody>
     </table>
   </div>
-  <ul v-else class="records" :data-list="listId">
-    <li v-for="r in records" :key="r.id" class="record" :data-record="r.id" tabindex="-1">
+  <ul v-else class="records" :data-list="listId" v-on="on">
+    <li v-for="r in shown" :key="r.id" class="record" :data-record="r.id" tabindex="-1">
       <div class="head">
         <span class="name">{{ r.user_name }}</span>
         <span>{{ r.reward_title }}</span>
@@ -81,7 +81,7 @@
       </div>
     </li>
   </ul>
-  <AppDialog v-if="records.length" ref="refundDialog" class="sheet" :aria-labelledby="refundTitle" @close="onRefundClose">
+  <AppDialog v-if="shown.length" ref="refundDialog" class="sheet" :aria-labelledby="refundTitle" @close="onRefundClose">
     <h2 :id="refundTitle">{{ t('redemption.refundTitle', { name: refunding?.user_name, reward: refunding?.reward_title }) }}</h2>
     <p>{{ t('redemption.refundText', { n: refunding?.reward_cost }) }}</p>
     <div class="buttons sheet-actions">
@@ -104,6 +104,7 @@ import { errorToast, successToast } from '../../../src/admin/toasts'
 import { twitchOverview } from '../../../src/admin/status'
 import { type RedemptionRecord, type RedemptionSort, type RedemptionStatus, SORT_COLUMNS } from '../../../src/admin/redemptions'
 import SortTh from '../../../src/admin/SortTh.vue'
+import { useSteadyRows } from '../../../src/admin/steadyRows'
 import { requestScopes } from '../../../src/admin/scopes'
 import RedemptionActions from '../../../src/admin/RedemptionActions.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
@@ -119,10 +120,14 @@ const props = defineProps<{
   emptyIcon?: string
   /** How the table is sorted. Without it the headings are plain text. */
   sort?: RedemptionSort
+  /** What the records answer (filters, page, order); another one replaces the rows even while the list is in use. */
+  view?: string
 }>()
 const emit = defineEmits<{ sort: [RedemptionSort] }>()
 const sortable = (c: string) => SORT_COLUMNS.find((s) => s.value === c)
 const { t, locale } = useI18n()
+// New redemptions wait while the list is in use, so 完成 and 退還點數 never land on another viewer's.
+const { rows: shown, drop, on } = useSteadyRows(() => props.records, (r) => r.id, { view: () => props.view })
 const toast = useToast()
 const router = useRouter()
 
@@ -154,8 +159,9 @@ const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.
 async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
   // Disabling the buttons while busy drops focus to <body>; it comes back once done.
   const hadFocus = !!document.activeElement?.closest(`[data-list="${listId}"]`)
-  const at = props.records.indexOf(r)
+  const at = shown.value.findIndex((x) => x.id === r.id)
   busy.value = r.twitch_id
+  let refused = false
   try {
     await api(
       client.PUT('/api/admin/redemptions/{twitch_id}/status', {
@@ -163,14 +169,17 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
         body: { reward_id: r.reward_id, status },
       }),
     )
+    handled = r.id
     toast.add(successToast(t(status === 'fulfilled' ? 'redemption.fulfilled' : 'redemption.refunded', { name: r.user_name, points: r.reward_cost.toLocaleString('zh-TW') })))
   } catch (e) {
+    refused = true
     toast.add(errorToast(message(e)))
   } finally {
+    drop(r.id)
     busy.value = undefined
     if (hadFocus) {
       await nextTick()
-      focusIn(r.id, at)
+      focusIn(r.id, at, refused)
     }
   }
 }
@@ -180,31 +189,38 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
 const listId = useId()
 const emptyText = ref<HTMLElement>()
 let focusedAt = -1
+let handled: string | undefined
+// The focused record left without being handled here (on Twitch, or pushed off by newer ones): the next key press must
+// not handle the one in its place.
+let leftByItself = false
 watch(
-  () => props.records,
+  shown,
   (_, old) => {
-    const row = document.activeElement?.closest<HTMLElement>(`[data-list="${listId}"] [data-record]`)
-    focusedAt = row ? old.findIndex((r) => r.id === row.dataset.record) : -1
+    const id = document.activeElement?.closest<HTMLElement>(`[data-list="${listId}"] [data-record]`)?.dataset.record
+    focusedAt = id ? old.findIndex((r) => r.id === id) : -1
+    // Handled, it goes while still waiting in `old`; one that stayed listed after that leaves like any other.
+    leftByItself = !(id === handled && old[focusedAt]?.status === 'unfulfilled')
   },
   { flush: 'pre' },
 )
 watch(
-  () => props.records,
+  shown,
   () => {
-    if (focusedAt >= 0) focusIn(undefined, focusedAt)
+    if (focusedAt >= 0) focusIn(undefined, focusedAt, leftByItself)
     focusedAt = -1
   },
   { flush: 'post' },
 )
-/** Focuses the record `id` (or, if it is gone, the one now at `at`), unless focus is already somewhere. */
-function focusIn(id: string | undefined, at: number) {
+/** Focuses the record `id` (or, if it is gone, the one now at `at`; with `rowOnly` not its button), unless focus is already somewhere. */
+function focusIn(id: string | undefined, at: number, rowOnly = false) {
   if (document.activeElement && document.activeElement !== document.body) return
   const list = document.querySelector<HTMLElement>(`[data-list="${listId}"]`)
   const rows = list ? [...list.querySelectorAll<HTMLElement>('[data-record]')] : []
-  const row = rows.find((x) => x.dataset.record === id) ?? rows[Math.min(at, rows.length - 1)]
+  const own = rows.find((x) => x.dataset.record === id)
+  const row = own ?? rows[Math.min(at, rows.length - 1)]
   // A handled record that stays (drawer, full page) has no buttons left: the record itself takes focus, so Tab goes on
   // from there.
-  ;(row?.querySelector<HTMLElement>('button:not(:disabled)') ?? row ?? emptyText.value)?.focus()
+  ;(((own || !rowOnly) && row?.querySelector<HTMLElement>('button:not(:disabled)')) || row || emptyText.value)?.focus()
 }
 
 // Refunding gives the viewer the points back, so it is confirmed first.
