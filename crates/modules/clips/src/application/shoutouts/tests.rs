@@ -52,10 +52,17 @@ impl ShoutoutTwitch for FakeTwitch {
 }
 
 #[derive(Default)]
-struct MemoryRepo(Mutex<Vec<Shoutout>>);
+struct MemoryRepo(
+    Mutex<Vec<Shoutout>>,
+    /// Writes fail.
+    std::sync::atomic::AtomicBool,
+);
 
 impl ShoutoutRepository for Arc<MemoryRepo> {
     async fn insert(&self, s: &Shoutout) -> Result<(), RepositoryError> {
+        if self.1.load(Ordering::SeqCst) {
+            return Err(RepositoryError("disk full".into()));
+        }
         self.0.lock().unwrap().push(s.clone());
         Ok(())
     }
@@ -97,6 +104,7 @@ struct Setup {
     session: Arc<Mutex<Option<String>>>,
     /// How many times the SO page was told the list changed.
     changed: Arc<AtomicUsize>,
+    repo: Arc<MemoryRepo>,
     _tmp: tempfile::TempDir,
 }
 
@@ -119,8 +127,9 @@ fn setup() -> Setup {
     let count = changed.clone();
     let session = Arc::new(Mutex::new(Some("s1".to_owned())));
     let current = session.clone();
+    let repo = Arc::new(MemoryRepo::default());
     let service = Arc::new(ShoutoutService::new(
-        Arc::new(MemoryRepo::default()),
+        repo.clone(),
         twitch.clone(),
         clips.clone(),
         Box::new(move || {
@@ -138,6 +147,7 @@ fn setup() -> Setup {
         clips,
         session,
         changed,
+        repo,
         _tmp: tmp,
     }
 }
@@ -176,6 +186,19 @@ async fn a_shoutout_queues_the_most_viewed_clip_and_is_kept_for_the_session() {
         0,
         "a replay is no new shoutout"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shoutout_that_went_out_but_was_not_kept_is_no_failure() {
+    let s = setup();
+    s.repo.1.store(true, Ordering::SeqCst);
+    let sent = s.service.send("twitch").await.unwrap();
+    assert!(!sent.recorded);
+    assert!(sent.shoutout.clip.is_some());
+    // Nothing went out: asking again is safe.
+    *s.twitch.refuse.lock().unwrap() = Some("shoutout.cooldown".into());
+    *s.twitch.clips.lock().unwrap() = vec![];
+    assert!(s.service.send("twitch").await.is_err());
 }
 
 #[tokio::test(start_paused = true)]

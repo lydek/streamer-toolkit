@@ -362,7 +362,8 @@ async function sendShoutout() {
   if (sending.value) return
   sending.value = true
   await change(async () => {
-    const { shoutout, clipError } = await api(client.POST('/api/admin/shoutouts', { body: { channel: channel.value.trim() } }))
+    const { shoutout, clipError, notRecorded } = await api(client.POST('/api/admin/shoutouts', { body: { channel: channel.value.trim() } }))
+    if (notRecorded) toast.add(errorToast(t('shoutouts.notRecorded')))
     channel.value = ''
     if (shoutout.shoutoutError) toast.add(errorToast(t('shoutouts.notSentReason', { reason: errorMessage(shoutout.shoutoutError) })))
     if (clipError) toast.add(errorToast(t('shoutouts.noClipReason', { reason: errorMessage(clipError) })))
