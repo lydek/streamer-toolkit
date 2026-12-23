@@ -26,15 +26,15 @@
     </div>
     <ShownList whole skip no-search :items="shown" :label="t('obsSources.overlay')" :text="rowName">
     <div class="table-scroll tbl-wrap card">
-    <table class="table source-list">
+    <table class="fixed-cols table source-list">
       <thead>
         <tr>
-          <th scope="col">{{ t('obsSources.overlay') }}</th>
+          <th scope="col" class="w-name">{{ t('obsSources.overlay') }}</th>
           <th scope="col">{{ t('obsSources.shows') }}</th>
-          <th v-if="scene" scope="col">{{ t('obsSources.inScene', { scene }) }}</th>
-          <th v-if="scene" scope="col">{{ t('obsSources.otherScenes') }}</th>
-          <th scope="col">{{ t('obsSources.size') }}</th>
-          <th scope="col"><span class="sr-only">{{ t('obsSources.actions') }}</span></th>
+          <th v-if="scene" scope="col" class="w-in">{{ t('obsSources.inScene', { scene }) }}</th>
+          <th v-if="scene" scope="col" class="w-other">{{ t('obsSources.otherScenes') }}</th>
+          <th scope="col" class="w-size">{{ t('obsSources.size') }}</th>
+          <th scope="col" class="w-act"><span class="sr-only">{{ t('obsSources.actions') }}</span></th>
         </tr>
       </thead>
       <tbody v-for="g in groups" :key="g.id">
@@ -247,6 +247,23 @@ watch(
 </script>
 
 <style scoped>
+.w-name {
+  width: 12rem;
+}
+
+.w-in {
+  width: 8rem;
+}
+
+.w-other,
+.w-act {
+  width: 9.5rem;
+}
+
+.w-size {
+  width: 8rem;
+}
+
 .field {
   display: flex;
   flex-wrap: wrap;

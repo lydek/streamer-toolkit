@@ -22,11 +22,18 @@
           </li>
         </ul>
       </li>
-      <li v-for="s in segments" :key="s.key">
+      <li v-for="(s, i) in segments" :key="s.key">
         <span class="slash" aria-hidden="true">/</span>
-        <button type="button" class="seg" :aria-expanded="openKey === s.key" @click="toggle(s.key, $event)">
-          <span class="label">{{ s.here }}</span><i class="pi pi-angle-down caret" aria-hidden="true"></i>
-        </button>
+        <span class="stack">
+          <button type="button" class="seg" :aria-expanded="openKey === s.key" @click="toggle(s.key, $event)">
+            <span class="label">{{ s.here }}</span><i class="pi pi-angle-down caret" aria-hidden="true"></i>
+          </button>
+          <!-- The page part keeps the room of its widest neighbour, so the bar keeps its lines (and the page tabs their
+               place) from one page of a category to the next. -->
+          <span v-if="i === segments.length - 1" class="seg sizer" aria-hidden="true">
+            <span class="names"><span v-for="it in s.items" :key="it.key">{{ it.label }}</span></span><i class="pi pi-angle-down caret"></i>
+          </span>
+        </span>
         <ul v-if="openKey === s.key" class="drop" role="group" :aria-label="s.here">
           <li v-for="it in s.items" :key="it.key">
             <a v-if="it.to" :href="router.resolve(it.to).href" :aria-current="it.current ? 'page' : undefined" @click.prevent="go(it.to)">
@@ -107,7 +114,7 @@ function toggle(key: Key, event: MouseEvent) {
   if (openKey.value === key) return close(true)
   opener = event.currentTarget as HTMLElement
   openKey.value = key
-  void nextTick(() => opener?.parentElement?.querySelector<HTMLElement>('.drop a')?.focus({ preventScroll: true }))
+  void nextTick(() => opener?.closest('li')?.querySelector<HTMLElement>('.drop a')?.focus({ preventScroll: true }))
 }
 function close(refocus = false) {
   if (!openKey.value) return
@@ -154,6 +161,28 @@ ol > li {
   align-items: center;
   gap: 0.25rem;
   min-width: 0;
+}
+
+.stack {
+  display: inline-grid;
+  min-width: 0;
+}
+
+.stack > *,
+.names > * {
+  grid-area: 1 / 1;
+}
+
+.stack > .seg {
+  justify-self: start;
+}
+
+.sizer {
+  visibility: hidden;
+}
+
+.names {
+  display: inline-grid;
 }
 
 /* The page in view keeps its name; the parts before it give way first. */

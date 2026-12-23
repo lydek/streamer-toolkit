@@ -18,15 +18,15 @@
 
     <div v-if="rows.length" class="tbl-wrap">
       <ShownList skip v-slot="{ items }" :items="rows" head-class="tbl-top" :label="t('shownList.search.rewardPlayback')" :text="(row) => row.title">
-      <table class="table playback-table">
+      <table class="fixed-cols table playback-table">
         <thead>
           <tr>
-            <th scope="col">{{ t('screenTools.rules.reward') }}</th>
-            <th v-if="showSounds" scope="col">{{ t('rewardPlayback.sound') }}</th>
+            <th scope="col" class="w-reward">{{ t('screenTools.rules.reward') }}</th>
+            <th v-if="showSounds" scope="col" class="w-pick">{{ t('rewardPlayback.sound') }}</th>
             <th v-if="showMedia" scope="col">{{ t('rewardPlayback.media') }}</th>
-            <th v-if="showMedia" scope="col">{{ t('screenTools.rules.position') }}</th>
-            <th v-if="showMedia" scope="col">{{ t('rewardPlayback.videoVolume') }}</th>
-            <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
+            <th v-if="showMedia" scope="col" class="w-pos">{{ t('screenTools.rules.position') }}</th>
+            <th v-if="showMedia" scope="col" class="w-vol">{{ t('rewardPlayback.videoVolume') }}</th>
+            <th scope="col" class="w-act"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -357,6 +357,23 @@ if (showMedia.value) {
 </script>
 
 <style scoped>
+.w-reward {
+  width: 13rem;
+}
+
+.w-pick {
+  width: 12rem;
+}
+
+.w-pos,
+.w-vol {
+  width: 9rem;
+}
+
+.w-act {
+  width: 7rem;
+}
+
 .slider {
   display: flex;
   align-items: center;
@@ -465,7 +482,7 @@ if (showMedia.value) {
 
 /* One width for every position, whatever its label, so the column lines up. */
 .playback-table td.position-cell :deep(.p-select) {
-  width: 7rem;
+  width: 7.5rem;
 }
 
 /* A video's name carries its file name: the select takes what the other columns leave, and its value never widens
@@ -551,21 +568,63 @@ if (showMedia.value) {
   white-space: normal;
 }
 
-/* Six columns of controls: closer together, with the play button's words on two lines, before the card scrolls. */
-@container view (max-width: 60rem) {
+/* Six columns of controls between the cards and a wide page: set widths, the video's name takes the rest, the
+   follow box's words in small type on its line, and the play button keeps only its icon. */
+@container view (min-width: 45.0625rem) and (max-width: 60rem) {
+  .playback-table.fixed-cols {
+    table-layout: fixed;
+  }
+
+  .w-reward {
+    width: 7.5rem;
+  }
+
+  .w-pick {
+    width: 9.5rem;
+  }
+
+  .w-pos {
+    width: 8rem;
+  }
+
+  .w-vol {
+    width: 8rem;
+  }
+
+  .w-act {
+    width: 3rem;
+  }
+
   .tbl-wrap > .playback-table thead th,
   .tbl-wrap > .playback-table tbody :is(th, td) {
     padding-inline: 0.25rem;
   }
 
+  .playback-table tbody th[scope='row'] {
+    width: auto;
+  }
+
   .playback-table td.media-cell {
+    width: auto;
     min-width: 0;
   }
 
-  .playback-table .end :deep(.p-button) {
-    max-width: 6.5rem;
-    padding-inline: 0.375rem;
-    white-space: normal;
+  .playback-table td.position-cell :deep(.p-select) {
+    width: 100%;
+  }
+
+  .volume label {
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .playback-table .end :deep(.p-button .p-button-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 </style>

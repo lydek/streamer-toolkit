@@ -75,13 +75,13 @@
     <div class="stream-info">
       <section class="tbl-wrap" aria-labelledby="si-templates">
         <h3 id="si-templates" class="sr-only">{{ t('streamInfo.templates.heading') }}</h3>
-        <table class="table">
+        <table class="table fixed-cols">
           <thead>
             <tr>
-              <th scope="col">{{ t('streamInfo.templates.mode') }}</th>
+              <th scope="col" class="w-mode">{{ t('streamInfo.templates.mode') }}</th>
               <th scope="col">{{ t('streamInfo.title') }}</th>
-              <th scope="col">{{ t('streamInfo.category') }}</th>
-              <th scope="col" class="num">{{ t('streamInfo.templates.apply') }}</th>
+              <th scope="col" class="w-cat">{{ t('streamInfo.category') }}</th>
+              <th scope="col" class="num w-apply">{{ t('streamInfo.templates.apply') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -281,10 +281,21 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
   background: linear-gradient(160deg, #3a2f5a, #5a2f45);
 }
 
+.w-mode {
+  width: 9rem;
+}
+
+.w-cat {
+  width: 12rem;
+}
+
+.w-apply {
+  width: 8rem;
+}
+
 .stream-info {
   display: grid;
   gap: 1rem;
-  max-width: 60rem;
 }
 
 .panel-state {
@@ -382,6 +393,11 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
 @media (max-width: 900px) {
   .stream-info :deep(.form-row:not(.end)) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Its place beside the label would make a second column again. */
+  .stream-info :deep(.form-row:not(.end) .hint) {
+    grid-column: 1;
   }
 }
 

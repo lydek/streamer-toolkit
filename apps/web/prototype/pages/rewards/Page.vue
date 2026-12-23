@@ -16,7 +16,7 @@
         <template #default="{ items }">
         <p v-if="!rewards && !loadFailed" class="empty-cell">{{ t('app.loading') }}</p>
         <div v-else-if="rewards && !rewards.length" class="empty"><i class="pi pi-star" aria-hidden="true"></i><b>{{ t('rewards.empty') }}</b></div>
-        <table v-else-if="rewards" class="table">
+        <table v-else-if="rewards" class="fixed-cols table">
           <thead>
             <tr>
               <th scope="col">{{ t('rewards.reward') }}</th>
@@ -372,5 +372,25 @@ small {
     font-size: 0.75rem;
     font-weight: 400;
   }
+}
+
+.fixed-cols thead th:nth-child(2) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 10rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 12.5rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 8rem;
 }
 </style>

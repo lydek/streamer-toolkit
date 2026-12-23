@@ -72,10 +72,6 @@ if (import.meta.env.DEV) {
 </script>
 
 <style scoped>
-.outfits {
-  max-width: 60rem;
-}
-
 .veado {
   display: flex;
   align-items: center;

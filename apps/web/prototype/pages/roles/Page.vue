@@ -10,7 +10,7 @@
         <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="found?.reveal(), add()" />
       </template>
       <template #default="{ items }">
-      <table class="table">
+      <table class="fixed-cols table">
         <thead>
           <tr>
             <th scope="col">{{ t('viewers.groups.name') }}</th>
@@ -197,5 +197,17 @@ function askRemove() {
 
 .delete {
   margin-inline-end: auto;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 4rem;
 }
 </style>

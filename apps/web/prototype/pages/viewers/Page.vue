@@ -29,7 +29,7 @@
     </ListBar>
     <div class="tbl-wrap">
       <template v-if="shown.length">
-        <table class="table">
+        <table class="fixed-cols table">
           <thead>
             <tr>
               <SortTh column="viewer" :sort="sort" @sort="resort">{{ t('viewers.viewer') }}</SortTh>
@@ -273,5 +273,17 @@ async function afterRemoved() {
   display: flex;
   justify-content: flex-end;
   margin-top: 1rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 6rem;
 }
 </style>

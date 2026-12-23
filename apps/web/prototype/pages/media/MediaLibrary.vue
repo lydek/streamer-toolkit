@@ -26,7 +26,7 @@
     <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
       <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="removeSelected" />
-      <table v-if="items.length" class="table">
+      <table v-if="items.length" class="fixed-cols table">
         <thead>
           <tr>
             <th scope="col" class="pick">
@@ -234,10 +234,6 @@ void refresh()
   gap: 0.75rem;
 }
 
-.media-box {
-  max-width: 56rem;
-}
-
 .pick {
   width: 2.5rem;
 }
@@ -317,5 +313,21 @@ void refresh()
   .end {
     grid-column: 1 / -1;
   }
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 2.75rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 18rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 5rem;
 }
 </style>

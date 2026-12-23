@@ -41,7 +41,7 @@
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
     <SkipList v-else :rows="page.items.length">
     <div class="tbl-wrap card">
-    <table class="table viewers">
+    <table class="fixed-cols table viewers">
       <thead>
         <tr>
           <SortTh column="viewer" :sort="sort" @sort="resort">{{ t('checkin.page.cols.viewer') }}</SortTh>
@@ -729,5 +729,25 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   border: 2px solid var(--p-primary-color);
   border-radius: 50%;
   color: var(--p-text-color);
+}
+
+.fixed-cols thead th:nth-child(2) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 14rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 8.5rem;
 }
 </style>

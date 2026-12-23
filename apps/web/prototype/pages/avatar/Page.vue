@@ -63,7 +63,7 @@
           <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
           <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
           <div v-else-if="loaded && !interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
-          <table v-else-if="loaded" class="table interactions">
+          <table v-else-if="loaded" class="fixed-cols table interactions">
             <thead>
               <tr>
                 <th scope="col">{{ t('avatar.name') }}</th>
@@ -456,5 +456,21 @@ section > .tbl-head,
 .note {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 16rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 4rem;
 }
 </style>

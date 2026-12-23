@@ -4,7 +4,7 @@
   <FullPage>
     <template #under-title>
       <RouterLink v-if="part === 'rules'" class="title-link" to="/chat-filter-log">{{ t('chatFilter.handledToday', { n: 7 }) }} <i class="pi pi-arrow-right" aria-hidden="true"></i></RouterLink>
-      <span v-else class="muted">{{ t('chatFilter.handledToday', { n: 7 }) }}</span>
+      <span v-else class="title-note">{{ t('chatFilter.handledToday', { n: 7 }) }}</span>
     </template>
     <div class="chat-filter">
       <div v-if="part === 'rules'" class="split">
@@ -84,11 +84,11 @@
                 </form>
                 <!-- One row each, the remove button always at the row's end; every row, in a box of its own height that scrolls. -->
                 <div v-if="list.items.length" class="list-box" :data-list="list.id">
-                  <table class="table">
+                  <table class="fixed-cols table">
                     <thead>
                       <tr>
                         <SortTh column="item" :sort="sortOf(list)" @sort="(s) => (sorts[list.id] = s)">{{ t(`chatFilter.column.${list.id}`) }}</SortTh>
-                        <th scope="col"><span class="sr-only">{{ t('chatFilter.remove') }}</span></th>
+                        <th scope="col" class="w-remove"><span class="sr-only">{{ t('chatFilter.remove') }}</span></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -115,7 +115,7 @@
       <h2 id="cf-recent" class="sr-only">{{ t('chatFilter.recent') }}</h2>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <ShownList v-slot="{ items: rows }" :items="recent" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(r) => `${r.viewer} ${r.message}`">
-        <table class="table">
+        <table class="fixed-cols table">
           <thead>
             <tr>
               <th scope="col">{{ t('chatFilter.time') }}</th>
@@ -426,6 +426,13 @@ function undo(r: Handled) {
   }
 }
 
+/* The line under the title, a link on the rules and plain on the log: the same size on both. */
+.title-note {
+  min-height: 24px;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
 .title-link {
   align-self: flex-start;
   min-height: 24px;
@@ -645,5 +652,29 @@ function undo(r: Handled) {
 
 .end {
   text-align: end;
+}
+
+.fixed-cols thead th.w-remove {
+  width: 3.5rem;
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 6.5rem;
+}
+
+.fixed-cols thead th:nth-child(2) {
+  width: 10rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 9rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 5.5rem;
 }
 </style>

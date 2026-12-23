@@ -351,7 +351,6 @@ api(client.GET('/api/admin/rewards')).then(
   --unit-w: 6em;
   display: grid;
   gap: 1rem;
-  max-width: 60rem;
 }
 
 .blocked {
