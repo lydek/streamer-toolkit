@@ -89,7 +89,7 @@ let choosing = false
 let next: string | undefined
 
 // The live events each overlay page reads (`OverlayKind::reads` in the Host). The admin stream also carries the Client
-// ID, the paired devices and more, which no preview needs.
+// ID, the paired devices and more, which no preview needs. `screen.media` is left out: a preview plays none.
 const READS: Record<typeof props.overlay, string[]> = {
   chat: ['chat.message', 'chat.removed', 'template.changed', 'screen.appearance'],
   alerts: ['alert', 'template.changed', 'presentation.stopped', 'presentation.skipped', 'screen.appearance'],

@@ -242,6 +242,24 @@ describe('AvatarPage', () => {
     expect(dialog().find('.failed').exists()).toBe(false)
   })
 
+  it('hands the focus of a deleted interaction to 新增 once none is left', async () => {
+    const wrapper = await page()
+    await flushPromises()
+    const edit = wrapper.get<HTMLButtonElement>('[data-interaction] td:last-child button')
+    edit.element.focus()
+    await edit.trigger('click')
+    await flushPromises()
+    client.DELETE.mockResolvedValue({ response: new Response(null, { status: 204 }) } as never)
+    const read = client.GET.getMockImplementation() as unknown as (path: string) => never
+    client.GET.mockImplementation(((path: string) => (path === '/api/admin/avatar/interactions' ? { data: [], response: new Response(null, { status: 200 }) } : read(path))) as never)
+    const del = () => wrapper.findAll('.vtp-dialog button').find((b) => b.text() === t('avatar.delete'))!
+    await del().trigger('click')
+    await del().trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-interaction]').exists()).toBe(false)
+    expect(document.activeElement?.textContent).toBe(t('avatar.add'))
+  })
+
   it('shows the health as a number and a bar, and a dash without a number', async () => {
     client.GET.mockImplementation(async () => ({ data: [], response: new Response(null, { status: 200 }) }) as never)
     live.value = { ...live.value, hp: null }

@@ -24,7 +24,7 @@
         @drop.prevent="onDrop(tile.id)"
         @dragend="dragged = over = null"
       >
-        <TileFace :name="name(tile.id)" :icon="tile.icon" :tint="tile.tint" :line="lineOf(tile.id)" :rows="!tile.size" />
+        <TileFace :name="name(tile.id)" :icon="tile.icon" :tint="tile.tint" :line="lineOf(tile.id)" :rows="!tile.size" :masked="masked?.(tile.id)" />
         <div class="edit" role="group" :aria-label="name(tile.id)">
           <Button
             data-action="earlier"
@@ -103,6 +103,8 @@ const props = defineProps<{
   name: (id: string) => string
   /** What each tile shows on home. */
   lines: Record<string, Line>
+  /** Whether home hides a tile's number (下播後). */
+  masked?: (id: string) => boolean
   /** The home before it is arranged (`saved` null). */
   defaults?: Tile[]
   /** The stage being arranged, as shown to the user. */

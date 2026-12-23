@@ -4,7 +4,9 @@ import OpenVue from 'openvue/config'
 import { afterEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import BotVarBar from './BotVarBar.vue'
-import { COMMAND_VARS } from './botVars'
+import DOMAIN from '../../../../crates/modules/bot/src/domain/mod.rs?raw'
+import SHARED from '../../../../crates/core/src/template_vars.rs?raw'
+import { COMMAND_VARS, VAR_NAMES } from './botVars'
 
 const t = i18n.global.t
 enableAutoUnmount(afterEach)
@@ -24,6 +26,12 @@ function setup(value: string, maxlength = 500, usable?: ['user']) {
   return { field, input, chip: (v: string) => w.get(`[data-var="${v}"]`) }
 }
 
+it('inserts every variable by the name the Host fills in', () => {
+  const shared = (name?: string) => SHARED.match(new RegExp(`pub const ${name}: &str = "([^"]+)"`))?.[1]
+  const pairs = DOMAIN.matchAll(/: \[&str; 2\] = \[(?:"([^":]+):?"|var::(\w+)), "(\w+):?"\]/g)
+  expect(Object.fromEntries([...pairs].map(([, zh, constant, en]) => [en, zh ?? shared(constant)]))).toEqual(VAR_NAMES)
+})
+
 it('puts the variable by its Chinese name at the caret, keeping the rest', async () => {
   const { field, input, chip } = setup('哈 啦')
   field.setSelectionRange(2, 2)
@@ -38,7 +46,7 @@ it('selects the sample part of random, pick and count for typing over', async ()
   for (const [v, sample] of [['random', '1-100'], ['pick', '甲|乙'], ['count', '名稱']] as const) {
     const { field, chip } = setup('x')
     await chip(v).trigger('click')
-    expect(field.value).toBe(`x{${t(`bot.vars.${v}`)}:${sample}}`)
+    expect(field.value).toBe(`x{${VAR_NAMES[v]}:${sample}}`)
     expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(sample)
     document.body.innerHTML = ''
   }

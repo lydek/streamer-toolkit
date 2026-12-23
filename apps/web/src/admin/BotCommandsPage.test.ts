@@ -327,3 +327,40 @@ it('says in a toast why a save was refused once its dialog is gone, and still sh
   await flushPromises()
   expect(document.activeElement).toBe(w.get('[data-command="c2"] td:last-child button').element)
 })
+
+it('closes the dialog of a command that was saved though the list cannot be read again, and says so', async () => {
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => ok({ ...command, id: 'c2', name: 'death' })) as never)
+  const w = await open()
+  await button(w, t('bot.commands.add')).trigger('click')
+  await w.get('#cmd-name').setValue('death')
+  await w.get('#cmd-reply').setValue('死了')
+  vi.mocked(client.GET).mockImplementation((() => Promise.resolve({ error: { code: 'settings.save_failed' }, response: new Response(null, { status: 500 }) })) as never)
+  await w.get('#cmd-form').trigger('submit')
+  await flushPromises()
+  // Left open with 「存檔失敗」, a second press would have added it twice.
+  expect(w.get('.command-dialog').attributes('open')).toBeUndefined()
+  expect(w.text()).toContain(t('errors.settings.save_failed'))
+  expect(post).toHaveBeenCalledTimes(1)
+})
+
+it('hands the focus of a deleted command to the next one, or to 新增', async () => {
+  list = [command, { ...command, id: 'c2', name: 'death' }]
+  vi.spyOn(client, 'DELETE').mockImplementation((() => {
+    list = list.slice(1)
+    return ok()
+  }) as never)
+  const w = await open()
+  const remove = async (name: string) => {
+    // The dialog gives the focus back to the button that opened it.
+    const edit = w.get<HTMLElement>(`[aria-label="${t('bot.commands.editLabel', { name })}"]`)
+    edit.element.focus()
+    await edit.trigger('click')
+    await button(w, t('bot.commands.delete')).trigger('click')
+    await button(w, t('bot.commands.delete')).trigger('click')
+    await flushPromises()
+  }
+  await remove('discord')
+  expect(document.activeElement).toBe(w.get('[data-command="c2"] td:last-child button').element)
+  await remove('death')
+  expect(document.activeElement).toBe(button(w, t('bot.commands.add')).element)
+})

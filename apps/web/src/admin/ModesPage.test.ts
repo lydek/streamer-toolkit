@@ -348,6 +348,40 @@ describe('模式', () => {
     expect(w.text()).toContain(errorMessage('modes.invalid_volume'))
   })
 
+  it('leaves a mode opened meanwhile alone when an earlier save or delete is refused, and says so in a toast', async () => {
+    saved = [mode(), mode({ id: 'm2', name: 'Talking' })]
+    const w = await page()
+    const dialog = () => w.get('.mode-dialog').element as HTMLDialogElement
+    const edit = async (name: string) => {
+      await w.get(`[aria-label="${t('modes.editOf', { name })}"]`).trigger('click')
+      await flushPromises()
+    }
+    const send = {
+      save: () => w.get('#mode-form').trigger('submit'),
+      delete: async () => {
+        await button(w, t('modes.delete')).trigger('click')
+        await button(w, t('modes.delete')).trigger('click')
+      },
+    }
+    for (const act of ['save', 'delete'] as const) {
+      toastAdd.mockClear()
+      let answer!: (r: unknown) => void
+      client.PUT.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      await edit('Singing')
+      await send[act]()
+      await flushPromises()
+      dialog().close()
+      await edit('Talking')
+      answer({ error: { code: 'modes.no_scene' }, response: new Response(null, { status: 400 }) })
+      await flushPromises()
+      expect(dialog().open).toBe(true)
+      expect(w.find('.mode-dialog [role="alert"]').exists()).toBe(false)
+      expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: errorMessage('modes.no_scene') }))
+      dialog().close()
+      await flushPromises()
+    }
+  })
+
   it('asks before deleting, then moves to the next card', async () => {
     saved = [mode(), mode({ id: 'm2', name: 'Talking' })]
     const w = await page()

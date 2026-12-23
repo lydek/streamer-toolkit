@@ -305,6 +305,21 @@ it('plays 片尾名單 first and raids once it has rolled, or not at all when ca
   }
 })
 
+it('shows the saved days again after a refusal, though the message was changed since', async () => {
+  let refuse = () => {}
+  vi.spyOn(client, 'PUT').mockImplementation((() => new Promise((resolve) => (refuse = () => resolve(refused('raids.invalid'))))) as never)
+  const w = await open(ALL)
+  const days = () => w.get<HTMLInputElement>('#raid-exclude')
+  await days().setValue('9')
+  await days().trigger('blur')
+  await flushPromises()
+  await w.get('.message').setValue('走囉')
+  refuse()
+  await flushPromises()
+  expect(days().element.value).toBe('7')
+  expect((w.get('.message').element as HTMLInputElement).value).toBe('走囉')
+})
+
 it('says when the credits overlay is not in OBS and raids straight away', async () => {
   const post = vi.fn(() => ok({ display_name: '鋼琴貓', announce_error: null }))
   vi.spyOn(client, 'POST').mockImplementation(post as never)

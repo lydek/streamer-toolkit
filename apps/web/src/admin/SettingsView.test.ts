@@ -289,6 +289,39 @@ describe('SettingsView', () => {
     wrapper.unmount()
   })
 
+  it('keeps a password typed while the last one is saving, still to be saved', async () => {
+    let answer!: (r: unknown) => void
+    client.PUT.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    const wrapper = await mountSettings()
+    const field = wrapper.get<HTMLInputElement>('#obs-password')
+    await field.setValue('hunter2')
+    await field.trigger('blur')
+    await flushPromises()
+    await field.setValue('hunter3')
+    answer(ok())
+    await flushPromises()
+    expect(field.element.value).toBe('hunter3')
+    client.PUT.mockResolvedValue(ok())
+    await field.trigger('blur')
+    await vi.waitFor(() => expect(field.element.value).toBe(''))
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/obs', { body: { host: '127.0.0.1', port: 4455, password: 'hunter3' } })
+    wrapper.unmount()
+  })
+
+  it('puts the console switch back when the Host refuses it', async () => {
+    GETS['/api/admin/console'] = { enabled: false, port: 4801, status: { state: 'off' } }
+    client.PUT.mockResolvedValue({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
+    const wrapper = await mountSettings('console')
+    const toggle = () => wrapper.get<HTMLInputElement>(`[aria-label="${i18n.global.t('settings.console.toggle')}"]`)
+    await vi.waitFor(() => toggle())
+    await toggle().setValue(true)
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/console', { body: { enabled: true, port: 4801 } })
+    expect(toggle().element.checked).toBe(false)
+    delete GETS['/api/admin/console']
+    wrapper.unmount()
+  })
+
   it('turns the new-version check off from the general section', async () => {
     client.PUT.mockResolvedValue(ok())
     const wrapper = await mountSettings()

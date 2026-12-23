@@ -283,6 +283,29 @@ describe('跳跳 image sets', () => {
     expect(document.body.textContent).toContain(t('avatar.mic.deleted', { name: '聖誕節' }))
   })
 
+  it('says a refused save or delete in a toast once its dialog is closed', async () => {
+    const w = await page()
+    const dialog = () => w.get('dialog[open]')
+    for (const [method, act] of [
+      ['PUT', () => dialog().get('form').trigger('submit')],
+      ['DELETE', async () => {
+        await dialog().get('.delete').trigger('click')
+        await button(w, t('avatar.delete')).trigger('click')
+      }],
+    ] as const) {
+      let answer!: (v: never) => void
+      client[method].mockImplementationOnce(async () => new Promise<never>((r) => (answer = r)))
+      await w.get(`[aria-label="${t('avatar.mic.editLabel', { name: '聖誕節' })}"]`).trigger('click')
+      await act()
+      await flushPromises()
+      ;(dialog().element as HTMLDialogElement).close()
+      answer(refused('mic_avatar.set_in_use', 409))
+      await flushPromises()
+      expect(w.find('dialog [role="alert"]').exists()).toBe(false)
+      expect(document.querySelectorAll('.p-toast-message-error')).toHaveLength(method === 'PUT' ? 1 : 2)
+    }
+  })
+
   it('leaves a dialog opened while a delete was on its way as it is', async () => {
     const w = await page()
     let answer!: (v: never) => void

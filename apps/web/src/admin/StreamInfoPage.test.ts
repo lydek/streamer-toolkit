@@ -68,6 +68,24 @@ it("shows what Twitch has, and sends the changes", async () => {
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: t('streamInfo.updated') }))
 })
 
+it('moves on from a removed tag to the next one, not to its ×, and to the box after the last', async () => {
+  const w = await open()
+  const remove = (tag: string) => w.get<HTMLElement>(`[aria-label="${t('streamInfo.removeTag', { tag })}"]`)
+  await w.get('#si-tags').setValue('唱歌')
+  await w.get('#si-tags').trigger('keydown', { key: 'Enter' })
+  // The second press of a double click lands on the tag that took the place.
+  await remove('唱歌').trigger('click', { detail: 2 })
+  remove('中文').element.focus()
+  await remove('中文').trigger('click', { detail: 1 })
+  await flushPromises()
+  expect(w.findAll('.tag')).toHaveLength(1)
+  expect(document.activeElement).toBe(w.get('.tag').element)
+  remove('唱歌').element.focus()
+  await remove('唱歌').trigger('click', { detail: 1 })
+  await flushPromises()
+  expect(document.activeElement).toBe(w.get('#si-tags').element)
+})
+
 it('says why Twitch refused, and stays put while it cannot load', async () => {
   put.mockImplementation(() => refused('stream_info.refused'))
   const w = await open()

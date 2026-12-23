@@ -61,41 +61,70 @@ export async function focusReturnTarget() {
 }
 
 /**
- * After an action whose focused control went away (a deleted row, a dismissed notice, a replaced form), moves
- * focus to `target` once the DOM has updated. Focus left elsewhere (the control is still there) stays.
+ * After an action whose focused control went away or is greyed (a deleted row, a dismissed notice, a replaced form),
+ * moves focus to `target` once the DOM has updated. Focus left elsewhere (the control is still there) stays.
  */
 export async function keepFocus(target: () => HTMLElement | null | undefined) {
   await nextTick()
-  if (!document.activeElement || document.activeElement === document.body) target()?.focus()
+  // In an open dialog the browser hands a lost focus to the dialog itself.
+  if (document.activeElement?.matches('body, dialog, :disabled') ?? true) target()?.focus()
+}
+
+/**
+ * The second press of a double click. A button that takes its row away ignores it: by then the next row can be under the
+ * pointer. (A key press has no count.)
+ */
+export const secondPress = (e: MouseEvent) => e.detail > 1
+
+/**
+ * Call it before `row`, one of `rows`, goes. It gives what `keepFocus` then moves to: the row that took its place, or the
+ * last one. Focus the row itself or a button that opens something, never one that takes that row away as well. `within` when
+ * the page has several lists of such rows.
+ */
+export function nextRow(rows: string, row: Element | null, within: ParentNode = document) {
+  const at = [...within.querySelectorAll(rows)].findIndex((r) => r === row)
+  return () => {
+    const left = within.querySelectorAll<HTMLElement>(rows)
+    return left[Math.min(at, left.length - 1)] as HTMLElement | undefined
+  }
 }
 
 /**
  * A control disabled while its change saves drops its focus: it gets it back once `busy` is over, unless the focus
- * moved on. One drawn anew is found again by its ID or its name, where it was. With several changes at once, `busy` gives a new value for each and the last
+ * moved on. One drawn anew is found again by its ID or its name, where it was; a name others there share says nothing
+ * about which row it was. With several changes at once, `busy` gives a new value for each and the last
  * control pressed gets it. Call it in `setup`.
  */
 export function keepFocusWhile(busy: () => unknown) {
   let held: HTMLElement | null = null
   // What it is in, nearest first: the part still there says where to look for it.
-  let around: HTMLElement[] = []
+  let around: { el: HTMLElement; alone: boolean }[] = []
   watch(busy, async (on) => {
     const focused = document.activeElement
     // Before the DOM updates: the control still has the focus. An earlier change that ends finds none, and changes nothing.
     if (focused instanceof HTMLElement && focused !== document.body) {
       held = focused
       around = []
-      for (let el = focused.parentElement; el; el = el.parentElement) around.push(el)
+      const name = byName(focused)
+      for (let el = focused.parentElement; el; el = el.parentElement) around.push({ el, alone: !!name && el.querySelectorAll(name).length === 1 })
     }
     if (on) return
-    const control = held
+    // Another change may start before the DOM has updated.
+    const [control, was] = [held, around]
     held = null
-    if (control) await keepFocus(() => (control.isConnected ? control : again(control, around)))
+    around = []
+    if (control) await keepFocus(() => (control.isConnected ? control : again(control, was)))
   })
 }
 
-/** `control` as it was drawn anew in what is left of `around`. */
-function again(control: HTMLElement, around: HTMLElement[]): HTMLElement | null {
+function byName(control: HTMLElement) {
   const name = control.getAttribute('aria-label')
-  const selector = control.id ? `#${CSS.escape(control.id)}` : name && `[aria-label="${CSS.escape(name)}"]`
-  return selector ? (around.find((el) => el.isConnected)?.querySelector<HTMLElement>(selector) ?? null) : null
+  return name && `[aria-label="${CSS.escape(name)}"]`
+}
+
+/** `control` as it was drawn anew in what is left of `around`. */
+function again(control: HTMLElement, around: { el: HTMLElement; alone: boolean }[]): HTMLElement | null {
+  const left = around.find(({ el }) => el.isConnected)
+  const selector = control.id ? `#${CSS.escape(control.id)}` : left?.alone ? byName(control) : null
+  return (selector && left?.el.querySelector<HTMLElement>(selector)) || null
 }

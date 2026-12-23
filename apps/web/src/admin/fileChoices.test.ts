@@ -33,7 +33,7 @@ afterEach(() => (document.body.innerHTML = ''))
 // fixed.
 describe('a refused file can be chosen again', () => {
   it('in the check-in import', async () => {
-    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] } })
+    const wrapper = mount(CheckinImport, { props: { onImported: () => {} }, global: { plugins: [i18n, OpenVue] } })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement
     expect(await choose(input, new File(['{oops'], 'bad.json')), 'not JSON').toEqual([''])
     client.POST.mockRejectedValueOnce(new ApiError('checkin.import_invalid'))
@@ -51,7 +51,7 @@ describe('a refused file can be chosen again', () => {
 
 describe('CheckinImport', () => {
   it('previews a file of exactly 5 MB and refuses one byte more without sending it', async () => {
-    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] } })
+    const wrapper = mount(CheckinImport, { props: { onImported: () => {} }, global: { plugins: [i18n, OpenVue] } })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement
     const sized = (bytes: number) => {
       const file = new File(['{}'], 'checkins.json')
@@ -68,7 +68,7 @@ describe('CheckinImport', () => {
   })
 
   it('previews the file chosen last, when an earlier answer comes back after it', async () => {
-    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] } })
+    const wrapper = mount(CheckinImport, { props: { onImported: () => {} }, global: { plugins: [i18n, OpenVue] } })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement
     let first = () => {}
     client.POST.mockImplementationOnce(() => new Promise((resolve) => (first = () => resolve(ok({ added: 1, updated: 0, skipped: [] })))))
@@ -81,7 +81,7 @@ describe('CheckinImport', () => {
   })
 
   it('moves focus to the file button once the import is done and its confirm button is gone', async () => {
-    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+    const wrapper = mount(CheckinImport, { props: { onImported: () => {} }, global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement
     client.POST.mockResolvedValueOnce(ok({ added: 1, updated: 0, skipped: [] }))
     await choose(input, new File(['{"1":{"totalCheckIns":1}}'], 'ok.json'))

@@ -204,16 +204,16 @@ describe('handling a waiting redemption', () => {
       await flushPromises()
     }
 
-    // The middle one goes: focus moves to the one that took its place.
+    // The middle one goes: focus moves to the row that took its place, not to its button (the same key would handle it).
     await handle(1)
     await w.setProps({ records: [a, c] })
-    expect(document.activeElement).toBe(fulfil(1))
+    expect(document.activeElement).toBe(w.findAll('.row')[1].element)
     expect(w.findAll('.row')[1].text()).toContain(t('redemption.fulfil'))
 
     // The last one goes: focus moves up to the one before it.
     await handle(1)
     await w.setProps({ records: [a] })
-    expect(document.activeElement).toBe(fulfil(0))
+    expect(document.activeElement).toBe(w.findAll('.row')[0].element)
 
     // None left: focus lands on the text that says so.
     await w.setProps({ records: [] })

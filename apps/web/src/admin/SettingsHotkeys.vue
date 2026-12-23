@@ -28,14 +28,12 @@
         <span class="acts">
           <Button :label="t('hotkeys.change')" text size="small" :data-hk-edit="row.id" :disabled="saving" :aria-label="t('hotkeys.changeLabel', { name: row.name })" @click="dialog?.open(row)" />
           <!-- The unlock row cannot go; its hidden button keeps the columns in line. -->
-          <Button
+          <DeleteButton
             :class="{ gone: !row.hotkey }"
             :disabled="saving || !row.hotkey"
             :aria-hidden="!row.hotkey || undefined"
-            icon="pi pi-trash"
-            text
-            :aria-label="t('hotkeys.deleteLabel', { name: row.name })"
-            @click="row.hotkey && remove(row.hotkey, i)"
+            :label="t('hotkeys.deleteLabel', { name: row.name })"
+            @delete="row.hotkey && remove(row.hotkey, i)"
           />
         </span>
       </li>
@@ -55,6 +53,7 @@ import ShownList from './ShownList.vue'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { FEATURES, useModules } from './features'
+import DeleteButton from './DeleteButton.vue'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import HotkeyDialog from './HotkeyDialog.vue'
@@ -169,8 +168,9 @@ async function remove(k: Hotkey, i: number) {
 
 .keys li {
   display: grid;
-  /* The keys column has one width for every row, so the combinations start at the same edge. */
-  grid-template-columns: minmax(10rem, 1fr) 13rem 7rem;
+  /* The keys column has one width for every row, so the combinations start at the same edge. The last one grows while a
+     row asks before it is deleted. */
+  grid-template-columns: minmax(8rem, 1fr) 13rem minmax(7rem, auto);
   align-items: center;
   gap: 0.25rem 1rem;
   padding: 0.5rem 0;
@@ -201,6 +201,13 @@ async function remove(k: Hotkey, i: number) {
 .acts {
   display: inline-flex;
   align-items: center;
+  /* The trash can's own height: the question's buttons are lower. */
+  min-height: 2.4375rem;
+}
+
+/* Room for the question. */
+.acts:has([role='group']) > :first-child {
+  display: none;
 }
 
 /* Delete stands apart from the button before it, so a near miss does not land on it. */

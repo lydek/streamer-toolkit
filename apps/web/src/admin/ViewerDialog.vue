@@ -44,7 +44,7 @@
         <form class="adjust" @submit.prevent="checkIn">
           <h3>{{ t('viewers.backfill') }}</h3>
           <div>
-            <InputText v-model="date" type="date" min="2011-01-01" :max="viewer.checkin.business_day" required :aria-label="t('viewers.backfillDay')" />
+            <InputText v-model="date" type="date" :min="limits.checkin.firstDay" :max="viewer.checkin.business_day" required :aria-label="t('viewers.backfillDay')" />
             <Button type="submit" :label="dateLabel" :disabled="busy || !date" />
           </div>
         </form>

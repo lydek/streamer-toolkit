@@ -106,6 +106,7 @@ it('takes the question back on Escape without closing what is around it, and sen
     await buttons()[0]!.trigger('click')
   }
   expect(del).toHaveBeenCalledTimes(1)
+  expect(buttons()[0]!.attributes('disabled')).toBeDefined()
   answer(refused('internal', 500))
   await flushPromises()
   // It failed: it can be tried again.

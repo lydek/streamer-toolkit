@@ -77,9 +77,9 @@
               </template>
               <template #default="{ items: rows }">
                 <p v-if="s[list.field].length" class="chips">
-                  <span v-for="item in rows" :key="item" class="chip">
+                  <span v-for="item in rows" :key="item" class="chip" tabindex="-1">
                     {{ item }}
-                    <button type="button" :aria-label="t('chatFilter.removeItem', { item })" @click="remove(list, item, $event)">×</button>
+                    <button type="button" :aria-label="t('chatFilter.removeItem', { item })" @click="secondPress($event) || remove(list, item, $event)">×</button>
                   </span>
                 </p>
                 <p v-else class="empty-cell">{{ t(list.empty) }}</p>
@@ -181,6 +181,7 @@ import { api, ApiError, client, type Schemas } from './api'
 import limits from '../api/limits.json'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
+import { changedSince } from './changedSince'
 import FormPanel from './FormPanel.vue'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
@@ -189,6 +190,7 @@ import { errorToast, infoToast, successToast } from './toasts'
 import { formatDayClock, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
 import { latestOnly } from './latest'
+import { keepFocus, nextRow, secondPress } from './page'
 
 type Settings = Schemas['ChatFilterSettings']
 
@@ -234,10 +236,6 @@ function keep(next: Settings) {
   kept = JSON.stringify(next)
 }
 const load = latestOnly(() => api(client.GET('/api/admin/chat-filter')), keep)
-
-/** The fields of `now` that are no longer as they were in `sent`. */
-const changedSince = (sent: Settings, now: Settings): Partial<Settings> =>
-  Object.fromEntries((Object.keys(now) as (keyof Settings)[]).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(sent[k])).map((k) => [k, now[k]]))
 
 /** Writes go one at a time, so an older answer never lands on a newer change. */
 let writing: Promise<unknown> = Promise.resolve()
@@ -440,16 +438,14 @@ async function add(to: List) {
   if (added) shownLists[to.id]?.reveal((x) => x === s.value![to.field].at(-1))
 }
 
-// Focus goes to the tag that took its place, else to the card's input.
+// Focus goes to the tag that took its place, not to its button (the same key would remove it too), else to the card's input.
 async function remove(from: List, item: string, event: Event) {
   const button = event.currentTarget as HTMLElement
   const card = button.closest('section')!
-  const at = [...card.querySelectorAll('.chip button')].indexOf(button)
+  const next = nextRow('.chip', button.closest('.chip'), card)
   if (!(await put((now) => ({ [from.field]: now[from.field].filter((x) => x !== item) })))) return
   toast.add(infoToast(t(from.removed, { item })))
-  await nextTick()
-  const left = card.querySelectorAll<HTMLElement>('.chip button')
-  ;(left[Math.min(at, left.length - 1)] ?? card.querySelector('.cf-add input'))?.focus()
+  await keepFocus(() => next() ?? card.querySelector<HTMLElement>('.cf-add input'))
 }
 
 const retry = () =>

@@ -130,6 +130,10 @@ describe('設定 › 快速鍵', () => {
     const name = t('hotkeys.withTarget', { action: t('hotkeys.actions.scene'), target: '休息中' })
     await w.get(`[aria-label="${t('hotkeys.deleteLabel', { name })}"]`).trigger('click')
     await flushPromises()
+    // The trash can only asks.
+    expect(client.PUT).toHaveBeenCalledTimes(1)
+    await button(w, t('deleteButton.confirm')).trigger('click')
+    await flushPromises()
     expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/hotkeys', { body: { bindings: [] } })
     expect(document.body.textContent).toContain(t('hotkeys.deleted', { name }))
   })
@@ -138,7 +142,7 @@ describe('設定 › 快速鍵', () => {
     const w = await page()
     const last = () => w.findAll('.keys li').at(-1)!
     expect(last().text()).toContain(t('hotkeys.actions.unlock'))
-    expect(last().find('.gone').attributes('disabled')).toBeDefined()
+    expect(last().find('.gone button').attributes('disabled')).toBeDefined()
     await last().get(`[aria-label="${t('hotkeys.changeLabel', { name: t('hotkeys.actions.unlock') })}"]`).trigger('click')
     // Another row's keys are refused.
     await press(w, { code: 'Digit1', key: '1', ctrlKey: true, altKey: true })
@@ -169,6 +173,7 @@ describe('設定 › 快速鍵', () => {
     const switching = switchProfile('B')
     await flushPromises()
     await w.get(`[aria-label="${label('hotkeys.deleteLabel')}"]`).trigger('click')
+    await button(w, t('deleteButton.confirm')).trigger('click')
     await flushPromises()
     expect(client.PUT).not.toHaveBeenCalled()
     expect(document.body.textContent).toContain(t('errors.profiles.switching'))

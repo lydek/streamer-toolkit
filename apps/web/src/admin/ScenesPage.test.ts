@@ -107,6 +107,18 @@ describe('ScenesPage', () => {
     expect(post).toHaveBeenCalledWith('/api/admin/obs/transition', { body: { transition: 'Fade' } })
   })
 
+  it('puts the studio mode switch back when OBS refuses it', async () => {
+    put.mockImplementation(() => fail('obs.not_connected', 409))
+    const wrapper = await page()
+    snapshot({ ...connected(), studioMode: false, preview: null, transitions: [], transition: null })
+    await flushPromises()
+    await wrapper.get('#studio-mode').setValue(true)
+    await flushPromises()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(wrapper.get<HTMLInputElement>('#studio-mode').element.checked).toBe(false)
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }))
+  })
+
   it('in studio mode edits the preview scene: its items, placements and changes, not the scene on air', async () => {
     const get = vi.fn((_path: string, init?: { params?: { query?: { scene?: string } } }) =>
       Promise.resolve({

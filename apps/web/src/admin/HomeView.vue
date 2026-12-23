@@ -66,7 +66,8 @@
           :save="saveTiles"
           :modules="modules"
           :name="moduleName"
-          :lines="lines"
+          :lines="linesInArrange"
+          :masked="maskedInArrange"
           :stage-name="t(`stage.${shownStage}`)"
           :hidden="dockedTiles"
           @done="leaveArrange"
@@ -99,8 +100,8 @@
             <StageCard v-else-if="tile.id === 'summary'" part="session" :stage="stage" :masked="maskedNumber" @reveal="revealNumber" />
             <section v-else-if="tile.id === 'fulfill'" class="block" aria-labelledby="fulfill-heading">
               <div class="block-head">
-                <h2 id="fulfill-heading">{{ moduleName('fulfill') }}</h2>
-                <RouterLink v-if="unfulfilled.state === 'ready' && unfulfilled.total" to="/redemptions">{{ t('home.unfulfilledCount', { n: unfulfilled.total }) }}</RouterLink>
+                <h2 id="fulfill-heading" tabindex="-1">{{ moduleName('fulfill') }}</h2>
+                <RouterLink v-if="waiting" to="/redemptions">{{ t('home.unfulfilledCount', { n: waiting }) }}</RouterLink>
               </div>
               <p v-if="unfulfilled.state === 'failed'" role="alert">{{ t('redemption.loadFailed') }}</p>
               <p v-else-if="unfulfilled.state === 'loading'">{{ t('app.loading') }}</p>
@@ -156,7 +157,7 @@
               :unbuilt="!!tile.unbuilt"
               :expanded="drawer.current.value === tile.id"
               :masked="maskedNumber(tile.id)"
-              :immediate="IMMEDIATE_TILES.has(tile.id)"
+              :immediate="masking || IMMEDIATE_TILES.has(tile.id)"
               @click="!tile.unbuilt && toggle(tile.id, $event.currentTarget)"
               @reveal="revealNumber(tile.id)"
             >
@@ -509,7 +510,8 @@ const pending = computed<{ id: string; icon: string; text: string; to?: string; 
 })
 
 // Shown at once, not throttled: the mixer (the mic's mute), and lines that change rarely or by the streamer's own
-// click (scene, break card, track, a counter's +1/−1). Busy counts (alerts, chat) stay throttled.
+// click (scene, break card, track, a counter's +1/−1). Busy counts (alerts, chat) stay throttled, except while numbers
+// are masked: whether a tile has one to mask goes by its latest line, so an older one left on it would show its number.
 const IMMEDIATE_TILES = new Set(['mixer', 'scene', 'screen-tools', 'bgm', 'counter'])
 const lines = computed(() =>
   tileLines(
@@ -535,14 +537,28 @@ const numbers = useAfterNumbers()
 const peek = ref(false)
 watch(shownStage, () => (peek.value = false))
 const folded = computed(() => shownStage.value === 'after' && numbers.mode === 'hide' && !peek.value)
-const maskedNumber = (id: string) => {
-  if (shownStage.value !== 'after' || !isMasked(id)) return false
+const masking = computed(() => shownStage.value === 'after' && numbers.mode === 'mask')
+// Only a count is a number to mask: a scene, a song or a state (開著, 顯示中) stays, and so does its tile's button.
+const hasCount = (id: string) => {
   const line = lines.value[id]
-  // Only a count is a number to mask: a scene, a song or a state (開著, 顯示中) stays, and so does its tile's button.
   return id.startsWith('stats.') || (line?.state === 'ready' && !!line.num && COUNT.test(line.num))
 }
+const maskedNumber = (id: string) => masking.value && isMasked(id) && hasCount(id)
+// Arranging shows the tiles that 整頁不顯示 folds away, not their numbers, nor a line that has some.
+const maskedInArrange = (id: string) => maskedNumber(id) || (folded.value && hasCount(id))
+const linesInArrange = computed(() =>
+  folded.value
+    ? Object.fromEntries(Object.entries(lines.value).map(([id, line]) => [id, line.state === 'ready' && /\d/.test(line.text) ? { ...line, text: '' } : line]))
+    : lines.value,
+)
 const saveNumbers = (change: Partial<Schemas['AfterNumbers']>) => tileAction(saveAfterNumbers(change))
 const revealNumber = (id: string) => tileAction(reveal(id))
+
+const waiting = computed(() => (unfulfilled.value.state === 'ready' ? unfulfilled.value.total : 0))
+// The link to the waiting redemptions goes with the last of them (or a failed read): its focus moves to the block's heading.
+watch(waiting, (n) => {
+  if (!n && document.activeElement?.matches('#fulfill-heading ~ a')) void keepFocus(() => document.getElementById('fulfill-heading'))
+})
 
 // A tile's in-place action reports a failure as a toast: its drawer, where notices show, is closed.
 const tileAction = (p: Promise<unknown>) =>
