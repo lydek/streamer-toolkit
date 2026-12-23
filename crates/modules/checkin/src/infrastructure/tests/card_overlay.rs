@@ -317,6 +317,14 @@ async fn each_recorded_check_in_is_told_and_a_repeat_or_a_simulated_card_is_not(
     assert!(service.push_card(&viewer).await.unwrap());
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     assert_eq!(told.load(Ordering::SeqCst), 2);
+    // A mistyped year is refused.
+    assert!(matches!(
+        service
+            .check_in_manually(&viewer, Some(jiff::civil::date(26, 11, 10)))
+            .await,
+        Err(application::ManualError::DayOutOfRange)
+    ));
+    assert_eq!(count(&pool).await, 2);
 }
 
 #[tokio::test]

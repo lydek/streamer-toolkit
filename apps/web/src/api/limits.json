@@ -76,6 +76,7 @@
     "cardSlotsMax": 100,
     "cardTextMax": 100,
     "deductReasonMax": 100,
+    "firstDay": "2011-01-01",
     "importMaxBytes": 5242880
   },
   "clips": {

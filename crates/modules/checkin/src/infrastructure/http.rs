@@ -488,7 +488,7 @@ pub(crate) async fn today(State(s): State<Arc<HttpState>>) -> Response {
     request_body = ManualCheckInBody,
     responses(
         (status = 200, description = "Recorded, or already checked in that day", body = ManualCheckIn),
-        (status = 400, description = "`checkin.invalid_date`: not a date, or a future business day", body = ErrorBody),
+        (status = 400, description = "`checkin.invalid_date`: not a date, a future business day, or one before 2011", body = ErrorBody),
         (status = 404, description = "`checkin.viewer_not_found`", body = ErrorBody),
         (status = 500, description = "`checkin.storage_failed`", body = ErrorBody),
     )
@@ -516,7 +516,9 @@ pub(crate) async fn manual_check_in(
         Err(e @ ManualError::ViewerNotFound) => {
             return error(StatusCode::NOT_FOUND, &e.to_string());
         }
-        Err(e @ ManualError::FutureDay) => return error(StatusCode::BAD_REQUEST, &e.to_string()),
+        Err(e @ ManualError::DayOutOfRange) => {
+            return error(StatusCode::BAD_REQUEST, &e.to_string());
+        }
         Err(ManualError::Storage(e)) => return storage_error(e),
     };
     Json(ManualCheckIn { result }).into_response()

@@ -5,7 +5,7 @@ pub mod application;
 mod domain;
 mod infrastructure;
 
-pub use application::{CheckinService, IMAGE_MAX_BYTES, ProfileImages, Timing};
+pub use application::{CheckinService, FIRST_DAY, IMAGE_MAX_BYTES, ProfileImages, Timing};
 pub use infrastructure::{
     COMMANDS, CheckinChangedEvent, CheckinChangedPayload, CheckinStampedEvent,
     CheckinStampedPayload,
