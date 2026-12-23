@@ -90,7 +90,7 @@ export function toForm(s: Step): StepForm {
       const name = ITEMS[s.kind][s.item]
       const what = s.item === -1 ? RANDOM : (name ?? CUSTOM)
       const { amount } = s
-      const form = { act: s.kind, what, idx: name ? 0 : s.item, damage: s.damage }
+      const form = { act: s.kind, what, idx: name || s.item === -1 ? 0 : s.item, damage: s.damage }
       // Saved before the rate existed: 1.
       return amount.mode === 'once'
         ? { ...form, mode: 'once', n: amount.count, perSecond: 1 }

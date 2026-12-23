@@ -249,6 +249,17 @@ describe('ChatLogPage', () => {
     wrapper.unmount()
   })
 
+  it('clears the error of the redemptions once they are read', async () => {
+    calls.redemptionsDown = true
+    const wrapper = await openPeriod()
+    expect(wrapper.text()).toContain('redemptions down')
+    calls.redemptionsDown = false
+    calls.listener!(snapshot())
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('redemptions down')
+    wrapper.unmount()
+  })
+
   it('clears the error of a failed reconnect read once a later one works', async () => {
     const wrapper = await openPeriod()
     calls.log.mockRejectedValueOnce(new Error('offline'))
