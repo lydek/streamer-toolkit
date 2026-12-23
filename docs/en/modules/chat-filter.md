@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-filter.md source-sha256: 58f8ae84770c375553fa7b4afb25d0b3d82906db058fb328ed1bc7fb753086ac -->
+<!-- source: docs/modules/chat-filter.md source-sha256: b4e1918badadee8d7f2b5b36e6aeeed2e528806c0ebadee5a528ba078be01af9 -->
 [繁體中文](../../modules/chat-filter.md) | **English**
 
 # Chat filter
@@ -26,8 +26,8 @@ Module ID `chat-filter`, off by default; turning it on asks for `moderator:manag
 - `*` stands for any characters of one word: `*spoil*` matches part of a word. A term of only `*` can't be added; a term is at most 100 characters.
 
 ### Links
-- Anything starting with `http://`, `https://` or `www.`, or a bare `abc.com` with a common top-level domain (`.com`, `.net`, `.gg`, `.tv`, `.tw`, ...). `3.5` and `hi.how` are not links.
-- The host actually visited decides: `https://youtube.com@evil.com`, `youtube.com.evil.com` and `notyoutube.com` are not covered by an allowed `youtube.com`.
+- Anything starting with `http://`, `https://` or `www.`, or a bare `abc.com` with a common top-level domain (`.com`, `.net`, `.gg`, `.tv`, `.tw`, ...). `3.5` and `hi.how` are not links. Without `http://`, a domain that follows a colon or a slash counts too (`dc:discord.gg/abc`, `yt/abc.com`), but file names do not: the last part of a Windows path (`C:/…`, `C:\…`; the first part always counts), and a last part after a slash that ends in `.ai` (`art/logo.ai`), unless that part is followed by a slash or, apart from punctuation at its end, contains `:`, `?`, `#`, `=` or `..` (`C:/a/evil.com/`, `C:/a/evil.com?x=1`); a domain in the path of something that already is a link does not count separately. Without `http://`, a domain whose ending runs straight into a symbol such as `=`, `!`, `@`, `-` or `_` counts too (`abc.com=1`, `abc.com-1`, `abc.com@hi`; so does the part of an email address before the `@` when it looks like a domain); what follows that way is not its path, so a domain further on is still checked (`youtube.com=1/evil.com`).
+- The host actually visited decides: `https://youtube.com@evil.com`, `youtube.com.evil.com` and `notyoutube.com` are not covered by an allowed `youtube.com`. Neither is a host with characters no domain can have, or with consecutive dots, in front (`https://evil.com=.youtube.com`, `https://evil.com..youtube.com`).
 - An allowed address is kept as a domain (without `http://`, `www.` or a path) and covers its subdomains.
 
 ### Repeats
@@ -57,7 +57,7 @@ Module ID `chat-filter`, off by default; turning it on asks for `moderator:manag
 
 ## Record and lifting
 - Every action (failed ones too: no permission, or refused by Twitch) is a row in `chat_filter_actions`: time, viewer, message, rule, action. Only real chat is recorded; rows are kept as long as chat records.
-- `GET /api/admin/chat-filter/actions?since=` answers the latest 100 and how many succeeded from `since` on (the admin window sends the start of its local day). When the record changes, `chat_filter.changed` is published to the admin window only.
+- `GET /api/admin/chat-filter/actions?since=` answers the latest 100 and how many succeeded from `since` on (the admin window sends the start of its local day). A failed write is retried after 1, 2 and 4 seconds; if it still fails, it is logged, and the number of records lost this way since the app started is returned as `failed_writes`, which the chat filter page shows as a notice. When the record changes, `chat_filter.changed` is published to the admin window only.
 - A timeout or ban row can be lifted (`POST /api/admin/chat-filter/actions/{id}/undo`); deletes and failed rows can't. Only what that row placed is lifted: Get Banned Users is read first, and Unban is called only when the creation and end times match (to the second); a later timeout or ban (also one made on Twitch) answers 409; nothing in place (expired, or lifted on Twitch) counts as done.
 - Known limit: Twitch's Unban User can't say which one to lift, so a timeout or ban placed between the read and the unban is lifted too.
 - The remote console has no routes for lifting or for the filter's settings.

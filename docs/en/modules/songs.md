@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 7c8b48886d8e97e110fb4672d527cfa398bf0366a364f6e45d9b6e9bce8cb39e -->
+<!-- source: docs/modules/songs.md source-sha256: 1413f36257d4af79ed8bdbe742a5c552e3003b65487d18583a4d8a83c63f2180 -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -18,7 +18,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Pick an Excel (`.xlsx`) or CSV (UTF-8, with or without a BOM) file on the song list page, up to 5 MB: the admin UI sends it to the Host for a preview (how many songs are added, updated and skipped, with the reasons), and only after confirming is it written in one transaction. The source file is never changed.
 - The first row is the header, and columns are found by it: title (`歌名`, `title`, `song`; required), artist (`歌手`, `artist`, `singer`), category (`分類`, `category`) and link (`YouTube`, `連結`, `link`, `url`), ignoring case; other columns are ignored. Every sheet of an Excel file is read; without a category column, the sheet's name is the category.
 - A song already there (the same song) is updated: the category and link filled in the file replace the stored ones, and blank cells never overwrite stored values. New categories are created along the way, open to requests by default.
-- Skipped, with the reasons listed: no title, a title or artist too long, a link that is not a YouTube address, the same song as an earlier row of the file, or past the song list's limit.
+- Skipped, with the reasons listed: no title, a title or artist too long, a category name too long (the whole row is left out rather than imported as uncategorised, since uncategorised songs are always open to requests), a link that is not a YouTube address, the same song as an earlier row of the file, past the song list's limit, a sheet that cannot be read, or the rows past the first 20,000 of a sheet, which are not read. Row numbers match what the spreadsheet shows.
 - Importing the same file twice gives the same result.
 
 ## Requesting
@@ -52,7 +52,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 
 ## Review
 - While requests wait for review, the requests page shows each one: what the viewer typed, the viewer, and the suggested song with its closeness. The title and artist fields start with the suggested song; they can be edited, or another song picked by searching the list.
-- 加入待唱 (queue): queues the title and artist in the fields. If the list has that song it is used; otherwise the song is first added to the list (uncategorised), then queued. The streamer decided, so open categories do not matter, but the request is still the viewer's, not a request by hand. It is refused when the song is already queued or the queue is full, and the review stays.
+- 加入待唱 (queue): queues the title and artist in the fields. If the list has that song it is used; otherwise the song is first added to the list (uncategorised), then queued. The streamer decided, so open categories do not matter, but the request is still the viewer's, not a request by hand. It is refused when the song is already queued or the queue is full; the review stays, and no song is added to the list.
 - 略過 (skip): nothing is queued, and the review is deleted.
 - Once queued or skipped, the review is deleted, with no record kept.
 
@@ -67,8 +67,11 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - A song requested with channel points fulfils the redemption on Twitch only through 唱完了 (finished). Every other way out refunds the points: refused by the rules (including not found, several with that title, not open, already queued, queue full), skipped in review, removed from the queue, removed while being sung, a random request with nothing to pick, or a redemption that could not be stored. A review queued with 加入待唱 then follows the queue's ways out.
 - Only rewards the toolkit made can be fulfilled or refunded. When a reward made in the Twitch dashboard is picked, the request rules page says to handle it on Twitch or take it over first on the channel points page. Taking it over moves the 點歌 and 隨機點歌 settings to the new reward, as it does for check-in and sounds.
 - Redemptions of these two rewards are fulfilled or refunded only by song requests, never automatically by what they played.
-- Each redemption is handled once; Twitch delivering it again queues nothing more. The outcome is stored in the same transaction as the request's state, then sent to Twitch: retried while Twitch is unreachable or busy (after 1, 2, 4, 8 and 16 seconds, then at the next start if all fail), and kept as failed without retrying when Twitch refuses it (for example a reward the toolkit did not make). After a restart, outcomes not sent yet are sent.
-- Simulated redemptions (`source=simulation`), redemption status updates and redemptions while the module is off never queue anything and are not refunded.
+- Each redemption is handled once; Twitch delivering it again queues nothing more. The outcome is stored in the same transaction as the request's state, then sent to Twitch: retried while Twitch is unreachable or busy (after 1, 2, 4, 8 and 16 seconds, then when EventSub connects again or at the next start if all fail). After a restart, outcomes not sent yet are sent. When a new sign-in or a missing permission is needed, it stays pending and is sent once Twitch is connected again.
+- When Twitch refuses it (for example a reward the toolkit did not make), it is kept as failed without retrying, and the requests page lists which viewer and what they requested (as typed when it never got into the queue) have to be handled on Twitch; 知道了 (got it) clears the ones on screen.
+- When a redemption that was not taken in has to be refunded and the outcome cannot be stored, it is tried again every minute until it is stored, the refund is sent directly, or the toolkit is closed. The refund is sent directly only once the database confirms that this redemption was received for the first time; until it can, nothing is sent, as its song may already be in the queue.
+- When a reward is set to skip the redemption queue, its redemption arrives already fulfilled: the song is still queued (tried again every minute while it cannot be stored, until the toolkit is closed), nothing is sent to Twitch for it later, and a refused request cannot be refunded. The request rules page says so when such a reward is picked.
+- Simulated redemptions (`source=simulation`), redemption status updates and redemptions while the module is off never queue anything and are not refunded. When Twitch tells of a refund before the redemption itself, that redemption queues nothing when it arrives.
 - When a redemption is completed or refunded elsewhere (on Twitch, or on the redemption history page), the queued, singing or review entry holding it no longer says 頻道點數, and nothing is sent to Twitch for it when it is sung, removed or skipped later; a settlement being retried stops. Sung records stay as they are. It is found by its redemption ID, so it is found even after the reward is changed; simulated events are ignored.
 - The channel points page's 用在 (used by) column shows 點歌 and 隨機點歌.
 
@@ -110,7 +113,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 | Sung | Final |
 | Removed | Final |
 
-- At most one song is singing at a time. 唱完了 marks the singing song sung, updates that song's last-sung time, then starts the first queued song; with nothing singing, any queued song can be started.
+- At most one song is singing at a time. 唱完了 sends the ID of the request on screen, marks it sung, updates the song's last-sung time, then starts the first queued song; when that song is no longer the one singing (pressed twice, or pressed first in another window) it is refused and the next song is left alone; with nothing singing, any queued song can be started.
 - Illegal transitions are refused, and the record stays as it was.
 - The queue can be reordered by dragging; removing or starting a song leaves the others' order as it was.
 - The sung list shows the latest sung first.
@@ -122,7 +125,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - What viewers typed and song titles are shown and sent as text only, never read as variables.
 
 ## Data
-- Songs, categories, requests (including whether picked at random, the channel point redemption and the KEY), reviews, and the redemption outcomes to send to Twitch (fulfil or refund, and whether sent) are kept in the module's own tables; the reply texts and request rules (including the two rewards) under `songs` in `settings.json`; the command name and who may use it in the shared command table; the booth's address under `singing_booth` in `settings.json`.
+- Songs, categories, requests (including whether picked at random, the channel point redemption and the KEY), reviews, and the redemption outcomes to send to Twitch (fulfil or refund, the sending state, the viewer's name and what they typed) are kept in the module's own tables; the reply texts and request rules (including the two rewards) under `songs` in `settings.json`; the command name and who may use it in the shared command table; the booth's address under `singing_booth` in `settings.json`.
 
 ## Acceptance
 - A song is stored only once (the database blocks it too); deleting a category deletes no songs; the import's preview, deduplication and skip reasons are visible, blank cells never overwrite stored values, and importing the same file twice gives the same result.
