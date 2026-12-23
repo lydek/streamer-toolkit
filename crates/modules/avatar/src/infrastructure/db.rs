@@ -4,7 +4,7 @@ use sqlx::{SqlitePool, migrate::Migrator};
 
 use crate::{
     application::{InteractionRepository, RepositoryError},
-    domain::Interaction,
+    domain::{Interaction, Trigger},
 };
 
 pub static MIGRATOR: Migrator = sqlx::migrate!();
@@ -73,6 +73,38 @@ impl InteractionRepository for SqliteInteractions {
         .await
         .map_err(storage)?;
         Ok(done.rows_affected() == 1)
+    }
+
+    async fn edit_triggers(
+        &self,
+        mut edit: impl FnMut(&mut Vec<Trigger>) -> bool + Send,
+    ) -> Result<bool, RepositoryError> {
+        // Immediate: an edit saved from the page waits, instead of landing between the read and the writes.
+        let mut tx = self
+            .pool
+            .begin_with("BEGIN IMMEDIATE")
+            .await
+            .map_err(storage)?;
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT id, triggers FROM avatar_interactions ORDER BY id")
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(storage)?;
+        let mut changed = false;
+        for (id, triggers) in rows {
+            let mut triggers: Vec<Trigger> = serde_json::from_str(&triggers).map_err(storage)?;
+            if edit(&mut triggers) {
+                sqlx::query("UPDATE avatar_interactions SET triggers = ? WHERE id = ?")
+                    .bind(json(&triggers)?)
+                    .bind(&id)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(storage)?;
+                changed = true;
+            }
+        }
+        tx.commit().await.map_err(storage)?;
+        Ok(changed)
     }
 
     async fn delete(&self, id: &str) -> Result<bool, RepositoryError> {

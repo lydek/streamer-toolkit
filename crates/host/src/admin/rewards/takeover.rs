@@ -17,6 +17,7 @@ pub(crate) enum RewardUse {
     Media,
     Songs,
     RandomSong,
+    Avatar,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -47,12 +48,19 @@ pub(crate) struct TakenOver {
     )
 )]
 /// Makes a toolkit reward with the original's settings under a new title, then points check-in, 點歌, 隨機點歌, the
-/// reward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
+/// VTuber Plus interactions, the reward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
+/// It goes on when the page reloads meanwhile: half done, the settings would point at both rewards.
 pub(in crate::admin) async fn take_over_reward(
     State(s): State<Arc<AdminState>>,
     Path(original): Path<String>,
     Json(body): Json<TakeoverBody>,
 ) -> Response {
+    tokio::spawn(take_over(s, original, body))
+        .await
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+async fn take_over(s: Arc<AdminState>, original: String, body: TakeoverBody) -> Response {
     if !valid_twitch_id(&original) {
         return error(StatusCode::BAD_REQUEST, "rewards.invalid");
     }
@@ -72,6 +80,7 @@ pub(in crate::admin) async fn take_over_reward(
     if from.manageable {
         return error(StatusCode::BAD_REQUEST, "rewards.invalid");
     }
+    let title = body.title.trim().to_owned();
     let change = RewardChange {
         title: Some(body.title),
         prompt: Some(from.prompt.clone()),
@@ -119,6 +128,8 @@ pub(in crate::admin) async fn take_over_reward(
             note(what, saved.clone().map(|()| true));
         }
     }
+    let avatar = s.avatar.repoint_reward(&original, &new_id, &title).await;
+    note(RewardUse::Avatar, avatar.map_err(|e| e.to_string()));
     let (old_slot, new_slot) = (format!("reward.{original}"), format!("reward.{new_id}"));
     if let Some(sound) = s.sounds.slots().get(&old_slot).cloned() {
         let result = s

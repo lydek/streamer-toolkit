@@ -19,6 +19,12 @@ impl InteractionRepository for Repo {
     async fn update(&self, _: &Interaction) -> Result<bool, RepositoryError> {
         Ok(false)
     }
+    async fn edit_triggers(
+        &self,
+        _: impl FnMut(&mut Vec<Trigger>) -> bool + Send,
+    ) -> Result<bool, RepositoryError> {
+        Ok(false)
+    }
     async fn delete(&self, _: &str) -> Result<bool, RepositoryError> {
         Ok(false)
     }

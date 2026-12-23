@@ -369,6 +369,7 @@
         "checkin": "打卡",
         "songs": "點歌",
         "random_song": "隨機點歌",
+        "avatar": "虛擬形象互動",
         "sound": "音效",
         "media": "影片與 GIF"
       }
@@ -478,6 +479,7 @@
     "clipQueued": "Clip 已加入佇列。",
     "notSentReason": "沒有推薦：{reason}",
     "noClipReason": "沒有加入 Clip：{reason}",
+    "notRecorded": "這次推薦的紀錄沒存到。",
     "history": "本場推薦",
     "emptyHistory": "這場還沒有推薦。",
     "time": "時間",
