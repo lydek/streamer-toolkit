@@ -70,6 +70,14 @@ describe('AppDialog', () => {
     wrapper.unmount()
   })
 
+  it('stays open when a file picker inside it is cancelled', async () => {
+    const { wrapper, dialog } = setup()
+    await wrapper.get('#opener').trigger('click')
+    wrapper.get('#inside').element.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }))
+    expect((dialog as HTMLDialogElement).open).toBe(true)
+    wrapper.unmount()
+  })
+
   it('stays open on a click on the backdrop, as the prototype', async () => {
     const { wrapper, dialog } = setup()
     await wrapper.get('#opener').trigger('click')
