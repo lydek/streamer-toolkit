@@ -77,7 +77,7 @@
               <button type="button" class="icon" :aria-pressed="l.visible" :aria-label="t('templateEditor.layers.show', { name: layerName(l) })" @click="toggleLayer(l)"><i :class="['pi', l.visible ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
               <button type="button" class="icon more" :aria-label="t('templateEditor.layers.forward', { name: layerName(l) })" :disabled="i === st.layers.length - 1" data-move="1" @click="order(i, 1)"><i class="pi pi-arrow-up" aria-hidden="true"></i></button>
               <button type="button" class="icon more" :aria-label="t('templateEditor.layers.backward', { name: layerName(l) })" :disabled="i === 0" data-move="-1" @click="order(i, -1)"><i class="pi pi-arrow-down" aria-hidden="true"></i></button>
-              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.delete', { name: layerName(l) })" data-delete @click="deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.delete', { name: layerName(l) })" @click="secondPress($event) || deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
             </li>
           </ul>
           <Button v-if="st.layers.length > LAYERS_FIRST" :label="allLayers ? t('shownList.less') : t('shownList.all', { n: st.layers.length })" text size="small" :aria-expanded="allLayers" @click="allLayers = !allLayers" />
@@ -212,6 +212,7 @@ import TemplatePanel from './TemplatePanel.vue'
 import TemplateStage from './TemplateStage.vue'
 import VarInput from './VarInput.vue'
 import { copyOf, draftOf, duplicate, keysOf, library, nameOfTemplate, urlToast, words } from './store'
+import { secondPress } from '../../../src/admin/page'
 
 const route = useRoute()
 const router = useRouter()
@@ -310,7 +311,8 @@ async function order(i: number, by: 1 | -1) {
   }
   focusInRow(row(), `[data-move="${by}"]`, `[data-move="${-by}"]`)
 }
-// The row goes with its button: the focus takes the row now in its place, else the whole-layout row.
+// The row goes with its button: the focus takes the name of the row now in its place (its delete button would take that one
+// too under the same key), else the whole-layout row.
 async function deleteLayer(id: string) {
   const rows = () => [...(side.value?.querySelectorAll('[data-layer]') ?? [])]
   const at = rows().findIndex((r) => r.getAttribute('data-layer') === id)
@@ -318,7 +320,7 @@ async function deleteLayer(id: string) {
   toast.add(successToast(t('templateEditor.layers.deleted')))
   await nextTick()
   const left = rows()
-  if (left.length) focusInRow(left[Math.min(at, left.length - 1)], '[data-delete]')
+  if (left.length) focusInRow(left[Math.min(at, left.length - 1)])
   else side.value?.querySelector<HTMLElement>('.pick')?.focus()
 }
 

@@ -1,20 +1,21 @@
 <template>
   <!-- One thank-you or welcome message: ▶ shows it filled in as a toast, and what would not be replaced is listed; ↺ puts
-       back the default (its placeholder), and keeps its place when hidden so every row's ▶ lines up. -->
+       back the default (its placeholder), then turns into ↻ to take that back, as the default is saved at once. Hidden,
+       it keeps its place so every row's ▶ lines up. -->
   <div class="greet-field">
     <div class="line">
-      <InputText :id="id" v-model="model" :aria-label="t('bot.greetings.field', { name: label })" :maxlength="limits.chat.messageMax" :placeholder="placeholder" @focus="emit('focus')" @change="emit('change')" />
+      <InputText :id="id" v-model="model" :aria-label="t('bot.greetings.field', { name: label })" :maxlength="limits.chat.messageMax" :placeholder="placeholder" @focus="emit('focus')" @input="replaced = undefined" @change="emit('change')" />
       <Button type="button" icon="pi pi-play" text :data-try="id" :aria-label="t('bot.try.row', { name: label })" :title="t('bot.try.run')" @click="run" />
       <Button
         type="button"
-        icon="pi pi-undo"
+        :icon="canTakeBack ? 'pi pi-refresh' : 'pi pi-undo'"
         text
-        :class="{ unchanged: model === placeholder }"
-        :aria-hidden="model === placeholder || undefined"
-        :tabindex="model === placeholder ? -1 : undefined"
-        :aria-label="t('bot.greetings.resetFor', { name: label })"
-        :title="t('bot.greetings.reset')"
-        @click="reset"
+        :class="{ unchanged }"
+        :aria-hidden="unchanged || undefined"
+        :tabindex="unchanged ? -1 : undefined"
+        :aria-label="t(canTakeBack ? 'bot.greetings.takeBackFor' : 'bot.greetings.resetFor', { name: label })"
+        :title="t(canTakeBack ? 'bot.greetings.takeBack' : 'bot.greetings.reset')"
+        @click="secondPress($event) || reset()"
       />
     </div>
     <BotReplyCheck :message="sample" />
@@ -25,10 +26,11 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BotReplyCheck from '../../../src/admin/BotReplyCheck.vue'
 import { tryError, tryMessage } from '../../../src/admin/botVars'
+import { secondPress } from '../../../src/admin/page'
 import { errorToast, infoToast, warnToast } from '../../../src/admin/toasts'
 import limits from '../../../src/api/limits.json'
 
@@ -46,11 +48,16 @@ const { t } = useI18n()
 const toast = useToast()
 const sample = computed(() => ({ template: model.value, viewer: t('bot.try.sampleViewer'), amount: props.amount }))
 
+/** The words the default replaced last; typing lets go of them, so ↻ never brings back older ones. */
+const replaced = ref<string>()
+const isDefault = computed(() => model.value === props.placeholder)
+const canTakeBack = computed(() => isDefault.value && replaced.value !== undefined)
+const unchanged = computed(() => isDefault.value && !canTakeBack.value)
+
 function reset() {
-  model.value = props.placeholder
+  if (!canTakeBack.value) replaced.value = model.value
+  model.value = isDefault.value ? replaced.value! : props.placeholder
   emit('change')
-  // The pressed button hides itself.
-  document.getElementById(props.id)?.focus()
 }
 
 async function run() {

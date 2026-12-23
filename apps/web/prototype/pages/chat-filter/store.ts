@@ -68,6 +68,8 @@ export interface Handled {
   undo?: 'newer'
   undone?: 'done' | 'newer'
 }
+/** Actions the Host could not record this session. */
+export const failedWrites = 1
 export const recent = reactive<Handled[]>(grow<Handled>([
   { at: '11/18 21:35', viewer: 'spam_bot_9', message: '便宜買粉 加我…', rule: 'terms', action: 'ban' },
   { at: '11/18 21:12', viewer: '小雨', message: '哈哈哈哈哈哈哈哈哈哈哈哈', rule: 'chars', action: 'timeout', duration: 30, unit: 's' },

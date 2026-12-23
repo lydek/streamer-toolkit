@@ -34,7 +34,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in items" :key="r.title">
+            <tr v-for="r in items" :key="r.title" data-request tabindex="-1">
               <td data-label="#" class="num">
                 <i v-if="r.playing" class="pi pi-play" :aria-label="t('musicRequests.playing')"></i>
                 <template v-else>{{ requests.indexOf(r) + 1 }}</template>
@@ -49,17 +49,16 @@
               <td :data-label="t('musicRequests.viewer')">@{{ r.viewer }}</td>
               <td :data-label="t('musicRequests.length')" class="num">{{ r.length }}</td>
               <td class="acts">
-                <Button v-if="r.playing" data-act="skip" :label="t('musicRequests.skip')" text size="small" @click="skip()" />
-                <Button v-if="r.tooLong" data-act="add" :label="t('musicRequests.addAnyway')" text size="small" @click="addAnyway(r)" />
+                <Button v-if="r.playing" :label="t('musicRequests.skip')" text size="small" @click="secondPress($event) || settle($event, skip)" />
+                <Button v-if="r.tooLong" :label="t('musicRequests.addAnyway')" text size="small" @click="secondPress($event) || settle($event, () => (r.tooLong = false))" />
                 <Button
                   v-if="!r.playing"
-                  data-act="remove"
                   icon="pi pi-times"
                   severity="secondary"
                   text
                   size="small"
                   :aria-label="t(r.tooLong ? 'musicRequests.reject' : 'musicRequests.remove', { title: r.title })"
-                  @click="remove(r)"
+                  @click="secondPress($event) || settle($event, () => (requests = requests.filter((o) => o !== r)))"
                 />
               </td>
             </tr>
@@ -81,9 +80,10 @@ import Checkbox from 'openvue/checkbox'
 import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from '../../../src/admin/FullPage.vue'
+import { keepFocus, nextRow, secondPress } from '../../../src/admin/page'
 import ShownList from '../shell/ShownList.vue'
 import { infoToast } from '../../../src/admin/toasts'
 import { grow, person, song } from '../../many'
@@ -105,32 +105,19 @@ if (import.meta.env.DEV) {
   })
 }
 
-// The button that was pressed leaves with its row. Focus goes to the same kind of button in the row that took its place
-// (the one before when it was the last), never to a button that does something else; the settings button when none is left.
+// The button that was pressed goes, mostly with its row: the focus goes to the row now in that place, not to its buttons,
+// or the same key would settle the next one as well; the settings button when none is left.
 const root = ref<HTMLElement>()
-const focusAct = (act: string, from: number) =>
-  nextTick(() => {
-    const acts = [...(root.value?.querySelectorAll<HTMLElement>(`[data-act="${act}"]`) ?? [])]
-    const target = acts[from] ?? acts[acts.length - 1] ?? root.value?.querySelector<HTMLElement>('[data-settings]')
-    target?.focus()
-  })
-function remove(r: Songs['musicRequests'][number]) {
-  const at = requests.value.filter((o) => !o.playing).indexOf(r)
-  requests.value = requests.value.filter((o) => o !== r)
-  void focusAct('remove', at)
-}
-// The add-anyway button leaves with the pressed button: focus moves to the next row's one.
-function addAnyway(r: Songs['musicRequests'][number]) {
-  const at = requests.value.filter((o) => o.tooLong).indexOf(r)
-  r.tooLong = false
-  void focusAct('add', at)
+function settle(e: MouseEvent, act: () => unknown) {
+  const next = nextRow('[data-request]', (e.currentTarget as HTMLElement).closest('tr'))
+  act()
+  void keepFocus(() => next() ?? root.value?.querySelector<HTMLElement>('[data-settings]'))
 }
 // The next one that fits the length limit plays.
 function skip() {
   requests.value = requests.value.filter((r) => !r.playing)
   const next = requests.value.find((r) => !r.tooLong)
   if (next) next.playing = true
-  void focusAct('skip', 0)
 }
 </script>
 

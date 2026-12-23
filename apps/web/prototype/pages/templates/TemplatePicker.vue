@@ -147,6 +147,7 @@ import PreviewReplay from '../../../src/admin/PreviewReplay.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { latestOnly } from '../../../src/admin/latest'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { OVERLAY_READS } from '../../../src/admin/overlayReads'
 import TemplateCanvas from '../template-editor/TemplateCanvas.vue'
 import { add, blank, copyOf, duplicate, keysOf, library, lookOf, nameOfTemplate, newKey, remove, urlToast } from '../template-editor/store'
 
@@ -217,14 +218,6 @@ async function reveal(key: string) {
 let choosing = false
 let next: string | undefined
 
-// The live events each overlay page reads (`OverlayKind::reads` in the Host). The admin stream also carries the Client
-// ID, the paired devices and more, which no preview needs.
-const READS: Record<typeof props.overlay, string[]> = {
-  chat: ['chat.message', 'chat.removed', 'template.changed', 'screen.appearance'],
-  alerts: ['alert', 'template.changed', 'presentation.stopped', 'presentation.skipped', 'screen.appearance'],
-  checkin: ['checkin.stamped', 'checkin.hidden', 'presentation.stopped', 'presentation.skipped', 'screen.appearance'],
-}
-
 const frame = ref<HTMLIFrameElement>()
 // The iframes' origin is `null`, which no targetOrigin can name; what goes in is public overlay data only.
 const post = (msgs: (Incoming | PreviewBadges)[]) => msgs.forEach((m) => frame.value?.contentWindow?.postMessage(m, '*'))
@@ -234,7 +227,7 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   props.onLive?.(msg)
   // Rebuilt rather than forwarded, so an empty overlay still shows its samples.
   if (msg.type === 'snapshot') post(props.start?.() ?? [])
-  else if (READS[props.overlay].includes(msg.type)) post([msg])
+  else if (OVERLAY_READS[props.overlay].includes(msg.type)) post([msg])
   if (msg.type === 'template.changed' && msg.payload.overlay === props.overlay) void refresh()
 })
 

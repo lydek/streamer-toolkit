@@ -3,7 +3,7 @@
     <p v-if="twitchOverview?.chat_write_delayed" role="alert">{{ t('chat.writeDelayed') }}</p>
     <p v-if="gapsFailed" role="alert">{{ t('chat.gapsFailed') }}</p>
     <p v-if="periodKey === LIVE && historyFailed" role="alert">{{ t('chat.historyRetry') }}</p>
-    <p v-if="failed || periodsFailed || redemptionsFailed" role="alert">{{ failed || periodsFailed || redemptionsFailed }}</p>
+    <p v-if="periodsFailed || redemptionsFailed" role="alert">{{ periodsFailed || redemptionsFailed }}</p>
     <p v-if="pastFailed" role="alert">{{ pastFailed }}</p>
     <section class="chatpage">
       <div class="controls">
@@ -129,7 +129,6 @@ onScopeDispose(() => clearTimeout(searchTimer))
 const hideBots = ref(true)
 // The Host's chat bot list, shared with the leaderboard.
 const bots = shallowRef<ReadonlySet<string>>(new Set())
-const failed = ref('')
 // Each read clears its own once it works again.
 const periodsFailed = ref('')
 const redemptionsFailed = ref('')
@@ -246,7 +245,6 @@ const { past, loading, select, reconnect, update: updatePast } = usePastLog(
 )
 // Another period, or the one shown ending, reads it from scratch; a reconnect keeps it shown (`reconnect`).
 watch([periodKey, () => selected.value?.to], () => {
-  failed.value = ''
   pastFailed.value = ''
   select(selected.value, snapshot.value)
 })

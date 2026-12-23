@@ -430,14 +430,16 @@ const load = latestOnly(
   },
 )
 
+/** Also after a write: a list that cannot be read again says so itself, and never that the write failed. */
+const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
+
 async function run(action: () => Promise<unknown>) {
   try {
     await action()
-    await load()
   } catch (e) {
     toast.add(errorToast(message(e)))
-    await load().catch(() => {})
   }
+  await retry()
 }
 
 const saveCategory = (c: Category, name: string, requestable: boolean) =>
@@ -506,7 +508,7 @@ async function saveSong() {
     else added = (await api(client.POST('/api/admin/song-list/songs', { body })))?.id
     if (same()) songDialog.value?.close()
     toast.add(successToast(t('songList.saved')))
-    await load()
+    await retry()
     if (added) reveal(added)
   } catch (e) {
     if (same()) failed.value = message(e)
@@ -545,7 +547,7 @@ async function deleteSong(song: Song) {
     await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
     if (same()) songDialog.value?.close()
     toast.add({ severity: 'info', summary: t('songList.deleted'), life: 3000 })
-    await load()
+    await retry()
     // The row the dialog was opened from is gone.
     await refocus(() => searchBox.value?.$el)
   } catch (e) {
@@ -595,7 +597,7 @@ async function applyImport() {
     const done = await send('/api/admin/song-list/import', picked.value!)
     if (same()) importDialog.value?.close()
     toast.add(successToast(t('songList.imported', { added: done.added, updated: done.updated })))
-    await load()
+    await retry()
   } catch (e) {
     if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))
@@ -604,7 +606,6 @@ async function applyImport() {
   }
 }
 
-const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 void retry()
 </script>
 
@@ -840,6 +841,6 @@ void retry()
 }
 
 .fixed-cols thead th:nth-child(7) {
-  width: 7.5rem;
+  width: 3.5rem;
 }
 </style>

@@ -10,7 +10,7 @@
     </FormRow>
     <ShownList skip ref="found" v-slot="{ items }" :items="hotkeys" :label="t('shownList.search.hotkeys')" :text="(k) => hotkeyLabel(t, k)">
     <ul class="keys" :class="{ off: !hotkeysOn }" :aria-label="t('hotkeys.list')">
-      <li v-for="(k, i) in items" :key="hotkeys.indexOf(k)">
+      <li v-for="(k, i) in items" :key="k.combo">
         <span class="what">
           {{ hotkeyLabel(t, k) }}
           <button v-if="featureOff(k)" type="button" class="tag-pill link" :aria-label="t('hotkeys.featureOffLabel', { name: hotkeyLabel(t, k) })" @click="goFeature(k)">
@@ -25,14 +25,12 @@
         <KeyCombo :combo="k.combo" />
         <span class="acts">
           <Button :label="t('hotkeys.change')" text size="small" :data-hk-edit="hotkeys.indexOf(k)" :aria-label="t('hotkeys.changeLabel', { name: hotkeyLabel(t, k) })" @click="change(k)" />
-          <Button
+          <DeleteButton
             :class="{ gone: k.action === 'unlock' }"
             :disabled="k.action === 'unlock'"
             :aria-hidden="k.action === 'unlock' || undefined"
-            icon="pi pi-trash"
-            text
-            :aria-label="t('hotkeys.deleteLabel', { name: hotkeyLabel(t, k) })"
-            @click="remove(k, i)"
+            :label="t('hotkeys.deleteLabel', { name: hotkeyLabel(t, k) })"
+            @delete="remove(k, i)"
           />
         </span>
       </li>
@@ -50,6 +48,7 @@ import { nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { useRouter } from 'vue-router'
+import DeleteButton from '../../../src/admin/DeleteButton.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import { profiles } from '../shell/profiles'
@@ -114,8 +113,9 @@ async function remove(k: Hotkey, i: number) {
 
 .keys li {
   display: grid;
-  /* The keys column has one width for every row, so the combinations start at the same edge. */
-  grid-template-columns: minmax(10rem, 1fr) 13rem 7rem;
+  /* The keys column has one width for every row, so the combinations start at the same edge. The last one grows while a
+     row asks before it is deleted. */
+  grid-template-columns: minmax(8rem, 1fr) 13rem minmax(7rem, auto);
   align-items: center;
   gap: 0.25rem 1rem;
   padding: 0.5rem 0;
@@ -146,6 +146,13 @@ async function remove(k: Hotkey, i: number) {
 .acts {
   display: inline-flex;
   align-items: center;
+  /* The trash can's own height: the question's buttons are lower. */
+  min-height: 2.4375rem;
+}
+
+/* Room for the question. */
+.acts:has([role='group']) > :first-child {
+  display: none;
 }
 
 /* Delete stands apart from the button before it, so a near miss does not land on it. */

@@ -91,6 +91,7 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import BotGreetingField from '../../../src/admin/BotGreetingField.vue'
 import BotVarBar from '../../../src/admin/BotVarBar.vue'
 import { type BotVar, GREETING_VARS } from '../../../src/admin/botVars'
+import { changedSince } from '../../../src/admin/changedSince'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
@@ -142,7 +143,8 @@ async function saveNow() {
   await nextTick()
   if (!g.value) return
   const sent = JSON.stringify(g.value)
-  // Changed while it was saving, or while the saved ones were read again: that stays, and its own save follows.
+  // Changed while it was saving, or while the saved ones were read again: that stays, and its own save follows. The rest
+  // of a refused one shows what is saved, or that save would send the refused change again.
   const same = () => JSON.stringify(g.value) === sent
   try {
     const saved = await api(client.PUT('/api/admin/bot/greetings', { body: g.value }))
@@ -150,7 +152,7 @@ async function saveNow() {
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
     const now = await api(client.GET('/api/admin/bot/greetings')).catch(() => undefined)
-    if (now && same()) g.value = now
+    if (now) g.value = { ...now, ...changedSince(JSON.parse(sent) as Greetings, g.value) }
   }
 }
 

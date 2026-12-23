@@ -161,7 +161,6 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
   const hadFocus = !!document.activeElement?.closest(`[data-list="${listId}"]`)
   const at = shown.value.findIndex((x) => x.id === r.id)
   busy.value = r.twitch_id
-  let refused = false
   try {
     await api(
       client.PUT('/api/admin/redemptions/{twitch_id}/status', {
@@ -169,17 +168,15 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
         body: { reward_id: r.reward_id, status },
       }),
     )
-    handled = r.id
     toast.add(successToast(t(status === 'fulfilled' ? 'redemption.fulfilled' : 'redemption.refunded', { name: r.user_name, points: r.reward_cost.toLocaleString('zh-TW') })))
   } catch (e) {
-    refused = true
     toast.add(errorToast(message(e)))
   } finally {
     drop(r.id)
     busy.value = undefined
     if (hadFocus) {
       await nextTick()
-      focusIn(r.id, at, refused)
+      focusIn(r.id, at)
     }
   }
 }
@@ -189,38 +186,34 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
 const listId = useId()
 const emptyText = ref<HTMLElement>()
 let focusedAt = -1
-let handled: string | undefined
-// The focused record left without being handled here (on Twitch, or pushed off by newer ones): the next key press must
-// not handle the one in its place.
-let leftByItself = false
 watch(
   shown,
   (_, old) => {
     const id = document.activeElement?.closest<HTMLElement>(`[data-list="${listId}"] [data-record]`)?.dataset.record
     focusedAt = id ? old.findIndex((r) => r.id === id) : -1
-    // Handled, it goes while still waiting in `old`; one that stayed listed after that leaves like any other.
-    leftByItself = !(id === handled && old[focusedAt]?.status === 'unfulfilled')
   },
   { flush: 'pre' },
 )
 watch(
   shown,
   () => {
-    if (focusedAt >= 0) focusIn(undefined, focusedAt, leftByItself)
+    if (focusedAt >= 0) focusIn(undefined, focusedAt)
     focusedAt = -1
   },
   { flush: 'post' },
 )
-/** Focuses the record `id` (or, if it is gone, the one now at `at`; with `rowOnly` not its button), unless focus is already somewhere. */
-function focusIn(id: string | undefined, at: number, rowOnly = false) {
+/**
+ * Focuses the record `id`, or, if it is gone, the one now at `at`, unless focus is already somewhere. That one takes it
+ * itself, not its button: the next key press must not handle another viewer's.
+ */
+function focusIn(id: string | undefined, at: number) {
   if (document.activeElement && document.activeElement !== document.body) return
   const list = document.querySelector<HTMLElement>(`[data-list="${listId}"]`)
   const rows = list ? [...list.querySelectorAll<HTMLElement>('[data-record]')] : []
   const own = rows.find((x) => x.dataset.record === id)
-  const row = own ?? rows[Math.min(at, rows.length - 1)]
   // A handled record that stays (drawer, full page) has no buttons left: the record itself takes focus, so Tab goes on
   // from there.
-  ;(((own || !rowOnly) && row?.querySelector<HTMLElement>('button:not(:disabled)')) || row || emptyText.value)?.focus()
+  ;(own?.querySelector<HTMLElement>('button:not(:disabled)') ?? own ?? rows[Math.min(at, rows.length - 1)] ?? emptyText.value)?.focus()
 }
 
 // Refunding gives the viewer the points back, so it is confirmed first.
@@ -542,10 +535,10 @@ time {
 }
 
 .fixed-cols thead th:nth-child(7) {
-  width: 8rem;
+  width: 7rem;
 }
 
 .fixed-cols thead th:nth-child(8) {
-  width: 8rem;
+  width: 6.5rem;
 }
 </style>

@@ -163,7 +163,7 @@
 
     <!-- A fresh import each time it opens; Esc or 關閉 cancels it. -->
     <AppDialog ref="importEl" class="sheet import" aria-labelledby="checkin-import" @close="importing = false">
-      <CheckinImport v-if="importing" @imported="imported" />
+      <CheckinImport v-if="importing" :on-imported="imported" />
       <div class="sheet-actions">
         <Button :label="t('checkin.import.close')" text @click="importEl?.close()" />
       </div>
@@ -212,8 +212,9 @@ function openImport() {
   importing.value = true
   importEl.value?.open()
 }
-function imported() {
-  importEl.value?.close()
+/** `shown`: its dialog is still open; one opened since is another import. */
+function imported(shown: boolean) {
+  if (shown) importEl.value?.close()
   void load()
 }
 
@@ -358,6 +359,7 @@ function openCalendar(v: Schemas['CheckinViewer']) {
 }
 
 // Whenever the days change, the picker goes to the month of the first one: back to the month on screen.
+// shortcut: writes the DatePicker's own state (OpenVue 1.x has no prop for the month); try this calendar after each upgrade.
 watch(picked, async () => {
   const el = picker.value
   if (!el) return

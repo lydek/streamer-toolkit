@@ -107,6 +107,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import { changedSince } from './changedSince'
 import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
@@ -174,16 +175,16 @@ function save() {
 async function saveNow() {
   if (!settings.value) return false
   const sent = JSON.stringify(settings.value)
-  // Changed while it was saving, or while the saved ones were read again: that stays, and its own save follows.
-  const same = () => JSON.stringify(settings.value) === sent
   try {
     const saved = await api(client.PUT('/api/admin/raids/settings', { body: settings.value }))
-    if (same()) settings.value = saved
+    // Changed while it was saving: that stays, and its own save follows.
+    if (JSON.stringify(settings.value) === sent) settings.value = saved
     return true
   } catch (e) {
     report(e)
     const now = await api(client.GET('/api/admin/raids/settings')).catch(() => undefined)
-    if (now && same()) settings.value = now
+    // What was changed since stays too; the rest shows what is saved.
+    if (now) settings.value = { ...now, ...changedSince(JSON.parse(sent) as typeof now, settings.value) }
     return false
   }
 }

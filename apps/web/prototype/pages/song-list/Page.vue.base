@@ -127,7 +127,7 @@
             @change="renameCategory(c, ($event.target as HTMLInputElement).value)"
           />
           <span class="muted">{{ t('songList.count', { n: c.songs }) }}</span>
-          <Button icon="pi pi-trash" text :aria-label="t('songList.deleteCategory', { name: c.name })" @click="deleteCategory(c)" />
+          <DeleteButton :label="t('songList.deleteCategory', { name: c.name })" :disabled="deleting.has(c.id)" @delete="deleteCategory(c)" />
         </li>
       </ul>
       </template>
@@ -199,6 +199,8 @@ import { revealFocus } from './revealFocus'
 import { useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 import BulkBar from './BulkBar.vue'
+import DeleteButton from './DeleteButton.vue'
+import { keepFocus, nextRow } from './page'
 import { useRowSelection } from './rowSelection'
 import ShownList from './ShownList.vue'
 import SortTh from './SortTh.vue'
@@ -407,20 +409,32 @@ const load = latestOnly(
   },
 )
 
+/** Also after a write: a list that cannot be read again says so itself, and never that the write failed. */
+const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
+
 async function run(action: () => Promise<unknown>) {
   try {
     await action()
-    await load()
   } catch (e) {
     toast.add(errorToast(message(e)))
-    await load().catch(() => {})
   }
+  await retry()
 }
 
 const saveCategory = (c: Category, name: string, requestable: boolean) =>
   run(() => api(client.PUT('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } }, body: { name, requestable } })))
 const renameCategory = (c: Category, name: string) => (name.trim() && name !== c.name ? saveCategory(c, name, c.requestable) : undefined)
-const deleteCategory = (c: Category) => run(() => api(client.DELETE('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } } })))
+// Asked again while it is on its way, it would fail as already gone.
+const deleting = reactive(new Set<string>())
+async function deleteCategory(c: Category) {
+  deleting.add(c.id)
+  // The chips on the page carry the same IDs.
+  const next = nextRow('.categories [data-category]', document.querySelector(`.categories [data-category="${c.id}"]`))
+  await run(() => api(client.DELETE('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } } })))
+  deleting.delete(c.id)
+  // Its trash can only asks, so it is safe under the same key.
+  await keepFocus(() => next()?.querySelector<HTMLElement>('.delete button') ?? document.querySelector<HTMLElement>('.add-category input'))
+}
 async function addCategory() {
   let id: string | undefined
   await run(async () => {
@@ -454,7 +468,7 @@ async function saveSong() {
     if (id) await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
     else added = (await api(client.POST('/api/admin/song-list/songs', { body })))?.id
     if (same()) songDialog.value?.close()
-    await load()
+    await retry()
     if (added) reveal(added)
   } catch (e) {
     if (same()) failed.value = message(e)
@@ -482,7 +496,7 @@ async function deleteSong() {
   try {
     await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
     if (same()) songDialog.value?.close()
-    await load()
+    await retry()
   } catch (e) {
     if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))
@@ -530,7 +544,7 @@ async function applyImport() {
     const done = await send('/api/admin/song-list/import', picked.value!)
     if (same()) importDialog.value?.close()
     toast.add(successToast(t('songList.imported', { added: done.added, updated: done.updated })))
-    await load()
+    await retry()
   } catch (e) {
     if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))
@@ -539,7 +553,6 @@ async function applyImport() {
   }
 }
 
-const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 void retry()
 </script>
 

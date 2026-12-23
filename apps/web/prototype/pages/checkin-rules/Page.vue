@@ -19,13 +19,13 @@
         <!-- The two ways in: the chat command, and the channel points reward when one is set. -->
         <ol class="chat" :aria-label="t('checkinRules.chat')">
           <li v-if="preview.command">
-            <b class="who">小魚</b>
+            <b class="who">{{ t('checkinRules.chatter') }}</b>
             <span v-if="preview.allowed !== 'everyone'" class="badge">{{ t(`commands.allowed.${preview.allowed}`) }}</span>
             <span>!{{ preview.command }}</span>
           </li>
           <li v-if="preview.reward" class="redeem">
             <i class="pi pi-gift" aria-hidden="true"></i>
-            <span>{{ t('checkinRules.redeemed', { name: '阿凱', reward: preview.reward }) }}</span>
+            <span>{{ t('checkinRules.redeemed', { name: t('checkinRules.redeemer'), reward: preview.reward }) }}</span>
           </li>
         </ol>
         <CardPreview :style="style" :slots="slotsShown" />
@@ -36,7 +36,7 @@
 
 <script setup lang="ts">
 import { useToast } from 'openvue/usetoast'
-import { computed, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError } from '../../../src/admin/api'
@@ -56,12 +56,14 @@ type Preview = { loaded: boolean; command: string; allowed: string; reward: stri
 const settings = useTemplateRef<{ preview: Preview }>('settings')
 const preview = computed(() => settings.value?.preview)
 // A slots count still being typed, or out of range, keeps the last one that makes a card.
-let lastSlots = 10
-const slotsShown = computed(() => {
-  const n = preview.value?.slots ?? lastSlots
-  if (Number.isInteger(n) && n >= 1 && n <= limits.checkin.cardSlotsMax) lastSlots = n
-  return lastSlots
-})
+const slotsShown = ref(10)
+watch(
+  () => preview.value?.slots,
+  (n) => {
+    if (n !== undefined && Number.isInteger(n) && n >= 1 && n <= limits.checkin.cardSlotsMax) slotsShown.value = n
+  },
+  { immediate: true },
+)
 // The card as 卡片樣式 has it, which is what OBS draws.
 const style = computed(() => cardStyleOf(true))
 </script>

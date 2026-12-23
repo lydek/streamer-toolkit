@@ -23,14 +23,14 @@
       </template>
       <template #default="{ items }">
       <ul class="plain" aria-labelledby="checkin-dead-letters">
-        <li v-for="d in items" :key="d.event_id" class="dead">
+        <li v-for="d in items" :key="d.event_id" class="dead" :data-dead="d.event_id" tabindex="-1">
           <span>
             <time :datetime="d.occurred_at">{{ formatTime(d.occurred_at) }}</time>
             {{ d.user_name ?? '' }} {{ d.reward_title ? t('app.quoted', { text: d.reward_title }) : '' }}
           </span>
           <span class="error">{{ d.error }}</span>
           <span class="buttons">
-            <Button :label="t('checkin.outbox.retry')" size="small" :disabled="busy" @click="act(d.event_id, 'retry')" />
+            <Button :label="t('checkin.outbox.retry')" size="small" :disabled="busy" @click="secondPress($event) || act(d.event_id, 'retry')" />
             <Button :label="t('checkin.outbox.skip')" size="small" severity="secondary" :disabled="busy" @click="askSkip(d.event_id)" />
           </span>
         </li>
@@ -60,6 +60,7 @@ import ShownList from '../../../src/admin/ShownList.vue'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { loadOutbox, useCheckinOutbox } from '../../../src/admin/checkinOutbox'
+import { keepFocus, nextRow, secondPress } from '../../../src/admin/page'
 
 // Backlog while paused and redemptions that kept failing; viewer and reward text is shown as text only.
 defineProps<{ state: Schemas['ModuleState'] | undefined }>()
@@ -76,6 +77,7 @@ const formatTime = (iso: string) =>
 const load = () => loadOutbox(true)
 
 async function act(eventId: string, action: 'retry' | 'skip') {
+  const next = nextRow('[data-dead]', document.querySelector(`[data-dead="${CSS.escape(eventId)}"]`))
   busy.value = true
   try {
     const params = { params: { path: { event_id: eventId } } }
@@ -91,6 +93,7 @@ async function act(eventId: string, action: 'retry' | 'skip') {
     return false
   } finally {
     busy.value = false
+    void keepFocus(next)
   }
 }
 
