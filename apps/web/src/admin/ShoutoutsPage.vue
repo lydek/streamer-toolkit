@@ -61,7 +61,7 @@
       <div class="split">
         <div class="column">
           <section v-if="clips" class="tbl-wrap" aria-labelledby="so-queue">
-            <ShownList :items="clips.queue" head-class="tbl-top" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
+            <ShownList :items="queued" head-class="tbl-top" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
             <template #head>
               <h3 id="so-queue" class="tbl-head">{{ t('shoutouts.queue', { n: clips.queue.length }) }}</h3>
             </template>
@@ -69,7 +69,7 @@
               <Button :label="t('shoutouts.clear')" text size="small" @click="clear" />
             </template>
             <template #default="{ items }">
-            <table v-if="clips.queue.length" class="table">
+            <table v-if="queued.length" class="table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.clip') }}</th>
@@ -78,7 +78,7 @@
                   <th scope="col"><span class="sr-only">{{ t('shoutouts.remove') }}</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody v-on="onQueue">
                 <tr v-for="c in items" :key="c.entry">
                   <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
                   <td class="text" :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
@@ -95,13 +95,13 @@
           </section>
 
           <section class="tbl-wrap" aria-labelledby="so-history">
-            <ShownList :items="history" head-class="tbl-top" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
+            <ShownList :items="past" head-class="tbl-top" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
             <template #head>
               <h3 id="so-history" class="tbl-head">{{ t('shoutouts.history') }}</h3>
             </template>
             <template #default="{ items }">
             <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
-            <table v-if="history.length" class="table">
+            <table v-if="past.length" class="table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.time') }}</th>
@@ -110,7 +110,7 @@
                   <th scope="col"><span class="sr-only">{{ t('shoutouts.replayClip') }}</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody v-on="onHistory">
                 <tr v-for="s in items" :key="s.id">
                   <td :data-label="t('shoutouts.time')">{{ formatClock(s.at) }}</td>
                   <td class="text" :data-label="t('shoutouts.channel')">
@@ -212,6 +212,7 @@ import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
+import { useSteadyRows } from './steadyRows'
 import { requestScopes } from './scopes'
 import { vFilled } from './validity'
 import { formatClock } from '../format'
@@ -226,6 +227,8 @@ type Command = 'play' | 'replay' | 'skip'
 const { t } = useI18n()
 const toast = useToast()
 const clips = ref<Schemas['ClipQueue']>()
+// The queue moves up as clips play and the history grows at the top: both wait while their list is in use.
+const { rows: queued, drop: dropClip, on: onQueue } = useSteadyRows(() => clips.value?.queue ?? [], (c) => c.entry)
 const failed = ref('')
 const input = ref('')
 const busy = ref(false)
@@ -310,6 +313,7 @@ const router = useRouter()
 const channel = ref('')
 const sending = ref(false)
 const history = ref<Schemas['ShoutoutInfo'][]>([])
+const { rows: past, on: onHistory } = useSteadyRows(() => history.value, (s) => s.id)
 const historyLoaded = ref(false)
 const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPES.shoutouts))
 const grant = () => requestScopes([SCOPES.shoutouts], router).catch((e) => toast.add(errorToast(message(e))))
@@ -377,7 +381,10 @@ async function sendShoutout() {
 }
 const replayShoutout = (id: string) => change(() => api(client.POST('/api/admin/shoutouts/{id}/replay', { params: { path: { id } } })))
 
-const remove = (entry: string) => change(() => api(client.DELETE('/api/admin/clips/{entry}', { params: { path: { entry } } })))
+const remove = (entry: string) => {
+  dropClip(entry)
+  return change(() => api(client.DELETE('/api/admin/clips/{entry}', { params: { path: { entry } } })))
+}
 const clear = () => change(() => api(client.DELETE('/api/admin/clips')))
 function command(name: Command) {
   const sessionId = clips.value?.sessionId ?? ''

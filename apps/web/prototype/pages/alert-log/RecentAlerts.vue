@@ -7,10 +7,10 @@
       <span v-if="!compact" class="muted hint">{{ t('alerts.recent.replayHint') }}</span>
     </div>
     <p v-if="failed" role="alert">{{ failed }}</p>
-    <p v-else-if="recent && !recent.length" class="muted">{{ t('alerts.recent.empty') }}</p>
+    <p v-else-if="recent && !shown.length" class="muted">{{ t('alerts.recent.empty') }}</p>
     <!-- A table in a card, as the prototype; one outcome per alert, as the Host records it. -->
     <div v-else-if="recent" class="tbl-wrap">
-      <ShownList v-slot="{ items }" :items="compact ? recent.slice(0, COMPACT_ROWS) : recent" head-class="tbl-top" :label="t('shownList.search.alerts')" :text="(r) => alertTitle(r.payload)">
+      <ShownList v-slot="{ items }" :items="shown" head-class="tbl-top" :label="t('shownList.search.alerts')" :text="(r) => alertTitle(r.payload)">
       <table class="table recent" :class="{ 'two-up': !compact }">
         <thead>
           <tr>
@@ -20,7 +20,7 @@
             <th scope="col"><span class="sr-only">{{ t('alerts.recent.replay') }}</span></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody v-on="on">
           <tr v-for="r in items" :key="r.id">
             <td :data-label="t('alerts.recent.cols.when')"><time :datetime="r.occurredAt">{{ formatClock(r.occurredAt) }}</time></td>
             <td :data-label="t('alerts.recent.cols.what')" class="what">
@@ -54,6 +54,7 @@ import { alertTitle } from '../../../src/overlay/alerts/alerts'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { errorToast, infoToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { useSteadyRows } from '../../../src/admin/steadyRows'
 import { formatClock } from '../../../src/format'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
@@ -69,6 +70,8 @@ const headingId = props.compact ? 'recent-alerts-drawer' : 'recent-alerts'
 const { t } = useI18n()
 const toast = useToast()
 const recent = shallowRef<Schemas['RecentAlertBody'][]>()
+// New alerts wait while the list is in use, so 重播 never plays another one.
+const { rows: shown, on } = useSteadyRows(() => (props.compact ? recent.value?.slice(0, COMPACT_ROWS) : recent.value) ?? [], (r) => r.id)
 const failed = ref('')
 const busy = ref<string>()
 

@@ -280,6 +280,32 @@ it('shows reviews only while there are some, with the suggested song filled in',
   expect((second.get(`input[aria-label="${t('songList.title')}"]`).element as HTMLInputElement).validationMessage).toBe(t('app.required'))
 })
 
+it('keeps the queue where it is under the pointer when a review comes in or goes', async () => {
+  const review = (id: string, words: string) => ({ id, viewer: '小魚', words, points: false, score: 0, requested_at: '2026-11-28T12:00:00.000000Z', song: null })
+  board.reviews = [review('v1', '晴')]
+  const w = await open()
+  const push = async (reviews: unknown[]) => {
+    board = { ...board, reviews }
+    FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'songs.changed', payload: {} }) })
+    await flushPromises()
+  }
+  const shown = () => w.findAll('[data-review]').map((r) => r.attributes('data-review'))
+  await w.get('.timeline.queue li').trigger('pointermove')
+  await push([review('v1', '晴'), review('v2', '雨')])
+  expect(shown()).toEqual(['v1'])
+  // Moving between the reviews and the queue lets nothing in.
+  const leave = Object.assign(new Event('pointerleave'), { pointerType: 'mouse' })
+  w.get('.timeline.queue').element.dispatchEvent(leave)
+  await w.get('.timeline.reviews li').trigger('pointermove')
+  expect(shown()).toEqual(['v1'])
+  // Handled in another window: its row and what was typed in it stay until the list is let go.
+  await push([review('v2', '雨')])
+  expect(shown()).toEqual(['v1'])
+  document.body.click()
+  await flushPromises()
+  expect(shown()).toEqual(['v2'])
+})
+
 it('queues a review as typed, and skips another', async () => {
   board.reviews = [review('v1', '晴天 周董', { id: 's1', title: '晴天', artist: '周杰倫' }, 92), review('v2', '抖音歌', null)]
   const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)

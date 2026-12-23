@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { testRouter } from './testRouter'
 import { i18n } from '../i18n'
 import CheckinsPage from './CheckinsPage.vue'
@@ -44,6 +45,46 @@ describe('CheckinsPage', () => {
     wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t('checkin.page.writeFailed', { n: 2 }))
+  })
+
+  it('keeps the last row while its list is in use, though the list has nothing any more', async () => {
+    const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
+    await router.push('/checkins')
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
+    await flushPromises()
+    await wrapper.get('.viewers tbody tr').trigger('pointermove')
+    client.GET.mockResolvedValue(ok({ items: [], total: 0 }))
+    await wrapper.get('.viewers tbody button').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.viewers tbody tr')).toHaveLength(1)
+    document.body.click()
+    await flushPromises()
+    expect(wrapper.find('.viewers').exists()).toBe(false)
+  })
+
+  it('sorts at once with the mouse on the rows, and gives the pressed button its focus back', async () => {
+    const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
+    await router.push('/checkins')
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
+    await flushPromises()
+    const other = { ...viewer, id: 'v2', user_login: 'ben', user_name: 'Ben' }
+    client.GET.mockResolvedValue(ok({ items: [other, viewer], total: 2 }))
+    await wrapper.get('.viewers th button').trigger('click')
+    await wrapper.get('.viewers tbody tr').trigger('pointermove')
+    await flushPromises()
+    expect(wrapper.findAll('.viewers tbody .name').map((n) => n.text())).toEqual(['Ben', 'Ann'])
+
+    // A browser drops the focus of a button once it is disabled; jsdom does not.
+    client.POST.mockImplementation(async () => {
+      await nextTick()
+      ;(document.activeElement as HTMLElement).blur()
+      return ok({ result: 'checked_in' })
+    })
+    const register = wrapper.get<HTMLElement>('.viewers tbody button').element
+    register.focus()
+    register.click()
+    await flushPromises()
+    expect(document.activeElement).toBe(register)
   })
 
   it('shows the login only when it differs from the display name by more than case', async () => {

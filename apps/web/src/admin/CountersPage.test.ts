@@ -336,6 +336,15 @@ describe('CountersPage per-viewer counts', () => {
     expect(wrapper.findAll('button').some((b) => b.text().startsWith('再顯示'))).toBe(false)
   })
 
+  it('shows whom a search finds even with the mouse already back on the list', async () => {
+    const wrapper = await page()
+    await wrapper.findAll('button').find((b) => b.text() === t('counter.viewers.showAll'))!.trigger('click')
+    await flushPromises()
+    await wrapper.get('#viewer-search-v1').setValue('berry')
+    await wrapper.get('.viewers').trigger('pointermove')
+    await vi.waitFor(() => expect(wrapper.findAll('.viewers .vrow').map((r) => r.get('.who').text())).toEqual([expect.stringContaining('莓莓')]))
+  })
+
   it('lists everyone when asked, and adds per-viewer counters', async () => {
     const wrapper = await page()
     await wrapper.findAll('button').find((b) => b.text() === t('counter.viewers.showAll'))!.trigger('click')

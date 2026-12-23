@@ -68,7 +68,7 @@
         <TabPanels>
         <TabPanel value="queue">
           <section v-if="clips" aria-labelledby="so-queue">
-            <ShownList more :items="clips.queue" head-class="sec-head" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
+            <ShownList more :items="queued" head-class="sec-head" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
             <template #head>
               <h3 id="so-queue" class="sr-only">{{ t('shoutouts.queueHeading') }} <span class="count">{{ clips.queue.length }}</span></h3>
             </template>
@@ -77,7 +77,7 @@
             </template>
             <template #default="{ items }">
             <div class="tbl-wrap">
-            <table v-if="clips.queue.length" class="fixed-cols queue-cols two-up table">
+            <table v-if="queued.length" class="fixed-cols queue-cols two-up table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.clip') }}</th>
@@ -86,7 +86,7 @@
                   <th scope="col"><span class="sr-only">{{ t('shoutouts.remove') }}</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody v-on="onQueue">
                 <tr v-for="c in items" :key="c.entry">
                   <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="secondary" /></td>
                   <td class="text" :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
@@ -105,12 +105,12 @@
         </TabPanel>
         <TabPanel value="history">
           <section aria-labelledby="so-history">
-            <ShownList :items="history" head-class="sec-head" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
+            <ShownList :items="past" head-class="sec-head" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
             <template #head><h3 id="so-history" class="sr-only">{{ t('shoutouts.history') }}</h3></template>
             <template #default="{ items }">
             <div class="tbl-wrap">
             <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
-            <table v-if="history.length" class="fixed-cols history-cols two-up table">
+            <table v-if="past.length" class="fixed-cols history-cols two-up table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.time') }}</th>
@@ -119,7 +119,7 @@
                   <th scope="col"><span class="sr-only">{{ t('shoutouts.replayClip') }}</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody v-on="onHistory">
                 <tr v-for="s in items" :key="s.id">
                   <td :data-label="t('shoutouts.time')">{{ formatClock(s.at) }}</td>
                   <td class="text" :data-label="t('shoutouts.channel')">
@@ -228,6 +228,7 @@ import { errorToast, successToast } from '../../../src/admin/toasts'
 import { keepFocus } from '../../../src/admin/page'
 import { twitchOverview } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { useSteadyRows } from '../../../src/admin/steadyRows'
 import { requestScopes } from '../../../src/admin/scopes'
 import { vFilled } from '../../../src/admin/validity'
 import { formatClock } from '../../../src/format'
@@ -243,6 +244,8 @@ const { t } = useI18n()
 const section = ref<string | number>('queue')
 const toast = useToast()
 const clips = ref<Schemas['ClipQueue']>()
+// The queue moves up as clips play and the history grows at the top: both wait while their list is in use.
+const { rows: queued, drop: dropClip, on: onQueue } = useSteadyRows(() => clips.value?.queue ?? [], (c) => c.entry)
 const failed = ref('')
 const input = ref('')
 const busy = ref(false)
@@ -327,6 +330,7 @@ const router = useRouter()
 const channel = ref('')
 const sending = ref(false)
 const history = ref<Schemas['ShoutoutInfo'][]>([])
+const { rows: past, on: onHistory } = useSteadyRows(() => history.value, (s) => s.id)
 const historyLoaded = ref(false)
 const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPES.shoutouts))
 const grant = () => requestScopes([SCOPES.shoutouts], router).catch((e) => toast.add(errorToast(message(e))))
@@ -399,6 +403,7 @@ const replayShoutout = (id: string) => change(() => api(client.POST('/api/admin/
 const clipBox = () => document.querySelector<HTMLElement>('[data-add-clip] input')
 async function removeClip(e: Event, entry: string) {
   const at = [...document.querySelectorAll('[data-remove-clip]')].indexOf(e.currentTarget as Element)
+  dropClip(entry)
   await change(() => api(client.DELETE('/api/admin/clips/{entry}', { params: { path: { entry } } })))
   await keepFocus(() => {
     const left = document.querySelectorAll<HTMLElement>('[data-remove-clip]')

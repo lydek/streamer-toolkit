@@ -65,6 +65,7 @@
         :sort="sort"
         @sort="resort"
         :records="page.items"
+        :view="view"
         :empty="filtered ? t('redemption.noMatch') : t('redemption.empty')"
         :empty-icon="filtered ? 'pi-filter-slash' : 'pi-gift'"
       >
@@ -116,6 +117,8 @@ const size = ref(DEFAULT_PAGE_SIZE)
 const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`redemption.cols.${c.value}`) })))
 const page = shallowRef<Schemas['RedemptionPage']>()
+/** What `page` answers. */
+const view = ref('')
 const failed = ref('')
 // A filter the Host refused is answered the same again: the streamer changes it instead.
 const rejected = ref(false)
@@ -145,6 +148,8 @@ async function load() {
     // A slower earlier answer never replaces a newer one.
     if (mine !== request) return
     page.value = result
+    // The newest read's answer, so the query as it is now.
+    view.value = JSON.stringify([applied.value, pageIndex.value, size.value, sort.value])
     all.value = unfiltered ? result.total : count!.total
     failed.value = ''
     rejected.value = false
