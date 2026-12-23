@@ -123,15 +123,86 @@ fn domain_folders_do_not_mention_sqlx_or_axum() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
+/// The lines of `text` numbered from 0, without the items marked `#[cfg(test)]`. Relies on rustfmt's layout (CI
+/// checks it): an item ends with its first line, with the next closing line at the attribute's indentation, or, when no
+/// bracket was left open, with the first `;` (a value on a line of its own).
+fn without_test_items(text: &str) -> Vec<(usize, &str)> {
+    let mut kept = Vec::new();
+    let mut lines = text.lines().enumerate();
+    while let Some((n, line)) = lines.next() {
+        if line.trim() != "#[cfg(test)]" {
+            kept.push((n, line));
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        let ends = |l: &str| l.trim_end().ends_with([';', ',', '}']);
+        let first = lines.by_ref().map(|(_, l)| l).find(|l| {
+            let l = l.trim_start();
+            !l.starts_with("#[") && !l.starts_with("//")
+        });
+        let opens = |l: &str| l.trim_end().ends_with(['(', '[', '{']);
+        if let Some(first) = first.filter(|l| !ends(l)) {
+            let mut open = opens(first);
+            lines.by_ref().find(|(_, l)| {
+                let body = l.trim_start();
+                if !open && body.trim_end().ends_with(';') {
+                    return true;
+                }
+                open |= opens(l);
+                l.len() - body.len() == indent && body.starts_with(['}', ')', ']']) && ends(body)
+            });
+        }
+    }
+    kept
+}
+
+#[test]
+fn only_the_item_marked_for_tests_is_left_out() {
+    let text = "#[cfg(test)]
+mod tests;
+use a;
+#[cfg(test)]
+#[allow(dead_code)]
+const X: [u8; 1] = [
+    1,
+];
+use b;
+#[cfg(test)]
+const Y: u8 =
+    1 + 1;
+use c;
+impl C {
+    #[cfg(test)]
+    fn d(
+        e: u8,
+    ) {
+        f();
+    }
+    fn g() {}
+}
+";
+    let kept: Vec<&str> = without_test_items(text).iter().map(|(_, l)| *l).collect();
+    assert_eq!(
+        kept,
+        [
+            "use a;",
+            "use b;",
+            "use c;",
+            "impl C {",
+            "    fn g() {}",
+            "}"
+        ]
+    );
+}
+
 /// `application/` never uses `infrastructure` (docs/architecture.md §2); adapters are handed in, e.g. as a publish
-/// callback. Comments and the test module are left out.
+/// callback. Comments and test items are left out.
 #[test]
 fn application_folders_do_not_use_infrastructure() {
     let mut problems = Vec::new();
     for path in layer_files("application") {
         let text = fs::read_to_string(&path).unwrap();
-        let code = text.split("#[cfg(test)]").next().unwrap_or_default();
-        for (n, line) in code.lines().enumerate() {
+        for (n, line) in without_test_items(&text) {
             if !line.trim_start().starts_with("//") && line.contains("infrastructure") {
                 problems.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
             }
