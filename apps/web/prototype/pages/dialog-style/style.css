@@ -266,7 +266,7 @@ body:has(.tabs.bottom) .bulk-float {
   .p-toast.p-toast-bottom-right,
   body:has(.tabs.bottom) .p-toast.p-toast-bottom-right {
     --toast-right: 1.25rem;
-    bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px)) !important;
   }
 
   /* Above the tab bar, and the sub-tabs on it when the tabs were put at the bottom. */
