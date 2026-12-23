@@ -175,6 +175,8 @@ pub struct SentShoutout {
     /// Why no clip was queued when looking it up or queueing it failed (`clip.*` or `twitch.*`), else `null`.
     #[schema(required)]
     pub clip_error: Option<String>,
+    /// It was sent, but the history could not keep it.
+    pub not_recorded: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -248,6 +250,7 @@ pub(crate) async fn send_shoutout(
         Ok(sent) => Json(SentShoutout {
             shoutout: sent.shoutout.into(),
             clip_error: sent.clip_error,
+            not_recorded: !sent.recorded,
         })
         .into_response(),
         Err(e) => shoutout_error(e),

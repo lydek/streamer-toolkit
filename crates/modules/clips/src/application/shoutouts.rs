@@ -156,6 +156,8 @@ impl From<LookupError> for ShoutoutError {
 pub struct Sent {
     pub shoutout: Shoutout,
     pub clip_error: Option<String>,
+    /// `false` when it went out but the history could not keep it.
+    pub recorded: bool,
 }
 
 /// Called after a shoutout is kept, so the SO page reads its list again.
@@ -255,11 +257,22 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
             shoutout_error,
             raid,
         };
-        self.repo.insert(&shoutout).await?;
-        (self.changed)();
+        let recorded = match self.repo.insert(&shoutout).await {
+            Ok(()) => {
+                (self.changed)();
+                true
+            }
+            // Once something went out, asking again would queue the clip twice: that is a success, said as unkept.
+            Err(e) if shoutout.shoutout_error.is_none() || shoutout.clip.is_some() => {
+                tracing::warn!(code = %e, "shoutout sent but not recorded");
+                false
+            }
+            Err(e) => return Err(e.into()),
+        };
         Ok(Sent {
             shoutout,
             clip_error,
+            recorded,
         })
     }
 
