@@ -16,6 +16,7 @@
     "proto:build": "vite build --config prototype/vite.config.ts",
     "proto:audit": "node prototype/audit.mjs",
     "proto:journeys": "node prototype/journeys.mjs",
+    "proto:stress": "node prototype/stress.mjs",
     "proto:check": "eslint prototype && pnpm proto:typecheck && pnpm proto:test && pnpm proto:build && node prototype/upstream.mjs --allow-behind && node prototype/smoke.mjs && node prototype/deny.mjs && node prototype/accept.mjs && node prototype/site.mjs"
   },
   "dependencies": {

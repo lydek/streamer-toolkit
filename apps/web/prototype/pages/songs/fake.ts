@@ -2,7 +2,8 @@
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import type { Board, Found, Request, Song } from './extra'
-import { at as pick, grow, login, name, person, song as made } from '../../many'
+import { publish } from '../../world'
+import { FLOW_KEPT, at as pick, grow, login, name, person, song as made } from '../../many'
 
 type Schemas = components['schemas']
 
@@ -94,6 +95,24 @@ const shown = (r: Request): Schemas['ShownSong'] => ({ title: r.title, artist: r
 export const snapshot = () => ({
   'songs.queue': [{ payload: { singing: singing && shown(singing), next: queued.slice(0, 5).map(shown) } satisfies Schemas['SongsQueuePayload'] }],
 })
+/** A request comes in; one is sung for every request past 30 waiting. */
+export const flow = {
+  every: 15,
+  arrive(i: number) {
+    const s = made(i)
+    queued = [...queued, request(id(), s.title, s.artist, person(i), new Date().toTimeString().slice(0, 5), { points: i % 3 === 0 })]
+    if (i % 5 === 0) reviews = [...reviews, { id: id(), viewer: person(i), words: s.title, points: false, score: 40, requested_at: new Date().toISOString(), song: null }]
+    if (reviews.length > FLOW_KEPT) reviews = reviews.slice(1)
+    if (queued.length > 30) {
+      if (singing) sung = [{ ...singing, finished_at: new Date().toISOString() }, ...sung]
+      singing = { ...queued[0]!, started_at: new Date().toISOString() }
+      queued = queued.slice(1)
+    }
+    if (sung.length > FLOW_KEPT) sung = sung.slice(0, -1)
+    publish('songs.changed', {})
+    publish('songs.queue', snapshot()['songs.queue'][0]!.payload)
+  },
+}
 const find = (rid: string) => [singing, ...queued].find((r) => r?.id === rid)
 const gone = () => new Fail('songs.not_found', 404)
 

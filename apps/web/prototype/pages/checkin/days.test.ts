@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { daysOf } from './days'
-import checkin from './fake'
+import checkin, { flow } from './fake'
 
 it('counts each day of a viewer once, and a back-filled day leaves the last one as it is', () => {
   const viewer = () => {
@@ -33,4 +33,19 @@ it('registers today by the saved rules, whatever zone and hour they say', () => 
   settings.put('', { ...before, time_zone: 'America/New_York', reset_hour: 15 })
   expect(day()).toBe('2026-12-20')
   settings.put('', before)
+})
+
+it('lets nobody check in twice a day as data flows in', () => {
+  const all = () => checkin['/api/admin/checkin/viewers'].get('', undefined, new URLSearchParams({ limit: '999' })).items.map((v) => ({ ...v }))
+  const { business_day: day, count } = checkin['/api/admin/checkin/today'].get()
+  const before = new Map(all().map((v) => [v.id, v]))
+  for (let i = 0; i < 40; i++) flow.arrive(i)
+  const moved = all().filter((v) => v.total !== (before.get(v.id)?.total ?? 0))
+  expect(moved).toHaveLength(40)
+  for (const v of moved) {
+    expect(v.total).toBe((before.get(v.id)?.total ?? 0) + 1)
+    expect(before.get(v.id)?.last_check_in).not.toBe(day)
+    expect(daysOf(v).has(day)).toBe(true)
+  }
+  expect(checkin['/api/admin/checkin/today'].get().count).toBe(count + 40)
 })

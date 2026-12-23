@@ -2,8 +2,9 @@
 import { Fail, type Handlers } from '../../contract'
 import type { components } from '../../../src/api/schema'
 import { businessDay as dayOf } from '../../../src/admin/checkins'
+import { publish } from '../../world'
 import { daysOf } from './days'
-import { amount, before, grow, login, many, name, person } from '../../many'
+import { FLOW_KEPT, amount, before, grow, login, many, name, person } from '../../many'
 
 type S = components['schemas']
 let settings: S['CheckinSettingsBody'] = {
@@ -40,6 +41,35 @@ const recent = (viewer_id: string, user_name: string, stamps: number, minutes: n
 const find = (id: string) => viewers.find((v) => v.id === id)
 const missing = () => new Fail('checkin.viewer_not_found', 404)
 
+/** Registers a day of a viewer, each only once; false when it already was. */
+function checkIn(v: S['CheckinViewer'], date: string) {
+  const days = daysOf(v)
+  if (days.has(date)) return false
+  days.add(date)
+  // A day filled in later leaves the last one as it is.
+  if (date > (v.last_check_in ?? '')) v.last_check_in = date
+  v.total++
+  v.available++
+  v.stamps = (v.stamps % v.card_slots) + 1
+  return true
+}
+
+/** Someone checks in: a known viewer who has not today, or every third time a new one while there are few. */
+export const flow = {
+  every: 20,
+  arrive(i: number) {
+    const added = i % 3 === 0 && viewers.length < FLOW_KEPT
+    if (added) viewers.push(viewer(`v${viewers.length + 1}`, person(i), login(i), 0, 0, 0, ''))
+    const day = businessDay()
+    const from = added ? viewers.length - 1 : i % viewers.length
+    const v = [...viewers.slice(from), ...viewers.slice(0, from)].find((x) => checkIn(x, day))
+    // Everyone has been here today.
+    if (!v) return
+    today++
+    publish('checkin.changed', { viewer_id: v.id } satisfies S['CheckinChangedPayload'])
+  },
+}
+
 export default {
   '/api/admin/checkin/viewers': {
     get: (_id, _body, query) => {
@@ -59,15 +89,7 @@ export default {
     post: (id, body) => {
       const v = find(id)
       if (!v) return missing()
-      const date = body.date ?? businessDay()
-      const days = daysOf(v)
-      if (days.has(date)) return { result: 'already_checked_in' }
-      days.add(date)
-      // A day filled in later leaves the last one as it is.
-      if (date > (v.last_check_in ?? '')) v.last_check_in = date
-      v.total++
-      v.available++
-      v.stamps = (v.stamps % v.card_slots) + 1
+      if (!checkIn(v, body.date ?? businessDay())) return { result: 'already_checked_in' }
       if (!body.date) today++
       return { result: 'checked_in' }
     },

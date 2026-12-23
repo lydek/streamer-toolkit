@@ -39,6 +39,8 @@ const set = (id: string, value: (before: number) => number) => {
   changed()
 }
 
+export const flow = { every: 5, arrive: (i: number) => void set(counters[i % counters.length]?.id ?? '', (n) => n + 1) }
+
 export const snapshot = () => ({ 'counter.values': [{ payload: values() }] })
 
 export default {
