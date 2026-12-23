@@ -55,8 +55,36 @@
             :disabled="busy"
             @pick="choose"
           />
+          <Button
+            ref="addYoutubeBtn"
+            :label="t('music.youtube.add')"
+            icon="pi pi-youtube"
+            severity="secondary"
+            :aria-expanded="addingYoutube"
+            @click="toggleAddYoutube"
+          />
       </template>
       <template #default="{ items }">
+      <form v-show="addingYoutube" class="add-panel" novalidate @submit.prevent="addVideo">
+        <div class="field link-field">
+          <label for="youtube-link">{{ t('music.youtube.link') }}</label>
+          <InputText
+            id="youtube-link"
+            ref="linkInput"
+            v-model="link"
+            type="url"
+            autocomplete="off"
+            :invalid="!!linkError"
+            :aria-describedby="linkError ? 'youtube-link-error' : undefined"
+            @input="linkError = ''"
+          />
+          <small v-if="linkError" id="youtube-link-error" class="field-error" role="alert">{{ linkError }}</small>
+        </div>
+        <div class="form-actions">
+          <Button type="submit" :label="t('music.youtube.submit')" icon="pi pi-plus" />
+          <Button :label="t('music.cancel')" text @click="closeAddYoutube" />
+        </div>
+      </form>
       <ul v-if="importErrors.length" role="alert" class="errors">
         <li v-for="e in importErrors" :key="e">{{ e }}</li>
       </ul>
@@ -161,6 +189,7 @@ import PlaylistRow from '../../../src/admin/PlaylistRow.vue'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import ShownList from '../../../src/admin/ShownList.vue'
 import SceneRules from './SceneRules.vue'
+import { addYoutube, isPlaylistOnly, videoOf, youtube, youtubeOf } from './youtube'
 import { vFilled } from '../../../src/admin/validity'
 import limits from '../../../src/api/limits.json'
 
@@ -179,6 +208,49 @@ const creating = ref(false)
 const addingPlaylist = ref(false)
 const addPlaylistBtn = ref<{ $el: HTMLElement }>()
 const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
+
+// Adding a YouTube video: one link at a time; the app takes its title from YouTube.
+const addingYoutube = ref(false)
+const addYoutubeBtn = ref<{ $el: HTMLElement }>()
+const linkInput = useTemplateRef<{ $el: HTMLElement }>('linkInput')
+const link = ref('')
+const linkError = ref('')
+
+async function toggleAddYoutube() {
+  // Closing drops what was typed and its error, as 取消 does.
+  if (addingYoutube.value) return closeAddYoutube()
+  addingYoutube.value = true
+  await nextTick()
+  linkInput.value?.$el.focus()
+}
+
+async function closeAddYoutube() {
+  addingYoutube.value = false
+  link.value = ''
+  linkError.value = ''
+  await nextTick()
+  addYoutubeBtn.value?.$el.focus()
+}
+
+async function addVideo() {
+  const video = videoOf(link.value)
+  if (!video) {
+    linkError.value = t(isPlaylistOnly(link.value) ? 'music.youtube.playlistLink' : 'music.youtube.notVideo')
+    linkInput.value?.$el.focus()
+    return
+  }
+  const had = youtube.find((y) => y.video === video)
+  if (had) {
+    linkError.value = t('music.youtube.already', { title: had.title })
+    linkInput.value?.$el.focus()
+    return
+  }
+  const added = addYoutube(video)
+  toast.add(successToast(t('music.youtube.added', { title: added.title })))
+  await closeAddYoutube()
+  await load()
+  trackList.value?.reveal((track) => track.id === added.id)
+}
 
 async function toggleAddPlaylist() {
   addingPlaylist.value = !addingPlaylist.value
@@ -244,7 +316,8 @@ async function load() {
 /** Loads the library, then measures the tracks without a length and shows them once saved. */
 async function refresh() {
   await load()
-  if (library.value && (await measureUnmeasured(library.value.tracks))) await load()
+  // A YouTube video has no file to measure; the overlay reports its length once it plays.
+  if (library.value && (await measureUnmeasured(library.value.tracks.filter((track) => !youtubeOf(track.id))))) await load()
 }
 
 async function choose(files: File[]) {
@@ -396,6 +469,15 @@ void refresh()
   padding: 0.875rem 1rem;
   border-radius: 6px;
   background: var(--p-surface-900);
+}
+
+.link-field {
+  flex: 1 1 24rem;
+  max-width: 36rem;
+}
+
+.field-error {
+  color: var(--p-red-400);
 }
 
 .form-actions {

@@ -3,6 +3,7 @@ import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
 import { grow, name, song } from '../../many'
+import { removeYoutube, youtube, youtubeOf } from './youtube'
 
 type Schemas = components['schemas']
 
@@ -20,7 +21,7 @@ tracks = grow(tracks, Infinity, (i) => ({ id: `tm${i}`, title: `${song(i).title}
 
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `t${from + i}`)
 let playlists: { id: string; name: string; tracks: string[] }[] = [
-  { id: 'lofi', name: '聊天時段', tracks: ['t4', 't1', 't3', ...ids(5, 13)] },
+  { id: 'lofi', name: '聊天時段', tracks: ['t4', 'y1', 't1', 't3', 'y2', ...ids(5, 13)] },
   { id: 'opening', name: '開場音樂', tracks: ['t2', ...ids(14, 15)] },
   { id: 'game', name: '遊戲 BGM', tracks: ['t3', ...ids(16, 22)] },
   { id: 'night', name: '深夜', tracks: ids(19, 23) },
@@ -43,7 +44,9 @@ const playlistOf = (p: (typeof playlists)[number]): Schemas['MusicPlaylist'] => 
   tracks: [...p.tracks],
   used_by: rules.filter((r) => r.playlist === p.id).flatMap((r) => r.scenes),
 })
-const trackOf = (t: (typeof tracks)[number]): Schemas['Track'] => ({
+// The imported files, then the YouTube videos.
+const allTracks = () => [...tracks, ...youtube.map(({ id, title, duration_ms }) => ({ id, title, duration_ms }))]
+const trackOf = (t: { id: string; title: string; duration_ms: number | null }): Schemas['Track'] => ({
   ...t,
   missing: false,
   used_by: playlists.filter((p) => p.tracks.includes(t.id)).map((p) => p.name),
@@ -54,13 +57,17 @@ const player = {
   list: 'lofi',
   rule: { id: 'chat-time', name: '聊天時段' } as Schemas['PlayerRule'] | null,
   index: 1,
+  // Where the track was at `since`; it goes on from there while playing.
   positionMs: 72_000,
+  since: Date.now(),
   shuffle: true,
   volume: 50,
 }
+const position = () => player.positionMs + (player.state === 'playing' ? Date.now() - player.since : 0)
+const seekTo = (positionMs: number) => Object.assign(player, { positionMs, since: Date.now() })
 const payload = (): Schemas['BgmPlayerPayload'] => {
   const list = playlists.find((p) => p.id === player.list)
-  const track = tracks.find((t) => t.id === list?.tracks[player.index])
+  const track = allTracks().find((t) => t.id === list?.tracks[player.index])
   const on = player.state !== 'stopped' && !!track
   return {
     state: player.state,
@@ -69,18 +76,39 @@ const payload = (): Schemas['BgmPlayerPayload'] => {
     rule: player.rule,
     shuffle: player.shuffle,
     volume: player.volume,
-    positionMs: player.positionMs,
-    track: on ? { id: track.id, title: track.title, durationMs: track.duration_ms, url: '' } : null,
+    // shortcut: a track that ends stays at its end; the prototype starts the next one only when asked.
+    positionMs: Math.min(position(), track?.duration_ms ?? Infinity),
+    track: on ? { id: track.id, title: track.title, durationMs: track.duration_ms ?? 0, url: '' } : null,
     trackIndex: on ? player.index : null,
     trackCount: list?.tracks.length ?? null,
   }
 }
 const playerChanged = () => publish('bgm.player', payload())
-const step = (by: number) => {
-  const n = playlists.find((p) => p.id === player.list)?.tracks.length ?? 0
-  if (!n) return
-  player.index = (player.index + by + n) % n
-  player.positionMs = 0
+const queue = () => playlists.find((p) => p.id === player.list)?.tracks ?? []
+/** Starts the track at `index`, or the nearest one `by` steps on that YouTube lets play; stops when there is none. */
+const startAt = (index: number, by = 1) => {
+  const list = queue()
+  seekTo(0)
+  for (let i = 0; i < list.length; i++) {
+    player.index = (((index + i * by) % list.length) + list.length) % list.length
+    const video = youtubeOf(list[player.index]!)
+    if (video?.blocked) continue
+    // The overlay reports a video's length once it plays.
+    if (video) video.duration_ms ??= 200_000
+    return
+  }
+  player.state = 'stopped'
+}
+/** Changes the playlists; the track playing goes on wherever it now is, and the one after it starts when it is gone. */
+const keepPlaying = (change: () => void) => {
+  const playing = queue()[player.index]
+  change()
+  const at = queue().indexOf(playing ?? '')
+  if (at >= 0) player.index = at
+  // Stopped, nothing goes on to play.
+  else if (player.state === 'stopped') player.index = 0
+  else startAt(player.index)
+  playerChanged()
 }
 
 export const snapshot = () => ({ 'bgm.player': [{ payload: payload(), occurredAt: new Date().toISOString() }] })
@@ -90,7 +118,7 @@ const noName = (name: string) => (!name.trim() ? new Fail('music.invalid', 400) 
 
 export default {
   '/api/admin/music': {
-    get: () => ({ tracks: tracks.map(trackOf), playlists: playlists.map(playlistOf), scene_rules: rules }),
+    get: () => ({ tracks: allTracks().map(trackOf), playlists: playlists.map(playlistOf), scene_rules: rules }),
     // The file's name does not reach the fake.
     post: () => {
       const track = { id: `t${++nextId}`, title: `匯入的音樂 ${nextId - 100}`, duration_ms: 180_000 }
@@ -100,22 +128,27 @@ export default {
   },
   '/api/admin/music/{id}': {
     put: (id, body) => {
-      const track = tracks.find((t) => t.id === id)
+      const track = tracks.find((t) => t.id === id) ?? youtube.find((t) => t.id === id)
       if (!track) return new Fail('music.not_found', 404)
       track.title = body.title
       return trackOf(track)
     },
     delete: (id) => {
-      tracks = tracks.filter((t) => t.id !== id)
-      for (const p of playlists) p.tracks = p.tracks.filter((t) => t !== id)
+      keepPlaying(() => {
+        tracks = tracks.filter((t) => t.id !== id)
+        removeYoutube(id)
+        for (const p of playlists) p.tracks = p.tracks.filter((t) => t !== id)
+      })
     },
   },
   '/api/admin/music/{id}/playlists': {
     put: (id, body) => {
-      for (const p of playlists) {
-        const wanted = body.playlists.includes(p.id)
-        if (wanted !== p.tracks.includes(id)) p.tracks = wanted ? [...p.tracks, id] : p.tracks.filter((t) => t !== id)
-      }
+      keepPlaying(() => {
+        for (const p of playlists) {
+          const wanted = body.playlists.includes(p.id)
+          if (wanted !== p.tracks.includes(id)) p.tracks = wanted ? [...p.tracks, id] : p.tracks.filter((t) => t !== id)
+        }
+      })
     },
   },
   '/api/admin/music/playlists': {
@@ -137,7 +170,7 @@ export default {
       return playlistOf(list)
     },
     delete: (id) => {
-      playlists = playlists.filter((p) => p.id !== id)
+      keepPlaying(() => (playlists = playlists.filter((p) => p.id !== id)))
       rules = rules.map((r) => (r.playlist === id ? { ...r, playlist: null } : r))
     },
   },
@@ -145,13 +178,19 @@ export default {
   '/api/admin/music/player': {
     post: (_id, body) => {
       if (body.action === 'play') {
-        if (body.playlist && body.playlist !== player.list) Object.assign(player, { list: body.playlist, index: 0, positionMs: 0, rule: null })
+        seekTo(position())
         player.state = 'playing'
-      } else if (body.action === 'pause') player.state = 'paused'
-      else if (body.action === 'stop') Object.assign(player, { state: 'stopped', positionMs: 0 })
-      else if (body.action === 'next') step(1)
-      else if (body.action === 'previous') step(-1)
-      else if (body.action === 'seek') player.positionMs = body.position_ms
+        if (body.playlist && body.playlist !== player.list) {
+          Object.assign(player, { list: body.playlist, rule: null })
+          startAt(0)
+        } else if (!queue().length || youtubeOf(queue()[player.index] ?? '')?.blocked) startAt(player.index)
+      } else if (body.action === 'pause') {
+        seekTo(position())
+        player.state = 'paused'
+      } else if (body.action === 'stop') Object.assign(player, { state: 'stopped', positionMs: 0 })
+      else if (body.action === 'next') startAt(player.index + 1)
+      else if (body.action === 'previous') startAt(player.index - 1, -1)
+      else if (body.action === 'seek') seekTo(body.position_ms)
       playerChanged()
     },
   },

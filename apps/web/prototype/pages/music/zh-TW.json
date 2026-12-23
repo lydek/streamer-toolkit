@@ -6,6 +6,21 @@
     "deleteFor": "刪除 {name}",
     "title": "名稱",
     "play": "試聽 {title}",
-    "stop": "停止試聽 {title}"
+    "stop": "停止試聽 {title}",
+    "youtube": {
+      "add": "YouTube 網址",
+      "link": "YouTube 或 YouTube Music 影片網址",
+      "submit": "加入",
+      "notVideo": "這不是 YouTube 影片的網址。",
+      "playlistLink": "目前只能加單一影片，不能加播放清單。",
+      "already": "音樂庫已經有這部影片：{title}",
+      "added": "已加入「{title}」。",
+      "mark": "YouTube 影片",
+      "blocked": "YouTube 不允許嵌入"
+    },
+    "rules": {
+      "unmappedList": "沒有對應的場景：{scenes}",
+      "unmappedMore": "{scenes}等 {n} 個"
+    }
   }
 }
