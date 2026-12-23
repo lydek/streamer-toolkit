@@ -23,6 +23,9 @@ pub const DEFAULT_GAP: Duration = Duration::from_secs(1);
 /// How many items can wait; one pushed while this many wait is not played.
 pub const MAX_WAITING: usize = 200;
 
+/// Simulated items take at most these places, so a rehearsal never turns a real redemption away.
+pub const MAX_WAITING_SIMULATED: usize = MAX_WAITING / 2;
+
 /// The overlay that presents an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -188,8 +191,12 @@ type OnAir = Box<dyn Fn(Stage) -> bool + Send + Sync>;
 struct Lane {
     waiting: VecDeque<Item>,
     current: Option<Playing>,
+    /// `current` came from the simulator.
+    simulated: bool,
     /// Set while `current` is on its overlay.
     show: Option<Show>,
+    /// `current` was stopped before it was shown.
+    stopped_unseen: bool,
     /// The queue turned an item away since it last took one; logged once per full spell.
     full: bool,
 }
@@ -213,6 +220,8 @@ impl Lane {
     fn cut(&mut self, by: Outcome) {
         if let Some(show) = &mut self.show {
             show.cut.get_or_insert(by);
+        } else {
+            self.stopped_unseen = by == Outcome::Stopped;
         }
     }
 }
@@ -259,12 +268,23 @@ impl Presenter {
     }
 
     /// Queues `item` behind everything already waiting for its overlay; when [`MAX_WAITING`] already wait there, it
-    /// is not played and its `done` hears [`Outcome::QueueFull`].
+    /// is not played and its `done` hears [`Outcome::QueueFull`]. Simulated ones have [`MAX_WAITING_SIMULATED`] of
+    /// those places, and the latest one waiting gives its place up to a real item that finds none.
     pub fn push(&self, item: Item) {
         let stage = item.stage;
         let mut state = self.state.lock().unwrap();
         let lane = &mut state.lanes[stage.index()];
-        if lane.waiting.len() >= MAX_WAITING {
+        let simulated = lane.waiting.iter().filter(|i| i.simulated).count();
+        let mut gave_way = None;
+        if !item.simulated
+            && lane.waiting.len() >= MAX_WAITING
+            && let Some(last) = lane.waiting.iter().rposition(|i| i.simulated)
+        {
+            gave_way = lane.waiting.remove(last);
+        }
+        if lane.waiting.len() >= MAX_WAITING
+            || (item.simulated && simulated >= MAX_WAITING_SIMULATED)
+        {
             let first = !std::mem::replace(&mut lane.full, true);
             drop(state);
             if first {
@@ -278,6 +298,9 @@ impl Presenter {
         self.publish(&state, stage);
         drop(state);
         self.ready[stage.index()].notify_one();
+        if let Some(simulated) = gave_way {
+            report(simulated.done, Outcome::QueueFull);
+        }
     }
 
     /// Follows one overlay's queue: the current status, then every change.
@@ -371,6 +394,32 @@ impl Presenter {
         (playing, cancelled)
     }
 
+    /// An emergency stop for simulated items only: a rehearsal's stop never drops or refunds a real redemption.
+    ///
+    /// `announce` tells the overlay of each item ended here to stop, while the queues are still locked, as
+    /// [`Self::skip`] does.
+    pub fn stop_simulated(&self, mut announce: impl FnMut(Stage)) {
+        let mut state = self.state.lock().unwrap();
+        let mut dropped: Vec<Item> = Vec::new();
+        for stage in Stage::ALL {
+            let lane = &mut state.lanes[stage.index()];
+            let (simulated, real): (VecDeque<Item>, _) =
+                lane.waiting.drain(..).partition(|i| i.simulated);
+            lane.waiting = real;
+            dropped.extend(simulated);
+            if lane.simulated && !lane.time_is_up() && lane.current.take().is_some() {
+                lane.cut(Outcome::Stopped);
+                self.skips[stage.index()].send_modify(|n| *n += 1);
+                announce(stage);
+            }
+            self.publish(&state, stage);
+        }
+        drop(state);
+        for item in dropped {
+            report(item.done, Outcome::Stopped);
+        }
+    }
+
     /// How many emergency stops there have been; give it to [`Self::unless_stopped_since`].
     pub fn stops(&self) -> u64 {
         *self.stops.borrow()
@@ -425,6 +474,8 @@ async fn play(presenter: Arc<Presenter>, stage: Stage) {
                 None => None,
                 Some(item) => {
                     let taken = if item.simulated || (presenter.on_air)(item.stage) {
+                        state.lanes[lane].simulated = item.simulated;
+                        state.lanes[lane].stopped_unseen = false;
                         state.lanes[lane].current = Some(Playing {
                             stage: item.stage,
                             subject: item.subject.clone(),
@@ -482,6 +533,10 @@ async fn play(presenter: Arc<Presenter>, stage: Stage) {
             }
             if ended.is_none() && skips.has_changed().unwrap_or(false) {
                 ended = Some(Outcome::Skipped);
+            }
+            // A rehearsal's stop wakes the player as a skip does.
+            if ended == Some(Outcome::Skipped) && state.lanes[lane].stopped_unseen {
+                ended = Some(Outcome::Stopped);
             }
             let shown = if ended.is_some() {
                 Shown::No
