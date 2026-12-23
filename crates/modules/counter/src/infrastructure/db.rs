@@ -92,7 +92,9 @@ impl CounterRepository for SqliteCounters {
 
     async fn update(&self, c: &Counter) -> Result<bool, RepositoryError> {
         let done = sqlx::query(
-            "UPDATE counter_counters SET name = ?, per_stream = ?, reset_session = ? WHERE id = ?",
+            // `None` keeps the stored session: a reset at a stream start may have run since the counter was read.
+            "UPDATE counter_counters SET name = ?, per_stream = ?, reset_session = COALESCE(?, reset_session) \
+             WHERE id = ?",
         )
         .bind(&c.name)
         .bind(c.per_stream)
@@ -346,5 +348,26 @@ pub(crate) mod tests {
         all.sort_by_key(|m| m.version);
         Migrator::with_migrations(all).run(&pool).await.unwrap();
         pool
+    }
+
+    #[tokio::test]
+    async fn saving_a_counter_without_a_session_keeps_the_one_a_stream_start_set() {
+        let repo = SqliteCounters::new(pool().await);
+        let mut counter = Counter {
+            id: "c1".into(),
+            name: "死亡".into(),
+            value: 0,
+            per_stream: true,
+            reset_session: None,
+        };
+        repo.insert(&counter).await.unwrap();
+        repo.reset_for_session("s1").await.unwrap();
+        counter.name = "死亡次數".into();
+        repo.update(&counter).await.unwrap();
+        let saved = repo.list().await.unwrap().remove(0);
+        assert_eq!(
+            (saved.name.as_str(), saved.reset_session.as_deref()),
+            ("死亡次數", Some("s1"))
+        );
     }
 }
