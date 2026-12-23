@@ -8,6 +8,7 @@
       :label="t('checkin.import.file')"
       icon="pi pi-file"
       accept=".json,application/json"
+      :disabled="busy"
       @pick="choose"
     />
     <p v-if="error" role="alert">{{ error }}</p>
@@ -54,22 +55,30 @@ function refuse(text: string) {
   content = undefined
 }
 
+// Only the file chosen last is read and previewed: an earlier one's answer may come back after it.
+let picks = 0
 async function choose(files: File[]) {
+  const mine = ++picks
   preview.value = undefined
   error.value = ''
   content = undefined
   const file = files[0]
   if (!file) return
   if (file.size > limits.checkin.importMaxBytes) return refuse(errorMessage('checkin.import_too_large'))
+  let read: Record<string, never>
   try {
-    content = JSON.parse(await file.text())
+    read = JSON.parse(await file.text())
   } catch {
-    return refuse(t('errors.checkin.import_invalid'))
+    if (mine === picks) refuse(t('errors.checkin.import_invalid'))
+    return
   }
+  if (mine !== picks) return
+  content = read
   try {
-    preview.value = await api(client.POST('/api/admin/checkin/import/preview', { body: content! }))
+    const summary = await api(client.POST('/api/admin/checkin/import/preview', { body: read }))
+    if (mine === picks) preview.value = summary
   } catch (e) {
-    refuse(message(e))
+    if (mine === picks) refuse(message(e))
   }
 }
 

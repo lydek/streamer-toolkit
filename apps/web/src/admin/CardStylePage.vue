@@ -31,7 +31,7 @@
             />
             <template v-if="form.background_image">
               <img class="thumb" :src="`/checkin/${form.background_image}`" alt="" />
-              <Button :label="t('cardStyle.removeImage')" text size="small" @click="form.background_image = null" />
+              <Button :label="t('cardStyle.removeImage')" text size="small" @click="removeImage('background_image')" />
             </template>
             <span v-else class="muted">{{ t('cardStyle.solidColor') }}</span>
           </div>
@@ -53,7 +53,7 @@
             />
             <template v-if="form.stamp_image">
               <img class="thumb" :src="`/checkin/${form.stamp_image}`" alt="" />
-              <Button :label="t('cardStyle.removeImage')" text size="small" @click="form.stamp_image = null" />
+              <Button :label="t('cardStyle.removeImage')" text size="small" @click="removeImage('stamp_image')" />
             </template>
             <span v-else class="muted">{{ t('cardStyle.defaultStamp') }}</span>
           </div>
@@ -194,8 +194,8 @@ const repeatOptions = computed(() => [
   { value: false, label: t('cardStyle.repeatHide') },
 ])
 // The style as saved, to know whether the form has changes.
-let saved = ''
-const dirty = computed(() => !!form.value && JSON.stringify(form.value) !== saved)
+const saved = ref('')
+const dirty = computed(() => !!form.value && JSON.stringify(form.value) !== saved.value)
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
 async function load() {
@@ -207,7 +207,7 @@ async function load() {
     ])
     slots.value = settings.card_slots
     packs.value = installed
-    saved = JSON.stringify(style)
+    saved.value = JSON.stringify(style)
     form.value = style
   } catch (e) {
     failed.value = message(e)
@@ -263,25 +263,48 @@ async function deletePack(p: Schemas['CardPack']) {
   }
 }
 
-async function upload(files: File[], field: 'background_image' | 'stamp_image') {
+type ImageField = 'background_image' | 'stamp_image'
+// Only the picture chosen last goes on the card: an earlier one can take longer to copy in, or be removed meanwhile.
+const picks = { background_image: 0, stamp_image: 0 }
+async function upload(files: File[], field: ImageField) {
   const file = files[0]
   if (!file || !form.value) return
+  const mine = ++picks[field]
   uploadError.value = ''
   try {
-    form.value[field] = (await importCardImage(file)).name
+    const { name } = await importCardImage(file)
+    // Read now: a save meanwhile put another form in its place.
+    if (mine === picks[field] && form.value) form.value[field] = name
   } catch (err) {
+    if (mine !== picks[field]) return
     uploadError.value = t('cardStyle.uploadFailed', { file: file.name, reason: message(err) })
   }
 }
 
-/** Saves the form; leaving the page saves it too, and a failed save keeps the page. */
-async function save(): Promise<boolean> {
+function removeImage(field: ImageField) {
+  picks[field]++
+  if (form.value) form.value[field] = null
+}
+
+// One save at a time: whoever asks meanwhile gets the one on its way.
+let saving: Promise<boolean> | undefined
+const save = () => (saving ??= put().finally(() => (saving = undefined)))
+/** Leaving the page saves it too, with what was changed while that was on its way; a failed save keeps the page. */
+async function saveAll() {
+  do {
+    if (!(await save())) return false
+  } while (dirty.value)
+  return true
+}
+async function put(): Promise<boolean> {
   if (!form.value || !dirty.value) return true
   busy.value = true
+  const sent = JSON.stringify(form.value)
   try {
     const style = await api(client.PUT('/api/admin/checkin/card-style', { body: form.value }))
-    saved = JSON.stringify(style)
-    form.value = style
+    saved.value = JSON.stringify(style)
+    // What was changed while it was saving stays, still to be saved.
+    if (JSON.stringify(form.value) === sent) form.value = style
     toast.add(successToast(t('cardStyle.saved')))
     return true
   } catch (e) {
@@ -291,11 +314,11 @@ async function save(): Promise<boolean> {
     busy.value = false
   }
 }
-onDrawerSubmit(save)
+onDrawerSubmit(saveAll)
 
 /** 在 OBS 試播 shows the saved style, so unsaved changes are saved first. */
 async function test() {
-  if (!(await save())) return
+  if (!(await saveAll())) return
   try {
     await api(client.POST('/api/admin/checkin/card-style/test'))
   } catch (e) {
