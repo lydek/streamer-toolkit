@@ -468,7 +468,9 @@ pub(crate) async fn apply_mode(
     State(state): State<ModesState>,
     Path(id): Path<String>,
 ) -> Response {
-    match state.apply_saved(&id).await {
+    // In a task of its own: a page reload drops this request, which must not leave the mode half applied.
+    let applied = tokio::spawn(async move { state.apply_saved(&id).await });
+    match applied.await.expect("applying a mode does not panic") {
         Ok(applied) => Json(applied).into_response(),
         Err((status, code)) => error(status, code),
     }
