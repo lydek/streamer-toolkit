@@ -1,6 +1,7 @@
 // The input limits an error message names, by error code, so the text follows `limits.json` instead of repeating it.
 // Shared by the admin window (`errorMessage`) and the console page (`errorText`); params from the Host win.
-import limits from './api/limits.json'
+// The attribute lets the E2E tests, which Node loads directly, import this file too.
+import limits from './api/limits.json' with { type: 'json' }
 
 /** Whole megabytes, as the messages show a file size. */
 export const mb = (bytes: number) => bytes / (1024 * 1024)

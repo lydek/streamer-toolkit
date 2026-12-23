@@ -2,7 +2,7 @@
 // mocked; a pairing shows up as a pushed `console.devices`, never by asking again).
 import { type Page, expect, test } from '@playwright/test'
 import type { components } from '../src/api/schema'
-import { mockAdmin, pushAdmin, zh } from './fixtures'
+import { mockAdmin, pushAdmin, zh, zhError } from './fixtures'
 
 type Schemas = components['schemas']
 const c = zh.settings.console
@@ -193,7 +193,7 @@ test('a new port asks first, since every device has to pair again', async ({ pag
 test('a port in use is said by the field and in the status', async ({ page }) => {
   await open(page, { status: { state: 'failed', port: 47820, code: 'console.port_in_use' } })
   await expect(page.getByRole('region', { name: c.title }).getByText(c.state.portInUse, { exact: true })).toBeVisible()
-  await expect(page.getByRole('alert').filter({ hasText: fill(zh.errors.console.port_in_use, { port: 47820 }) })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: zhError('console.port_in_use', { port: 47820 }) })).toBeVisible()
   await expect(addButton(page)).toBeDisabled()
 })
 

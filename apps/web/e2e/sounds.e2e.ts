@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Page, expect, test } from '@playwright/test'
 import type { components } from '../src/api/schema'
-import { mockAdmin, scrollsSideways, zh } from './fixtures'
+import { mockAdmin, scrollsSideways, zh, zhError } from './fixtures'
 import { HOST_PORT } from './ports'
 
 type Schemas = components['schemas']
@@ -144,7 +144,7 @@ test('the page imports, renames, changes the volume and deletes sounds', async (
     mimeType: 'audio/wav',
     buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
   })
-  await expect(page.getByRole('alert')).toHaveText(zh.errors.sound.too_large)
+  await expect(page.getByRole('alert')).toHaveText(zhError('sound.too_large'))
   expect(s.uploads.map((u) => u.name)).toEqual(['page.html'])
   await file.setInputFiles({
     name: 'bell.wav',
