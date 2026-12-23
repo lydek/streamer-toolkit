@@ -72,6 +72,7 @@ pub fn limits() -> Value {
             "cardImageMaxBytes": ::checkin::IMAGE_MAX_BYTES,
             "cardPackMaxBytes": card_packs::MAX_ZIP_BYTES,
             "importMaxBytes": ::checkin::IMPORT_MAX_BYTES,
+            "firstDay": ::checkin::FIRST_DAY.to_string(),
             "cardSlotsMax": ::checkin::CARD_SLOTS_MAX,
             "cardTextMax": ::checkin::CARD_TEXT_MAX,
             "cardPerRowMax": ::checkin::CARD_PER_ROW_MAX,

@@ -410,7 +410,7 @@ pub(crate) enum ManualError {
     ViewerNotFound,
     /// Only today and past business days can be registered.
     #[error("checkin.invalid_date")]
-    FutureDay,
+    DayOutOfRange,
     #[error(transparent)]
     Storage(#[from] RepositoryError),
 }
@@ -817,6 +817,9 @@ async fn pushed<R: CheckinRepository>(
     }))
 }
 
+/// The earliest business day a check-in may be back-filled for; no Twitch channel is older.
+pub const FIRST_DAY: jiff::civil::Date = jiff::civil::date(2011, 1, 1);
+
 async fn manual<R: CheckinRepository>(
     repo: &R,
     rules: &Rules,
@@ -830,7 +833,10 @@ async fn manual<R: CheckinRepository>(
         .ok_or(ManualError::ViewerNotFound)?;
     let check_in = match day {
         None => CheckIn::at(&rules.day, now, Trigger::Manual, now),
-        Some(day) if day > rules.day.day_of(now) => return Err(ManualError::FutureDay),
+        // A mistyped year (`0026`) would count forever: nothing removes a check-in.
+        Some(day) if day > rules.day.day_of(now) || day < FIRST_DAY => {
+            return Err(ManualError::DayOutOfRange);
+        }
         Some(day) => CheckIn::for_day(&rules.day, day, now),
     };
     let outcome = repo.check_in(&viewer, &check_in).await?;

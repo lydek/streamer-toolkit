@@ -44,6 +44,7 @@ export const ERROR_LIMITS: Record<string, Record<string, number>> = {
   'songs.unreadable_file': { mb: mb(limits.songs.importMaxBytes) },
   'checkin.import_too_large': { mb: mb(limits.checkin.importMaxBytes) },
   'checkin.invalid_settings': { commandMax: chat.commandNameMax, slotsMax: limits.checkin.cardSlotsMax },
+  'checkin.invalid_date': { year: Number(limits.checkin.firstDay.slice(0, 4)) },
   'checkin.invalid_deduction': { max: limits.checkin.deductReasonMax },
   'checkin.invalid_style': { perRowMax: limits.checkin.cardPerRowMax, textMax: limits.checkin.cardTextMax },
   'checkin.image_too_large': { mb: mb(limits.checkin.cardImageMaxBytes) },
