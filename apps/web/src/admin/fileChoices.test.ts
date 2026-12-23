@@ -67,6 +67,19 @@ describe('CheckinImport', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe(errorMessage('checkin.import_too_large'))
   })
 
+  it('previews the file chosen last, when an earlier answer comes back after it', async () => {
+    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] } })
+    const input = wrapper.get('input[type="file"]').element as HTMLInputElement
+    let first = () => {}
+    client.POST.mockImplementationOnce(() => new Promise((resolve) => (first = () => resolve(ok({ added: 1, updated: 0, skipped: [] })))))
+    client.POST.mockResolvedValueOnce(ok({ added: 2, updated: 0, skipped: [] }))
+    await choose(input, new File(['{"a":1}'], 'a.json'))
+    await choose(input, new File(['{"b":1}'], 'b.json'))
+    first()
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe(i18n.global.t('checkin.import.summary', { added: 2, updated: 0, skipped: 0 }))
+  })
+
   it('moves focus to the file button once the import is done and its confirm button is gone', async () => {
     const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement

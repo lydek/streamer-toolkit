@@ -6,6 +6,7 @@ import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import SelectButton from 'openvue/selectbutton'
 import CardStylePage from './CardStylePage.vue'
+import { useDrawer } from './drawer'
 import { testRouter } from './testRouter'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
@@ -80,6 +81,31 @@ it('switches to the journal colors, uploads a stamp image, saves and tests in OB
   expect(wrapper.get('img.thumb').attributes('src')).toBe('/checkin/img.png')
 })
 
+it('puts on the card only the picture chosen last, and none once it is removed', async () => {
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  const answers: ((name: string) => void)[] = []
+  post.mockImplementation(() => new Promise((r) => answers.push((name) => r({ data: { name }, response: new Response(null, { status: 200 }) }))))
+  const input = wrapper.get<HTMLInputElement>('#cs-bg-image')
+  const choose = async () => {
+    Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'bg.png')], configurable: true })
+    await input.trigger('change')
+  }
+  await choose()
+  await choose()
+  answers[1]!('b.png')
+  await flushPromises()
+  answers[0]!('a.png')
+  await flushPromises()
+  expect(wrapper.get('img.thumb').attributes('src')).toBe('/checkin/b.png')
+
+  await choose()
+  await wrapper.findAll('button').find((b) => b.text() === t('cardStyle.removeImage'))!.trigger('click')
+  answers[2]!('c.png')
+  await flushPromises()
+  expect(wrapper.find('img.thumb').exists()).toBe(false)
+})
+
 it('installs an animation pack as a preset and names the file a refused one holds', async () => {
   const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
@@ -133,4 +159,46 @@ it('picks the cells per row with a 1–20 slider, kept as a number', async () =>
   expect([slider.element.type, slider.element.min, slider.element.max]).toEqual(['range', '1', '20'])
   await slider.setValue('7')
   expect(wrapper.get('output[for="cs-per-row"]').text()).toBe('7')
+})
+
+it('keeps what is typed while the style is saving', async () => {
+  let answer = () => {}
+  put.mockImplementation((_: string, init: { body: Schemas['CardStyleBody'] }) => {
+    const sent = structuredClone({ ...init.body })
+    return new Promise((resolve) => (answer = () => resolve(ok(sent))))
+  })
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  await wrapper.get('#cs-title').setValue('first')
+  await wrapper.findAll('button').find((b) => b.text() === t('cardStyle.test'))!.trigger('click')
+  await wrapper.get('#cs-title').setValue('second')
+  answer()
+  await flushPromises()
+  expect(wrapper.get<HTMLInputElement>('#cs-title').element.value).toBe('second')
+})
+
+it('waits for the save on its way when leaving, then saves what was changed meanwhile, even back to what it was', async () => {
+  const answers: (() => void)[] = []
+  put.mockImplementation((_: string, init: { body: Schemas['CardStyleBody'] }) => {
+    const sent = structuredClone({ ...init.body })
+    return new Promise((resolve) => answers.push(() => resolve(ok(sent))))
+  })
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  await wrapper.get('#cs-title').setValue('first')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('#cs-title').setValue(style.title)
+  const left = vi.fn()
+  void useDrawer().close().then(left)
+  await flushPromises()
+  expect(put).toHaveBeenCalledTimes(1)
+  expect(left).not.toHaveBeenCalled()
+  answers[0]()
+  await flushPromises()
+  expect(put).toHaveBeenCalledTimes(2)
+  expect(put.mock.calls[1][1].body.title).toBe(style.title)
+  expect(left).not.toHaveBeenCalled()
+  answers[1]()
+  await flushPromises()
+  expect(left).toHaveBeenCalled()
 })
