@@ -1,6 +1,6 @@
 <template>
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
-  <header ref="bar" class="app-bar" :class="{ scrolled, crumb }" :style="chatRoom ? { paddingRight: `calc(var(--gutter) + ${chatRoom}px)` } : undefined">
+  <header ref="bar" class="app-bar" :class="{ scrolled, crumb }" :style="chatRoom ? { [dock.side === 'left' ? 'paddingLeft' : 'paddingRight']: `calc(var(--gutter) + ${chatRoom}px)` } : undefined">
     <div ref="barTop" class="bar-top" :class="{ split }">
       <span ref="brandEl" class="brand">
         <!-- The logo and the name go home; the logo is for the pointer only. -->
@@ -430,7 +430,8 @@ async function measureModes(row: HTMLElement, run: number) {
   const height = () => (row.scrollWidth > row.clientWidth ? Infinity : row.offsetHeight)
   await show(1)
   const base = height()
-  if (run !== modesRun) return
+  // Not even one fits (large text in a narrow window): the rest stay in "More".
+  if (run !== modesRun || base === Infinity) return
   const n = await most(() => height() <= base)
   if (run === modesRun) modesShown.value = n
 }
