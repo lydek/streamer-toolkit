@@ -91,8 +91,9 @@ function onClick(e: MouseEvent) {
   if (pressedBackdrop && e.target === dialog.value) close()
 }
 
+// The aside is sticky, so its button is on screen already; scrolling to it would take the page back up.
 function focusClose() {
-  content.value?.querySelector<HTMLElement>('[data-drawer-close]')?.focus()
+  content.value?.querySelector<HTMLElement>('[data-drawer-close]')?.focus({ preventScroll: true })
 }
 
 // A close request the dialog handled itself (e.g. a second Esc with no click in between skips `cancel`).
