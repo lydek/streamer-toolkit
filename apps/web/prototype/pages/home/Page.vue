@@ -322,8 +322,12 @@ import UpdateNotice from '../shell/UpdateNotice.vue'
 // home is idle, so that first opening does not wait for it; a load that fails is tried again by the opening.
 const drawerCode: (() => Promise<unknown>)[] = []
 function lazy<T extends Component>(load: () => Promise<{ default: T }>) {
-  drawerCode.push(load)
-  return defineAsyncComponent(load)
+  const comp = defineAsyncComponent(load)
+  // Its own loader too, once the code is in: an unresolved async component draws a frame later, and switching from an
+  // open drawer would leave a frame with none (the tiles widen and narrow again). `__asyncLoader` is Vue-internal and
+  // keeps a failed load, hence only after `load` succeeded; without it, the drawer just draws a frame later.
+  drawerCode.push(() => load().then(() => (comp as { __asyncLoader?: () => Promise<unknown> }).__asyncLoader?.()))
+  return comp
 }
 let preload: number | undefined
 onMounted(() => {
@@ -443,6 +447,39 @@ const broadcasterId = computed(() =>
   overview.value?.status.state === 'signed_in' ? overview.value.status.user_id : undefined,
 )
 const dock = useDock()
+
+// A docked drawer or chat panel narrows the home, so the tiles reflow (four a row to three). Each one slides there from
+// where it was instead of jumping: positions are taken before the change and animated once the grid has resized.
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const movable = () => [...(tilesEl.value?.querySelectorAll<HTMLElement>('.tiles > li, .pending-grid > li') ?? [])]
+let before: Map<HTMLElement, DOMRect> | undefined
+let forget: number | undefined
+watch([drawer.current, () => dock.open, () => dock.docked], () => {
+  if (reduceMotion.matches) return
+  before = new Map(movable().map((el) => [el, el.getBoundingClientRect()]))
+  // A drawer floating over the tiles resizes nothing: drop the positions rather than animate a later, unrelated move.
+  window.clearTimeout(forget)
+  forget = window.setTimeout(() => (before = undefined), 500)
+})
+const slide = new ResizeObserver(() => {
+  const from = before
+  before = undefined
+  if (!from) return
+  for (const el of movable()) {
+    const was = from.get(el)
+    if (!was) continue
+    el.getAnimations().forEach((a) => a.cancel())
+    const now = el.getBoundingClientRect()
+    const [dx, dy] = [was.left - now.left, was.top - now.top]
+    if (dx || dy) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' })
+  }
+})
+onMounted(() => tilesEl.value && slide.observe(tilesEl.value))
+onBeforeUnmount(() => {
+  slide.disconnect()
+  window.clearTimeout(forget)
+})
+
 const stage = useStage({ live: () => live.value, modules: () => modules.value })
 const shownStage = stage.shown
 // Setting the stage picks it by hand, so pressing the shown one again changes nothing.
