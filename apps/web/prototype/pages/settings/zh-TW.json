@@ -53,7 +53,8 @@
     "permissions": {
       "states": {
         "unused": "未開啟"
-      }
+      },
+      "help": "勾選的功能授權後會自動開啟。要撤銷授權，到 Twitch 的「連結」。"
     },
     "console": {
       "demo": {
@@ -63,6 +64,9 @@
         "full": "原型：滿 10 台",
         "expired": "原型：代碼過期"
       }
+    },
+    "vtuberPlus": {
+      "folderHint": "用來讀取血量；不填就不顯示血量。"
     }
   },
   "features": {

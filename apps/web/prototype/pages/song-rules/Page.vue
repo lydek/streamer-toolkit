@@ -426,5 +426,6 @@ api(client.GET('/api/admin/rewards')).then(
 .muted {
   margin: 0;
   color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 </style>

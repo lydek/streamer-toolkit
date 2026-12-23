@@ -339,7 +339,7 @@ onBeforeUnmount(() => window.clearInterval(refresh))
 }
 
 .tbl-foot .note {
-  font-size: 1rem;
+  font-size: 0.875rem;
 }
 
 .timer-dialog {

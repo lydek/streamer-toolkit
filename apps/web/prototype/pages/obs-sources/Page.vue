@@ -8,7 +8,7 @@
         <label for="obs-scene">{{ t('obsSources.scene') }}</label>
         <Select v-model="scene" input-id="obs-scene" :aria-label="t('obsSources.scene')" :options="sceneOptions" option-label="label" option-value="value" :filter="sceneOptions.length > 15" />
       </div>
-      <span v-if="scene && data?.local" class="muted">{{ t('obsSources.switchHint') }}</span>
+      <span v-if="scene && data?.local" class="muted hint">{{ t('obsSources.switchHint') }}</span>
     </div>
     <!-- The duplicate warnings have their own grid: beside the picker they wrapped to a different place each. -->
     <div v-if="duplicates.length" class="dups">
@@ -312,6 +312,10 @@ tbody th[scope='row'] {
 
 .muted {
   color: var(--p-text-muted-color);
+}
+
+.hint {
+  font-size: 0.875rem;
 }
 
 .chip {

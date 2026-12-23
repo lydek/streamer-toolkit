@@ -14,9 +14,6 @@
     <!-- Not using Twitch or OBS at all: what needs it goes off and is locked, its tabs and tiles fold away. -->
     <div class="svc-use" role="group" :aria-label="t('settings.features')">
       <div v-for="s in SERVICES" :key="s" class="svc">
-        <span class="svc-icon" :class="s === 'twitch' ? 'tint-primary' : 'tint-blue'" aria-hidden="true">
-          <i :class="s === 'twitch' ? 'pi pi-twitch' : 'pi pi-desktop'"></i>
-        </span>
         <span class="svc-text">
           <label :for="`use-${s}`" class="name">{{ t('services.use', { service: SERVICE_NAMES[s] }) }}</label>
           <span :id="`use-${s}-desc`" class="desc">{{ t('services.useDesc', { service: SERVICE_NAMES[s] }) }}</span>
@@ -63,7 +60,6 @@
         <h4 v-if="s.id" class="feat-cat">{{ t(`nav.categories.${s.id}`) }}</h4>
         <ul class="feat-list">
           <li v-for="f in s.features" :id="`feat-${f.id}`" :key="f.id" class="feat" :class="{ off: !on(f), later: later(f) }" tabindex="-1">
-            <span class="feat-icon" :class="`tint-${tintOf(f)}`" aria-hidden="true"><i :class="LOOKS[f.id]?.[1] ?? f.icon"></i></span>
             <span class="feat-text">
               <span class="name">{{ name(f) }}</span>
               <span :id="`fd-${f.id}`" class="desc">{{ f.id === 'checkin' && checkinNow ? checkinNow : t(`features.${f.id}.desc`) }}</span>
@@ -126,7 +122,6 @@ import { useToast } from 'openvue/usetoast'
 import { infoToast, successToast } from '../../../src/admin/toasts'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { FEATURES, type Feature, type Service, hiddenPages, isOn, servicesOf, turnOffPlan, turnOnPlan, unusedBy } from '../../../src/admin/features'
-import { TILES } from '../../../src/admin/tiles'
 import { servicesDown, twitchOverview } from '../../../src/admin/status'
 import { NOT_GRANTED } from './baseScopes'
 import { useServices } from '../../../src/admin/services'
@@ -345,33 +340,8 @@ function toggle(f: Feature) {
   })
 }
 
-/** A feature's colour: its home tile's (by module, or a tile named after its page), primary for one without a tile. */
 // 跳跳 needs OBS without a Host module, so the service map does not list it.
 const downOf = (f: Feature) => [...new Set([...servicesOf(f.id), ...(f.needs === 'obs' ? (['obs'] as const) : [])])]
-// The old prototype's row squares where they are not the home tile's.
-const LOOKS: Record<string, [tint: string, icon?: string]> = {
-  streamInfo: ['blue'],
-  rehearsal: ['primary'],
-  singingBooth: ['blue'],
-  chatFilter: ['red'],
-  marathon: ['red', 'pi pi-hashtag'],
-  polls: ['primary'],
-  mixer: ['blue', 'pi pi-images'],
-  obsSources: ['blue'],
-  musicRequests: ['red'],
-  warnings: ['yellow', 'pi pi-desktop'],
-  goals: ['yellow', 'pi pi-desktop'],
-  captions: ['yellow', 'pi pi-desktop'],
-  media: ['yellow', 'pi pi-desktop'],
-  imageSizes: ['blue'],
-  micAvatar: ['green', 'pi pi-face-smile'],
-  outfits: ['green', 'pi pi-face-smile'],
-  leaderboard: ['yellow'],
-  raids: ['green'],
-}
-const tintOf = (f: Feature) =>
-  LOOKS[f.id]?.[0] ??
-  TILES.find((tile) => (f.module && (tile.module ?? tile.id) === f.module) || `/${tile.id}` === f.pages[0])?.tint ?? 'primary'
 </script>
 
 <style scoped>
@@ -451,20 +421,6 @@ const tintOf = (f: Feature) =>
   border-top: 1px solid var(--p-surface-800);
 }
 
-/* The prototype's tinted square per feature, in its home tile's colour. */
-.feat-icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 6px;
-}
-
-.feat.off .feat-icon {
-  opacity: 0.6;
-}
-
 /* Each group is a card, as the prototype. */
 .feat-group {
   margin-top: 1rem;
@@ -508,24 +464,19 @@ const tintOf = (f: Feature) =>
 @container panel (max-width: 36rem) {
   .feat {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.25rem 0.75rem;
   }
 
   .feat > * {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .feat > .feat-icon {
     grid-column: 1;
-    grid-row: 1;
+    justify-self: start;
   }
 
   .feat > .fixed,
   .feat > .p-toggleswitch {
-    grid-column: 3;
+    grid-column: 2;
     grid-row: 1;
     justify-self: end;
   }
@@ -543,12 +494,12 @@ const tintOf = (f: Feature) =>
 /* Very narrow (a phone at a large text size): the switch goes under the text, which had no width left beside it. */
 @container panel (max-width: 20rem) {
   .feat {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .feat > .fixed,
   .feat > .p-toggleswitch {
-    grid-column: 2;
+    grid-column: 1;
     grid-row: auto;
     justify-self: start;
   }
@@ -591,15 +542,6 @@ const tintOf = (f: Feature) =>
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-}
-
-.svc-icon {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 6px;
-  flex-shrink: 0;
 }
 
 .svc-text {

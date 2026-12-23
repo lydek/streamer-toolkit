@@ -3,7 +3,6 @@
        prototype's stand-ins for what Twitch answers. -->
   <section ref="card" class="card conn-card" aria-labelledby="bot-account">
     <div class="card-head">
-      <span class="badge-icon tint-green" aria-hidden="true"><i class="pi pi-reply"></i></span>
       <div class="card-title">
         <h2 id="bot-account">{{ t('settings.bot.title') }}</h2>
         <span class="sub">
@@ -164,6 +163,8 @@ async function copy(text: string, done: string) {
 
 .help {
   margin: 0 1.25rem 1.25rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
 }
 
 .demos {
@@ -179,12 +180,5 @@ async function copy(text: string, done: string) {
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
-}
-
-/* A phone: a button that does not fit wraps under the title, at the left (the prototype's card head). */
-@media (max-width: 600px) {
-  .card-head .push {
-    margin-left: 0;
-  }
 }
 </style>
