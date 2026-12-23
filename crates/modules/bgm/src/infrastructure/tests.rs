@@ -363,6 +363,24 @@ async fn music_files_answer_byte_ranges() {
     let (status, res) = send(&app, get(&format!("/music/{id}"))).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(res.headers()[header::ACCEPT_RANGES], "bytes");
+
+    // A range over a long track is answered a piece at a time.
+    let mut long = WAV.to_vec();
+    long.resize(3 * 1024 * 1024, 0);
+    let id = json(send(&app, upload("long.wav", long)).await.1).await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let request = Request::get(format!("/music/{id}"))
+        .header(header::RANGE, "bytes=0-")
+        .body(Body::empty())
+        .unwrap();
+    let (status, res) = send(&app, request).await;
+    assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(
+        res.headers()[header::CONTENT_RANGE],
+        "bytes 0-1048575/3145728"
+    );
 }
 
 #[tokio::test]
