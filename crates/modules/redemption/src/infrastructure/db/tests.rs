@@ -169,16 +169,16 @@ async fn a_new_record_publishes_redemption_recorded_once() {
     use RedemptionChange::*;
     use RedemptionStatus::*;
     // The update arrives first and creates the record; the late add and later updates publish nothing.
-    record(&repo, event("r-1", Updated, Fulfilled), at(1))
+    record(&repo, event("r-1", Updated, Fulfilled), at(1), 0)
         .await
         .unwrap();
-    record(&repo, event("r-1", Added, Unfulfilled), at(2))
+    record(&repo, event("r-1", Added, Unfulfilled), at(2), 0)
         .await
         .unwrap();
-    record(&repo, event("r-2", Added, Unfulfilled), at(3))
+    record(&repo, event("r-2", Added, Unfulfilled), at(3), 0)
         .await
         .unwrap();
-    record(&repo, event("r-2", Updated, Canceled), at(4))
+    record(&repo, event("r-2", Updated, Canceled), at(4), 0)
         .await
         .unwrap();
     let events = recorded_events(&pool).await;
@@ -229,6 +229,7 @@ async fn the_event_and_the_record_are_written_together() {
             RedemptionStatus::Unfulfilled,
         ),
         at(1),
+        0,
     )
     .await;
     assert!(result.is_err());
@@ -284,6 +285,7 @@ async fn stores_every_field_and_reads_it_back() {
             RedemptionStatus::Unfulfilled,
         ),
         at(100),
+        0,
     )
     .await
     .unwrap();
@@ -321,15 +323,15 @@ async fn same_redemption_id_is_stored_once() {
             RedemptionStatus::Unfulfilled,
         )
     };
-    record(&repo, add(), at(1)).await.unwrap();
-    record(&repo, add(), at(2)).await.unwrap();
+    record(&repo, add(), at(1), 0).await.unwrap();
+    record(&repo, add(), at(2), 0).await.unwrap();
     assert_eq!(count(&pool).await, 1);
     assert_eq!(stored(&repo, "r-1").await.unwrap().updated_at, at(1));
 
     // The database refuses a second row on its own too.
     let mut twin = stored(&repo, "r-1").await.unwrap();
     twin.id = RedemptionId::new();
-    assert!(!repo.insert(&twin).await.unwrap());
+    assert!(!repo.insert(&twin, 0).await.unwrap());
     let raw = sqlx::query(
         "INSERT INTO redemption_records SELECT 'other-id', twitch_redemption_id, user_id, user_login, user_name, \
          reward_id, reward_title, reward_cost, user_input, status, redeemed_at, updated_at FROM redemption_records",
@@ -346,29 +348,29 @@ async fn status_follows_twitch_and_rejects_invalid_changes() {
     let repo = repo(&pool);
     use RedemptionChange::*;
     use RedemptionStatus::*;
-    record(&repo, event("r-1", Added, Unfulfilled), at(1))
+    record(&repo, event("r-1", Added, Unfulfilled), at(1), 0)
         .await
         .unwrap();
-    record(&repo, event("r-1", Updated, Canceled), at(2))
+    record(&repo, event("r-1", Updated, Canceled), at(2), 0)
         .await
         .unwrap();
     let r = stored(&repo, "r-1").await.unwrap();
     assert_eq!((r.status, r.updated_at), (Status::Canceled, at(2)));
 
     // Canceled (refunded) never becomes valid again; the rejection is logged, the record kept.
-    record(&repo, event("r-1", Updated, Unfulfilled), at(3))
+    record(&repo, event("r-1", Updated, Unfulfilled), at(3), 0)
         .await
         .unwrap();
-    record(&repo, event("r-1", Updated, Fulfilled), at(4))
+    record(&repo, event("r-1", Updated, Fulfilled), at(4), 0)
         .await
         .unwrap();
     let r = stored(&repo, "r-1").await.unwrap();
     assert_eq!((r.status, r.updated_at), (Status::Canceled, at(2)));
 
-    record(&repo, event("r-2", Added, Unfulfilled), at(5))
+    record(&repo, event("r-2", Added, Unfulfilled), at(5), 0)
         .await
         .unwrap();
-    record(&repo, event("r-2", Updated, Fulfilled), at(6))
+    record(&repo, event("r-2", Updated, Fulfilled), at(6), 0)
         .await
         .unwrap();
     assert_eq!(
@@ -384,11 +386,11 @@ async fn unknown_status_is_stored_and_later_resolved() {
     let repo = repo(&pool);
     use RedemptionChange::*;
     use RedemptionStatus::*;
-    record(&repo, event("r-1", Added, Unknown), at(1))
+    record(&repo, event("r-1", Added, Unknown), at(1), 0)
         .await
         .unwrap();
     assert_eq!(stored(&repo, "r-1").await.unwrap().status, Status::Unknown);
-    record(&repo, event("r-1", Updated, Fulfilled), at(2))
+    record(&repo, event("r-1", Updated, Fulfilled), at(2), 0)
         .await
         .unwrap();
     assert_eq!(
@@ -396,7 +398,7 @@ async fn unknown_status_is_stored_and_later_resolved() {
         Status::Fulfilled
     );
     // An unknown status never overwrites a known one.
-    record(&repo, event("r-1", Updated, Unknown), at(3))
+    record(&repo, event("r-1", Updated, Unknown), at(3), 0)
         .await
         .unwrap();
     assert_eq!(
@@ -411,10 +413,10 @@ async fn update_before_the_redemption_keeps_the_data() {
     let repo = repo(&pool);
     use RedemptionChange::*;
     use RedemptionStatus::*;
-    record(&repo, event("r-1", Updated, Fulfilled), at(1))
+    record(&repo, event("r-1", Updated, Fulfilled), at(1), 0)
         .await
         .unwrap();
-    record(&repo, event("r-1", Added, Unfulfilled), at(2))
+    record(&repo, event("r-1", Added, Unfulfilled), at(2), 0)
         .await
         .unwrap();
     let r = stored(&repo, "r-1").await.unwrap();
@@ -433,7 +435,7 @@ async fn unreadable_time_falls_back_to_the_time_received() {
         RedemptionStatus::Unfulfilled,
     );
     e.redeemed_at = "yesterday".into();
-    record(&repo, e, at(9)).await.unwrap();
+    record(&repo, e, at(9), 0).await.unwrap();
     assert_eq!(stored(&repo, "r-1").await.unwrap().redeemed_at, at(9));
 }
 
@@ -450,7 +452,7 @@ async fn wait_for(repo: &SqliteRedemptions, id: &str) {
 #[tokio::test]
 async fn only_redemptions_from_twitch_are_stored() {
     let pool = pool().await;
-    let service = RedemptionService::start(repo(&pool), modules(), |_, _| {});
+    let service = RedemptionService::start(repo(&pool), modules(), |_| {});
     use RedemptionChange::*;
     use RedemptionStatus::*;
     let others = [
@@ -486,7 +488,7 @@ async fn disabled_module_drops_redemptions_and_keeps_the_records() {
     // This one is switched, which saves to its folder.
     let tmp = tempfile::tempdir().unwrap();
     let switch = std::sync::Arc::new(Modules::load(tmp.path().to_path_buf()));
-    let service = RedemptionService::start(repo(&pool), switch.clone(), |_, _| {});
+    let service = RedemptionService::start(repo(&pool), switch.clone(), |_| {});
     let repo = repo(&pool);
     use RedemptionChange::*;
     use RedemptionStatus::*;

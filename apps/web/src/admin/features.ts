@@ -46,7 +46,7 @@ export const FEATURES: Feature[] = [
   { id: 'checkin', group: 'interact', icon: 'pi pi-check-square', pages: ['/checkin', '/card-style', '/checkin-rules'], module: 'checkin', rules: '/checkin-rules' },
   { id: 'rewards', group: 'interact', icon: 'pi pi-star', pages: ['/rewards'], module: 'rewards', scopes: [SCOPES.redemptions], affects: ['songs'] },
   { id: 'rewardPlayback', group: 'interact', icon: 'pi pi-play', pages: ['/reward-playback'], openWith: ['sound', 'media'] },
-  { id: 'redemption', group: 'interact', icon: 'pi pi-gift', pages: ['/redemptions'], module: 'redemption' },
+  { id: 'redemption', group: 'interact', icon: 'pi pi-gift', pages: ['/redemptions'], module: 'redemption', affects: ['checkin'] },
   { id: 'counters', group: 'interact', icon: 'pi pi-hashtag', pages: ['/counters'], module: 'counter' },
   { id: 'marathon', group: 'interact', icon: 'pi pi-stopwatch', pages: ['/marathon'], module: 'marathon' },
   { id: 'scenes', group: 'media', icon: 'pi pi-images', pages: ['/scenes', '/modes'], module: 'scene', needs: 'obs', affects: ['music'] },

@@ -253,7 +253,9 @@ fn start_song_requests(
             });
             Box::pin(async move {
                 match done.await {
-                    redemption::SettleOutcome::Done => songs::Settled::Done,
+                    redemption::SettleOutcome::Done | redemption::SettleOutcome::Elsewhere(_) => {
+                        songs::Settled::Done
+                    }
                     redemption::SettleOutcome::Refused(code) => songs::Settled::Refused(code),
                     redemption::SettleOutcome::Failed(code) => songs::Settled::Failed(code),
                 }
