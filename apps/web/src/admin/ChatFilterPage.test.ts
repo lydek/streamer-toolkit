@@ -43,11 +43,11 @@ const groups = [
 ]
 
 const row = (id: string, action: string, more: object = {}) => ({ id, at: '2026-12-13T10:00:00Z', user_name: `觀眾${id}`, message: '<b>abc.com</b>', rule: 'links', action, timeout_seconds: action === 'timeout' ? 60 : null, failed: false, undone: false, ...more })
-let record = { items: [] as ReturnType<typeof row>[], today: 0 }
+let record = { items: [] as ReturnType<typeof row>[], today: 0, failed_writes: 0 }
 
 beforeAll(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })))
 beforeEach(() => {
-  record = { items: [], today: 0 }
+  record = { items: [], today: 0, failed_writes: 0 }
   client.GET.mockReset().mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? saved() : path === '/api/admin/chat-filter/actions' ? record : path === '/api/admin/viewers/groups' ? groups : []))
   client.POST.mockReset().mockImplementation(() => Promise.resolve({ response: new Response(null, { status: 204 }) }))
   client.PUT.mockReset().mockImplementation((_: string, { body }: { body: unknown }) => ok(JSON.parse(JSON.stringify(body))))
@@ -94,6 +94,13 @@ describe('聊天過濾', () => {
     expect(sent().blocked_terms).toEqual([])
     // Focus goes to the card's box once the last tag is gone.
     expect(document.activeElement).toBe(terms!.get('input').element)
+    w.unmount()
+  })
+
+  it('says how many actions could not be recorded', async () => {
+    record = { items: [], today: 3, failed_writes: 2 }
+    const w = await page()
+    expect(w.get('.banner.error').text()).toBe(t('chatFilter.writeFailed', { n: 2 }))
     w.unmount()
   })
 
@@ -168,7 +175,7 @@ describe('聊天過濾', () => {
   })
 
   it('lists what was done as text, offering to lift only a timeout or ban that went through', async () => {
-    record = { items: [row('1', 'timeout'), row('2', 'delete'), row('3', 'ban', { failed: true }), row('4', 'ban', { undone: true })], today: 3 }
+    record = { items: [row('1', 'timeout'), row('2', 'delete'), row('3', 'ban', { failed: true }), row('4', 'ban', { undone: true })], today: 3, failed_writes: 0 }
     const w = await page()
     expect(w.get('.title-link').text()).toContain(t('chatFilter.handledToday', { n: 3 }))
     const rows = w.findAll('tbody tr')
@@ -178,7 +185,7 @@ describe('聊天過濾', () => {
     expect(rows[2]!.text()).toContain(t('chatFilter.failed'))
     expect(rows[3]!.text()).toContain(t('chatFilter.undone'))
 
-    record = { items: [row('1', 'timeout', { undone: true })], today: 3 }
+    record = { items: [row('1', 'timeout', { undone: true })], today: 3, failed_writes: 0 }
     await w.get(`[aria-label="${t('chatFilter.revokeLabel', { name: '觀眾1', action: t('chatFilter.short.timeout') })}"]`).trigger('click')
     await flushPromises()
     expect(client.POST).toHaveBeenCalledWith('/api/admin/chat-filter/actions/{id}/undo', { params: { path: { id: '1' } } })
@@ -187,7 +194,7 @@ describe('聊天過濾', () => {
   })
 
   it('a later timeout or ban is said on the row, and the record follows the Host', async () => {
-    record = { items: [row('1', 'ban')], today: 1 }
+    record = { items: [row('1', 'ban')], today: 1, failed_writes: 0 }
     const w = await page()
     client.POST.mockResolvedValue({ error: { code: 'chat_filter.newer_action' }, response: new Response(null, { status: 409 }) })
     await w.get('tbody button').trigger('click')
@@ -195,7 +202,7 @@ describe('聊天過濾', () => {
     expect(w.get('tbody tr').text()).toContain(t('chatFilter.newer'))
     expect(w.find('tbody button').exists()).toBe(false)
 
-    record = { items: [row('2', 'delete'), row('1', 'ban')], today: 2 }
+    record = { items: [row('2', 'delete'), row('1', 'ban')], today: 2, failed_writes: 0 }
     live.listener({ type: 'chat_filter.changed' })
     await flushPromises()
     expect(w.findAll('tbody tr')).toHaveLength(2)

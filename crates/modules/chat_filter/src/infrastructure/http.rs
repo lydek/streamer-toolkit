@@ -112,6 +112,8 @@ pub struct ChatFilterActions {
     pub items: Vec<ChatFilterActionView>,
     /// How many succeeded from `since` on.
     pub today: u32,
+    /// Actions that could not be recorded since the app started; no undo is offered for them.
+    pub failed_writes: u64,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -143,6 +145,7 @@ pub(crate) async fn chat_filter_actions(
         Ok((items, today)) => Json(ChatFilterActions {
             items: items.into_iter().map(Into::into).collect(),
             today,
+            failed_writes: filter.failed_writes(),
         })
         .into_response(),
         Err(_) => refused(
