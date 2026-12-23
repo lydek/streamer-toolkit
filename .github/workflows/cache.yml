@@ -1,5 +1,6 @@
 # Fills the build caches on main so PR runs (ci.yml) restore them instead of starting cold.
 # A PR run can only restore caches saved on its own ref or on main; checks stay PR-only.
+# A release may restore them too, so outside actions are pinned here as they are in release.yml.
 name: Warm cache
 
 on:
@@ -20,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6 # version comes from package.json "packageManager"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1; version comes from package.json "packageManager"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -29,7 +30,7 @@ jobs:
 
       # Same toolchain and shared-key as ci.yml, so both workflows use one cache key.
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci
 
@@ -48,7 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: fakes-ui
       - run: cargo clippy -p fakes --all-targets --features ui
