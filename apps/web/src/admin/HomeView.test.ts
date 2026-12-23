@@ -101,9 +101,12 @@ describe('HomeView 還沒處理的兌換', () => {
     expect(block().textContent).toContain(t('home.unfulfilledCount', { n: 7 }))
     expect(block().textContent).toContain(t('redemption.line', { name: '小魚', reward: '點歌' }))
     items = []
+    block().querySelector('a')!.focus()
     socket.onmessage!({ data: JSON.stringify({ seq: 2, type: 'redemption.changed', payload: {} }) })
     await flushPromises()
     expect(block().textContent).toContain(t('home.noUnfulfilled'))
+    // The link that had the focus went with the last redemption.
+    expect(document.activeElement).toBe(document.getElementById('fulfill-heading'))
   })
 })
 
@@ -426,6 +429,15 @@ describe('HomeView numbers after the stream', () => {
     await pickStage('after')
     const tile = () => document.querySelector('[data-drawer-tile="sound"]')!
     expect(tile().querySelector('.num')!.textContent).toContain('––')
+    const arranged = async () => {
+      pencil()!.click()
+      await flushPromises()
+      const num = document.querySelector('[data-tile="sound"] .num')!.textContent
+      done()!.click()
+      await flushPromises()
+      return num
+    }
+    expect(await arranged()).toContain('––')
     // The 「––」 is a button of its own beside the tile button, never inside it.
     const show = tile().parentElement!.querySelector<HTMLButtonElement>(`[aria-label^="${t('home.numbers.reveal')}："]`)!
     expect(show.textContent).toBe('––')
@@ -437,10 +449,12 @@ describe('HomeView numbers after the stream', () => {
     expect(tile().querySelector('.num')!.textContent).toContain('1')
     expect(drawer.current.value).toBeNull()
     expect(document.activeElement).toBe(tile())
+    expect(await arranged()).toContain('1')
 
     setAfterNumbers({ mode: 'hide' })
     await flushPromises()
     expect(document.querySelector('[data-drawer-tile="sound"]')).toBeNull()
+    expect(await arranged()).toContain('––')
     ;[...document.querySelectorAll<HTMLButtonElement>('#tiles button')].find((b) => b.textContent?.trim() === t('home.numbers.peek'))!.click()
     await flushPromises()
     expect(document.querySelector('[data-drawer-tile="sound"]')).not.toBeNull()
@@ -513,6 +527,12 @@ describe('HomeView stats tile after the stream', () => {
     const block = document.getElementById('block-stats')!
     expect(block.textContent).not.toMatch(/58|47|42/)
     expect(block.querySelectorAll('button.masked').length).toBeGreaterThan(0)
+
+    // Arranging the tiles that 整頁不顯示 folds away shows no count either.
+    setAfterNumbers({ mode: 'hide', revealed: [] })
+    pencil()!.click()
+    await flushPromises()
+    expect(document.querySelector('[data-tile="stats"]')!.textContent).not.toMatch(/58|47/)
   })
 
   it("masks the session's alert and chat counts with the other numbers, and shows them otherwise", async () => {
@@ -635,6 +655,19 @@ describe('HomeView tiles that act in place', () => {
     button('counter', '+1').click()
     await flushPromises()
     expect(toastAdd).toHaveBeenCalledTimes(1)
+
+    // A refused switch shows again what the card does.
+    const card = { shown: true, mode: 'minutes', minutes: 10, untilTime: '21:00', text: '', endText: '' }
+    socket.onmessage!({ data: JSON.stringify({ ...event('screen.break', card)[0], seq: 2 }) })
+    await flushPromises()
+    const cover = () => actions('screen-tools').querySelector<HTMLInputElement>('input')!
+    expect(cover().checked).toBe(true)
+    post.mockImplementationOnce(() => Promise.reject(new Error('down')))
+    cover().click()
+    await flushPromises()
+    expect(post).toHaveBeenLastCalledWith('/api/admin/screen-tools/break/hide')
+    expect(cover().checked).toBe(true)
+    expect(toastAdd).toHaveBeenCalledTimes(2)
   })
 })
 

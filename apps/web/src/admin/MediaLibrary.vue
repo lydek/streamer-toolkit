@@ -39,7 +39,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in shownItems" :key="item.id" :data-media="item.id">
+          <tr v-for="item in shownItems" :key="item.id" :data-media="item.id" tabindex="-1">
             <td class="pick">
               <Checkbox binary :model-value="selection.has(item.id)" :aria-label="t('bulk.row', { name: item.title })" @update:model-value="(on: boolean) => selection.toggle(item.id, on)" />
             </td>
@@ -72,8 +72,9 @@
             </td>
             <td class="end">
               <span v-if="confirming === item.id" role="group" :aria-label="t('screenTools.media.delete', { title: item.title })" @keydown.esc.prevent.stop="cancelDelete(item.id)">
+                <!-- 取消 takes the place of the button just pressed. -->
+                <Button :label="t('screenTools.media.confirmDelete')" icon="pi pi-trash" severity="danger" @click="secondPress($event) || remove(item)" />
                 <Button :ref="cancelButtons.keep(item.id)" :label="t('screenTools.media.cancel')" icon="pi pi-times" text @click="cancelDelete(item.id)" />
-                <Button :label="t('screenTools.media.confirmDelete')" icon="pi pi-trash" severity="danger" @click="remove(item)" />
               </span>
               <Button
                 v-else
@@ -82,6 +83,7 @@
                 text
                 severity="danger"
                 :aria-label="t('screenTools.media.delete', { title: item.title })"
+                :disabled="deleting.has(item.id)"
                 @click="askDelete(item.id)"
               />
             </td>
@@ -101,7 +103,7 @@ import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import Tag from 'openvue/tag'
-import { nextTick, ref, shallowRef } from 'vue'
+import { nextTick, reactive, ref, shallowRef } from 'vue'
 import LoadFailed from './LoadFailed.vue'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
@@ -118,6 +120,7 @@ import { EMPTY } from './units'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
 import { latestOnly } from './latest'
+import { keepFocus, nextRow, secondPress } from './page'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()
@@ -212,15 +215,24 @@ async function setSeconds(item: Schemas['MediaItem'], seconds: number | null) {
   }
 }
 
+// Asked again while it is on its way, it would fail as already gone.
+const deleting = reactive(new Set<string>())
 async function remove(item: Schemas['MediaItem']) {
+  // The next row, not its button: the same key would delete that one too.
+  const next = nextRow('[data-media]', cancelButtons.get(item.id)?.$el.closest('[data-media]') ?? null)
   confirming.value = undefined
+  deleting.add(item.id)
   try {
     await api(client.DELETE('/api/admin/screen-tools/media/{id}', { params: { path: { id: item.id } } }))
     await load()
-    pick.value?.element()?.focus()
+    await keepFocus(() => next() ?? pick.value?.element())
   } catch (e) {
     emit('error', e)
+  } finally {
+    deleting.delete(item.id)
   }
+  // Refused, it is still there.
+  await keepFocus(() => deleteButtons.get(item.id)?.$el)
 }
 
 void refresh()

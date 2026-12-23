@@ -27,19 +27,23 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
-import { ref, shallowRef } from 'vue'
+import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FilePick from './FilePick.vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { successToast } from './toasts'
+import { errorToast, successToast } from './toasts'
 import { keepFocus } from './page'
 import limits from '../api/limits.json'
 
 // The file is only read here; its content is posted for a preview, then again to import it.
 const { t } = useI18n()
 const toast = useToast()
-const emit = defineEmits<{ imported: [] }>()
+// A prop, not an emit: the dialog can be closed while the import runs, and Vue drops the emits of an unmounted component.
+// `shown`: whether it is still open.
+const props = defineProps<{ onImported: (shown: boolean) => unknown }>()
+let shown = true
+onBeforeUnmount(() => (shown = false))
 const pick = ref<InstanceType<typeof FilePick>>()
 const preview = shallowRef<Schemas['ImportSummary']>()
 const error = ref('')
@@ -90,11 +94,12 @@ async function apply() {
     toast.add(successToast(t('checkin.import.done', { added: result.added, updated: result.updated })))
     preview.value = undefined
     content = undefined
-    emit('imported')
+    props.onImported(shown)
     // The confirm button is gone with the preview.
     void keepFocus(() => pick.value?.element())
   } catch (e) {
-    error.value = message(e)
+    if (shown) error.value = message(e)
+    else toast.add(errorToast(message(e)))
   } finally {
     busy.value = false
   }

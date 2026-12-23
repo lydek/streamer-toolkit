@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import RewardsPage from './RewardsPage.vue'
 import { setTwitchOverview } from './status'
@@ -178,6 +178,19 @@ describe('adding, editing and deleting', () => {
     await button(w, t('rewards.dialog.delete')).trigger('click')
     await flushPromises()
     expect(del).toHaveBeenCalledWith('/api/admin/rewards/{id}', { params: { path: { id: 'r-own' } } })
+  })
+
+  it('says a refusal in a toast once its dialog is closed', async () => {
+    let answer!: (r: unknown) => void
+    patch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const w = await open()
+    await w.get(`[aria-label="${t('rewards.editLabel', { name: '喝水提醒' })}"]`).trigger('click')
+    await w.get('#rwd-form').trigger('submit')
+    ;(w.get('.reward-dialog').element as HTMLDialogElement).close()
+    answer(await refused('internal', 500))
+    await flushPromises()
+    expect(w.find('.reward-dialog [role="alert"]').exists()).toBe(false)
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: errorMessage('internal') }))
   })
 
   it('cannot add one past Twitch’s 50 rewards', async () => {

@@ -199,8 +199,9 @@ async function search() {
   }
 }
 
-// "See everyone": loaded when opened, `undefined` while closed.
+// "See everyone": loaded when opened, `undefined` while closed. An answer that comes once it is closed stays out.
 const all = shallowRef<Count[]>()
+let open = false
 const rows = computed(() => found.value?.counts ?? all.value)
 // Highest first, so +1 can move a viewer: not while the list is in use, or the next press would count for another.
 const { rows: shown, drop, on } = useSteadyRows(() => rows.value ?? [], (v) => v.twitch_user_id, { view: () => found.value?.q })
@@ -209,16 +210,18 @@ const STEP = 50
 const limit = ref(STEP)
 const loadAll = latestOnly(
   () => api(client.GET('/api/admin/counters/viewers/{id}/counts', path)),
-  (counts) => (all.value = counts),
+  (counts) => open && (all.value = counts),
 )
 async function toggleAll() {
-  if (all.value) {
+  open = !open
+  if (!open) {
     all.value = undefined
     return
   }
   try {
     await loadAll()
   } catch (e) {
+    open = false
     props.onError(e)
   }
 }

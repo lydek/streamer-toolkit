@@ -207,15 +207,23 @@ it('asks before deleting an animation pack, and leaves the one that takes its pl
   const packs = ['1', '2'].map((n) => ({ id: `0190a1b2-0000-7000-8000-00000000000${n}`, name: `包${n}` }))
   const answers = vi.mocked(client.GET).getMockImplementation()!
   vi.mocked(client.GET).mockImplementation(((path: string) => (path === '/api/admin/checkin/packs' ? ok(packs) : (answers as (p: string) => unknown)(path))) as never)
-  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+  let answer!: (r: unknown) => void
+  const del = vi.spyOn(client, 'DELETE').mockReturnValue(new Promise((resolve) => (answer = resolve)) as never)
   const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   const names = () => wrapper.findAll('.pack-name').map((n) => n.text())
   // The first button of the first pack, where the pointer stays.
-  for (let i = 0; i < 3; i++) {
+  const press = async () => {
     await wrapper.get('.pack-list li button').trigger('click')
     await flushPromises()
   }
+  await press()
+  await press()
+  // On its way, it cannot be asked again.
+  expect(wrapper.get<HTMLButtonElement>('.pack-list li button').element.disabled).toBe(true)
+  answer(await ok())
+  await flushPromises()
+  await press()
   expect(names()).toEqual(['包2'])
   expect(del).toHaveBeenCalledTimes(1)
   expect(del).toHaveBeenCalledWith('/api/admin/checkin/packs/{id}', { params: { path: { id: packs[0]!.id } } })

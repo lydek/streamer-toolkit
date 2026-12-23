@@ -345,6 +345,25 @@ describe('CountersPage per-viewer counts', () => {
     await vi.waitFor(() => expect(wrapper.findAll('.viewers .vrow').map((r) => r.get('.who').text())).toEqual([expect.stringContaining('莓莓')]))
   })
 
+  it('keeps the list of everyone closed when its answer comes after it was closed', async () => {
+    const wrapper = await page()
+    const toggle = () => wrapper.get('.viewer-counter [aria-expanded]:nth-child(2)')
+    const read = get.getMockImplementation() as (path: string, init?: unknown) => unknown
+    const answers: (() => void)[] = []
+    get.mockImplementation((path: string, init?: unknown) =>
+      path === '/api/admin/counters/viewers/{id}/counts' ? new Promise((resolve) => answers.push(() => resolve(read(path, init)))) : read(path, init),
+    )
+    await toggle().trigger('click')
+    await toggle().trigger('click')
+    answers.forEach((a) => a())
+    await flushPromises()
+    expect(wrapper.findAll('.viewers .vrow')).toHaveLength(0)
+    await toggle().trigger('click')
+    answers.forEach((a) => a())
+    await flushPromises()
+    expect(wrapper.findAll('.viewers .vrow')).toHaveLength(2)
+  })
+
   it('lists everyone when asked, and adds per-viewer counters', async () => {
     const wrapper = await page()
     await wrapper.findAll('button').find((b) => b.text() === t('counter.viewers.showAll'))!.trigger('click')

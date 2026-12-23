@@ -113,6 +113,25 @@ it('finishes the song and reads the queue again', async () => {
   expect(get).toHaveBeenCalledWith('/api/admin/song-requests')
 })
 
+it('leaves the focus on the stage after 唱完了 and ▶, so the same key cannot finish the song that came on', async () => {
+  vi.spyOn(client, 'POST').mockImplementation(((path: string) => {
+    board = path.endsWith('/finish') ? { ...board, singing: null } : { ...board, singing: request('r2', '小幸運'), queued: [] }
+    return ok()
+  }) as never)
+  const w = await open()
+  const press = async (label: string) => {
+    const pressed = button(w, label).element as HTMLElement
+    pressed.focus()
+    pressed.click()
+    await flushPromises()
+  }
+  await press(t('songs.finishNext'))
+  expect(document.activeElement).toBe(w.get('.stage').element)
+  await press(t('songs.startLabel', { title: '小幸運' }))
+  expect(w.get('[data-singing]').text()).toContain('小幸運')
+  expect(document.activeElement).toBe(w.get('.stage').element)
+})
+
 it('lists the redemptions Twitch refused to settle and clears them', async () => {
   board.unsettled = [{ id: 'u1', fulfil: false, viewer: '小魚', asked: '晴天' }]
   const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)
@@ -752,4 +771,36 @@ it('leaves the queue alone when the dragged song is gone by the time it is let g
   await flushPromises()
   expect(put).not.toHaveBeenCalled()
   expect(w.findAll('.timeline.queue li')).toHaveLength(1)
+})
+
+it('hands the focus of a handled review to the one that took its place, not to its buttons', async () => {
+  board.reviews = [review('v1', '一', null), review('v2', '二', null), review('v3', '三', null)]
+  vi.spyOn(client, 'DELETE').mockImplementation((() => {
+    board = { ...board, reviews: [review('v1', '一', null), review('v3', '三', null)] }
+    return ok()
+  }) as never)
+  const w = await open()
+  const skip = button(w, t('songs.skipLabel', { words: '二' })).element as HTMLButtonElement
+  skip.focus()
+  skip.click()
+  await flushPromises()
+  expect(document.activeElement).toBe(w.get('[data-review="v3"]').element)
+})
+
+it('removes one queued song on a double click, not the one that moved up as well', async () => {
+  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => {
+    board = { ...board, queued: board.queued.slice(1) }
+    return ok()
+  }) as never)
+  const w = await open()
+  const press = (title: string, detail: number) => {
+    const el = button(w, t('songs.removeLabel', { title })).element as HTMLButtonElement
+    el.focus()
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
+    return flushPromises()
+  }
+  await press('小幸運', 1)
+  expect(document.activeElement).toBe(w.get('[data-request="r3"]').element)
+  await press('告白氣球', 2)
+  expect(del).toHaveBeenCalledTimes(1)
 })

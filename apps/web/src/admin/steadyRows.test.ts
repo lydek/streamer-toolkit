@@ -166,3 +166,21 @@ it('holds the rows for the keyboard, until the focus leaves them', async () => {
   wrapper.get<HTMLElement>('button').element.focus()
   expect(await shows()).toBe('nab')
 })
+
+it('keeps the rows in place while one of them is dragged, though a drag sends the pointer away', async () => {
+  const { wrapper, source, pointer, shows } = list(ids('abc'))
+  const drag = (type: string) => wrapper.get('li').element.dispatchEvent(new Event(type, { bubbles: true }))
+  pointer('pointermove')
+  drag('dragstart')
+  pointer('pointerleave')
+  source.value = ids('nabc')
+  expect(await shows()).toBe('abc')
+  // A long drag is use as well.
+  vi.advanceTimersByTime(HOLD_MS - 1)
+  drag('dragover')
+  vi.advanceTimersByTime(HOLD_MS - 1)
+  expect(await shows()).toBe('abc')
+  drag('dragend')
+  pointer('pointerleave')
+  expect(await shows()).toBe('nabc')
+})

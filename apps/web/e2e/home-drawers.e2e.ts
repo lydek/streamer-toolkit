@@ -34,6 +34,25 @@ test('the counter drawer counts down and up, as the counter page does', async ({
   ])
 })
 
+test('Enter held down on a button presses it once', async ({ page }) => {
+  await openHome(page, ['counter'], { 'counter.values': { counters: [{ id: 'c1', name: 'Deaths', value: 3 }] } })
+  let steps = 0
+  await page.route('**/api/admin/counters/*/add', (r) => {
+    steps++
+    return r.fulfill({ json: { id: 'c1', name: 'Deaths', value: 4 } })
+  })
+  await page.locator('[data-drawer-tile="counter"]').click()
+  const plus = page.locator('#drawer-counter').getByRole('button', { name: `${zh.counter.plusOne}：Deaths` })
+  await plus.focus()
+  // Each `down` after the first is one repeat of the key held.
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  await expect.poll(() => steps).toBe(1)
+  // Let go and pressed again, it counts again.
+  await plus.press('Enter')
+  await expect.poll(() => steps).toBe(2)
+})
+
 test('the scene drawer shows or hides the scene on air’s items, as the scene page does', async ({ page }) => {
   const state = {
     scene: 'Game',

@@ -31,6 +31,8 @@ export function useSteadyRows<T>(
   const dropped = new Map<PropertyKey, ReturnType<typeof setTimeout>>()
   let region: Element | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  // A drag sends no pointer events, only that the pointer is gone; `dragend` comes back to the row it began on.
+  let dragging = false
 
   function steady(next: readonly T[]) {
     const now = new Map(next.map((r) => [idOf(r), r]))
@@ -44,6 +46,7 @@ export function useSteadyRows<T>(
 
   function stop() {
     region = undefined
+    dragging = false
     clearTimeout(timer)
     for (const type of ELSEWHERE) window.removeEventListener(type, elsewhere, true)
   }
@@ -88,7 +91,13 @@ export function useSteadyRows<T>(
       // Tabbing in: the key goes up on the row it reached. A focus the page moved itself is not use.
       keyup: use,
       // A finger leaves as it lifts, before its click.
-      pointerleave: (e: PointerEvent) => e.pointerType === 'mouse' && region && release(),
+      pointerleave: (e: PointerEvent) => e.pointerType === 'mouse' && region && !dragging && release(),
+      dragstart: (e: DragEvent) => {
+        use(e)
+        dragging = true
+      },
+      dragover: use,
+      dragend: () => (dragging = false),
       focusout: (e: FocusEvent) => {
         if (region && e.relatedTarget && !region.contains(e.relatedTarget as Node)) release()
       },

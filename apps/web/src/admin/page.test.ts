@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
+import { effectScope, nextTick, ref, watch } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
-import { focusReturnTarget, keepFocus, keepFocusWhile, openerSelector, rememberOpener } from './page'
+import { focusReturnTarget, keepFocus, keepFocusWhile, nextRow, openerSelector, rememberOpener } from './page'
 
 const route = (path: string) => ({ path, matched: [{}] }) as unknown as RouteLocationNormalized
 const home = route('/')
@@ -105,6 +105,16 @@ describe('keepFocus', () => {
     await keepFocus(target)
     expect(document.activeElement?.id).toBe('target')
   })
+
+  it('moves focus on from a control that is greyed but still there', async () => {
+    document.body.innerHTML = '<button id="greyed">x</button><input id="target">'
+    const greyed = document.getElementById('greyed') as HTMLButtonElement
+    greyed.focus()
+    greyed.disabled = true
+    expect(document.activeElement).toBe(greyed)
+    await keepFocus(() => document.getElementById('target'))
+    expect(document.activeElement?.id).toBe('target')
+  })
 })
 
 describe('keepFocusWhile', () => {
@@ -150,6 +160,50 @@ describe('keepFocusWhile', () => {
     scope.stop()
   })
 
+  it('looks for no control drawn anew whose name others there share', async () => {
+    const rows = '<li><button aria-label="加入待唱"></button></li>'.repeat(3)
+    document.body.innerHTML = `<section><ul>${rows}</ul></section>`
+    const busy = ref(false)
+    const scope = effectScope()
+    scope.run(() => keepFocusWhile(() => busy.value))
+    q('li:nth-child(2) button').focus()
+    busy.value = true
+    await nextTick()
+    q('li:nth-child(2)').remove()
+    busy.value = false
+    await nextTick()
+    await nextTick()
+    expect(document.activeElement).toBe(document.body)
+    scope.stop()
+  })
+
+  it('keeps where a control was when another change starts at once', async () => {
+    const row = '<li><input role="switch" aria-label="開場"></li>'
+    document.body.innerHTML = `<section><ul>${row}</ul></section><button id="other">x</button>`
+    const busy = ref(false)
+    const scope = effectScope()
+    scope.run(() => {
+      keepFocusWhile(() => busy.value)
+      watch(busy, (on) => {
+        if (on) return
+        q('#other').focus()
+        busy.value = true
+      })
+    })
+    q('li input').focus()
+    busy.value = true
+    await nextTick()
+    q('section').innerHTML = `<ul>${row}</ul>`
+    busy.value = false
+    const done = nextTick()
+    // Disabled for its own change, the other one drops the focus.
+    void Promise.resolve().then(() => q('#other').blur())
+    await done
+    await nextTick()
+    expect(document.activeElement).toBe(q('li input'))
+    scope.stop()
+  })
+
   it('with two changes at once, gives the focus back to the control pressed last', async () => {
     homeDom(true)
     const busy = ref(0)
@@ -173,5 +227,27 @@ describe('keepFocusWhile', () => {
     await end()
     expect(document.activeElement).toBe(q('[data-drawer-tile="chat"]'))
     scope.stop()
+  })
+})
+
+describe('nextRow', () => {
+  it('gives the row that took the place of the one that went, else the last, else none', () => {
+    document.body.innerHTML = '<ul><li id="a"></li><li id="b"></li><li id="c"></li></ul>'
+    const goes = (id: string) => {
+      const next = nextRow('li', document.getElementById(id))
+      document.getElementById(id)?.remove()
+      return next()?.id
+    }
+    expect(goes('b')).toBe('c')
+    expect(goes('c')).toBe('a')
+    expect(goes('not there')).toBeUndefined()
+    expect(goes('a')).toBeUndefined()
+  })
+
+  it('counts and looks only in the list it is given', () => {
+    document.body.innerHTML = '<ul><li></li><li></li></ul><ul id="second"><li id="a"></li><li id="b"></li><li id="c"></li></ul>'
+    const next = nextRow('li', q('#a'), q('#second'))
+    q('#a').remove()
+    expect(next()?.id).toBe('b')
   })
 })

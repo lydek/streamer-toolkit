@@ -8,14 +8,16 @@
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <p v-else-if="!board">{{ t('app.loading') }}</p>
       <template v-else>
-        <div v-if="board.singing" class="now" data-singing>
-          <p class="title">
-            <b>{{ board.singing.title }}</b> <span class="muted">{{ board.singing.artist }}</span>
-          </p>
-          <p v-if="board.singing.viewer" class="muted">{{ t('songs.by', { viewer: board.singing.viewer }) }}</p>
-          <Button :label="t('songs.finish')" icon="pi pi-check" :disabled="busy" @click="finish" />
+        <div ref="stage" tabindex="-1" role="group" :aria-label="t('songs.now')">
+          <div v-if="board.singing" class="now" data-singing>
+            <p class="title">
+              <b>{{ board.singing.title }}</b> <span class="muted">{{ board.singing.artist }}</span>
+            </p>
+            <p v-if="board.singing.viewer" class="muted">{{ t('songs.by', { viewer: board.singing.viewer }) }}</p>
+            <Button :label="t('songs.finish')" icon="pi pi-check" :disabled="busy" @click="secondPress($event) || finish()" />
+          </div>
+          <p v-else class="muted">{{ t('songs.nothingNow') }}</p>
         </div>
-        <p v-else class="muted">{{ t('songs.nothingNow') }}</p>
         <h3>{{ t('songs.queue') }}</h3>
         <p v-if="!board.queued.length" class="muted">{{ t('songs.emptyQueue') }}</p>
         <ol v-else class="next">
@@ -37,7 +39,7 @@ import { useDrawer } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { latestOnly } from './latest'
-import { keepFocusWhile } from './page'
+import { secondPress } from './page'
 
 /** `changed` goes up when the live socket says the requests changed (or reconnects). */
 const props = defineProps<{ title: string; changed: number }>()
@@ -47,7 +49,7 @@ const drawer = useDrawer()
 const board = shallowRef<Schemas['RequestBoard']>()
 const loadFailed = ref('')
 const busy = ref(false)
-keepFocusWhile(() => busy.value)
+const stage = ref<HTMLElement>()
 
 const load = latestOnly(
   () => api(client.GET('/api/admin/song-requests')),
@@ -64,6 +66,8 @@ watch(() => props.changed, () => drawer.current.value === 'songs' && void load()
 
 async function finish() {
   const { id } = board.value!.singing!
+  // Off its button, or the next Enter would finish the song that comes on.
+  stage.value?.focus({ preventScroll: true })
   busy.value = true
   try {
     await api(client.POST('/api/admin/song-requests/finish', { body: { id } }))

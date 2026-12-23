@@ -54,7 +54,7 @@
           <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
         </template>
         <template #action>
-          <Button :label="t('avatar.add')" icon="pi pi-plus" @click="found?.reveal(), dialog?.open()" />
+          <Button ref="addButton" :label="t('avatar.add')" icon="pi pi-plus" @click="found?.reveal(), dialog?.open()" />
         </template>
         <template #default="{ items }">
         <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
@@ -100,7 +100,7 @@
         </div>
       </section>
     </div>
-    <AvatarInteractionDialog ref="dialog" :running="status?.running" @changed="load" @added="showAdded" />
+    <AvatarInteractionDialog ref="dialog" :running="status?.running" @changed="load" @added="showAdded" @removed="afterRemoved" />
   </FullPage>
 </template>
 
@@ -117,6 +117,7 @@ import AvatarInteractionDialog from './AvatarInteractionDialog.vue'
 import { CUSTOM, FACES, type Step, type Trigger, isItems, isTimed, runSeconds, toForm } from './avatarSteps'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
+import { keepFocus, nextRow } from './page'
 import { revealFocus } from './revealFocus'
 import { errorToast, infoToast, successToast } from './toasts'
 import { EMPTY } from './units'
@@ -145,6 +146,7 @@ const interactions = ref<Interaction[]>([])
 const loadFailed = ref('')
 const loaded = ref(false)
 const dialog = ref<InstanceType<typeof AvatarInteractionDialog>>()
+const addButton = ref<{ $el: HTMLElement }>()
 const load = latestOnly(
   () => api(client.GET('/api/admin/avatar/interactions')),
   (list) => {
@@ -159,6 +161,12 @@ async function showAdded(id: string) {
   found.value?.reveal((i) => i.id === id)
   await nextTick()
   void revealFocus(() => document.querySelector<HTMLElement>(`[data-interaction="${id}"] td:last-child button`))
+}
+// The row whose edit button opened the dialog goes: the next one's gets the focus.
+async function afterRemoved(id: string) {
+  const next = nextRow('[data-interaction]', document.querySelector(`[data-interaction="${id}"]`))
+  await load()
+  await keepFocus(() => next()?.querySelector<HTMLElement>('td:last-child button') ?? addButton.value?.$el)
 }
 void load()
 

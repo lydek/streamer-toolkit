@@ -108,6 +108,46 @@ it('moves focus to the cancel button of the row asked about, and back to its del
   expect(document.activeElement).toBe(deleteBtn().element)
 })
 
+it('deletes nothing on a double click, asks for one delete at a time, and keeps the focus when it is refused', async () => {
+  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  const buttons = () => wrapper.findAll<HTMLButtonElement>('[data-media="g1"] td.end button')
+  const confirm = () => buttons().find((b) => b.text() === t('screenTools.media.confirmDelete'))!
+  await buttons()[0]!.trigger('click', { detail: 1 })
+  // At the row's end, 取消 is where the trash can was.
+  expect(buttons().at(-1)!.text()).toBe(t('screenTools.media.cancel'))
+  await confirm().trigger('click', { detail: 2 })
+  expect(del).not.toHaveBeenCalled()
+
+  let answer!: (r: unknown) => void
+  del.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+  await confirm().trigger('click', { detail: 1 })
+  expect(buttons()[0]!.element.disabled).toBe(true)
+  ;(document.activeElement as HTMLElement).blur()
+  answer({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
+  await flushPromises()
+  expect(wrapper.emitted('error')).toHaveLength(1)
+  expect(buttons()[0]!.element.disabled).toBe(false)
+  expect(document.activeElement).toBe(buttons()[0]!.element)
+})
+
+it('goes to the next file after a delete, not to its button, and to 新增檔案 when none is left', async () => {
+  items = [structuredClone(gif), structuredClone(video)]
+  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  const remove = async (id: string) => {
+    const button = () => wrapper.get<HTMLElement>(`[data-media="${id}"] td.end button`)
+    await button().trigger('click', { detail: 1 })
+    await flushPromises()
+    await wrapper.findAll(`[data-media="${id}"] button`).find((b) => b.text() === t('screenTools.media.confirmDelete'))!.trigger('click', { detail: 1 })
+    await flushPromises()
+  }
+  await remove('g1')
+  expect(document.activeElement).toBe(wrapper.get('[data-media="v1"]').element)
+  await remove('v1')
+  expect(document.activeElement).toBe(wrapper.findAll('button').find((b) => b.text() === t('screenTools.media.file'))!.element)
+})
+
 it('draws the first files of a long library and finds the rest by name', async () => {
   items = Array.from({ length: 20 }, (_, i) => ({ ...gif, id: `g${i}`, title: `素材${i}` }))
   const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })

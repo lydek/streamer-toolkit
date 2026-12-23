@@ -181,6 +181,28 @@ test('the role picker stays inside the dialog with 20 roles of 20 characters, sc
   await expect.poll(() => joined).toEqual(['PUT g2'])
 })
 
+test('Enter held down in a box of the deduction sends it once', async ({ page }) => {
+  await mockViewers(page, [viewer('1')])
+  let sent = 0
+  await page.route('**/api/admin/checkin/viewers/*/deductions', (r) => {
+    sent++
+    return r.fulfill({ json: { available: 12 - sent } })
+  })
+  await page.goto('/admin/viewers')
+  await page.getByRole('button', { name: zh.viewers.detailsLabel.replace('{name}', '名字 1') }).click()
+  await page.locator('dialog.viewer-dialog[open]').getByLabel(zh.checkin.deduct.reason).focus()
+  // Each `down` after the first is one repeat of the key held, slow enough for the one before to be answered.
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(100)
+  }
+  await page.keyboard.up('Enter')
+  expect(sent).toBe(1)
+  // A new press sends again.
+  await page.keyboard.press('Enter')
+  await expect.poll(() => sent).toBe(2)
+})
+
 test('the change history opened from the list header scrolls inside its dialog, with the close button in view', async ({ page }) => {
   const history = Array.from({ length: 100 }, (_, i) => ({
     kind: 'deduction',

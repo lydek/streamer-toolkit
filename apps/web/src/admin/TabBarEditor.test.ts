@@ -73,4 +73,23 @@ describe('TabBarEditor', () => {
     await flushPromises()
     expect(saveTabBar).toHaveBeenCalledWith({ groups: ['home', 'chat', 'interact'], position: 'top' })
   })
+
+  it('says a refusal in the dialog, or in a toast once it is closed', async () => {
+    const wrapper = await opened()
+    const dialog = wrapper.get('dialog').element as HTMLDialogElement
+    saveTabBar.mockRejectedValueOnce(new Error('down'))
+    await wrapper.find('.sheet-actions button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('down')
+    expect(toastAdd).not.toHaveBeenCalled()
+
+    let refuse!: (e: Error) => void
+    saveTabBar.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+    await wrapper.find('.sheet-actions button').trigger('click')
+    dialog.close()
+    refuse(new Error('down'))
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }))
+  })
 })

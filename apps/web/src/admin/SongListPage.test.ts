@@ -117,6 +117,41 @@ it('draws the categories to edit only while their dialog is open, ten and a sear
   expect(dialog.findAll('input')).toHaveLength(0)
 })
 
+it('deletes a category once, however often it is asked meanwhile', async () => {
+  let answer!: (r: unknown) => void
+  const del = vi.spyOn(client, 'DELETE').mockReturnValue(new Promise((resolve) => (answer = resolve)) as never)
+  const w = await open()
+  await w.findAll('button').find((b) => b.text() === t('songList.manageCategories'))!.trigger('click')
+  await flushPromises()
+  const trash = () => w.get<HTMLButtonElement>('[data-category="c1"] .delete button')
+  await trash().trigger('click')
+  await trash().trigger('click')
+  expect(del).toHaveBeenCalledTimes(1)
+  expect(trash().element.disabled).toBe(true)
+  answer({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
+  await flushPromises()
+  expect(trash().element.disabled).toBe(false)
+})
+
+it('goes to the next category after deleting one, past the chips of the same categories on the page', async () => {
+  const w = await open()
+  await w.findAll('button').find((b) => b.text() === t('songList.manageCategories'))!.trigger('click')
+  await flushPromises()
+  const trash = (id: string) => w.get<HTMLButtonElement>(`.categories [data-category="${id}"] .delete button`)
+  vi.spyOn(client, 'DELETE').mockImplementation((() => {
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      ok(path === '/api/admin/modules' ? modules : path === '/api/admin/singing-booth' ? booth : { ...library, categories: library.categories.slice(1) })) as never)
+    return ok()
+  }) as never)
+  for (let press = 0; press < 2; press++) {
+    trash('c1').element.focus()
+    await trash('c1').trigger('click')
+  }
+  await flushPromises()
+  expect(w.find('.categories [data-category="c1"]').exists()).toBe(false)
+  expect(document.activeElement).toBe(trash('c2').element)
+})
+
 it('says the list could not be read, instead of showing an empty one', async () => {
   vi.mocked(client.GET).mockImplementation((() => fail('internal')) as never)
   const w = await open()

@@ -175,3 +175,24 @@ it('keeps what is typed while the saved greetings are read again after a refusal
   await flushPromises()
   expect((w.get('#greet-sub').element as HTMLInputElement).value).toBe('謝謝')
 })
+
+it('puts back only the refused change, not another one made meanwhile', async () => {
+  const bodies: ReturnType<typeof saved>[] = []
+  let answer = () => {}
+  vi.spyOn(client, 'PUT').mockImplementation(((_: string, { body }: { body: ReturnType<typeof saved> }) => {
+    bodies.push(JSON.parse(JSON.stringify(body)))
+    if (bodies.length > 1) return ok(body)
+    return new Promise((resolve) => (answer = () => resolve({ error: { code: 'bot.invalid_greetings' }, response: new Response(null, { status: 400 }) })))
+  }) as never)
+  const w = await open()
+  await w.get('#greet-sub').setValue('')
+  await w.get('#greet-sub').trigger('change')
+  await flushPromises()
+  await w.get('#greet-follow').setValue('哈囉')
+  await w.get('#greet-follow').trigger('change')
+  answer()
+  await flushPromises()
+  expect(bodies[1]).toMatchObject({ sub: { message: '感謝訂閱' }, follow: { message: '哈囉' } })
+  expect((w.get('#greet-sub').element as HTMLInputElement).value).toBe('感謝訂閱')
+  expect((w.get('#greet-follow').element as HTMLInputElement).value).toBe('哈囉')
+})

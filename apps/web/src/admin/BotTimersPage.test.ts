@@ -133,3 +133,16 @@ it('saves a timer whose values are not among the choices unchanged', async () =>
     body: { name: '舊的', message: 'hi', every_minutes: 45, min_chat_lines: 0, enabled: true },
   })
 })
+
+it('closes the dialog of a timed message that was saved though the list cannot be read again, and says so', async () => {
+  vi.spyOn(client, 'POST').mockImplementation((() => ok(timer('t2', null))) as never)
+  const w = await open([])
+  await w.findAll('button').find((b) => b.text() === t('bot.timers.add'))!.trigger('click')
+  await w.get('#timer-name').setValue('喝水')
+  await w.get('#timer-message').setValue('喝水')
+  vi.mocked(client.GET).mockImplementation((() => Promise.resolve({ error: { code: 'settings.save_failed' }, response: new Response(null, { status: 500 }) })) as never)
+  await w.get('.timer-dialog form').trigger('submit')
+  await flushPromises()
+  expect(w.get('.timer-dialog').attributes('open')).toBeUndefined()
+  expect(w.text()).toContain(t('errors.settings.save_failed'))
+})

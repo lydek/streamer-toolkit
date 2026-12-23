@@ -3,6 +3,7 @@ import './style.css'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { createApp } from 'vue'
+import { ignoreHeldEnter } from '../heldEnter'
 import { i18n } from '../i18n'
 import { holdComposingEnter } from '../ime'
 import App from './App.vue'
@@ -13,6 +14,7 @@ import { startTheme, theme } from './theme'
 
 startTheme()
 holdComposingEnter()
+ignoreHeldEnter()
 createApp(App)
   .use(i18n)
   .use(router)

@@ -4,7 +4,7 @@
     <ul v-if="list?.length" class="thumbs">
       <li v-for="b in list" :key="b.name">
         <img :src="b.url" alt="" />
-        <DeleteButton :label="t('credits.removeBackground')" @delete="remove(b)" />
+        <DeleteButton :label="t('credits.removeBackground')" :disabled="deleting.has(b.name)" @delete="remove(b)" />
       </li>
     </ul>
     <p v-else-if="list" class="none">{{ t('credits.noBackgrounds') }}</p>
@@ -14,7 +14,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef } from 'vue'
+import { reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -65,9 +65,8 @@ async function add(files: File[]) {
 }
 
 // Asked again while it is on its way, it would fail as already gone.
-const deleting = new Set<string>()
+const deleting = reactive(new Set<string>())
 async function remove(b: Background) {
-  if (deleting.has(b.name)) return
   deleting.add(b.name)
   failed.value = []
   try {

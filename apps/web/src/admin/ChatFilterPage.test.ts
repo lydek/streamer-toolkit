@@ -89,11 +89,30 @@ describe('聊天過濾', () => {
     expect(sent().allowed_urls).toEqual(['instagram.com'])
     expect((urls!.get('input').element as HTMLInputElement).value).toBe('')
 
-    await w.get(`[aria-label="${t('chatFilter.removeItem', { item: '買粉' })}"]`).trigger('click')
+    const cross = w.get<HTMLElement>(`[aria-label="${t('chatFilter.removeItem', { item: '買粉' })}"]`)
+    cross.element.focus()
+    await cross.trigger('click')
     await flushPromises()
     expect(sent().blocked_terms).toEqual([])
     // Focus goes to the card's box once the last tag is gone.
     expect(document.activeElement).toBe(terms!.get('input').element)
+    w.unmount()
+  })
+
+  it('takes one term away per press, and leaves the focus on the next one, not on its ×', async () => {
+    const before = saved()
+    client.GET.mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? { ...before, blocked_terms: ['甲', '乙', '丙'] } : path === '/api/admin/chat-filter/actions' ? record : []))
+    const w = await page()
+    const cross = (item: string) => w.get<HTMLElement>(`[aria-label="${t('chatFilter.removeItem', { item })}"]`)
+    cross('甲').element.focus()
+    await cross('甲').trigger('click', { detail: 1 })
+    await flushPromises()
+    expect(document.activeElement?.classList.contains('chip')).toBe(true)
+    expect(document.activeElement?.textContent).toContain('乙')
+    // The second press of a double click falls on what is there now.
+    await cross('乙').trigger('click', { detail: 2 })
+    await flushPromises()
+    expect(sent().blocked_terms).toEqual(['乙', '丙'])
     w.unmount()
   })
 

@@ -144,7 +144,7 @@
 
     <!-- A fresh import each time it opens; Esc or 關閉 cancels it. -->
     <AppDialog ref="importEl" class="sheet import" aria-labelledby="checkin-import" @close="importing = false">
-      <CheckinImport v-if="importing" @imported="imported" />
+      <CheckinImport v-if="importing" :on-imported="imported" />
       <div class="sheet-actions">
         <Button :label="t('checkin.import.close')" text @click="importEl?.close()" />
       </div>
@@ -190,8 +190,9 @@ function openImport() {
   importing.value = true
   importEl.value?.open()
 }
-function imported() {
-  importEl.value?.close()
+/** `shown`: its dialog is still open; one opened since is another import. */
+function imported(shown: boolean) {
+  if (shown) importEl.value?.close()
   void load()
 }
 
@@ -326,11 +327,11 @@ async function register(v: Schemas['CheckinViewer']) {
         body: { date: day },
       }),
     )
-    const shown = day ?? today.value
+    const registered = day ?? today.value
     toast.add(
       result === 'checked_in'
-        ? successToast(t('checkin.page.registered', { name: v.user_name, date: shown }))
-        : { ...infoToast(t('checkin.page.already', { name: v.user_name, date: shown })), life: TOAST_MS.notice },
+        ? successToast(t('checkin.page.registered', { name: v.user_name, date: registered }))
+        : { ...infoToast(t('checkin.page.already', { name: v.user_name, date: registered })), life: TOAST_MS.notice },
     )
     await load()
   } catch (e) {
