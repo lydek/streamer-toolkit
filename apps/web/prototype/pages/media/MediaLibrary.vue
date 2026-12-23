@@ -22,6 +22,8 @@
           option-value="value"
           :aria-label="t('screenTools.media.type')"
         />
+        <!-- A narrow page has no column headings to sort by. -->
+        <TablePager compact class="media-sort" :page="0" :size="listed.length" :total="listed.length" :sizes="[listed.length]" :sort="sort" :columns="sortColumns" @sort="(to) => (sort = to)" />
         <FilePick
           ref="pick"
           input-id="media-file"
@@ -117,7 +119,8 @@ import Select from 'openvue/select'
 import Tag from 'openvue/tag'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import SortTh from '../../../src/admin/SortTh.vue'
-import type { TableSort } from '../../../src/admin/tableSort'
+import TablePager from '../shell/TablePager.vue'
+import type { SortColumn, TableSort } from '../../../src/admin/tableSort'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import { useRowRefs } from '../../../src/admin/rowRefs'
 import { useI18n } from 'vue-i18n'
@@ -151,6 +154,11 @@ watch(formats, (all) => {
   if (!all.includes(format.value)) format.value = ALL
 })
 const sort = ref<TableSort<'name' | 'type' | 'length'>>({ by: 'name', order: 'asc' })
+const sortColumns = computed((): SortColumn<'name' | 'type' | 'length'>[] => [
+  { value: 'name', label: t('screenTools.media.title'), first: 'asc' },
+  { value: 'type', label: t('screenTools.media.type'), first: 'asc' },
+  { value: 'length', label: t('screenTools.media.length'), first: 'desc' },
+])
 const collator = new Intl.Collator('zh-TW', { numeric: true })
 // A GIF without a set length plays for the default one.
 const lengthOf = (m: Schemas['MediaItem']) => m.duration_ms ?? (m.format === 'gif' ? limits.media.gifMs : Infinity)
@@ -270,6 +278,11 @@ void refresh()
 </script>
 
 <style scoped>
+/* On a narrow page the sort shares its line with the type menu. */
+.media-lib .media-sort.pager.compact {
+  width: auto;
+}
+
 .media-lib {
   display: flex;
   flex-direction: column;
