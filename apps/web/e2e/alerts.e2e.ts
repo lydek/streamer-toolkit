@@ -1,7 +1,7 @@
 // Alerts: the simulator in the admin UI (API mocked), and the events and overlay of a real Host.
 import { randomUUID } from 'node:crypto'
 import { type Page, expect, test } from '@playwright/test'
-import { mockAdmin, openAdmin, pushAdmin, scrollsSideways, toLiveHome, zh } from './fixtures'
+import { mockAdmin, openAdmin, pushAdmin, scrollsSideways, toLiveHome, zh, zhError } from './fixtures'
 import { HOST_PORT } from './ports'
 
 const HOST = `http://127.0.0.1:${HOST_PORT}`
@@ -73,7 +73,7 @@ test('a refused simulation shows why', async ({ page }) => {
     r.fulfill({ status: 400, json: { code: 'simulate.invalid_amount' } }),
   )
   await drawer.getByRole('button', { name: zh.simulate.sendAlert }).click()
-  await expect(page.getByText(zh.errors.simulate.invalid_amount)).toBeVisible()
+  await expect(page.getByText(zhError('simulate.invalid_amount'))).toBeVisible()
 })
 
 test('the simulator drawer never scrolls sideways at 1280px, 640px and 320px', async ({ page }) => {

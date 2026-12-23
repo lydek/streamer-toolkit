@@ -1,12 +1,20 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test'
 import type { components } from '../src/api/schema'
+import { ERROR_LIMITS } from '../src/errorLimits'
 
 type Schemas = components['schemas']
 
 /** UI strings, so tests find controls by the text users see. */
 const zhDir = new URL('../src/locales/zh-TW/', import.meta.url)
 export const zh = Object.assign({}, ...readdirSync(zhDir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(new URL(f, zhDir), 'utf8'))))
+
+/** The message of an error code as the pages show it, with its limits and `params` filled in. */
+export function zhError(code: string, params: Record<string, string | number> = {}): string {
+  const [area = '', name = ''] = code.split('.')
+  const values = { ...ERROR_LIMITS[code], ...params }
+  return (zh.errors[area][name] as string).replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]))
+}
 
 /** What the mocked admin API answers; tests change it to change later answers. */
 export interface AdminState {
