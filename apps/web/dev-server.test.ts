@@ -129,7 +129,7 @@ describe('dev server with DEV_DATA_DIR', () => {
     // 403, not 404: the file is there and the deny rule refuses it.
     const denied = await fetch(`${base}/@fs/${repo}/apps/web/${name}/settings.json`, { headers: { Origin: 'null' } })
     expect(denied.status).toBe(403)
-    const served = await fetch(`${base}/@fs/${repo}/Cargo.toml`, { headers: { Origin: 'null' } })
+    const served = await fetch(`${base}/@fs/${repo}/apps/web/package.json`, { headers: { Origin: 'null' } })
     expect(served.status).toBe(200)
   })
 })
@@ -220,6 +220,14 @@ describe('dev server', () => {
     expect(vite.config.server.fs.deny).toEqual(expect.arrayContaining(defaults))
   })
 
+  it('serves nothing of the repo outside the app', async () => {
+    const repo = resolve(import.meta.dirname, '../..').replaceAll('\\', '/')
+    const get = (path: string) => fetch(`${base}/@fs/${repo}/${path}`, { headers: { Origin: 'null' } })
+    expect((await get('AGENTS.md?raw')).status).toBe(403)
+    // The one file outside it that the app imports.
+    expect((await get('apps/desktop/tauri.conf.json')).status).toBe(200)
+  })
+
   it('never serves files under the Cargo target folder, where the dev data folder lives', async () => {
     const repo = resolve(import.meta.dirname, '../..').replaceAll('\\', '/')
     const dir = join(repo, 'target', 'st-dev-server-test')
@@ -228,8 +236,8 @@ describe('dev server', () => {
     try {
       const denied = await fetch(`${base}/@fs/${repo}/target/st-dev-server-test/settings.json`, { headers: { Origin: 'null' } })
       expect(denied.status).toBe(403)
-      // Control: a file outside target/ is served, so the 403 comes from the deny rule.
-      const served = await fetch(`${base}/@fs/${repo}/Cargo.toml`, { headers: { Origin: 'null' } })
+      // Control: a file of the app is served, so the 403 comes from the rules.
+      const served = await fetch(`${base}/@fs/${repo}/apps/web/package.json`, { headers: { Origin: 'null' } })
       expect(served.status).toBe(200)
     } finally {
       rmSync(dir, { recursive: true, force: true })
