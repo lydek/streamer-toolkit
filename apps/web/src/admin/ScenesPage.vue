@@ -4,9 +4,9 @@
       <span class="switch">
         <ToggleSwitch
           input-id="studio-mode"
-          :model-value="state.studioMode"
+          :model-value="switches.of('studio', !!state.studioMode)"
           :disabled="studioBusy"
-          @update:model-value="(v: boolean) => studio(() => setStudioMode(v))"
+          @update:model-value="switchStudio"
         />
         <label for="studio-mode">{{ t('scene.studio') }}</label>
       </span>
@@ -235,6 +235,8 @@ import { type ItemChange, useItemEditor } from './sceneItemEditor'
 import SceneList from './SceneList.vue'
 import { type ItemRow, itemRows, kindIcon, kindKey, obsReady, setStudioMode, transitionNow, updateItem } from './scenes'
 import { EMPTY } from './units'
+import { keepFocusWhile } from './page'
+import { useSwitchValues } from './switchValues'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -289,6 +291,8 @@ watch(
   { immediate: true },
 )
 const studioBusy = ref(false)
+keepFocusWhile(() => busy.value.size)
+keepFocusWhile(() => studioBusy.value)
 async function studio(command: () => Promise<unknown>) {
   studioBusy.value = true
   try {
@@ -299,6 +303,16 @@ async function studio(command: () => Promise<unknown>) {
     studioBusy.value = false
   }
 }
+
+const switches = useSwitchValues()
+/** OBS says what it is now by itself; only a refused click has to be taken back. */
+const switchStudio = (on: boolean) =>
+  studio(() =>
+    setStudioMode(on).catch(async (e) => {
+      await switches.click('studio', on, async () => {})
+      throw e
+    }),
+  )
 
 // 加入 Overlay: the built-in overlays not in this scene yet, with their suggested size.
 const addMenu = ref<InstanceType<typeof Menu>>()

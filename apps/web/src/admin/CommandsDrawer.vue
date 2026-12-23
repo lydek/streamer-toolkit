@@ -49,6 +49,7 @@ import AppDrawer from './AppDrawer.vue'
 import { useDrawer } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
+import { keepFocusWhile } from './page'
 
 type Timer = Schemas['BotTimerView']
 type Greetings = Schemas['BotGreetings']
@@ -63,6 +64,7 @@ const timers = shallowRef<Timer[]>()
 const greetings = ref<Greetings>()
 const loadFailed = ref('')
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 // A refused change redraws the switches from what is saved.
 const resets = ref(0)
 

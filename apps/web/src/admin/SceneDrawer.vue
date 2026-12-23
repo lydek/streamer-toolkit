@@ -43,6 +43,7 @@ import type { LiveState } from './liveState'
 import { useHomeDrawer } from './homeDrawer'
 import SceneList from './SceneList.vue'
 import { kindIcon, obsReady, updateItem } from './scenes'
+import { keepFocusWhile } from './page'
 
 const props = defineProps<{ title: string; live: LiveState }>()
 const { t } = useI18n()
@@ -54,6 +55,7 @@ const current = computed(() => {
   return obs.scenes.find((s) => s.name === target)
 })
 const busy = ref(new Set<number>())
+keepFocusWhile(() => busy.value.size)
 // A refused change redraws the switches from OBS's state.
 const resets = ref(0)
 

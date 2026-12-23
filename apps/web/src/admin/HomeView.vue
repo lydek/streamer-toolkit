@@ -193,8 +193,8 @@
               <template v-else-if="tile.id === 'screen-tools' && live.breakCard" #actions>
                 <ToggleSwitch
                   input-id="tile-break"
-                  :model-value="live.breakCard.shown"
-                  @update:model-value="(on: boolean) => tileAction(on ? showBreak(breakAgain(live.breakCard!)) : hideBreak())"
+                  :model-value="switches.of('break', live.breakCard.shown)"
+                  @update:model-value="switchBreak"
                 />
                 <label for="tile-break" class="tile-switch">{{ t('screenTools.break.cover') }}</label>
               </template>
@@ -298,6 +298,7 @@ import { obsProblems, useObsSources } from './obsSources'
 import { useCheckinOutbox } from './checkinOutbox'
 import { changesCheckins } from './checkins'
 import { focusReturnTarget, keepFocus } from './page'
+import { useSwitchValues } from './switchValues'
 import { mixSections, useMic } from './mixer'
 import { obsReady } from './scenes'
 import { stepCounter } from './counters'
@@ -549,6 +550,15 @@ const tileAction = (p: Promise<unknown>) =>
 // The break card from a tile shows again the way it was last set (minutes or until a time).
 const breakAgain = (card: Schemas['BreakPayload']) =>
   card.mode === 'until' ? { until: card.untilTime } : { minutes: card.minutes }
+const switches = useSwitchValues()
+/** The card says by itself whether it shows; only a refused click has to be taken back. */
+const switchBreak = (on: boolean) =>
+  tileAction(
+    (on ? showBreak(breakAgain(live.value.breakCard!)) : hideBreak()).catch(async (e) => {
+      await switches.click('break', on, async () => {})
+      throw e
+    }),
+  )
 
 // 音訊混音: the chosen mic only (never guessed); the tile shows OBS's state, so a mute shows once OBS has made it.
 const mic = useMic()

@@ -136,6 +136,7 @@ import { useLiveEvents } from './liveState'
 import { BOARDS, PERIODS, type OverlayRow, indirectIn, overlayName, overlayRows, pickedBoard, setOverlayInScene, sizeText } from './obsSources'
 import { GROUPS } from './tabs'
 import { EMPTY } from './units'
+import { keepFocusWhile } from './page'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -185,6 +186,7 @@ function showScene(name: string) {
 // The switch being saved and what was asked of it; the others wait so two changes never cross. Binding the asked value
 // lets the switch (which flips by itself) go back when OBS ends up unchanged.
 const saving = ref<{ key: string; scene: string; on: boolean }>()
+keepFocusWhile(() => saving.value)
 
 /** Puts the overlay in the picked scene or takes it out; a failure leaves the switch as OBS has it. */
 async function setInScene(r: OverlayRow, on: boolean) {

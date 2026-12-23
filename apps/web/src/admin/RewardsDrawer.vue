@@ -42,6 +42,7 @@ import AppDrawer from './AppDrawer.vue'
 import { useDrawer } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
+import { keepFocusWhile } from './page'
 
 defineProps<{ title: string }>()
 const { t } = useI18n()
@@ -50,6 +51,7 @@ const drawer = useDrawer()
 const rewards = shallowRef<Schemas['ChannelReward'][]>()
 const loadFailed = ref('')
 const busy = ref<string>()
+keepFocusWhile(() => busy.value)
 // A refused change redraws the switches from what Twitch saved.
 const resets = ref(0)
 

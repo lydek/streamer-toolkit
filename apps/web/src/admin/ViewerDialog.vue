@@ -89,6 +89,7 @@ import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import ViewerAvatar from './ViewerAvatar.vue'
 import ViewerHistory from './ViewerHistory.vue'
 import limits from '../api/limits.json'
+import { keepFocusWhile } from './page'
 
 /** `changed`: something the viewer list shows may differ now; `removed`: the viewer left the list. */
 const emit = defineEmits<{ changed: []; removed: [] }>()
@@ -102,6 +103,7 @@ const date = ref('')
 const amount = ref<number | null>(1)
 const reason = ref('')
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 const picking = ref(false)
 const addGroup = ref<{ $el: HTMLElement }>()
 const pick = ref<HTMLElement>()
