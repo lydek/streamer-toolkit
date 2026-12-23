@@ -689,3 +689,30 @@ describe('KEY and practising from a row', () => {
     expect(w.findAll('button').some((b) => b.attributes('aria-label') === t('songs.practiceLabel', { title: '小幸運' }))).toBe(false)
   })
 })
+
+it('drops a dragged song below the row whose lower half it is let go on', async () => {
+  const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
+  const w = await open()
+  const [first, last] = w.findAll('.timeline.queue li')
+  await first.trigger('dragstart')
+  // jsdom boxes are all zeros: any pointer height above 0 is the lower half.
+  await last.trigger('dragover', { clientY: 1 })
+  await last.trigger('drop')
+  await flushPromises()
+  expect(put).toHaveBeenCalledWith('/api/admin/song-requests/order', { body: { ids: ['r3', 'r2'] } })
+})
+
+it('leaves the queue alone when the dragged song is gone by the time it is let go', async () => {
+  const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
+  const w = await open()
+  const [first, last] = w.findAll('.timeline.queue li')
+  await first.trigger('dragstart')
+  await last.trigger('dragover', { clientY: 1 })
+  board = { ...board, queued: board.queued.slice(1) }
+  FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'songs.changed', id: 'e', version: 1, seq: 2, occurredAt: '', source: 'system', payload: {} }) })
+  await flushPromises()
+  await w.get('.timeline.queue li').trigger('drop')
+  await flushPromises()
+  expect(put).not.toHaveBeenCalled()
+  expect(w.findAll('.timeline.queue li')).toHaveLength(1)
+})
