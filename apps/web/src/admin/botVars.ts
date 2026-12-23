@@ -1,5 +1,5 @@
 // The chat bot's message variables (docs/modules/chat-bot.md), by their English names, and where each applies.
-import { errorMessage } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 
 /** What the chat would get for a message: filled in by the Host, never sent. */
@@ -12,9 +12,10 @@ export const shortVar = (v: string) => (v.length > 16 ? `${v.slice(0, 15)}…` :
 export type BotVar = 'user' | 'args' | 'target' | 'followage' | 'random' | 'pick' | 'count' | 'uptime' | 'amount'
 
 /** The part after the `:` a chip inserts, for typing over. */
-export const VAR_SAMPLES: Partial<Record<BotVar, string>> = { random: '1-100', pick: 'a|b', count: 'name' }
+export const VAR_SAMPLES: Partial<Record<BotVar, string>> = { random: '1-100', pick: '甲|乙', count: '名稱' }
 
-export const token = (v: BotVar) => (VAR_SAMPLES[v] ? `{${v}:${VAR_SAMPLES[v]}}` : `{${v}}`)
+/** The variable as a chip inserts it: by its Chinese name, as in the messages the Host starts with. */
+export const token = (v: BotVar) => `{${i18n.global.t(`bot.vars.${v}`)}${VAR_SAMPLES[v] ? `:${VAR_SAMPLES[v]}` : ''}}`
 
 export const COMMAND_VARS: readonly BotVar[] = ['user', 'args', 'target', 'followage', 'random', 'pick', 'count', 'uptime']
 export const TIMER_VARS: readonly BotVar[] = ['random', 'pick', 'count', 'uptime']

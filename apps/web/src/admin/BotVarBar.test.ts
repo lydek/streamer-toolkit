@@ -24,28 +24,28 @@ function setup(value: string, maxlength = 500, usable?: ['user']) {
   return { field, input, chip: (v: string) => w.get(`[data-var="${v}"]`) }
 }
 
-it('puts the English variable at the caret, keeping the rest', async () => {
+it('puts the variable by its Chinese name at the caret, keeping the rest', async () => {
   const { field, input, chip } = setup('哈 啦')
   field.setSelectionRange(2, 2)
   expect(chip('user').text()).toBe(t('bot.vars.user'))
   await chip('user').trigger('click')
-  expect(field.value).toBe('哈 {user}啦')
-  expect(field.selectionStart).toBe(8)
+  expect(field.value).toBe('哈 {觀眾}啦')
+  expect(field.selectionStart).toBe(6)
   expect(input).toHaveBeenCalled()
 })
 
 it('selects the sample part of random, pick and count for typing over', async () => {
-  for (const [v, sample] of [['random', '1-100'], ['pick', 'a|b'], ['count', 'name']] as const) {
+  for (const [v, sample] of [['random', '1-100'], ['pick', '甲|乙'], ['count', '名稱']] as const) {
     const { field, chip } = setup('x')
     await chip(v).trigger('click')
-    expect(field.value).toBe(`x{${v}:${sample}}`)
+    expect(field.value).toBe(`x{${t(`bot.vars.${v}`)}:${sample}}`)
     expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(sample)
     document.body.innerHTML = ''
   }
 })
 
 it('inserts nothing past the field’s limit, and disables what the field cannot use', async () => {
-  const { field, chip } = setup('1234', 8, ['user'])
+  const { field, chip } = setup('1234', 7, ['user'])
   await chip('user').trigger('click')
   expect(field.value).toBe('1234')
   expect(chip('args').attributes('disabled')).toBeDefined()
