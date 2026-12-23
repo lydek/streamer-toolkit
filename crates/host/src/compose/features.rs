@@ -240,12 +240,17 @@ fn start_song_requests(
         interactions,
         ..
     } = channel;
-    let Chatters { chat_bot, .. } = chatters;
+    let Chatters {
+        chat_bot,
+        song_list,
+        ..
+    } = chatters;
     // Requests from chat answer through the chat bot's queue; song redemptions settle the same way.
     let replies = chat_bot.clone();
     let settle_song: songs::Settle = {
-        let settle = settle.clone();
+        let (settle, db, bus) = (settle.clone(), config.db.clone(), bus.clone());
         Arc::new(move |twitch_redemption_id, reward_id, fulfil| {
+            let (db, bus, id) = (db.clone(), bus.clone(), twitch_redemption_id.clone());
             let done = settle(redemption::SettleRequest {
                 twitch_redemption_id,
                 reward_id,
@@ -253,8 +258,19 @@ fn start_song_requests(
             });
             Box::pin(async move {
                 match done.await {
-                    redemption::SettleOutcome::Done | redemption::SettleOutcome::Elsewhere(_) => {
+                    redemption::SettleOutcome::Done => songs::Settled::Done,
+                    redemption::SettleOutcome::Elsewhere(status) => {
+                        redemption::settled_elsewhere(&db, &bus, &id, status).await;
                         songs::Settled::Done
+                    }
+                    // Not signed in, or without the permission: sent again once that is put right.
+                    redemption::SettleOutcome::Refused(code)
+                        if code
+                            == integrations::twitch::auth::AuthError::SignInRequired
+                                .to_string()
+                            || code == "twitch.scope_required" =>
+                    {
+                        songs::Settled::Waiting(code)
                     }
                     redemption::SettleOutcome::Refused(code) => songs::Settled::Refused(code),
                     redemption::SettleOutcome::Failed(code) => songs::Settled::Failed(code),
@@ -263,7 +279,7 @@ fn start_song_requests(
         })
     };
     let song_requests = songs::start_requests(
-        config.db.clone(),
+        song_list,
         modules.clone(),
         commands.clone(),
         config.data_dir.clone(),

@@ -11,7 +11,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         pick: Pick<'_>,
         viewer: Viewer,
         by_hand: bool,
-        redemption: Option<Redemption>,
+        paid: Option<Paid>,
     ) -> Result<(Outcome, Named), RepositoryError> {
         let rules = settings::load(&self.data_dir).songs.rules;
         if !by_hand && let Some(refused) = self.refused(&rules, &viewer).await? {
@@ -26,7 +26,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 Found::None => match self.fuzzy(&songs, words, rules.fuzzy).await? {
                     Guess::Sure(s) => Some(s),
                     Guess::Unsure(suggestion) => {
-                        return self.hold(words, viewer, suggestion, redemption).await;
+                        return self.hold(words, viewer, suggestion, paid).await;
                     }
                 },
             },
@@ -43,8 +43,9 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         }
         Ok(match self.admit(song, viewer, by_hand, !by_hand).await? {
             Admit::Ready(mut r, place) => {
-                r.redemption = redemption;
-                self.repo.add_request(&r).await?;
+                let fulfilled = paid.as_ref().is_some_and(|p| p.fulfilled);
+                r.redemption = paid.map(|p| p.redemption);
+                self.repo.add_request(&r, fulfilled).await?;
                 if !by_hand {
                     (self.requested)();
                 }
@@ -59,7 +60,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
     pub(super) async fn queue_random(
         &self,
         viewer: Viewer,
-        redemption: Option<Redemption>,
+        paid: Option<Paid>,
     ) -> Result<(Outcome, Named), RepositoryError> {
         let rules = settings::load(&self.data_dir).songs.rules;
         if let Some(refused) = self.refused(&rules, &viewer).await? {
@@ -83,8 +84,9 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         Ok(match self.admit(song, viewer, false, true).await? {
             Admit::Ready(mut r, place) => {
                 r.random = true;
-                r.redemption = redemption;
-                self.repo.add_request(&r).await?;
+                let fulfilled = paid.as_ref().is_some_and(|p| p.fulfilled);
+                r.redemption = paid.map(|p| p.redemption);
+                self.repo.add_request(&r, fulfilled).await?;
                 (self.requested)();
                 (Outcome::Picked(place), named)
             }
@@ -143,23 +145,23 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         words: &str,
         viewer: Viewer,
         suggestion: Option<(&Song, u8)>,
-        redemption: Option<Redemption>,
+        paid: Option<Paid>,
     ) -> Result<(Outcome, Named), RepositoryError> {
         if self.repo.reviews().await?.len() >= REVIEW_MAX {
             return Ok((Outcome::NotFound, None));
         }
-        self.repo
-            .add_review(&Review {
-                id: new_id(),
-                words: words.to_owned(),
-                viewer_id: viewer.id,
-                viewer_name: viewer.name,
-                song_id: suggestion.map(|(s, _)| s.id.clone()),
-                score: suggestion.map_or(0, |(_, p)| p),
-                requested_at: Timestamp::now(),
-                redemption,
-            })
-            .await?;
+        let fulfilled = paid.as_ref().is_some_and(|p| p.fulfilled);
+        let review = Review {
+            id: new_id(),
+            words: words.to_owned(),
+            viewer_id: viewer.id,
+            viewer_name: viewer.name,
+            song_id: suggestion.map(|(s, _)| s.id.clone()),
+            score: suggestion.map_or(0, |(_, p)| p),
+            requested_at: Timestamp::now(),
+            redemption: paid.map(|p| p.redemption),
+        };
+        self.repo.add_review(&review, fulfilled).await?;
         Ok((
             Outcome::Review,
             suggestion.map(|(s, _)| (s.title.clone(), s.artist.clone())),
@@ -312,6 +314,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         r: &ChannelPointsRedemption,
         source: Source,
     ) -> bool {
+        let rules = settings::load(&self.data_dir).songs.rules;
         // Found by its ID, not the rewards set now: requests from a reward changed since let go too.
         if source == Source::Twitch
             && r.change == RedemptionChange::Updated
@@ -327,10 +330,14 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                     reward_id: r.reward_id.clone(),
                 },
                 fulfil: r.status == RedemptionStatus::Fulfilled,
+                viewer: Some(r.user_name.clone()),
+                asked: None,
             };
-            tokio::spawn(async move { me.settled_elsewhere(settled).await });
+            let song_reward = [&rules.reward_id, &rules.random_reward_id]
+                .iter()
+                .any(|id| id.as_deref() == Some(r.reward_id.as_str()));
+            tokio::spawn(async move { me.settled_elsewhere(settled, song_reward).await });
         }
-        let rules = settings::load(&self.data_dir).songs.rules;
         let ask = if rules.reward_id.as_deref() == Some(r.reward_id.as_str()) {
             Ask::Words(words(&r.user_input))
         } else if rules.random_reward_id.as_deref() == Some(r.reward_id.as_str()) {
@@ -341,7 +348,11 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         if source != Source::Twitch
             || !self.modules.is_enabled(modules::SONGS)
             || r.change != RedemptionChange::Added
-            || r.status != RedemptionStatus::Unfulfilled
+            // Fulfilled on arrival: its reward skips the queue. The viewer paid, so it is queued too.
+            || !matches!(
+                r.status,
+                RedemptionStatus::Unfulfilled | RedemptionStatus::Fulfilled
+            )
         {
             return true;
         }
@@ -351,12 +362,15 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             login: Some(r.user_login.clone()),
             name: Some(r.user_name.clone()),
         };
-        let redemption = Redemption {
-            id: r.id.clone(),
-            reward_id: r.reward_id.clone(),
+        let paid = Paid {
+            redemption: Redemption {
+                id: r.id.clone(),
+                reward_id: r.reward_id.clone(),
+            },
+            fulfilled: r.status == RedemptionStatus::Fulfilled,
         };
         tokio::spawn(async move {
-            if let Err(e) = me.answer(ask, viewer, Some(redemption)).await {
+            if let Err(e) = me.answer(ask, viewer, Some(paid)).await {
                 tracing::warn!(code = "songs.storage_failed", error = %e, "song request failed");
             }
         });

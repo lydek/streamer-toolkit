@@ -10,7 +10,6 @@ use axum::{
     routing::{delete, get, post, put},
 };
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 use toolkit_core::{
     commands::CommandTable,
     modules::Modules,
@@ -19,7 +18,7 @@ use toolkit_core::{
 use utoipa::{OpenApi, ToSchema};
 
 use super::{
-    db,
+    Songs, db,
     db::SqliteSongs,
     http::{ErrorBody, error},
 };
@@ -35,13 +34,13 @@ use crate::{
 
 pub type Requests = RequestsService<SqliteSongs>;
 
-/// Song requests on `pool` (migrated by the Host): replies go out through `say`, `changed` tells the page and the
+/// Song requests from the list in `songs`: replies go out through `say`, `changed` tells the page and the
 /// overlay, redemptions are settled on Twitch through `settle`, `hinted` shows hints on the overlay, and `requested` hears each
 /// viewer's request entering the queue. Call
 /// [`Requests::announce`] and [`Requests::resume`] once at startup.
 #[allow(clippy::too_many_arguments)]
 pub fn start_requests(
-    pool: SqlitePool,
+    songs: &Songs,
     modules: Arc<Modules>,
     commands: Arc<CommandTable>,
     data_dir: PathBuf,
@@ -52,15 +51,7 @@ pub fn start_requests(
     requested: Requested,
 ) -> Arc<Requests> {
     Arc::new(RequestsService::new(
-        SqliteSongs::new(pool),
-        modules,
-        commands,
-        data_dir,
-        say,
-        changed,
-        settle,
-        hinted,
-        requested,
+        songs, modules, commands, data_dir, say, changed, settle, hinted, requested,
     ))
 }
 
@@ -74,7 +65,6 @@ fn request_error(e: RequestError) -> Response {
         | RequestError::QueueFull
         | RequestError::NotAllowed
         | RequestError::NothingToPick
-        | RequestError::Conflict
         | RequestError::Finished => StatusCode::CONFLICT,
         RequestError::Storage(_) | RequestError::SaveFailed => StatusCode::INTERNAL_SERVER_ERROR,
     };
@@ -160,7 +150,7 @@ pub struct ReviewView {
     song: Option<SuggestedSong>,
     /// How close `song` is, in percent (0–99); 0 without one.
     score: u8,
-    /// Requested with channel points: skipping it refunds them.
+    /// Requested with channel points: skipping it refunds them, unless the reward skips the queue on Twitch.
     points: bool,
     /// RFC 3339.
     requested_at: String,
@@ -195,6 +185,34 @@ pub struct RequestBoard {
     sung: Vec<RequestView>,
     /// Waiting for review (待審核), the oldest first.
     reviews: Vec<ReviewView>,
+    /// Redemptions Twitch refused to fulfill or refund, the latest first, at most 50.
+    unsettled: Vec<UnsettledView>,
+}
+
+/// A redemption to fulfill or refund by hand on Twitch.
+#[derive(Serialize, ToSchema)]
+pub struct UnsettledView {
+    /// Twitch's redemption ID.
+    id: String,
+    /// `false`: a refund.
+    fulfil: bool,
+    #[schema(required)]
+    viewer: Option<String>,
+    /// The song's title, or the viewer's words when none was found; `None` for a random one never drawn.
+    #[schema(required)]
+    asked: Option<String>,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct DismissUnsettled {
+    /// The redemptions shown (`unsettled`) that the streamer has dealt with on Twitch.
+    ids: Vec<String>,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct FinishRequest {
+    /// The request being sung, as the page shows it.
+    id: String,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -240,6 +258,16 @@ async fn request_board(State(s): State<Arc<Requests>>) -> Response {
             queued: b.queued.into_iter().map(RequestView::from).collect(),
             sung: b.sung.into_iter().map(RequestView::from).collect(),
             reviews: b.reviews.into_iter().map(ReviewView::from).collect(),
+            unsettled: b
+                .unsettled
+                .into_iter()
+                .map(|u| UnsettledView {
+                    id: u.redemption_id,
+                    fulfil: u.fulfil,
+                    viewer: u.viewer,
+                    asked: u.asked,
+                })
+                .collect(),
         })
         .into_response(),
         Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "songs.storage_failed"),
@@ -283,14 +311,43 @@ async fn start_request(State(s): State<Arc<Requests>>, Path(id): Path<String>) -
     post,
     path = "/api/admin/song-requests/finish",
     tag = "admin",
+    request_body = FinishRequest,
     responses(
         (status = 204, description = "Sung; the next queued one is being sung"),
-        (status = 409, description = "`songs.not_allowed`: nothing is being sung", body = ErrorBody),
+        (status = 400, description = "`songs.invalid`", body = ErrorBody),
+        (status = 409, description = "`songs.not_allowed`: that request is not being sung", body = ErrorBody),
         (status = 500, body = ErrorBody),
     )
 )]
-async fn finish_request(State(s): State<Arc<Requests>>) -> Response {
-    done(s.finish().await)
+async fn finish_request(
+    State(s): State<Arc<Requests>>,
+    body: Result<Json<FinishRequest>, JsonRejection>,
+) -> Response {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "songs.invalid");
+    };
+    done(s.finish(&body.id).await)
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/admin/song-requests/unsettled/dismiss",
+    tag = "admin",
+    request_body = DismissUnsettled,
+    responses(
+        (status = 204, description = "No longer listed"),
+        (status = 400, description = "`songs.invalid`", body = ErrorBody),
+        (status = 500, body = ErrorBody),
+    )
+)]
+async fn dismiss_unsettled(
+    State(s): State<Arc<Requests>>,
+    body: Result<Json<DismissUnsettled>, JsonRejection>,
+) -> Response {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "songs.invalid");
+    };
+    done(s.dismiss_unsettled(&body.ids).await)
 }
 
 #[utoipa::path(
@@ -377,7 +434,7 @@ async fn reorder_requests(
         (status = 204, description = "Queued for the viewer; a song not on the list was added to it"),
         (status = 400, description = "`songs.invalid`: a bad title or artist, or the list is full", body = ErrorBody),
         (status = 404, description = "`songs.not_found`: no such review", body = ErrorBody),
-        (status = 409, description = "`songs.already_queued`, `songs.queue_full` or `songs.conflict` (the song was just added; try again)", body = ErrorBody),
+        (status = 409, description = "`songs.already_queued` or `songs.queue_full`", body = ErrorBody),
         (status = 500, body = ErrorBody),
     )
 )]
@@ -454,6 +511,10 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
         )
         .route("/api/admin/song-requests/finish", post(finish_request))
         .route("/api/admin/song-requests/order", put(reorder_requests))
+        .route(
+            "/api/admin/song-requests/unsettled/dismiss",
+            post(dismiss_unsettled),
+        )
         .route("/api/admin/song-requests/{id}/start", post(start_request))
         .route("/api/admin/song-requests/{id}/redraw", post(redraw_request))
         .route("/api/admin/song-requests/{id}/key", put(set_key_shift))
@@ -473,6 +534,7 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
     request_song,
     start_request,
     finish_request,
+    dismiss_unsettled,
     redraw_request,
     remove_request,
     set_key_shift,

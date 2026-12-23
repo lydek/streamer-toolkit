@@ -36,6 +36,21 @@ impl FailedWrites {
 pub async fn retrying<T, E, F, Fut>(
     code: &'static str,
     failed: &FailedWrites,
+    write: F,
+) -> Result<T, E>
+where
+    E: Display,
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<T, E>>,
+{
+    retrying_after(&RETRY_DELAYS, code, failed, write).await
+}
+
+/// [`retrying`] with its own waits, for tests that run on real time.
+pub async fn retrying_after<T, E, F, Fut>(
+    delays: &[Duration],
+    code: &'static str,
+    failed: &FailedWrites,
     mut write: F,
 ) -> Result<T, E>
 where
@@ -43,7 +58,7 @@ where
     F: FnMut() -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
-    let mut delays = RETRY_DELAYS.iter();
+    let mut delays = delays.iter();
     loop {
         match write().await {
             Err(e) => {

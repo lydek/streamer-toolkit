@@ -5,7 +5,10 @@ use std::collections::HashMap;
 use sqlx::{SqlitePool, migrate::Migrator};
 
 use crate::{
-    application::{RepositoryError, SongRepository, requests::RequestRepository},
+    application::{
+        RepositoryError, SongRepository,
+        requests::{RequestRepository, Unsettled},
+    },
     domain::{
         Category, ImportPlan, Song, normalize,
         random::History,
@@ -96,22 +99,7 @@ impl SongRepository for SqliteSongs {
     }
 
     async fn save_song(&self, s: &Song) -> Result<bool, RepositoryError> {
-        let result = sqlx::query(
-            "INSERT INTO songs_songs (id, title, artist, song_key, category_id, youtube_url, last_sung_at, request_count) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
-             ON CONFLICT (id) DO UPDATE SET title = excluded.title, artist = excluded.artist, \
-             song_key = excluded.song_key, category_id = excluded.category_id, youtube_url = excluded.youtube_url",
-        )
-        .bind(&s.id)
-        .bind(&s.title)
-        .bind(&s.artist)
-        .bind(song_key(&s.title, &s.artist))
-        .bind(&s.category_id)
-        .bind(&s.youtube_url)
-        .bind(s.last_sung_at.map(time))
-        .bind(i64::from(s.request_count))
-        .execute(&self.pool)
-        .await;
+        let result = upsert_song(s).execute(&self.pool).await;
         match result {
             Ok(_) => Ok(true),
             Err(e) if duplicate(&e) => Ok(false),
@@ -296,9 +284,12 @@ impl RequestRepository for SqliteSongs {
         rows.into_iter().map(Request::try_from).collect()
     }
 
-    async fn add_request(&self, r: &Request) -> Result<(), RepositoryError> {
+    async fn add_request(&self, r: &Request, fulfilled: bool) -> Result<(), RepositoryError> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
         insert_request(&mut tx, r).await?;
+        if fulfilled && let Some(redemption) = &r.redemption {
+            insert_settlement(&mut tx, &fulfilled_on_arrival(redemption), true).await?;
+        }
         tx.commit().await.map_err(storage)
     }
 
@@ -378,7 +369,7 @@ impl RequestRepository for SqliteSongs {
         let mut tx = self.pool.begin().await.map_err(storage)?;
         let mut kept = Vec::new();
         for s in settle {
-            if insert_settlement(&mut tx, s).await? {
+            if insert_settlement(&mut tx, s, false).await? {
                 kept.push(s.clone());
             }
         }
@@ -417,7 +408,8 @@ impl RequestRepository for SqliteSongs {
         rows.into_iter().map(Review::try_from).collect()
     }
 
-    async fn add_review(&self, r: &Review) -> Result<(), RepositoryError> {
+    async fn add_review(&self, r: &Review, fulfilled: bool) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
         sqlx::query(
             "INSERT INTO songs_reviews \
              (id, words, viewer_id, viewer_name, song_id, score, requested_at, redemption_id, reward_id) \
@@ -432,13 +424,21 @@ impl RequestRepository for SqliteSongs {
         .bind(time(r.requested_at))
         .bind(r.redemption.as_ref().map(|x| &x.id))
         .bind(r.redemption.as_ref().map(|x| &x.reward_id))
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .map_err(storage)?;
-        Ok(())
+        if fulfilled && let Some(redemption) = &r.redemption {
+            insert_settlement(&mut tx, &fulfilled_on_arrival(redemption), true).await?;
+        }
+        tx.commit().await.map_err(storage)
     }
 
-    async fn accept_review(&self, review_id: &str, r: &Request) -> Result<bool, RepositoryError> {
+    async fn accept_review(
+        &self,
+        review_id: &str,
+        r: &Request,
+        new_song: Option<&Song>,
+    ) -> Result<bool, RepositoryError> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
         let gone = sqlx::query("DELETE FROM songs_reviews WHERE id = ?")
             .bind(review_id)
@@ -449,6 +449,9 @@ impl RequestRepository for SqliteSongs {
             == 0;
         if gone {
             return Ok(false);
+        }
+        if let Some(song) = new_song {
+            upsert_song(song).execute(&mut *tx).await.map_err(storage)?;
         }
         insert_request(&mut tx, r).await?;
         tx.commit().await.map_err(storage)?;
@@ -470,7 +473,7 @@ impl RequestRepository for SqliteSongs {
             return Ok(None);
         }
         let kept = match settle {
-            Some(s) => insert_settlement(&mut tx, s).await?,
+            Some(s) => insert_settlement(&mut tx, s, false).await?,
             None => false,
         };
         tx.commit().await.map_err(storage)?;
@@ -509,26 +512,28 @@ impl RequestRepository for SqliteSongs {
         .map_err(storage)
     }
 
-    async fn add_settlement(&self, s: &Settlement) -> Result<bool, RepositoryError> {
+    async fn add_settlement(&self, s: &Settlement, done: bool) -> Result<bool, RepositoryError> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
-        let added = insert_settlement(&mut tx, s).await?;
+        let added = insert_settlement(&mut tx, s, done).await?;
         tx.commit().await.map_err(storage)?;
         Ok(added)
     }
 
     async fn pending_settlements(&self) -> Result<Vec<Settlement>, RepositoryError> {
-        let rows: Vec<(String, String, bool)> = sqlx::query_as(
-            "SELECT redemption_id, reward_id, fulfil FROM songs_settlements WHERE state = 'pending' \
-             ORDER BY decided_at",
+        let rows: Vec<SettlementRow> = sqlx::query_as(
+            "SELECT redemption_id, reward_id, fulfil, viewer_name, asked FROM songs_settlements \
+             WHERE state = 'pending' ORDER BY decided_at",
         )
         .fetch_all(&self.pool)
         .await
         .map_err(storage)?;
         Ok(rows
             .into_iter()
-            .map(|(id, reward_id, fulfil)| Settlement {
+            .map(|(id, reward_id, fulfil, viewer, asked)| Settlement {
                 redemption: Redemption { id, reward_id },
                 fulfil,
+                viewer,
+                asked,
             })
             .collect())
     }
@@ -571,37 +576,93 @@ impl RequestRepository for SqliteSongs {
         let let_go = requests.rows_affected() + reviews.rows_affected() > 0;
         if let_go {
             // Still known once nothing holds it, so Twitch sending it again never queues it again.
-            insert_settlement(&mut tx, s).await?;
+            insert_settlement(&mut tx, s, true).await?;
         }
-        sqlx::query(
-            "UPDATE songs_settlements SET state = 'done', error = NULL WHERE redemption_id = ? AND state = 'pending'",
+        let done = sqlx::query(
+            "UPDATE songs_settlements SET state = 'done', error = NULL \
+             WHERE redemption_id = ? AND state IN ('pending', 'failed')",
         )
         .bind(id)
         .execute(&mut *tx)
         .await
         .map_err(storage)?;
         tx.commit().await.map_err(storage)?;
-        Ok(let_go)
+        Ok(let_go || done.rows_affected() > 0)
+    }
+
+    async fn refused_settlements(&self, limit: u32) -> Result<Vec<Unsettled>, RepositoryError> {
+        let rows: Vec<(String, bool, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT redemption_id, fulfil, viewer_name, asked FROM songs_settlements \
+             WHERE state = 'failed' ORDER BY decided_at DESC LIMIT ?",
+        )
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(storage)?;
+        Ok(rows
+            .into_iter()
+            .map(|(redemption_id, fulfil, viewer, asked)| Unsettled {
+                redemption_id,
+                fulfil,
+                viewer,
+                asked,
+            })
+            .collect())
+    }
+
+    async fn dismiss_refused_settlements(
+        &self,
+        redemption_ids: &[String],
+    ) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        for id in redemption_ids {
+            sqlx::query(
+                "UPDATE songs_settlements SET state = 'done' WHERE redemption_id = ? AND state = 'failed'",
+            )
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+        }
+        tx.commit().await.map_err(storage)
     }
 }
 
-/// Keeps what a redemption came to, to send to Twitch; `false` when it was decided already (nothing changes).
+/// `redemption_id, reward_id, fulfil, viewer_name, asked`.
+type SettlementRow = (String, String, bool, Option<String>, Option<String>);
+
+/// The settlement of a redemption whose reward skips the queue.
+fn fulfilled_on_arrival(redemption: &Redemption) -> Settlement {
+    Settlement {
+        redemption: redemption.clone(),
+        fulfil: true,
+        viewer: None,
+        asked: None,
+    }
+}
+
+/// Keeps what a redemption came to, to send to Twitch unless Twitch has it `done`; `false` when it was decided already
+/// (nothing changes).
 async fn insert_settlement(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     s: &Settlement,
+    done: bool,
 ) -> Result<bool, RepositoryError> {
-    let done = sqlx::query(
-        "INSERT INTO songs_settlements (redemption_id, reward_id, fulfil, decided_at) VALUES (?, ?, ?, ?) \
-         ON CONFLICT (redemption_id) DO NOTHING",
+    let added = sqlx::query(
+        "INSERT INTO songs_settlements (redemption_id, reward_id, fulfil, state, viewer_name, asked, decided_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (redemption_id) DO NOTHING",
     )
     .bind(&s.redemption.id)
     .bind(&s.redemption.reward_id)
     .bind(s.fulfil)
+    .bind(if done { "done" } else { "pending" })
+    .bind(&s.viewer)
+    .bind(&s.asked)
     .bind(time(Timestamp::now()))
     .execute(&mut **tx)
     .await
     .map_err(storage)?;
-    Ok(done.rows_affected() > 0)
+    Ok(added.rows_affected() > 0)
 }
 
 #[derive(sqlx::FromRow)]
@@ -632,6 +693,26 @@ impl TryFrom<ReviewRow> for Review {
             redemption: redemption(r.redemption_id, r.reward_id),
         })
     }
+}
+
+/// Adds a song, or changes the one with its ID.
+fn upsert_song(
+    s: &Song,
+) -> sqlx::query::Query<'_, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments> {
+    sqlx::query(
+        "INSERT INTO songs_songs (id, title, artist, song_key, category_id, youtube_url, last_sung_at, request_count) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
+         ON CONFLICT (id) DO UPDATE SET title = excluded.title, artist = excluded.artist, \
+         song_key = excluded.song_key, category_id = excluded.category_id, youtube_url = excluded.youtube_url",
+    )
+    .bind(&s.id)
+    .bind(&s.title)
+    .bind(&s.artist)
+    .bind(song_key(&s.title, &s.artist))
+    .bind(&s.category_id)
+    .bind(&s.youtube_url)
+    .bind(s.last_sung_at.map(time))
+    .bind(i64::from(s.request_count))
 }
 
 /// Inserts a queued request and counts it on its song.
@@ -767,14 +848,14 @@ pub(crate) mod tests {
                 .await
                 .unwrap()
         };
-        // A database from before the KEY: every migration but the last, and a request written then.
+        // A database from before the KEY: every migration before it, and a request written then.
         let pool = open().await;
         let migrations: Vec<_> = MIGRATOR.iter().collect();
-        let (last, earlier) = migrations.split_last().unwrap();
-        assert!(
-            last.sql.as_str().contains("key_shift"),
-            "the KEY is the latest migration"
-        );
+        let at = migrations
+            .iter()
+            .position(|m| m.sql.as_str().contains("key_shift"))
+            .expect("a migration adds the KEY");
+        let (earlier, later) = migrations.split_at(at);
         for m in earlier {
             sqlx::raw_sql(m.sql.clone()).execute(&pool).await.unwrap();
         }
@@ -785,10 +866,9 @@ pub(crate) mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(last.sql.clone())
-            .execute(&pool)
-            .await
-            .unwrap();
+        for m in later {
+            sqlx::raw_sql(m.sql.clone()).execute(&pool).await.unwrap();
+        }
         let songs = SqliteSongs::new(pool.clone());
         assert_eq!(songs.active_requests().await.unwrap()[0].key_shift, 0);
 

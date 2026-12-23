@@ -9,7 +9,7 @@ const named = (name: string, n: number) => new RegExp(`^${name}\\s*${zh.nav.pend
 test('opened on another page, the tabs count the whole queue and every unfulfilled redemption of the toolkit’s rewards', async ({ page }) => {
   await mockAdmin(page, { modules })
   const queued = [1, 2].map((n) => ({ id: `q${n}`, title: `Song ${n}`, artist: '', viewer: null }))
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued, sung: [] } }))
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued, sung: [], reviews: [], unsettled: [] } }))
   await page.route('**/api/admin/redemptions*', (r) => {
     const query = new URL(r.request().url()).searchParams
     const total = query.get('status') === 'unfulfilled' && query.get('managed') === 'true' ? 12 : 99
@@ -26,7 +26,7 @@ test('opened on another page, the tabs count the whole queue and every unfulfill
 
 test('a feature that is off shows no count', async ({ page }) => {
   await mockAdmin(page, { modules: [{ id: 'songs', enabled: true, closed: false }] })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [], unsettled: [] } }))
   await page.goto('/admin/')
   const tabs = page.getByRole('navigation', { name: zh.nav.label })
   await expect(tabs.getByRole('link', { name: zh.nav.groups.song, exact: true })).toBeVisible()
@@ -35,7 +35,7 @@ test('a feature that is off shows no count', async ({ page }) => {
 
 test('on a phone the count sits on the bottom tab’s icon, not under its name', async ({ page }) => {
   await mockAdmin(page, { modules })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [], unsettled: [] } }))
   await page.route('**/api/admin/redemptions*', (r) => r.fulfill({ json: { total: 2, failed_writes: 0, items: [] } }))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/admin/counters')

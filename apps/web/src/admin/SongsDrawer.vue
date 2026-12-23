@@ -61,9 +61,10 @@ watch(drawer.current, (id) => id === 'songs' && void load(), { immediate: true }
 watch(() => props.changed, () => drawer.current.value === 'songs' && void load())
 
 async function finish() {
+  const { id } = board.value!.singing!
   busy.value = true
   try {
-    await api(client.POST('/api/admin/song-requests/finish'))
+    await api(client.POST('/api/admin/song-requests/finish', { body: { id } }))
   } catch (e) {
     failed(e)
   } finally {

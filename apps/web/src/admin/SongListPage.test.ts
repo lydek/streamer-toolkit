@@ -166,10 +166,10 @@ it('previews an import with what it adds, updates and skips, and writes only whe
   const dialog = w.get('.import-dialog')
   expect(dialog.get('[data-preview]').text()).toBe(t('songList.importSummary', { added: 3, updated: 1, unchanged: 2 }))
   expect(dialog.text()).toContain('日語')
-  const { titleMax, artistMax, categoryMax } = limits.songs
+  const { titleMax, artistMax } = limits.songs
   expect(dialog.findAll('.skipped li').map((li) => li.text())).toEqual([
     `${t('songList.skipWhereSheet', { sheet: '華語', row: 4 })}：${t('songList.skip.no_title')}`,
-    `${t('songList.skipWhereSheet', { sheet: '華語', row: 5 })}：歌名超過 ${titleMax} 字、歌手超過 ${artistMax} 字或分類超過 ${categoryMax} 字`,
+    `${t('songList.skipWhereSheet', { sheet: '華語', row: 5 })}：歌名超過 ${titleMax} 字或歌手超過 ${artistMax} 字`,
   ])
   expect(post).toHaveBeenCalledTimes(1)
   await dialog.findAll('button').find((b) => b.text() === t('songList.importOk'))!.trigger('click')

@@ -313,7 +313,14 @@ async fn the_queue_shows_each_accompaniment_and_prepares_and_opens_songs_in_the_
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     // and ones no longer queued or singing: sung (天后 started next), removed, or never there.
-    let (status, _) = call(&app, Method::POST, "/api/admin/song-requests/finish", None).await;
+    let (_, now) = call(&app, Method::GET, "/api/admin/song-requests", None).await;
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/admin/song-requests/finish",
+        Some(serde_json::json!({ "id": now["singing"]["id"] })),
+    )
+    .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (status, _) = call(
         &app,

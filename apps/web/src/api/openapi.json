@@ -3188,7 +3188,7 @@
             }
           },
           "400": {
-            "description": "`checkin.invalid_date`: not a date, or a future business day",
+            "description": "`checkin.invalid_date`: not a date, a future business day, or one before 2011",
             "content": {
               "application/json": {
                 "schema": {
@@ -9398,7 +9398,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Makes a toolkit reward with the original's settings under a new title, then points check-in, 點歌, 隨機點歌, the\nreward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.",
+        "summary": "Makes a toolkit reward with the original's settings under a new title, then points check-in, 點歌, 隨機點歌, the\nVTuber Plus interactions, the reward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.\nIt goes on when the page reloads meanwhile: half done, the settings would point at both rewards.",
         "operationId": "take_over_reward",
         "parameters": [
           {
@@ -11569,12 +11569,32 @@
           "admin"
         ],
         "operationId": "finish_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "Sung; the next queued one is being sung"
           },
+          "400": {
+            "description": "`songs.invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "`songs.not_allowed`: nothing is being sung",
+            "description": "`songs.not_allowed`: that request is not being sung",
             "content": {
               "application/json": {
                 "schema": {
@@ -11732,7 +11752,49 @@
             }
           },
           "409": {
-            "description": "`songs.already_queued`, `songs.queue_full` or `songs.conflict` (the song was just added; try again)",
+            "description": "`songs.already_queued` or `songs.queue_full`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/song-requests/unsettled/dismiss": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "dismiss_unsettled",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissUnsettled"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No longer listed"
+          },
+          "400": {
+            "description": "`songs.invalid`",
             "content": {
               "application/json": {
                 "schema": {
@@ -20109,6 +20171,21 @@
           }
         }
       },
+      "DismissUnsettled": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The redemptions shown (`unsettled`) that the streamer has dealt with on Twitch."
+          }
+        }
+      },
       "DockSide": {
         "type": "string",
         "enum": [
@@ -20383,6 +20460,18 @@
               "$ref": "#/components/schemas/LinkWanted"
             },
             "description": "At most 5 songs."
+          }
+        }
+      },
+      "FinishRequest": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The request being sung, as the page shows it."
           }
         }
       },
@@ -20849,7 +20938,7 @@
         "properties": {
           "reason": {
             "type": "string",
-            "description": "`no_title_column`, `no_title`, `too_long`, `bad_link`, `duplicate_in_file`, `too_many_songs` or\n`too_many_categories`."
+            "description": "`no_title_column`, `no_title`, `too_long`, `bad_link`, `duplicate_in_file`, `too_many_songs`,\n`too_many_categories`, `category_too_long`, `unreadable_sheet` or `too_many_rows`."
           },
           "row": {
             "type": "integer",
@@ -25138,7 +25227,8 @@
           "singing",
           "queued",
           "sung",
-          "reviews"
+          "reviews",
+          "unsettled"
         ],
         "properties": {
           "queued": {
@@ -25172,6 +25262,13 @@
               "$ref": "#/components/schemas/RequestView"
             },
             "description": "The latest first, at most 50."
+          },
+          "unsettled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnsettledView"
+            },
+            "description": "Redemptions Twitch refused to fulfill or refund, the latest first, at most 50."
           }
         }
       },
@@ -25369,7 +25466,7 @@
           },
           "points": {
             "type": "boolean",
-            "description": "Requested with channel points: skipping it refunds them."
+            "description": "Requested with channel points: skipping it refunds them, unless the reward skips the queue on Twitch."
           },
           "requested_at": {
             "type": "string",
@@ -25516,7 +25613,8 @@
           "sound",
           "media",
           "songs",
-          "random_song"
+          "random_song",
+          "avatar"
         ]
       },
       "RunScript": {
@@ -25812,7 +25910,8 @@
         "type": "object",
         "required": [
           "shoutout",
-          "clipError"
+          "clipError",
+          "notRecorded"
         ],
         "properties": {
           "clipError": {
@@ -25821,6 +25920,10 @@
               "null"
             ],
             "description": "Why no clip was queued when looking it up or queueing it failed (`clip.*` or `twitch.*`), else `null`."
+          },
+          "notRecorded": {
+            "type": "boolean",
+            "description": "It was sent, but the history could not keep it."
           },
           "shoutout": {
             "$ref": "#/components/schemas/ShoutoutInfo"
@@ -28399,6 +28502,39 @@
           "taken": {
             "type": "boolean",
             "description": "Another program holds them."
+          }
+        }
+      },
+      "UnsettledView": {
+        "type": "object",
+        "description": "A redemption to fulfill or refund by hand on Twitch.",
+        "required": [
+          "id",
+          "fulfil",
+          "viewer",
+          "asked"
+        ],
+        "properties": {
+          "asked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The song's title, or the viewer's words when none was found; `None` for a random one never drawn."
+          },
+          "fulfil": {
+            "type": "boolean",
+            "description": "`false`: a refund."
+          },
+          "id": {
+            "type": "string",
+            "description": "Twitch's redemption ID."
+          },
+          "viewer": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

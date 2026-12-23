@@ -3,7 +3,7 @@
 
 pub mod requests;
 
-use std::future::Future;
+use std::{future::Future, sync::Arc};
 
 use crate::domain::{
     self, CATEGORIES_MAX, Category, ImportPlan, SONGS_MAX, Sheet, Skip, Song, category_name,
@@ -63,8 +63,9 @@ pub(crate) struct SongInput {
 
 pub struct SongsService<R> {
     pub(crate) repo: R,
-    /// One change at a time, so limits and keys are checked against what is stored.
-    lock: tokio::sync::Mutex<()>,
+    /// One change at a time, so limits and keys are checked against what is stored; shared with the requests, which
+    /// add songs too.
+    pub(crate) lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 fn new_id() -> String {
@@ -75,7 +76,7 @@ impl<R: SongRepository> SongsService<R> {
     pub(crate) fn new(repo: R) -> Self {
         Self {
             repo,
-            lock: tokio::sync::Mutex::new(()),
+            lock: Arc::default(),
         }
     }
 
@@ -218,5 +219,8 @@ pub(crate) fn skip_code(s: Skip) -> &'static str {
         Skip::DuplicateInFile => "duplicate_in_file",
         Skip::TooManySongs => "too_many_songs",
         Skip::TooManyCategories => "too_many_categories",
+        Skip::CategoryTooLong => "category_too_long",
+        Skip::UnreadableSheet => "unreadable_sheet",
+        Skip::TooManyRows => "too_many_rows",
     }
 }

@@ -2729,7 +2729,8 @@ export interface paths {
         put?: never;
         /**
          * Makes a toolkit reward with the original's settings under a new title, then points check-in, 點歌, 隨機點歌, the
-         *     reward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
+         *     VTuber Plus interactions, the reward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
+         *     It goes on when the page reloads meanwhile: half done, the settings would point at both rewards.
          */
         post: operations["take_over_reward"];
         delete?: never;
@@ -3377,6 +3378,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["accept_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/song-requests/unsettled/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismiss_unsettled"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6382,6 +6399,10 @@ export interface components {
             /** @description The version in the notice, `major.minor.patch`. */
             version: string;
         };
+        DismissUnsettled: {
+            /** @description The redemptions shown (`unsettled`) that the streamer has dealt with on Twitch. */
+            ids: string[];
+        };
         /** @enum {string} */
         DockSide: "left" | "right";
         /**
@@ -6465,6 +6486,10 @@ export interface components {
         FindLinksBody: {
             /** @description At most 5 songs. */
             songs: components["schemas"]["LinkWanted"][];
+        };
+        FinishRequest: {
+            /** @description The request being sung, as the page shows it. */
+            id: string;
         };
         /** @description The first-run setup: shown until it is finished or skipped (`Settings::setup_done`). */
         FirstRun: {
@@ -6602,8 +6627,8 @@ export interface components {
         ImportSkipReason: "invalid_id" | "owner" | "excluded" | "invalid_total" | "invalid_date";
         ImportSkipped: {
             /**
-             * @description `no_title_column`, `no_title`, `too_long`, `bad_link`, `duplicate_in_file`, `too_many_songs` or
-             *     `too_many_categories`.
+             * @description `no_title_column`, `no_title`, `too_long`, `bad_link`, `duplicate_in_file`, `too_many_songs`,
+             *     `too_many_categories`, `category_too_long`, `unreadable_sheet` or `too_many_rows`.
              */
             reason: string;
             /**
@@ -8063,6 +8088,8 @@ export interface components {
             singing: components["schemas"]["RequestView"] | null;
             /** @description The latest first, at most 50. */
             sung: components["schemas"]["RequestView"][];
+            /** @description Redemptions Twitch refused to fulfill or refund, the latest first, at most 50. */
+            unsettled: components["schemas"]["UnsettledView"][];
         };
         RequestOrder: {
             /** @description Every queued request's ID once, in the new order. */
@@ -8125,7 +8152,7 @@ export interface components {
         /** @description A request from chat no song matched for sure. `words` and `viewer` are text from chat, shown as text. */
         ReviewView: {
             id: string;
-            /** @description Requested with channel points: skipping it refunds them. */
+            /** @description Requested with channel points: skipping it refunds them, unless the reward skips the queue on Twitch. */
             points: boolean;
             /** @description RFC 3339. */
             requested_at: string;
@@ -8185,7 +8212,7 @@ export interface components {
          * @description A setting that used the original reward.
          * @enum {string}
          */
-        RewardUse: "checkin" | "sound" | "media" | "songs" | "random_song";
+        RewardUse: "checkin" | "sound" | "media" | "songs" | "random_song" | "avatar";
         RunScript: {
             /** @description What the stop bar calls this run (a built-in script's or the imported file's name), cut to 100 characters. */
             name?: string;
@@ -8300,6 +8327,8 @@ export interface components {
         SentShoutout: {
             /** @description Why no clip was queued when looking it up or queueing it failed (`clip.*` or `twitch.*`), else `null`. */
             clipError: string | null;
+            /** @description It was sent, but the history could not keep it. */
+            notRecorded: boolean;
             shoutout: components["schemas"]["ShoutoutInfo"];
         };
         /**
@@ -9263,6 +9292,16 @@ export interface components {
             combo: string;
             /** @description Another program holds them. */
             taken: boolean;
+        };
+        /** @description A redemption to fulfill or refund by hand on Twitch. */
+        UnsettledView: {
+            /** @description The song's title, or the viewer's words when none was found; `None` for a random one never drawn. */
+            asked: string | null;
+            /** @description `false`: a refund. */
+            fulfil: boolean;
+            /** @description Twitch's redemption ID. */
+            id: string;
+            viewer: string | null;
         };
         UpdateState: {
             /** @description The newer release to tell the broadcaster about; `null`: no notice. */
@@ -12233,7 +12272,7 @@ export interface operations {
                     "application/json": components["schemas"]["ManualCheckIn"];
                 };
             };
-            /** @description `checkin.invalid_date`: not a date, or a future business day */
+            /** @description `checkin.invalid_date`: not a date, a future business day, or one before 2011 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -19300,7 +19339,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishRequest"];
+            };
+        };
         responses: {
             /** @description Sung; the next queued one is being sung */
             204: {
@@ -19309,7 +19352,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `songs.not_allowed`: nothing is being sung */
+            /** @description `songs.invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `songs.not_allowed`: that request is not being sung */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19446,8 +19498,47 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `songs.already_queued`, `songs.queue_full` or `songs.conflict` (the song was just added; try again) */
+            /** @description `songs.already_queued` or `songs.queue_full` */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_unsettled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissUnsettled"];
+            };
+        };
+        responses: {
+            /** @description No longer listed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `songs.invalid` */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

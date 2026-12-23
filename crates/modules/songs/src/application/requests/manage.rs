@@ -74,7 +74,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         Ok(upcoming)
     }
 
-    /// At startup: sends the settlements the last run decided but did not send.
+    /// At startup and after each sign-in: sends the settlements decided but not sent yet.
     pub async fn resume(&self) {
         match self.repo.pending_settlements().await {
             Ok(list) => self.send(list),
@@ -99,14 +99,15 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         self.save(&[r]).await
     }
 
-    /// 唱完了: the song being sung is sung, and the first queued one starts.
-    pub(crate) async fn finish(&self) -> Result<(), RequestError> {
+    /// 唱完了: request `id`, being sung, is sung, and the first queued one starts. Naming it keeps a second press
+    /// from ending the song that just started.
+    pub(crate) async fn finish(&self, id: &str) -> Result<(), RequestError> {
         let _one = self.lock.lock().await;
         let active = self.repo.active_requests().await?;
         let now = Timestamp::now();
         let mut sung = active
             .iter()
-            .find(|r| r.state == RequestState::Singing)
+            .find(|r| r.state == RequestState::Singing && r.id == id)
             .cloned()
             .ok_or(RequestError::NotAllowed)?;
         sung.move_to(RequestState::Sung, now);
@@ -222,6 +223,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         let (title, artist, _) =
             checked_song(title, artist, "").map_err(|_| RequestError::Invalid)?;
         let _one = self.lock.lock().await;
+        let _songs = self.songs_lock.lock().await;
         let review = self
             .repo
             .reviews()
@@ -231,25 +233,20 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             .ok_or(RequestError::NotFound)?;
         let key = song_key(&title, &artist);
         let songs = self.repo.songs().await?;
-        let song = match songs.iter().find(|s| song_key(&s.title, &s.artist) == key) {
+        let listed = songs.iter().find(|s| song_key(&s.title, &s.artist) == key);
+        let is_new = listed.is_none();
+        let song = match listed {
             Some(s) => s.clone(),
             None if songs.len() >= SONGS_MAX => return Err(RequestError::Invalid),
-            None => {
-                let song = Song {
-                    id: new_id(),
-                    title,
-                    artist,
-                    category_id: None,
-                    youtube_url: None,
-                    last_sung_at: None,
-                    request_count: 0,
-                };
-                if !self.repo.save_song(&song).await? {
-                    // Added on the song list page meanwhile.
-                    return Err(RequestError::Conflict);
-                }
-                song
-            }
+            None => Song {
+                id: new_id(),
+                title,
+                artist,
+                category_id: None,
+                youtube_url: None,
+                last_sung_at: None,
+                request_count: 0,
+            },
         };
         let viewer = Viewer {
             id: review.viewer_id,
@@ -259,7 +256,9 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         match self.admit(&song, viewer, false, false).await? {
             Admit::Ready(mut r, _) => {
                 r.redemption = review.redemption;
-                if !self.repo.accept_review(id, &r).await? {
+                // Only now that it has a place in the queue does a new song join the list.
+                let new_song = is_new.then_some(&song);
+                if !self.repo.accept_review(id, &r, new_song).await? {
                     return Err(RequestError::NotFound);
                 }
                 (self.requested)();
@@ -267,6 +266,19 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             Admit::Refused(Outcome::AlreadyQueued) => return Err(RequestError::AlreadyQueued),
             Admit::Refused(_) => return Err(RequestError::QueueFull),
         }
+        self.tell_changed().await;
+        Ok(())
+    }
+
+    /// Forgets these refused settlements, once the streamer has dealt with them on Twitch.
+    pub(crate) async fn dismiss_unsettled(
+        &self,
+        redemption_ids: &[String],
+    ) -> Result<(), RequestError> {
+        let _one = self.lock.lock().await;
+        self.repo
+            .dismiss_refused_settlements(redemption_ids)
+            .await?;
         self.tell_changed().await;
         Ok(())
     }
@@ -280,8 +292,14 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             .await?
             .into_iter()
             .find(|r| r.id == id)
-            .and_then(|r| r.redemption)
-            .map(Settlement::refund);
+            .and_then(|r| {
+                Some(Settlement {
+                    redemption: r.redemption?,
+                    fulfil: false,
+                    viewer: r.viewer_name,
+                    asked: Some(r.words),
+                })
+            });
         let Some(refund_kept) = self.repo.delete_review(id, refund.as_ref()).await? else {
             return Err(RequestError::NotFound);
         };

@@ -66,15 +66,10 @@ pub struct Redemption {
 pub struct Settlement {
     pub(crate) redemption: Redemption,
     pub(crate) fulfil: bool,
-}
-
-impl Settlement {
-    pub(crate) fn refund(redemption: Redemption) -> Self {
-        Self {
-            redemption,
-            fulfil: false,
-        }
-    }
+    /// Who redeemed it and what they asked for (the song's title, or their words), when known: shown should Twitch
+    /// refuse it.
+    pub(crate) viewer: Option<String>,
+    pub(crate) asked: Option<String>,
 }
 
 /// One request, with the song's title and artist as they were, so the history survives the song being deleted.
@@ -116,9 +111,12 @@ impl Request {
             RequestState::Removed => false,
             RequestState::Queued | RequestState::Singing => return None,
         };
-        self.redemption
-            .clone()
-            .map(|redemption| Settlement { redemption, fulfil })
+        self.redemption.clone().map(|redemption| Settlement {
+            redemption,
+            fulfil,
+            viewer: self.viewer_name.clone(),
+            asked: Some(self.title.clone()),
+        })
     }
 
     /// Moves to `next` if the table allows it.

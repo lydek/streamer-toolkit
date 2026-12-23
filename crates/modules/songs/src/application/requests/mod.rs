@@ -8,7 +8,7 @@ mod rules;
 mod settling;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     future::Future,
     path::PathBuf,
     pin::Pin,
@@ -23,7 +23,7 @@ use toolkit_core::{
     settings::{self, SongReplies, SongRules},
 };
 
-use super::{RepositoryError, SongRepository, new_id};
+use super::{RepositoryError, SongRepository, SongsService, new_id};
 use crate::domain::{
     Category, SONGS_MAX, Song, checked_song,
     matching::{Guess, guess, mentioned},
@@ -158,8 +158,10 @@ pub struct Upcoming {
 pub enum Settled {
     /// Done, or no longer waiting on Twitch (handled there already).
     Done,
-    /// Refused for good (signed out, scope missing, a reward the toolkit did not make): not tried again.
+    /// Refused for good (a reward the toolkit did not make): not tried again, and shown on the page.
     Refused(String),
+    /// Signed out or without the permission: kept, and sent again once that is put right.
+    Waiting(String),
     /// Worth trying again (Twitch unreachable or busy).
     Failed(String),
 }
@@ -177,6 +179,17 @@ const SECOND_MS: u64 = 1000;
 const SECOND_MS: u64 = 10;
 /// Waits before each retry of a settlement Twitch could not take.
 const SETTLE_RETRY_DELAYS: [Duration; 5] = toolkit_core::twitch::settle_retry_delays(SECOND_MS);
+/// Waits before each retry of a write. A fifth of them in tests, still long enough to tell a queue they hold up.
+#[cfg(not(test))]
+const WRITE_RETRY_DELAYS: [Duration; 3] = toolkit_core::writes::RETRY_DELAYS;
+#[cfg(test)]
+pub(crate) const WRITE_RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_millis(200),
+    Duration::from_millis(400),
+    Duration::from_millis(800),
+];
+/// Wait between tries at a refund the database could not take.
+const UNSTORED_RETRY: Duration = Duration::from_millis(60 * SECOND_MS);
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum RequestError {
@@ -203,9 +216,6 @@ pub(crate) enum RequestError {
     /// Request rules or replies out of their limits.
     #[error("songs.invalid_rules")]
     InvalidRules,
-    /// The list changed meanwhile (the same song was just added); trying again finds it.
-    #[error("songs.conflict")]
-    Conflict,
     #[error("settings.save_failed")]
     SaveFailed,
     #[error(transparent)]
@@ -222,8 +232,13 @@ pub trait RequestRepository: Send + Sync + 'static {
         &self,
         limit: u32,
     ) -> impl Future<Output = Result<Vec<Request>, RepositoryError>> + Send;
-    /// Adds a queued request and counts it on its song, in one transaction.
-    fn add_request(&self, r: &Request) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+    /// Adds a queued request and counts it on its song, in one transaction; with `fulfilled`, its redemption is kept
+    /// as settled in the same one.
+    fn add_request(
+        &self,
+        r: &Request,
+        fulfilled: bool,
+    ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
     /// Writes these requests' states, positions and times in order, and keeps `settle` to send to Twitch, in one
     /// transaction; one that became sung also sets its song's last sung time. The settlements newly kept (one
     /// decided already stays as it was).
@@ -234,13 +249,19 @@ pub trait RequestRepository: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Vec<Settlement>, RepositoryError>> + Send;
     /// Requests waiting for review, the oldest first.
     fn reviews(&self) -> impl Future<Output = Result<Vec<Review>, RepositoryError>> + Send;
-    fn add_review(&self, r: &Review) -> impl Future<Output = Result<(), RepositoryError>> + Send;
-    /// Queues `r` as [`Self::add_request`] does and drops review `review_id`, in one transaction; `false` when that
-    /// review is gone (nothing is written then).
+    /// Keeps a request for review; `fulfilled` as in [`Self::add_request`].
+    fn add_review(
+        &self,
+        r: &Review,
+        fulfilled: bool,
+    ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+    /// Queues `r` as [`Self::add_request`] does and drops review `review_id`, adding `new_song` to the list first, in
+    /// one transaction; `false` when that review is gone (nothing is written then).
     fn accept_review(
         &self,
         review_id: &str,
         r: &Request,
+        new_song: Option<&Song>,
     ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
     /// Drops review `id` and keeps `settle` to send to Twitch, in one transaction: whether `settle` was newly kept,
     /// or `None` when there was no such review.
@@ -271,10 +292,12 @@ pub trait RequestRepository: Send + Sync + 'static {
         &self,
         id: &str,
     ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
-    /// Keeps what a redemption came to, to send to Twitch; `false` when it was decided already.
+    /// Keeps what a redemption came to, to send to Twitch unless Twitch has it `done`; `false` when it was decided
+    /// already.
     fn add_settlement(
         &self,
         s: &Settlement,
+        done: bool,
     ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
     /// Settlements not sent to Twitch yet, the oldest first.
     fn pending_settlements(
@@ -293,6 +316,25 @@ pub trait RequestRepository: Send + Sync + 'static {
         &self,
         s: &Settlement,
     ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
+    /// Settlements Twitch refused for good, the latest first, at most `limit`.
+    fn refused_settlements(
+        &self,
+        limit: u32,
+    ) -> impl Future<Output = Result<Vec<Unsettled>, RepositoryError>> + Send;
+    /// The streamer has dealt with these refused redemptions on Twitch.
+    fn dismiss_refused_settlements(
+        &self,
+        redemption_ids: &[String],
+    ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+}
+
+/// A redemption Twitch would not fulfill or refund, so the streamer does it there.
+pub struct Unsettled {
+    pub(crate) redemption_id: String,
+    pub(crate) fulfil: bool,
+    pub(crate) viewer: Option<String>,
+    /// The song's title, or the viewer's words when none was found; `None` for a random one never drawn.
+    pub(crate) asked: Option<String>,
 }
 
 /// What the 點歌 page shows.
@@ -302,6 +344,7 @@ pub(crate) struct Board {
     pub(crate) sung: Vec<Request>,
     /// Waiting for review, the oldest first, each with its suggested song while that is on the list.
     pub(crate) reviews: Vec<(Review, Option<Song>)>,
+    pub(crate) unsettled: Vec<Unsettled>,
 }
 
 /// A song's title and artist.
@@ -329,7 +372,17 @@ enum Ask {
     Random,
 }
 
+/// The redemption a request was paid with.
+#[derive(Clone)]
+struct Paid {
+    redemption: Redemption,
+    /// Twitch fulfilled it on arrival (its reward skips the queue): it cannot be refunded, and nothing is ever sent
+    /// for it.
+    fulfilled: bool,
+}
+
 /// Who a request is for.
+#[derive(Clone)]
 struct Viewer {
     id: Option<String>,
     /// The Twitch login, for the blocked list; `None` when the streamer typed a name.
@@ -337,10 +390,18 @@ struct Viewer {
     name: Option<String>,
 }
 
+#[derive(Clone)]
 pub struct RequestsService<R> {
     repo: R,
     /// One change at a time, so the queue is checked against what is stored.
-    lock: tokio::sync::Mutex<()>,
+    lock: Arc<tokio::sync::Mutex<()>>,
+    /// The song list's own ([`SongsService`]), taken after `lock`: accepting a review may add a song.
+    songs_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Redemptions being sent to Twitch now, and whether a resend was asked for meanwhile.
+    sending: Arc<Mutex<HashMap<String, bool>>>,
+    /// Song redemptions refunded on Twitch (or being refunded there) that the database has not taken yet: one coming
+    /// again must not queue its song.
+    unstored: Arc<Mutex<HashSet<String>>>,
     modules: Arc<Modules>,
     commands: Arc<CommandTable>,
     data_dir: PathBuf,
@@ -350,13 +411,13 @@ pub struct RequestsService<R> {
     hinted: Hinted,
     requested: Requested,
     /// When each song was last hinted.
-    hints: Mutex<HashMap<String, Instant>>,
+    hints: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
 impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
-        repo: R,
+        songs: &SongsService<R>,
         modules: Arc<Modules>,
         commands: Arc<CommandTable>,
         data_dir: PathBuf,
@@ -367,8 +428,11 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         requested: Requested,
     ) -> Self {
         Self {
-            repo,
-            lock: tokio::sync::Mutex::new(()),
+            repo: songs.repo.clone(),
+            lock: Arc::default(),
+            songs_lock: songs.lock.clone(),
+            sending: Arc::default(),
+            unstored: Arc::default(),
             modules,
             commands,
             data_dir,
@@ -377,7 +441,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             settle,
             hinted,
             requested,
-            hints: Mutex::default(),
+            hints: Arc::default(),
         }
     }
 
@@ -406,6 +470,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             queued,
             sung: self.repo.sung_requests(SUNG_SHOWN).await?,
             reviews,
+            unsettled: self.repo.refused_settlements(SUNG_SHOWN).await?,
         })
     }
 }

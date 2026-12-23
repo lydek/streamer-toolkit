@@ -41,7 +41,7 @@ const request = (id: string, title: string, more: object = {}) => ({
   key_shift: 0,
   ...more,
 })
-let board: { singing: unknown; queued: unknown[]; sung: unknown[]; reviews: unknown[] }
+let board: { singing: unknown; queued: unknown[]; sung: unknown[]; reviews: unknown[]; unsettled: unknown[] }
 let rules: unknown = { rules: { random_days: 7 }, replies: {} }
 let booth: { address: string; connected: boolean; requests: { id: string; state: string }[] }
 
@@ -56,6 +56,7 @@ beforeEach(() => {
     ],
     sung: [request('r0', '稻香', { finished_at: '2026-11-28T13:18:00.000000Z' })],
     reviews: [],
+    unsettled: [],
   }
   rules = { rules: { random_days: 7 }, replies: {} }
   booth = { address: '127.0.0.1:8765', connected: false, requests: [] }
@@ -108,8 +109,18 @@ it('finishes the song and reads the queue again', async () => {
   get.mockClear()
   await button(w, t('songs.finishNext')).trigger('click')
   await flushPromises()
-  expect(post).toHaveBeenCalledWith('/api/admin/song-requests/finish')
+  expect(post).toHaveBeenCalledWith('/api/admin/song-requests/finish', { body: { id: 'r1' } })
   expect(get).toHaveBeenCalledWith('/api/admin/song-requests')
+})
+
+it('lists the redemptions Twitch refused to settle and clears them', async () => {
+  board.unsettled = [{ id: 'u1', fulfil: false, viewer: '小魚', asked: '晴天' }]
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)
+  const w = await open()
+  expect(w.get('[data-unsettled]').text()).toContain(t('songs.notRefunded', { what: '@小魚 · 晴天' }))
+  await button(w, t('songs.unsettledSeen')).trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/song-requests/unsettled/dismiss', { body: { ids: ['u1'] } })
 })
 
 it('moves a queued song and removes one', async () => {
