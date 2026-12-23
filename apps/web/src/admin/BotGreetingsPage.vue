@@ -83,7 +83,7 @@ import InputNumber from 'openvue/inputnumber'
 import SelectButton from 'openvue/selectbutton'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -126,6 +126,8 @@ async function load() {
 
 /** Saves every greeting; a refusal says why and puts back what is saved. */
 async function save() {
+  // A number field settles its value just after it says it was left.
+  await nextTick()
   if (!g.value) return
   const sent = JSON.stringify(g.value)
   try {

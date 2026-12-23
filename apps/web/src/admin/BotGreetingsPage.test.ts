@@ -123,3 +123,19 @@ it('shows a greeting filled in as a toast, with a sample number only for cheers 
   await flushPromises()
   expect((post.mock.lastCall![1] as { body: { amount?: number } }).body.amount).toBeUndefined()
 })
+
+it('saves a number of days typed and left with the mouse', async () => {
+  // The body as it was when sent: the object itself changes afterwards.
+  let sent: { returning: { days: number } } | undefined
+  vi.spyOn(client, 'PUT').mockImplementation(((_: string, init: { body: unknown }) => {
+    sent = JSON.parse(JSON.stringify(init.body)) as typeof sent
+    return ok(sent)
+  }) as never)
+  const w = await open()
+  const days = w.get<HTMLInputElement>(`input[aria-label="${t('bot.greetings.returning.after')}"]`)
+  // Typed and then left: the field settles its value only after it says it was left.
+  days.element.value = '30'
+  await days.trigger('blur')
+  await flushPromises()
+  expect(sent?.returning.days).toBe(30)
+})
