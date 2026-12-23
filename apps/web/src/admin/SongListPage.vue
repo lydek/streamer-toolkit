@@ -567,7 +567,7 @@ void retry()
   border-bottom: 1px solid var(--p-content-border-color);
 }
 
-.chips-head {
+:deep(.chips-head) {
   padding: 0.5rem 1rem 0;
 }
 
