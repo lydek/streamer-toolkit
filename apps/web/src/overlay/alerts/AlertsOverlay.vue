@@ -4,7 +4,7 @@
   <!-- A reward's video or GIF (screen tools), paced by the presentation queue like the alerts. -->
   <div v-if="media" class="media" :class="`at-${media.position}`" data-media>
     <img v-if="media.format === 'gif'" :src="media.url" alt="" />
-    <video v-else ref="video" :src="media.url" autoplay playsinline :volume="media.volume / 100" :muted="media.volume === 0"></video>
+    <video v-else :key="media.play" ref="video" :src="media.url" autoplay playsinline :volume="media.volume / 100" :muted="media.volume === 0"></video>
   </div>
 </template>
 
@@ -47,7 +47,7 @@ let generation = 0
 let loads = 0
 let lastSeq = 0
 let hide: ReturnType<typeof setTimeout> | undefined
-const media = shallowRef<MediaPlay>()
+const media = shallowRef<MediaPlay & { play: number }>()
 const video = ref<HTMLVideoElement>()
 let hideMedia: ReturnType<typeof setTimeout> | undefined
 /** The alert on screen, kept across a template change. */
@@ -176,16 +176,16 @@ function receive(msg: Incoming) {
     void play(msg.payload)
   } else if (msg.type === 'screen.media' && !preview && msg.seq > lastSeq) {
     lastSeq = msg.seq
-    showMedia(msg.payload)
+    showMedia(msg.payload, msg.seq)
   }
 }
 
 /** Shows a reward's video or GIF for its time; the Host paces them, so a new one only replaces a stale one. */
-function showMedia(p: MediaPlay) {
+function showMedia(p: MediaPlay, play: number) {
   clearTimeout(hideMedia)
-  // A GIF in its place removes the video element.
-  if (p.format === 'gif') releaseVideo()
-  media.value = p
+  // Each play gets its own video element, so the same file starts over; the old one lets go of its file.
+  releaseVideo()
+  media.value = { ...p, play }
   hideMedia = setTimeout(dropMedia, p.durationMs)
 }
 

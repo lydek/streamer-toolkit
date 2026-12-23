@@ -373,15 +373,23 @@ describe('AlertsOverlay', () => {
     expect(video.hasAttribute('src')).toBe(false)
     expect(load).toHaveBeenCalled()
 
-    // A GIF in a video's place: the video lets go of its file too.
+    // The same video again starts from the beginning, in a new element.
     await send(media(2, 'webm', 3000))
+    const first = wrapper.get('[data-media] video').element as HTMLVideoElement
+    vi.spyOn(first, 'load').mockImplementation(() => {})
+    await send(media(3, 'webm', 3000))
+    expect(wrapper.get('[data-media] video').element).not.toBe(first)
+    await vi.advanceTimersByTimeAsync(3000)
+
+    // A GIF in a video's place: the video lets go of its file too.
+    await send(media(4, 'webm', 3000))
     const next = wrapper.get('[data-media] video').element as HTMLVideoElement
     const nextLoad = vi.spyOn(next, 'load').mockImplementation(() => {})
-    await send(media(3, 'gif', 5000))
+    await send(media(5, 'gif', 5000))
     expect(next.hasAttribute('src')).toBe(false)
     expect(nextLoad).toHaveBeenCalled()
     expect(wrapper.get('[data-media] img').attributes('src')).toBe('/media/m1')
-    await send({ type: 'presentation.skipped', id: 'k', version: 1, seq: 4, occurredAt: '', source: 'system', payload: { stage: 'alerts' } })
+    await send({ type: 'presentation.skipped', id: 'k', version: 1, seq: 6, occurredAt: '', source: 'system', payload: { stage: 'alerts' } })
     expect(wrapper.find('[data-media]').exists()).toBe(false)
     wrapper.unmount()
   })
