@@ -430,7 +430,7 @@ impl SoundService {
         };
         fs::create_dir_all(self.folder())?;
         let path = file_path(&self.folder(), &entry.id, format);
-        fs::write(&path, bytes)?;
+        toolkit_core::files::write_new(&path, bytes)?;
         if let Err(e) = settings::update(&self.data_dir, |s| s.sound.library.push(entry.clone())) {
             let _ = fs::remove_file(&path);
             return Err(e.into());

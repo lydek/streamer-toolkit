@@ -80,7 +80,8 @@ impl Config {
         let format = ImageFormat::detect(file_name, bytes).ok_or(StyleError::UnsupportedImage)?;
         let name = format!("{}.{}", Uuid::now_v7(), format.extension());
         fs::create_dir_all(self.images())?;
-        fs::write(self.images().join(&name), bytes)?;
+        let path = self.images().join(&name);
+        toolkit_core::files::write_new(&path, bytes)?;
         Ok(name)
     }
 

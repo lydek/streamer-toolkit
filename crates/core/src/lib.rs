@@ -6,6 +6,7 @@ pub mod audio;
 pub mod bus;
 pub mod commands;
 pub mod events;
+pub mod files;
 pub mod image;
 pub mod modes;
 pub mod modules;
