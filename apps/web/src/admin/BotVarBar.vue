@@ -1,5 +1,6 @@
 <template>
-  <!-- The variables a bot message can use there: the chips show the Chinese name and put the English one at the caret. -->
+  <!-- The variables a bot message can use there: the chips show the Chinese name and put that form at the caret, as
+       the messages the Host starts with are written (it takes the English one too, docs/modules/chat-bot.md). -->
   <div class="var-bar" role="group" :aria-label="t('bot.vars.insert')">
     <Button
       v-for="v in vars"
@@ -43,7 +44,9 @@ function insert(v: BotVar) {
   el.setRangeText(text, start, end, 'end')
   el.focus()
   const sample = VAR_SAMPLES[v]
-  if (sample) el.setSelectionRange(start + v.length + 2, start + v.length + 2 + sample.length)
+  // Right before the closing brace.
+  const at = start + text.length - 1
+  if (sample) el.setSelectionRange(at - sample.length, at)
   // `input` updates the model; `change` is what saves a field that saves as it changes.
   el.dispatchEvent(new Event('input'))
   el.dispatchEvent(new Event('change'))

@@ -98,13 +98,13 @@ it('inserts a chip into the field focused last and saves it; only cheers and rai
   await w.get('#greet-bits-mid').trigger('focus')
   await chip('amount').trigger('click')
   await flushPromises()
-  expect((put.mock.lastCall![1] as { body: { bits: { medium: string } } }).body.bits.medium).toBe('中{amount}')
+  expect((put.mock.lastCall![1] as { body: { bits: { medium: string } } }).body.bits.medium).toBe('中{數量}')
 
   await w.get('#greet-sub').trigger('focus')
   expect(chip('amount').attributes('disabled')).toBeDefined()
   await chip('user').trigger('click')
   await flushPromises()
-  expect((put.mock.lastCall![1] as { body: { sub: { message: string } } }).body.sub.message).toBe('感謝訂閱{user}')
+  expect((put.mock.lastCall![1] as { body: { sub: { message: string } } }).body.sub.message).toBe('感謝訂閱{觀眾}')
 })
 
 it('shows a greeting filled in as a toast, with a sample number only for cheers and raids', async () => {
