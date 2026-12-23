@@ -7,11 +7,21 @@
     <p v-else-if="!items">{{ t('app.loading') }}</p>
 
     <div v-else class="media-box">
-    <ShownList ref="list" :items="items" :label="t('screenTools.media.search')" :text="(m) => m.title" :keep="(m) => m.id === confirming">
+    <ShownList ref="list" :items="listed" :label="t('screenTools.media.search')" :text="(m) => m.title" :keep="(m) => m.id === confirming">
     <template #head>
       <span class="muted">{{ t('screenTools.media.fileHint', { mb: mb(limits.media.maxBytes) }) }}</span>
     </template>
     <template #action>
+        <!-- Only with more than one kind of file to tell apart. -->
+        <Select
+          v-if="formats.length > 1"
+          v-model="format"
+          class="format-pick"
+          :options="[{ value: ALL, label: t('screenTools.media.allTypes') }, ...formats.map((f) => ({ value: f, label: f.toUpperCase() }))]"
+          option-label="label"
+          option-value="value"
+          :aria-label="t('screenTools.media.type')"
+        />
         <FilePick
           ref="pick"
           input-id="media-file"
@@ -32,8 +42,9 @@
             <th scope="col" class="pick">
               <Checkbox binary :model-value="selection.all.value" :indeterminate="!selection.all.value && selection.picked.value.length > 0" :aria-label="t('bulk.all')" data-select-all @update:model-value="selection.setAll" />
             </th>
-            <th scope="col">{{ t('screenTools.media.title') }}</th>
-            <th scope="col">{{ t('screenTools.media.length') }}</th>
+            <SortTh column="name" :sort="sort" @sort="(to) => (sort = to)">{{ t('screenTools.media.title') }}</SortTh>
+            <SortTh column="type" :sort="sort" @sort="(to) => (sort = to)">{{ t('screenTools.media.type') }}</SortTh>
+            <SortTh column="length" first="desc" :sort="sort" @sort="(to) => (sort = to)">{{ t('screenTools.media.length') }}</SortTh>
             <th scope="col">{{ t('screenTools.media.usedIn') }}</th>
             <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
           </tr>
@@ -46,10 +57,10 @@
             <th scope="row" :data-label="t('screenTools.media.title')">
               <span class="file-cell">
                 <span>{{ fileName(item.title) }}</span>
-                <Tag :value="item.format.toUpperCase()" severity="secondary" />
                 <span v-if="item.missing" class="missing">{{ t('screenTools.media.missing') }}</span>
               </span>
             </th>
+            <td :data-label="t('screenTools.media.type')"><Tag :value="item.format.toUpperCase()" severity="secondary" /></td>
             <td :data-label="t('screenTools.media.length')">
               <span v-if="item.format === 'gif'" class="seconds">
                 <InputNumber
@@ -102,8 +113,11 @@ const fileName = (title: string) => /（(.+)）$/.exec(title)?.[1] ?? title
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
+import Select from 'openvue/select'
 import Tag from 'openvue/tag'
-import { nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import SortTh from '../../../src/admin/SortTh.vue'
+import type { TableSort } from '../../../src/admin/tableSort'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import { useRowRefs } from '../../../src/admin/rowRefs'
 import { useI18n } from 'vue-i18n'
@@ -127,6 +141,26 @@ const { t } = useI18n()
 const pick = ref<InstanceType<typeof FilePick>>()
 const list = ref<{ reveal: (match: (item: { id: string }) => boolean) => void; shown: Schemas['MediaItem'][] }>()
 const items = shallowRef<Schemas['MediaItem'][]>()
+// The kinds of file in the library, and the one the list is narrowed to. Not '' for all of them: the Select shows that as
+// nothing picked.
+const ALL = 'all'
+const formats = computed(() => [...new Set((items.value ?? []).map((m) => m.format))].sort())
+const format = ref(ALL)
+// The last file of that kind is gone, and with one kind left the menu too: the list shows everything again.
+watch(formats, (all) => {
+  if (!all.includes(format.value)) format.value = ALL
+})
+const sort = ref<TableSort<'name' | 'type' | 'length'>>({ by: 'name', order: 'asc' })
+const collator = new Intl.Collator('zh-TW', { numeric: true })
+// A GIF without a set length plays for the default one.
+const lengthOf = (m: Schemas['MediaItem']) => m.duration_ms ?? (m.format === 'gif' ? limits.media.gifMs : Infinity)
+const listed = computed(() => {
+  const way = sort.value.order === 'asc' ? 1 : -1
+  const by = sort.value.by
+  return (items.value ?? [])
+    .filter((m) => format.value === ALL || m.format === format.value)
+    .sort((a, b) => way * (by === 'length' ? lengthOf(a) - lengthOf(b) : by === 'type' ? collator.compare(a.format, b.format) || collator.compare(fileName(a.title), fileName(b.title)) : collator.compare(fileName(a.title), fileName(b.title))))
+})
 const failed = ref('')
 const importErrors = ref<string[]>([])
 const busy = ref(false)
@@ -187,10 +221,11 @@ async function choose(files: File[]) {
   busy.value = true
   importErrors.value = []
   let imported = 0
-  let added: string | undefined
+  const added: string[] = []
   for (const file of files) {
     try {
-      added = (await importMedia(file))?.id
+      const id = (await importMedia(file))?.id
+      if (id) added.push(id)
       imported++
     } catch (e) {
       importErrors.value.push(t('screenTools.media.importFailed', { file: file.name, reason: message(e) }))
@@ -199,8 +234,15 @@ async function choose(files: File[]) {
   busy.value = false
   if (imported) emit('imported', imported)
   await refresh()
-  if (added) list.value?.reveal((m) => m.id === added)
-  if (added) void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-media]')].find((r) => r.dataset.media === added))
+  const last = added.at(-1)
+  if (!last) return
+  // A new file of another kind would stay out of a narrowed list, and the import would look failed.
+  if (format.value !== ALL && items.value?.some((m) => added.includes(m.id) && m.format !== format.value)) {
+    format.value = ALL
+    await nextTick()
+  }
+  list.value?.reveal((m) => m.id === last)
+  void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-media]')].find((r) => r.dataset.media === last))
 }
 
 async function setSeconds(item: Schemas['MediaItem'], seconds: number | null) {
@@ -291,10 +333,28 @@ void refresh()
 /* A narrow page: labelled fields, the file name among them, as the single-file prototype. */
 @container view (max-width: 45rem) {
   .table tbody tr {
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr));
     align-items: start;
     gap: 0.5rem 1rem;
+  }
+
+  /* Room on the left for the checkbox (outweighs the shared card padding). */
+  .tbl-wrap .table.table tbody tr {
+    padding-left: 2.75rem;
+  }
+
+  /* The checkbox sits in the card's margin beside the file name, not on a line of its own. */
+  /* Named twice to outweigh the shared rule that spreads an unlabelled cell across the card (its grid area would
+     then place it). */
+  .table.table tbody tr > td.pick {
+    grid-column: auto;
+    position: absolute;
+    top: 2.15rem;
+    left: 0.75rem;
+    width: auto;
+    padding: 0;
   }
 
   /* The first cell takes one column like the others (outweighs the shared labelled-card rule). */
@@ -320,14 +380,22 @@ void refresh()
 }
 
 .fixed-cols thead th:nth-child(3) {
-  width: 8rem;
+  width: 6.5rem;
 }
 
 .fixed-cols thead th:nth-child(4) {
-  width: 18rem;
+  width: 8rem;
 }
 
 .fixed-cols thead th:nth-child(5) {
+  width: 18rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
   width: 5rem;
+}
+
+.format-pick {
+  min-width: 8rem;
 }
 </style>
