@@ -17,7 +17,10 @@ use toolkit_core::image::ImageFormat;
 use utoipa::{IntoParams, ToSchema};
 
 use super::CreditsState;
-use crate::admin::{ErrorBody, error};
+use crate::{
+    admin::{ErrorBody, error},
+    file_name::write_new,
+};
 
 /// The largest background accepted.
 pub(crate) const MAX_BYTES: usize = 10 * 1024 * 1024;
@@ -125,7 +128,7 @@ pub(crate) async fn import_background(
     let folder = dir(&s.data_dir);
     let saved = async {
         tokio::fs::create_dir_all(&folder).await?;
-        tokio::fs::write(folder.join(&name), &bytes).await
+        write_new(folder.join(&name), bytes).await
     };
     match saved.await {
         Ok(()) => Json(CreditsBackground {

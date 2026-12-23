@@ -32,19 +32,27 @@ const RESERVED: [&str; 28] = [
     "LPT\u{b3}",
 ];
 
-/// One path segment that Windows creates as written: not empty, `.` or `..`, at most 255 bytes, no trailing dot or
+/// One path segment that Windows creates as written: not empty, `.` or `..`, at most 255 UTF-16 units, no trailing dot or
 /// space (Windows drops them), none of `\ : * ? " < > |` or control characters, and not a device name (`CON`, `NUL`,
 /// `COM1`…, also with an extension, in any case).
 pub(crate) fn safe_segment(s: &str) -> bool {
     let stem = s.split('.').next().unwrap_or_default();
     !s.is_empty()
-        && s.len() <= 255
+        && s.encode_utf16().count() <= 255
         && s != "."
         && s != ".."
         && !s.ends_with(['.', ' '])
         && !s.contains(['\\', ':', '*', '?', '"', '<', '>', '|'])
         && !s.chars().any(char::is_control)
         && !RESERVED.iter().any(|r| stem.eq_ignore_ascii_case(r))
+}
+
+/// [`toolkit_core::files::write_new`] off the async threads; it runs to its end even when the request is gone.
+pub(crate) async fn write_new(
+    path: std::path::PathBuf,
+    bytes: axum::body::Bytes,
+) -> std::io::Result<()> {
+    tokio::task::spawn_blocking(move || toolkit_core::files::write_new(&path, &bytes)).await?
 }
 
 #[cfg(test)]
@@ -92,6 +100,8 @@ mod tests {
             assert!(!safe_segment(bad), "{bad:?}");
         }
         assert!(safe_segment(&"a".repeat(255)));
+        assert!(safe_segment(&"字".repeat(255)));
+        assert!(!safe_segment(&"字".repeat(256)));
         assert!(!safe_segment(&"a".repeat(256)));
     }
 }
