@@ -330,6 +330,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
 import BoothStatus from './BoothStatus.vue'
 import FullPage from './FullPage.vue'
+import { keepFocus, keepFocusWhile } from './page'
 import ShownList from './ShownList.vue'
 import { preparable, useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
@@ -370,6 +371,7 @@ const loadFailed = ref('')
 const query = ref('')
 const viewer = ref('')
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 const dragged = ref<string | null>(null)
 const over = ref<string | null>(null)
 // Which side of that row the dragged one would go.
@@ -550,8 +552,11 @@ async function finish() {
 }
 
 // Only those on screen: one refused since has not been seen.
-const dismissUnsettled = () =>
-  run(() => api(client.POST('/api/admin/song-requests/unsettled/dismiss', { body: { ids: board.value.unsettled.map((u) => u.id) } })))
+async function dismissUnsettled() {
+  await run(() => api(client.POST('/api/admin/song-requests/unsettled/dismiss', { body: { ids: board.value.unsettled.map((u) => u.id) } })))
+  // The notice goes with its button.
+  await keepFocus(() => document.querySelector<HTMLElement>('.st-done:not(:disabled)') ?? searchBox.value?.$el)
+}
 
 async function redraw(id: string) {
   await run(() => api(client.POST('/api/admin/song-requests/{id}/redraw', { params: { path: { id } } })))
