@@ -154,12 +154,19 @@ pub(super) async fn set_client_id(
         Ok(false) => return error(StatusCode::BAD_REQUEST, "twitch.unknown_client_id"),
         Err(e) => return auth_error(e),
     }
+    // A shortcut still pausing with the old ID ends first, so it adds nothing to the list cleared below.
+    let _pause = s.reward_pause.lock().await;
     // Write lock now so two saves cannot interleave; an unchanged ID keeps the current sign-in.
     let mut twitch = s.twitch.write().await;
     if twitch.client_id() == client_id {
         return StatusCode::NO_CONTENT.into_response();
     }
-    if settings::update(&s.data_dir, |set| set.twitch_client_id = client_id.clone()).is_err() {
+    let saved = settings::update(&s.data_dir, |set| {
+        set.twitch_client_id = client_id.clone();
+        // Only the app registration that made a reward can resume it.
+        set.hotkey_paused_rewards.clear();
+    });
+    if saved.is_err() {
         return error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed");
     }
     // Tokens belong to the previous app registration, so a new Client ID starts signed out.
