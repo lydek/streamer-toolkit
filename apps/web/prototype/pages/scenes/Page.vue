@@ -5,9 +5,9 @@
         <Checkbox
           input-id="studio-mode"
           binary
-          :model-value="state.studioMode"
+          :model-value="switches.of('studio', !!state.studioMode)"
           :disabled="studioBusy || obsDown"
-          @update:model-value="(v: boolean) => studio(() => setStudioMode(v))"
+          @update:model-value="switchStudio"
         />
         <label for="studio-mode">{{ t('scene.studio') }}</label>
       </span>
@@ -240,6 +240,8 @@ import { type ItemChange, useItemEditor } from './sceneItemEditor'
 import SceneList from './SceneList.vue'
 import { type ItemRow, itemRows, kindIcon, kindKey, obsReady, setStudioMode, transitionNow, updateItem } from '../../../src/admin/scenes'
 import { EMPTY } from '../../../src/admin/units'
+import { keepFocusWhile } from '../../../src/admin/page'
+import { useSwitchValues } from '../../../src/admin/switchValues'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -296,6 +298,8 @@ watch(
   { immediate: true },
 )
 const studioBusy = ref(false)
+keepFocusWhile(() => busy.value.size)
+keepFocusWhile(() => studioBusy.value)
 async function studio(command: () => Promise<unknown>) {
   studioBusy.value = true
   try {
@@ -306,6 +310,16 @@ async function studio(command: () => Promise<unknown>) {
     studioBusy.value = false
   }
 }
+
+const switches = useSwitchValues()
+/** OBS says what it is now by itself; only a refused click has to be taken back. */
+const switchStudio = (on: boolean) =>
+  studio(() =>
+    setStudioMode(on).catch(async (e) => {
+      await switches.click('studio', on, async () => {})
+      throw e
+    }),
+  )
 
 // 加入 Overlay: the built-in overlays not in this scene yet, with their suggested size.
 const addMenu = ref<InstanceType<typeof Menu>>()
@@ -505,9 +519,13 @@ async function change(item: ItemRow, what: ItemChange) {
 
     /* The items lay out by their pane's width: beside the list it can be too narrow for the table. */
     .pane:last-child {
-      container: view / inline-size;
+      container: view items-pane / inline-size;
     }
+  }
 
+  /* The pane is a container of its own, so these ask for it (it is one only beside the list), not for its width: in a
+     narrow pane the names would else pin below the app bar, as on a page that scrolls, and cover the first row. */
+  @container items-pane (min-width: 0) {
     /* Positioned, so the list end's sr-only mark scrolls with the rows instead of lengthening the page. */
     .items-scroll {
       position: relative;

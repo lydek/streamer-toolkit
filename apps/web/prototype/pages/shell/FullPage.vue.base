@@ -215,8 +215,10 @@ onMounted(() => {
   const tab = fromNav ? root.value?.querySelector<HTMLElement>('.page-tabs [aria-current="page"]') : null
   // The first one shown: a narrow layout may hide some (CheckinsPage moves them into a menu).
   const actions = [...(root.value?.querySelectorAll<HTMLElement>('.page-header .actions button:not(:disabled)') ?? [])]
-  const action = actions.find((b) => b.offsetParent) ?? actions[0]
-  ;(target ?? tab ?? action ?? titleEl.value)?.focus()
+  const first = target ?? tab ?? actions.find((b) => b.offsetParent) ?? actions[0]
+  first?.focus()
+  // None, or one that is not shown and so takes no focus.
+  if (!first || document.activeElement !== first) titleEl.value?.focus()
 })
 </script>
 

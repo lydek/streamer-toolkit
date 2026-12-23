@@ -46,6 +46,7 @@ import { useLiveEvents } from './liveState'
 import CreditsBackgrounds from './CreditsBackgrounds.vue'
 import { formatList, formatNumber } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
+import { latestOnly } from './latest'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
 type Kind = (typeof KINDS)[number]
@@ -68,14 +69,14 @@ const status = computed(() => {
 const names = (k: Kind) =>
   formatList(credits.value![k].map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: formatNumber(value) }))))
 
-async function load() {
-  try {
-    credits.value = await api(client.GET('/api/admin/credits'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/credits')),
+  (now) => {
+    credits.value = now
     failed.value = ''
-  } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
-  }
-}
+  },
+  (e) => (failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)),
+)
 
 /** Plays the list once on the credits overlay. */
 async function play(mode: Schemas['CreditsMode']) {

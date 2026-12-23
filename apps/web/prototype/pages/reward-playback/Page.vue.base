@@ -143,6 +143,7 @@ import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { EMPTY } from './units'
+import { slotSounds } from './sounds'
 
 type Position = Schemas['MediaPosition']
 type Rule = Schemas['MediaRuleBody']
@@ -170,12 +171,8 @@ const loading = computed(() => !rewards.value && !rows.value.length)
 
 const soundOptions = computed(() => (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: soundLabel(s, t) })))
 
-// The sounds a reward picks from: a slot holds one ID (or silent) or several; none means it plays nothing.
-const soundsOf = (rewardId: string): string[] => {
-  const chosen = library.value?.slots[`reward.${rewardId}`]
-  if (Array.isArray(chosen)) return chosen
-  return chosen && chosen !== 'silent' ? [chosen] : []
-}
+// The sounds a reward picks from; none means it plays nothing.
+const soundsOf = (rewardId: string) => slotSounds(library.value?.slots[`reward.${rewardId}`])
 
 const ruleOf = (rewardId: string) => rules.value.find((r) => r.reward_id === rewardId)
 const itemOf = (rewardId: string) => media.value.find((m) => m.id === ruleOf(rewardId)?.media_id)

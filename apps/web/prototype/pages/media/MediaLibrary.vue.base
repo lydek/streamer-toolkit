@@ -117,6 +117,7 @@ import { revealFocus } from './revealFocus'
 import { EMPTY } from './units'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
+import { latestOnly } from './latest'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()
@@ -165,15 +166,15 @@ async function removeSelected() {
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 
-async function load() {
-  try {
-    items.value = await api(client.GET('/api/admin/screen-tools/media'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/screen-tools/media')),
+  (list) => {
+    items.value = list
     failed.value = ''
-    emit('loaded', items.value)
-  } catch (e) {
-    failed.value = message(e)
-  }
-}
+    emit('loaded', list)
+  },
+  (e) => (failed.value = message(e)),
+)
 
 /** Loads the list, then reads the lengths still missing and shows them. */
 async function refresh() {

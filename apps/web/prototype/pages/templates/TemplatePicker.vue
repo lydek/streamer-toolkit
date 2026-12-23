@@ -145,6 +145,7 @@ import TablePager from '../shell/TablePager.vue'
 import { holdBar, usePinTop } from '../shell/stickyBar'
 import PreviewReplay from '../../../src/admin/PreviewReplay.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
+import { latestOnly } from '../../../src/admin/latest'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import TemplateCanvas from '../template-editor/TemplateCanvas.vue'
 import { add, blank, copyOf, duplicate, keysOf, library, lookOf, nameOfTemplate, newKey, remove, urlToast } from '../template-editor/store'
@@ -216,6 +217,14 @@ async function reveal(key: string) {
 let choosing = false
 let next: string | undefined
 
+// The live events each overlay page reads (`OverlayKind::reads` in the Host). The admin stream also carries the Client
+// ID, the paired devices and more, which no preview needs.
+const READS: Record<typeof props.overlay, string[]> = {
+  chat: ['chat.message', 'chat.removed', 'template.changed', 'screen.appearance'],
+  alerts: ['alert', 'template.changed', 'presentation.stopped', 'presentation.skipped', 'screen.appearance'],
+  checkin: ['checkin.stamped', 'checkin.hidden', 'presentation.stopped', 'presentation.skipped', 'screen.appearance'],
+}
+
 const frame = ref<HTMLIFrameElement>()
 // The iframes' origin is `null`, which no targetOrigin can name; what goes in is public overlay data only.
 const post = (msgs: (Incoming | PreviewBadges)[]) => msgs.forEach((m) => frame.value?.contentWindow?.postMessage(m, '*'))
@@ -225,11 +234,12 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   props.onLive?.(msg)
   // Rebuilt rather than forwarded, so an empty overlay still shows its samples.
   if (msg.type === 'snapshot') post(props.start?.() ?? [])
-  else post([msg])
+  else if (READS[props.overlay].includes(msg.type)) post([msg])
   if (msg.type === 'template.changed' && msg.payload.overlay === props.overlay) void refresh()
 })
 
-const read = () =>
+type Status = { selected: string; error?: string | null }
+const read = (): Promise<Status> =>
   props.overlay === 'chat'
     ? api(client.GET('/api/admin/templates/chat'))
     : api(client.GET('/api/admin/templates/alerts'))
@@ -240,19 +250,20 @@ const save = (id: string) =>
     : api(client.PUT('/api/admin/templates/alerts', { body: { selected: id as Schemas['AlertTemplate'] } }))
 
 /** The selected template, and (chat only) why the user template is not in use: the overlay shows the default. */
-async function refresh() {
-  if (props.overlay === 'checkin') return
-  try {
-    const status = await read()
-    // A switch still in flight wins over an older answer; one of the streamer's own is not the Host's to say.
-    if (!choosing && library.entries[selected.value]?.builtin) library.defaults[props.overlay] = `${props.overlay}:${status.selected}`
-    templateError.value = 'error' in status ? status.error : null
+const latest = latestOnly(
+  read,
+  (status) => {
+    // A switch still in flight wins over an older answer, and reads again once it is over.
+    if (choosing) return
+    // One of the streamer's own is not the Host's to say.
+    if (library.entries[selected.value]?.builtin) library.defaults[props.overlay] = `${props.overlay}:${status.selected}`
+    templateError.value = status.error ?? null
     loadFailed.value = false
-  } catch {
-    // Say so instead of showing no template picked; the next template change tries again.
-    loadFailed.value = true
-  }
-}
+  },
+  // Say so instead of showing no template picked; the next template change tries again.
+  () => void (loadFailed.value = true),
+)
+const refresh = async () => (props.overlay === 'checkin' ? undefined : latest())
 
 /** Saves one pick at a time and then only the latest, so quick arrow-key moves cannot land out of order. */
 async function choose(id: string) {

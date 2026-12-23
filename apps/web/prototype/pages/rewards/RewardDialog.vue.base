@@ -90,7 +90,7 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import limits from '../api/limits.json'
 import { rewardDeleted } from './pendingCounts'
-import { successToast } from './toasts'
+import { errorToast, successToast } from './toasts'
 import { vFilled } from './validity'
 
 type Reward = Schemas['ChannelReward']
@@ -167,13 +167,15 @@ const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.
 async function run(action: () => Promise<unknown>, done: string) {
   busy.value = true
   failed.value = ''
+  const same = dialog.value!.session()
   try {
     await action()
     toast.add(successToast(done))
-    dialog.value?.close()
+    if (same()) dialog.value?.close()
     emit('saved')
   } catch (e) {
-    failed.value = message(e)
+    if (same()) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
   } finally {
     busy.value = false
   }

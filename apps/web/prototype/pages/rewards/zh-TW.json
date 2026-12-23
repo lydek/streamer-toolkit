@@ -7,9 +7,6 @@
       "paused": "暫停",
       "off": "停用"
     },
-    "used": {
-      "avatar": "虛擬形象：{name}"
-    },
     "drawer": {
       "heading": "動作",
       "open": "打開 {name} 的抽屜",

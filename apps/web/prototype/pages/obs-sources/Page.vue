@@ -137,6 +137,8 @@ import { useLiveEvents } from '../../../src/admin/liveState'
 import { BOARDS, PERIODS, type OverlayRow, indirectIn, overlayName, overlayRows, pickedBoard, setOverlayInScene, sizeText } from '../../../src/admin/obsSources'
 import { GROUPS } from '../../../src/admin/tabs'
 import { EMPTY } from '../../../src/admin/units'
+import { keepFocusWhile } from '../../../src/admin/page'
+import { latestOnly } from '../../../src/admin/latest'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -151,15 +153,15 @@ const sceneOptions = computed(() =>
   (data.value?.scenes ?? []).map((value) => ({ value, label: value === data.value?.live_scene ? t('obsSources.liveScene', { scene: value }) : value })),
 )
 
-async function load() {
-  try {
-    data.value = await api(client.GET('/api/admin/obs/sources'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/obs/sources')),
+  (now) => {
+    data.value = now
     failed.value = ''
-    if (!scene.value || !data.value.scenes.includes(scene.value)) scene.value = data.value.live_scene ?? null
-  } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
-  }
-}
+    if (!scene.value || !now.scenes.includes(scene.value)) scene.value = now.live_scene ?? null
+  },
+  (e) => (failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)),
+)
 
 const off = computed(() => new Set((modules.value ?? []).filter((m) => !m.enabled).map((m) => m.id)))
 const rows = computed(() => overlayRows(data.value?.sources ?? [], off.value))
@@ -186,6 +188,7 @@ function showScene(name: string) {
 // The switch being saved and what was asked of it; the others wait so two changes never cross. Binding the asked value
 // lets the switch (which flips by itself) go back when OBS ends up unchanged.
 const saving = ref<{ key: string; scene: string; on: boolean }>()
+keepFocusWhile(() => saving.value)
 
 /** Puts the overlay in the picked scene or takes it out; a failure leaves the switch as OBS has it. */
 async function setInScene(r: OverlayRow, on: boolean) {

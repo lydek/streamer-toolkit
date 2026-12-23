@@ -293,9 +293,9 @@ async function closeObsEdit() {
 
 // Esc drops what is typed and not saved yet; a field already saved on leaving it stays saved.
 async function cancelObsEdit() {
-  obsHost.value.value = hostSaved.value
-  obsPort.value.value = portSaved.value
-  obsPassword.value.value = passwordSaved.value
+  obsHost.reset()
+  obsPort.reset()
+  obsPassword.reset()
   await leaveObsEdit()
 }
 
@@ -337,7 +337,13 @@ const obsPassword = useDrawerSetting(passwordSaved, async (password) => {
 
 async function commitPassword() {
   const ok = await obsPassword.commit()
-  if (ok) passwordSaved.value = ''
+  if (ok) {
+    const typed = obsPassword.value.value
+    const since = typed !== passwordSaved.value
+    passwordSaved.value = ''
+    // Typed while the last one was saving: it stays, still to be saved.
+    if (since) obsPassword.value.value = typed
+  }
   return ok
 }
 

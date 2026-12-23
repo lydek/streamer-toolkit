@@ -155,7 +155,7 @@
         <label for="deduct-reason">{{ t('checkin.deduct.reason') }}</label>
         <InputText id="deduct-reason" v-model="reason" :maxlength="limits.checkin.deductReasonMax" autocomplete="off" />
         <div class="buttons sheet-actions">
-          <Button type="submit" :label="t('checkin.deduct.confirm')" :disabled="busy" />
+          <Button type="submit" :label="t('checkin.deduct.confirm')" :disabled="busy || !deducting.available" />
           <Button :label="t('checkin.deduct.cancel')" text @click="deductEl?.close()" />
         </div>
       </form>
@@ -228,7 +228,6 @@ const failed = ref('')
 // A filter the Host refused is answered the same again: the streamer changes it instead.
 const rejected = ref(false)
 const busy = ref(false)
-let request = 0
 // The viewer whose deduction form is open.
 const deductEl = ref<InstanceType<typeof AppDialog>>()
 const deducting = ref<Schemas['CheckinViewer']>()
@@ -266,6 +265,7 @@ const counts = computed(() => {
   return todayCount.value === undefined ? viewers : `${viewers} · ${t('checkin.page.todayCount', { n: todayCount.value })}`
 })
 
+let request = 0
 /** Whether this answer was the one shown (a newer request or a failure leaves the page as it is). */
 async function load() {
   void loadToday()
@@ -423,20 +423,28 @@ function openDeduct(v: Schemas['CheckinViewer']) {
 
 async function deduct(v: Schemas['CheckinViewer']) {
   busy.value = true
+  const n = amount.value
+  // The form can be closed and opened for another viewer meanwhile.
+  const same = deductEl.value!.session()
   try {
     const { available } = await api(
       client.POST('/api/admin/checkin/viewers/{id}/deductions', {
         params: { path: { id: v.id } },
-        body: { amount: amount.value, reason: reason.value },
+        body: { amount: n, reason: reason.value },
       }),
     )
-    deductEl.value?.close()
-    toast.add(successToast(t('checkin.deduct.done', { name: v.user_name, n: amount.value, left: available })))
+    if (same()) deductEl.value?.close()
+    toast.add(successToast(t('checkin.deduct.done', { name: v.user_name, n, left: available })))
     await Promise.all([load(), log.value?.load()])
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
-    // Another deduction may have spent them meanwhile.
+    // Another deduction may have spent them meanwhile: the open form takes the numbers as they are now.
     await load()
+    const fresh = page.value?.items.find((x) => x.id === v.id)
+    if (fresh && same()) {
+      deducting.value = fresh
+      amount.value = Math.max(1, Math.min(amount.value, fresh.available))
+    }
   } finally {
     busy.value = false
   }

@@ -6,6 +6,7 @@
     </template>
     <div class="mic-avatar">
       <FormPanel>
+        <LoadFailed v-if="formFailed || animationFailed" :message="formFailed || animationFailed" @retry="retryForm" />
         <template v-if="form">
           <FormRow :label="t('avatar.mic.device')" input-id="av-mic">
             <!-- The mic is one of OBS's audio inputs; the level comes from OBS's volume meters. -->
@@ -68,7 +69,7 @@
           <h3 id="av-sets" class="tbl-head">{{ t('avatar.sets') }}</h3>
         </template>
         <template #default="{ items }">
-        <p v-if="loadFailed" role="alert" class="none">{{ loadFailed }}</p>
+        <LoadFailed v-if="setsFailed" :message="setsFailed" @retry="load" />
         <ul v-if="list?.sets.length" class="list">
           <li v-for="s in items" :key="s.id" :class="{ on: s.id === list.active }">
             <b>{{ s.name }} <Tag v-if="s.id === list.active" :value="t('avatar.inUse')" severity="success" /></b>
@@ -111,7 +112,9 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { latestOnly } from './latest'
 import { useLiveEvents } from './liveState'
+import LoadFailed from './LoadFailed.vue'
 import { meterFill, useMeters } from './mixer'
 import MicSetDialog from './MicSetDialog.vue'
 import { obsReady } from './scenes'
@@ -124,6 +127,7 @@ const SLOTS = ['idle', 'talk', 'afk'] as const
 
 const { t } = useI18n()
 const toast = useToast()
+const reason = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const shownSets = useTemplateRef<{ reveal: (match: (set: { id: string }) => boolean) => void }>('shownSets')
 
 /** Which picture each state shows, by the locale's state names. */
@@ -146,11 +150,14 @@ const percent = computed(() => {
 
 /** The mic and tuning; undefined until loaded. Not the mixer's mic. */
 const form = ref<Schemas['MicDetect']>()
+// Each read has its own error, so one that works never clears another's.
+const formFailed = ref('')
 async function loadForm() {
   try {
     form.value = await api(client.GET('/api/admin/mic-avatar/detect'))
+    formFailed.value = ''
   } catch (e) {
-    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+    formFailed.value = reason(e)
   }
 }
 
@@ -165,7 +172,7 @@ async function inOrder(put: () => Promise<unknown>, reload: () => Promise<void>)
   try {
     await run
   } catch (e) {
-    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+    toast.add(errorToast(reason(e)))
     if (mine === latest) await reload()
   }
 }
@@ -180,12 +187,18 @@ async function save(change: Partial<Schemas['MicDetect']>) {
 
 /** How the overlay switches pictures; undefined until loaded. */
 const animation = ref<Schemas['MicAnimation']>()
+const animationFailed = ref('')
 async function loadAnimation() {
   try {
     animation.value = (await api(client.GET('/api/admin/mic-avatar/animation'))).animation
+    animationFailed.value = ''
   } catch (e) {
-    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+    animationFailed.value = reason(e)
   }
+}
+function retryForm() {
+  if (formFailed.value) void loadForm()
+  if (animationFailed.value) void loadAnimation()
 }
 
 /** Saves the animation; the overlay applies it at once. A refused save puts the saved one back. */
@@ -196,18 +209,18 @@ async function saveAnimation(next: Schemas['MicAnimation']) {
 
 /** The image sets; undefined until loaded. */
 const list = shallowRef<Schemas['MicSets']>()
-const loadFailed = ref('')
+const setsFailed = ref('')
 const dialog = ref<InstanceType<typeof MicSetDialog>>()
 const addButton = ref<{ $el: HTMLElement }>()
 
-async function load() {
-  try {
-    list.value = await api(client.GET('/api/admin/mic-avatar/sets'))
-    loadFailed.value = ''
-  } catch (e) {
-    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-  }
-}
+const load = latestOnly(
+  () => api(client.GET('/api/admin/mic-avatar/sets')),
+  (sets) => {
+    list.value = sets
+    setsFailed.value = ''
+  },
+  (e) => (setsFailed.value = reason(e)),
+)
 void load()
 void loadForm()
 void loadAnimation()
@@ -226,8 +239,8 @@ async function use(set: Schemas['MicSet'], at: number) {
     await api(client.POST('/api/admin/mic-avatar/sets/{id}/use', { params: { path: { id: set.id } } }))
     toast.add(successToast(t('avatar.mic.used', { name: set.name })))
   } catch (e) {
-    // A toast, since the reload below clears `loadFailed`.
-    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+    // A toast, since the reload below clears `setsFailed`.
+    toast.add(errorToast(reason(e)))
   }
   await load()
   await nextTick()

@@ -19,6 +19,7 @@
         </span>
         <ToggleSwitch
           :key="`use-${s}-${drawn}`"
+          :ref="switches.keep(`use-${s}`)"
           class="svc-switch"
           :input-id="`use-${s}`"
           :model-value="!services.unused.includes(s)"
@@ -111,6 +112,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import FeatureConfirm, { type Confirm } from './FeatureConfirm.vue'
+import { keepFocus } from './page'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
@@ -194,9 +196,11 @@ const shownGroups = computed(() => {
 const confirmEl = ref<InstanceType<typeof FeatureConfirm>>()
 const ask = (c: Confirm & { then: () => void }) => confirmEl.value?.ask(c)
 function onCancel() {
-  lastSwitched.value = undefined
   drawn.value++
+  refocus()
 }
+// The page asks something of its own before it applies a change (check-in's pause or close).
+defineExpose({ cancelled: onCancel })
 // A switch keeps the side it was flipped to until its value changes: after a cancel or a save (which may have
 // failed and kept the value), the switches are drawn again from what is saved.
 const drawn = ref(0)
@@ -209,12 +213,15 @@ watch(
   () => props.busy,
   (busy) => {
     if (!busy) drawn.value++
-    if (busy || !lastSwitched.value) return
-    const id = lastSwitched.value
-    lastSwitched.value = undefined
-    void nextTick(() => switches.get(id)?.$el.querySelector('input')?.focus())
+    if (!busy) refocus()
   },
 )
+function refocus() {
+  const id = lastSwitched.value
+  if (!id) return
+  lastSwitched.value = undefined
+  void keepFocus(() => switches.get(id)?.$el.querySelector('input'))
+}
 const flip = (fs: Feature[]) => fs.forEach((f) => moduleOf(f) && emit('toggle', moduleOf(f)!))
 
 const SERVICES: Service[] = ['twitch', 'obs']
@@ -225,6 +232,7 @@ const blockedBy = (f: Feature) => unusedBy(f, services.unused)
 
 /** Not using a service lists the built features on that need it (confirmed); using it again restores them. */
 function switchService(s: Service, use: boolean) {
+  lastSwitched.value = `use-${s}`
   if (use) return emit('service', s, true, [])
   const off = FEATURES.filter((f) => f.module && on(f) && unusedBy(f, [s]).length)
   const service = SERVICE_NAMES[s]

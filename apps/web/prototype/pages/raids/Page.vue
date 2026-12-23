@@ -125,6 +125,7 @@ import { requestScopes } from '../../../src/admin/scopes'
 import { filled, vFilled } from '../../../src/admin/validity'
 import { SCOPES } from '../../../src/admin/twitch'
 import { formatList } from '../../../src/format'
+import { latestOnly } from '../../../src/admin/latest'
 
 // A login, plus an optional `@`.
 const CHANNEL_MAX = limits.twitch.loginMax + 1
@@ -169,32 +170,42 @@ let saving = Promise.resolve(true)
 
 /** Saves the settings, after any save still running; a refusal says why and puts back what is saved. */
 function save() {
-  saving = saving.then(saveNow)
+  // Also after one that threw, or no later save would run.
+  saving = saving.then(saveNow, saveNow)
   return saving
 }
 
 async function saveNow() {
   if (!settings.value) return false
+  const sent = JSON.stringify(settings.value)
+  // Changed while it was saving, or while the saved ones were read again: that stays, and its own save follows.
+  const same = () => JSON.stringify(settings.value) === sent
   try {
-    settings.value = await api(client.PUT('/api/admin/raids/settings', { body: settings.value }))
+    const saved = await api(client.PUT('/api/admin/raids/settings', { body: settings.value }))
+    if (same()) settings.value = saved
     return true
   } catch (e) {
     report(e)
-    await load().catch(() => {})
+    const now = await api(client.GET('/api/admin/raids/settings')).catch(() => undefined)
+    if (now && same()) settings.value = now
     return false
   }
 }
 
 /** The followed channels that are live now, without the ones raided lately. */
-async function loadLive() {
-  if (!canFollow.value) return
-  try {
-    live.value = await api(client.GET('/api/admin/raids/live'))
+const readLive = latestOnly(
+  () => api(client.GET('/api/admin/raids/live')),
+  (now) => {
+    live.value = now
     liveFailed.value = ''
-  } catch (e) {
+  },
+  (e) => {
     live.value = undefined
     liveFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-  }
+  },
+)
+async function loadLive() {
+  if (canFollow.value) await readLive()
 }
 
 async function saveExclude() {
@@ -375,8 +386,8 @@ void loadLive()
   gap: 0.5rem;
 }
 
-.message {
-  width: 100%;
+/* VarInput gives its class to the input inside it. */
+:deep(.message) {
   margin-top: 0.5rem;
 }
 
