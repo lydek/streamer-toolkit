@@ -52,6 +52,12 @@ describe('VTuber Plus interaction steps', () => {
     expect(toStep(blankStep())).toMatchObject({ amount: { mode: 'once', count: 1 } })
   })
 
+  it('open a random item with 0 in the number box, so choosing custom is not random again', () => {
+    const random: Step = { kind: 'throw', item: -1, amount: { mode: 'once', count: 1 }, damage: 0 }
+    expect(toForm(random)).toMatchObject({ what: 'random', idx: 0 })
+    expect(toStep({ ...toForm(random), what: 'custom' })).toMatchObject({ item: 0 })
+  })
+
   it('count the seconds an interaction keeps sending', () => {
     expect(runSeconds([{ kind: 'action', action: 'spin' }])).toBe(0)
     expect(
