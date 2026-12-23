@@ -53,7 +53,7 @@
         @update:model-value="choose"
       />
     </div>
-    <div v-if="confirming" class="confirm" role="group" :aria-label="t('music.delete')">
+    <div v-if="confirming" class="confirm" role="group" :aria-label="t('music.delete')" @keydown.esc.prevent.stop="cancel">
       <p>{{ t('music.deleteNote') }}</p>
       <template v-if="track.used_by.length">
         <p>{{ t('music.trackUsedBy') }}</p>
@@ -62,8 +62,8 @@
         </ul>
       </template>
       <div class="buttons">
-        <Button ref="confirmButton" :label="t('music.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
-        <Button :label="t('music.cancel')" text @click="cancel" />
+        <Button :label="t('music.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
+        <Button ref="cancelButton" :label="t('music.cancel')" text @click="cancel" />
       </div>
     </div>
   </li>
@@ -123,11 +123,11 @@ onBeforeUnmount(() => stopPreview(url))
 const confirming = ref(false)
 const busy = ref(false)
 const deleteButton = ref<{ $el: HTMLElement }>()
-const confirmButton = ref<{ $el: HTMLElement }>()
+const cancelButton = ref<{ $el: HTMLElement }>()
 async function ask() {
   confirming.value = true
   await nextTick()
-  confirmButton.value?.$el.focus()
+  cancelButton.value?.$el.focus()
 }
 async function cancel() {
   confirming.value = false

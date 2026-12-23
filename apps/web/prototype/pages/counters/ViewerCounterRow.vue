@@ -68,11 +68,11 @@
             />
           </div>
 
-          <div v-if="confirming" class="confirm" role="group" :aria-label="t('counter.delete')">
+          <div v-if="confirming" class="confirm" role="group" :aria-label="t('counter.delete')" @keydown.esc.prevent.stop="cancel">
             <p>{{ t('counter.viewers.deleteNote') }}</p>
             <div class="buttons">
-              <Button ref="confirmButton" :label="t('counter.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
-              <Button :label="t('counter.cancel')" text @click="cancel" />
+              <Button :label="t('counter.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
+              <Button ref="cancelButton" :label="t('counter.cancel')" text @click="cancel" />
             </div>
           </div>
 
@@ -249,11 +249,11 @@ const menuItems = computed<MenuItem[]>(() => [
 const confirming = ref(false)
 const busy = ref(false)
 const deleteButton = ref<{ $el: HTMLElement }>()
-const confirmButton = ref<{ $el: HTMLElement }>()
+const cancelButton = ref<{ $el: HTMLElement }>()
 async function ask() {
   confirming.value = true
   await nextTick()
-  confirmButton.value?.$el.focus()
+  cancelButton.value?.$el.focus()
 }
 async function cancel() {
   confirming.value = false

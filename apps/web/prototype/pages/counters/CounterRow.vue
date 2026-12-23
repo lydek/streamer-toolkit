@@ -94,7 +94,7 @@
       </span>
     </div>
 
-    <div v-if="confirming" class="confirm" role="group" :aria-label="t('counter.delete')">
+    <div v-if="confirming" class="confirm" role="group" :aria-label="t('counter.delete')" @keydown.esc.prevent.stop="cancel">
       <p>{{ t('counter.deleteNote') }}</p>
       <div class="buttons">
         <Button :label="t('counter.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />

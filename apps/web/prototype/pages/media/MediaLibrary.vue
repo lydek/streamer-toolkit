@@ -84,9 +84,9 @@
               <span v-else class="muted">{{ EMPTY }}</span>
             </td>
             <td class="end">
-              <span v-if="confirming === item.id" role="group" :aria-label="t('screenTools.media.delete', { title: fileName(item.title) })" @keydown.esc="cancelDelete(item.id)">
-                <Button :label="t('screenTools.media.cancel')" icon="pi pi-times" text @click="cancelDelete(item.id)" />
-                <Button :ref="confirmButtons.keep(item.id)" :label="t('screenTools.media.confirmDelete')" icon="pi pi-trash" severity="danger" @click="remove(item)" />
+              <span v-if="confirming === item.id" role="group" :aria-label="t('screenTools.media.delete', { title: fileName(item.title) })" @keydown.esc.prevent.stop="cancelDelete(item.id)">
+                <Button :ref="cancelButtons.keep(item.id)" :label="t('screenTools.media.cancel')" icon="pi pi-times" text @click="cancelDelete(item.id)" />
+                <Button :label="t('screenTools.media.confirmDelete')" icon="pi pi-trash" severity="danger" @click="remove(item)" />
               </span>
               <Button
                 v-else
@@ -175,12 +175,12 @@ const importErrors = ref<string[]>([])
 const busy = ref(false)
 // The item whose delete waits for a second press.
 const confirming = ref<string>()
-const confirmButtons = useRowRefs()
+const cancelButtons = useRowRefs()
 const deleteButtons = useRowRefs()
 async function askDelete(id: string) {
   confirming.value = id
   await nextTick()
-  confirmButtons.get(id)?.$el.focus()
+  cancelButtons.get(id)?.$el.focus()
 }
 async function cancelDelete(id: string) {
   confirming.value = undefined

@@ -4,26 +4,26 @@
     <ul v-if="list?.length" class="thumbs">
       <li v-for="b in list" :key="b.name">
         <img :src="b.url" alt="" />
-        <Button icon="pi pi-trash" text rounded severity="danger" :aria-label="t('credits.removeBackground')" @click="remove(b)" />
+        <DeleteButton :label="t('credits.removeBackground')" @delete="remove(b)" />
       </li>
     </ul>
     <p v-else-if="list" class="none">{{ t('credits.noBackgrounds') }}</p>
-    <FilePick :label="t('credits.addBackgrounds')" icon="pi pi-image" :hint="t('credits.backgroundHint', { mb: mb(limits.credits.backgroundMaxBytes) })" :accept="IMAGE_ACCEPT" multiple @pick="add" />
+    <FilePick ref="pick" :label="t('credits.addBackgrounds')" icon="pi pi-image" :hint="t('credits.backgroundHint', { mb: mb(limits.credits.backgroundMaxBytes) })" :accept="IMAGE_ACCEPT" multiple @pick="add" />
     <p v-for="(f, i) in failed" :key="i" role="alert" class="failed">{{ f }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
-import Button from 'openvue/button'
 import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { IMAGE_ACCEPT } from './cardStyle'
+import DeleteButton from './DeleteButton.vue'
 import FilePick from './FilePick.vue'
+import { keepFocus } from './page'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
-
 
 type Background = Schemas['CreditsBackground']
 
@@ -31,6 +31,7 @@ const { t } = useI18n()
 /** Undefined until loaded. */
 const list = shallowRef<Background[]>()
 const failed = ref<string[]>([])
+const pick = ref<InstanceType<typeof FilePick>>()
 const reason = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 
 async function load() {
@@ -63,19 +64,20 @@ async function add(files: File[]) {
   }
 }
 
-const removing = new Set<string>()
+// Asked again while it is on its way, it would fail as already gone.
+const deleting = new Set<string>()
 async function remove(b: Background) {
-  // A second press while the first is out would only be told it is gone.
-  if (removing.has(b.name)) return
-  removing.add(b.name)
+  if (deleting.has(b.name)) return
+  deleting.add(b.name)
   failed.value = []
   try {
     await api(client.DELETE('/api/admin/credits/backgrounds/{name}', { params: { path: { name: b.name } } }))
     list.value = list.value?.filter((x) => x.name !== b.name)
+    await keepFocus(() => pick.value?.element())
   } catch (e) {
     failed.value = [reason(e)]
   } finally {
-    removing.delete(b.name)
+    deleting.delete(b.name)
   }
 }
 
@@ -110,10 +112,14 @@ void load()
   object-fit: cover;
 }
 
-.thumbs :deep(.p-button) {
+.thumbs .delete {
   position: absolute;
   inset-block-start: 0.25rem;
   inset-inline-end: 0.25rem;
+}
+
+.thumbs :deep(.p-button-text) {
+  border-radius: 50%;
   background: var(--p-content-background);
 }
 

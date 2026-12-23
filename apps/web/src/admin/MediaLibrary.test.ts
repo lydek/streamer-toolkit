@@ -93,7 +93,7 @@ it('imports files, sets a GIF length and deletes after a second press', async ()
   expect(wrapper.find('[data-media="g1"]').exists()).toBe(false)
 })
 
-it('moves focus to the confirm button of the row asked about, and back to its delete button on cancel', async () => {
+it('moves focus to the cancel button of the row asked about, and back to its delete button on cancel', async () => {
   items = [structuredClone(gif), structuredClone(video)]
   const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
@@ -101,7 +101,7 @@ it('moves focus to the confirm button of the row asked about, and back to its de
   await deleteBtn().trigger('click')
   await flushPromises()
   const row = wrapper.get('[data-media="v1"]').element
-  expect(document.activeElement?.textContent).toBe(t('screenTools.media.confirmDelete'))
+  expect(document.activeElement?.textContent).toBe(t('screenTools.media.cancel'))
   expect(row.contains(document.activeElement)).toBe(true)
   await wrapper.findAll('[data-media="v1"] button').find((b) => b.text() === t('screenTools.media.cancel'))!.trigger('click')
   await flushPromises()

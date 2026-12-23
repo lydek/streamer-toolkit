@@ -50,7 +50,7 @@
               @blur="name.commit()"
             />
           </div>
-          <div v-if="confirming" class="confirm" role="group" :aria-label="t('music.delete')">
+          <div v-if="confirming" class="confirm" role="group" :aria-label="t('music.delete')" @keydown.esc.prevent.stop="cancel">
             <p>{{ t('music.deletePlaylistNote') }}</p>
             <template v-if="playlist.used_by.length">
               <p>{{ t('music.playlistUsedBy') }}</p>
@@ -59,8 +59,8 @@
               </ul>
             </template>
             <div class="buttons">
-              <Button ref="confirmButton" :label="t('music.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
-              <Button :label="t('music.cancel')" text @click="cancel" />
+              <Button :label="t('music.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
+              <Button ref="cancelButton" :label="t('music.cancel')" text @click="cancel" />
             </div>
           </div>
         </div>
@@ -110,11 +110,11 @@ async function toggleEdit() {
 const confirming = ref(false)
 const busy = ref(false)
 const deleteButton = ref<{ $el: HTMLElement }>()
-const confirmButton = ref<{ $el: HTMLElement }>()
+const cancelButton = ref<{ $el: HTMLElement }>()
 async function ask() {
   confirming.value = true
   await nextTick()
-  confirmButton.value?.$el.focus()
+  cancelButton.value?.$el.focus()
 }
 async function cancel() {
   confirming.value = false
