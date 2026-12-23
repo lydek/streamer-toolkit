@@ -124,19 +124,30 @@ async function load() {
   g.value = await api(client.GET('/api/admin/bot/greetings'))
 }
 
-/** Saves every greeting; a refusal says why and puts back what is saved. */
-async function save() {
+/** The last save; each one waits for it, so they reach the Host in order. */
+let saving = Promise.resolve()
+
+/** Saves every greeting, after any save still running; a refusal says why and puts back what is saved. */
+function save() {
+  // Also after one that threw, or no later save would run.
+  saving = saving.then(saveNow, saveNow)
+  return saving
+}
+
+async function saveNow() {
   // A number field settles its value just after it says it was left.
   await nextTick()
   if (!g.value) return
   const sent = JSON.stringify(g.value)
+  // Changed while it was saving, or while the saved ones were read again: that stays, and its own save follows.
+  const same = () => JSON.stringify(g.value) === sent
   try {
     const saved = await api(client.PUT('/api/admin/bot/greetings', { body: g.value }))
-    // Words typed while it was saving stay; leaving the field saves them.
-    if (JSON.stringify(g.value) === sent) g.value = saved
+    if (same()) g.value = saved
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
-    await load().catch(() => {})
+    const now = await api(client.GET('/api/admin/bot/greetings')).catch(() => undefined)
+    if (now && same()) g.value = now
   }
 }
 

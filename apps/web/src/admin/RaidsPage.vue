@@ -165,18 +165,24 @@ let saving = Promise.resolve(true)
 
 /** Saves the settings, after any save still running; a refusal says why and puts back what is saved. */
 function save() {
-  saving = saving.then(saveNow)
+  // Also after one that threw, or no later save would run.
+  saving = saving.then(saveNow, saveNow)
   return saving
 }
 
 async function saveNow() {
   if (!settings.value) return false
+  const sent = JSON.stringify(settings.value)
+  // Changed while it was saving, or while the saved ones were read again: that stays, and its own save follows.
+  const same = () => JSON.stringify(settings.value) === sent
   try {
-    settings.value = await api(client.PUT('/api/admin/raids/settings', { body: settings.value }))
+    const saved = await api(client.PUT('/api/admin/raids/settings', { body: settings.value }))
+    if (same()) settings.value = saved
     return true
   } catch (e) {
     report(e)
-    await load().catch(() => {})
+    const now = await api(client.GET('/api/admin/raids/settings')).catch(() => undefined)
+    if (now && same()) settings.value = now
     return false
   }
 }
