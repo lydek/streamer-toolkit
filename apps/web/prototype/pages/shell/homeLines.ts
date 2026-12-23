@@ -159,6 +159,7 @@ export interface TileData {
   /** The session the stage shows (live, or the last one 下播後); none before the stream. */
   session?: Schemas['StreamSummary']
   stats: Line
+  summary: Line
   mixer: Line
 }
 
@@ -169,11 +170,21 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
   const counted = (n: number | undefined, unit: string) => (n === undefined ? {} : { num: count(n), unit: t(unit) })
   // The stage blocks show their content on home itself; in edit mode they show only their name.
   const block: Line = { state: 'ready', text: '' }
+  const next = d.unfulfilled.state === 'ready' ? d.unfulfilled.items[0] : undefined
+  const waiting: Line | undefined =
+    d.unfulfilled.state === 'ready' && d.unfulfilled.total
+      ? {
+          state: 'ready',
+          num: count(d.unfulfilled.total),
+          unit: t('appBar.tile.unfulfilled'),
+          text: next ? t('home.latest', { text: `${next.reward_title}（${next.user_name}）` }) : '',
+        }
+      : undefined
   return {
     pending: block,
     checklist: block,
-    summary: block,
-    fulfill: block,
+    summary: d.summary,
+    fulfill: waiting ?? (d.unfulfilled.state === 'ready' ? { state: 'ready', text: t('home.noUnfulfilled') } : { state: d.unfulfilled.state }),
     stats: d.stats,
     queue: queueLine(d.live.queues, t),
     chat:
@@ -188,15 +199,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
       status === 'open'
         ? { state: 'ready', ...counted(d.session?.alerts, 'home.units.alerts'), text: lastAlert ? alertLine(lastAlert.payload, t) : t('alerts.empty') }
         : { state: status },
-    redemption:
-      d.unfulfilled.state === 'ready' && d.unfulfilled.total
-        ? {
-            state: 'ready',
-            num: count(d.unfulfilled.total),
-            unit: t('appBar.tile.unfulfilled'),
-            text: t('home.latest', { text: `${d.unfulfilled.items[0]?.reward_title}（${d.unfulfilled.items[0]?.user_name}）` }),
-          }
-        : recentLine(d.recent, t),
+    redemption: waiting ?? recentLine(d.recent, t),
     checkin:
       d.checkinToday.state === 'ready' && d.checkinToday.today.full_today
         ? {

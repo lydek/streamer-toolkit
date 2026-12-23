@@ -45,24 +45,25 @@
     <p v-else-if="!session" class="muted">{{ shown === 'live' ? t('stage.waiting') : t('stage.noStream') }}</p>
     <template v-else>
       <!-- The peak viewer count is a number too: masked like the others. -->
-      <p v-if="session.peakViewers != null && masked?.('stats.peak')" class="line">
+      <p v-if="session.peakViewers != null && maskable" class="line">
         {{ when }} ·
-        <button type="button" class="value masked inline" :aria-label="t('app.labelled', { label: t('home.numbers.reveal'), value: t('stage.stats.peak') })" @click="emit('reveal', 'stats.peak')">
-          {{ t('stage.peak', { n: MASKED }) }}
+        <button type="button" class="value toggle inline" :class="{ masked: masked?.('stats.peak') }" :aria-label="toggleLabel('peak', session.peakViewers)" @click="emit('toggleNumber', 'stats.peak')">
+          {{ t('stage.peak', { n: masked?.('stats.peak') ? MASKED : session.peakViewers }) }}
         </button>
       </p>
       <p v-else class="line">{{ line }}</p>
       <ul class="plain stats">
         <li v-for="s in stats" :key="s.key">
-          <!-- A masked number (下播後) is a button that shows just that one. -->
+          <!-- While numbers are masked (下播後) each is a button that shows just that one, and masks it again. -->
           <button
-            v-if="masked?.(numberId(s.key))"
+            v-if="maskable"
             type="button"
-            class="value masked"
-            :aria-label="t('app.labelled', { label: t('home.numbers.reveal'), value: t(`stage.stats.${s.key}`) })"
-            @click="emit('reveal', numberId(s.key))"
+            class="value toggle"
+            :class="{ masked: masked?.(numberId(s.key)) }"
+            :aria-label="toggleLabel(s.key, s.value)"
+            @click="emit('toggleNumber', numberId(s.key))"
           >
-            {{ MASKED }}
+            {{ masked?.(numberId(s.key)) ? MASKED : formatNumber(s.value) }}
           </button>
           <span v-else class="value">{{ formatNumber(s.value) }}</span>
           <span class="label">{{ t(`stage.stats.${s.key}`) }}</span>
@@ -95,12 +96,17 @@ import { errorToast, infoToast, successToast, warnToast } from '../../../src/adm
 import { formatList, formatNumber } from '../../../src/format'
 import { MASKED } from '../../../src/admin/units'
 
-/** `masked`: which session numbers show as 「––」 until revealed (`reveal` with the number's ID). */
-const props = defineProps<{ part: 'checklist' | 'session'; stage: StageState; masked?: (id: string) => boolean }>()
-const emit = defineEmits<{ reveal: [id: string] }>()
+/** `maskable`: the session's numbers can be masked one by one (`toggleNumber` with the number's ID); `masked`: which show
+ * as 「––」 now. */
+const props = defineProps<{ part: 'checklist' | 'session'; stage: StageState; maskable?: boolean; masked?: (id: string) => boolean }>()
+const emit = defineEmits<{ toggleNumber: [id: string] }>()
 const { t } = useI18n()
 // The Host keeps revealed IDs in lowercase, digits, `.` and `-`: `chatMessages` is `stats.chat-messages`.
 const numberId = (key: string) => `stats.${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
+const toggleLabel = (key: string, value: number) =>
+  props.masked?.(numberId(key))
+    ? t('app.labelled', { label: t('home.numbers.reveal'), value: t(`stage.stats.${key}`) })
+    : t('app.labelled', { label: t('home.numbers.mask'), value: `${t(`stage.stats.${key}`)} ${formatNumber(value)}` })
 // A stage may hold both 本場直播 and 本場摘要 (both `session`), so each block names its own heading.
 const headingId = useId()
 // The state object never changes for a block, so its refs are unpacked once for the template.
@@ -273,18 +279,27 @@ async function addAll() {
   font-variant-numeric: tabular-nums;
 }
 
-button.value.masked.inline {
+button.value.toggle.inline {
   font-size: inherit;
 }
 
-button.value.masked {
+button.value.toggle {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--p-text-muted-color);
+  color: inherit;
   font-family: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+button.value.masked,
+button.value.toggle:not(.masked):hover {
+  color: var(--p-text-muted-color);
+}
+
+button.value.masked:hover {
+  color: var(--p-text-color);
 }
 
 .label {

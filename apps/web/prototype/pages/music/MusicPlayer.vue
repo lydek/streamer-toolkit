@@ -5,15 +5,11 @@
     </p>
 
     <div class="player">
-      <div class="cover tint-yellow" aria-hidden="true">
-        <i :class="youtubeOf(track?.id ?? '') ? 'pi pi-youtube' : 'pi pi-headphones'"></i>
-      </div>
-
       <div class="pl-main">
         <div class="pl-head">
           <div class="pl-title">
             <b class="now" :title="status?.track && status.onAir ? status.track.title : undefined">{{ !status ? t('app.loading') : status.track && status.onAir ? status.track.title : playerLine(status) }}</b>
-            <span v-if="where" class="muted where">{{ where }}</span>
+            <span v-if="where" class="where">{{ where }}</span>
           </div>
           <div class="pl-pick">
             <Select
@@ -62,57 +58,59 @@
         </div>
       </div>
 
-      <div class="controls">
-        <Button
-          icon="pi pi-step-backward"
-          text
-          rounded
-          :aria-label="t('music.player.previous')"
-          :disabled="!track"
-          @click="send({ action: 'previous' })"
-        />
-        <Button
-          :icon="playing ? 'pi pi-pause' : 'pi pi-play'"
-          rounded
-          class="play-big"
-          :aria-label="t(playing ? 'music.player.pause' : 'music.player.play')"
-          :disabled="!status || (!playing && !chosen)"
-          @click="playing ? send({ action: 'pause' }) : send({ action: 'play', playlist: chosen })"
-        />
-        <Button
-          icon="pi pi-step-forward"
-          text
-          rounded
-          :aria-label="t('music.player.next')"
-          :disabled="!track"
-          @click="send({ action: 'next' })"
-        />
-        <Button
-          icon="pi pi-stop"
-          text
-          rounded
-          :aria-label="t('music.player.stop')"
-          :disabled="!track"
-          @click="send({ action: 'stop' })"
-        />
-      </div>
-
-      <!-- Dragging changes only the number shown; letting go saves it. -->
-      <div class="pl-vol">
-        <div class="vol-row">
-          <i class="pi pi-volume-down muted" aria-hidden="true"></i>
-          <input
-            id="player-volume"
-            type="range"
-            min="0"
-            max="100"
-            :value="volumeDraft ?? status?.volume ?? 0"
-            :disabled="!status"
-            :aria-label="t('music.player.volume')"
-            @input="volumeDraft = Number(($event.target as HTMLInputElement).value)"
-            @change="saveOptions(volumeDraft ?? status!.volume, status!.shuffle)"
+      <div class="pl-act">
+        <div class="controls">
+          <Button
+            icon="pi pi-step-backward"
+            text
+            rounded
+            :aria-label="t('music.player.previous')"
+            :disabled="!track"
+            @click="send({ action: 'previous' })"
           />
-          <output for="player-volume">{{ volumeDraft ?? status?.volume ?? 0 }}%</output>
+          <Button
+            :icon="playing ? 'pi pi-pause' : 'pi pi-play'"
+            rounded
+            class="play-big"
+            :aria-label="t(playing ? 'music.player.pause' : 'music.player.play')"
+            :disabled="!status || (!playing && !chosen)"
+            @click="playing ? send({ action: 'pause' }) : send({ action: 'play', playlist: chosen })"
+          />
+          <Button
+            icon="pi pi-step-forward"
+            text
+            rounded
+            :aria-label="t('music.player.next')"
+            :disabled="!track"
+            @click="send({ action: 'next' })"
+          />
+          <Button
+            icon="pi pi-stop"
+            text
+            rounded
+            :aria-label="t('music.player.stop')"
+            :disabled="!track"
+            @click="send({ action: 'stop' })"
+          />
+        </div>
+
+        <!-- Dragging changes only the number shown; letting go saves it. -->
+        <div class="pl-vol">
+          <div class="vol-row">
+            <i class="pi pi-volume-down" aria-hidden="true"></i>
+            <input
+              id="player-volume"
+              type="range"
+              min="0"
+              max="100"
+              :value="volumeDraft ?? status?.volume ?? 0"
+              :disabled="!status"
+              :aria-label="t('music.player.volume')"
+              @input="volumeDraft = Number(($event.target as HTMLInputElement).value)"
+              @change="saveOptions(volumeDraft ?? status!.volume, status!.shuffle)"
+            />
+            <output for="player-volume">{{ volumeDraft ?? status?.volume ?? 0 }}%</output>
+          </div>
         </div>
       </div>
     </div>
@@ -130,7 +128,6 @@ import { type Schemas, api, client } from '../../../src/admin/api'
 import { formatLength } from '../../../src/clock'
 import { playerLine } from '../../../src/admin/music'
 import { EMPTY } from '../../../src/admin/units'
-import { youtubeOf } from './youtube'
 
 const props = defineProps<{
   /** The latest `bgm.player` event; `undefined` until the live connection has it. */
@@ -227,52 +224,19 @@ async function saveOptions(volume: number, shuffle: boolean) {
   font-size: 0.875rem;
 }
 
-.player {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(12rem, 16rem);
+/* One row where there is room; else the title and position take a row over the buttons and the volume, and those
+   part too in the narrowest places. By the room itself: the home drawer is narrow however wide the window is. */
+.player,
+.pl-act {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1.25rem;
-}
-
-@media (max-width: 1100px) {
-  .player {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .player .controls,
-  .player .pl-vol {
-    grid-column: 1 / -1;
-  }
-}
-
-@container view (max-width: 56rem) {
-  .player {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .player .controls,
-  .player .pl-vol {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 600px) {
-  .player {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.cover {
-  display: grid;
-  place-items: center;
-  width: 4.5rem;
-  height: 4.5rem;
-  border-radius: 6px;
-  font-size: 1.75rem;
+  gap: 0.75rem 1.25rem;
 }
 
 .pl-main {
   display: flex;
+  flex: 4 1 32rem;
   flex-direction: column;
   gap: 0.5rem;
   min-width: 0;
@@ -289,6 +253,7 @@ async function saveOptions(volume: number, shuffle: boolean) {
    a long title is cut on one line (its full text is in the tooltip). */
 .pl-title {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 10rem;
   min-width: 0;
 }
@@ -303,6 +268,7 @@ async function saveOptions(volume: number, shuffle: boolean) {
 /* Never cut short: 「第 2 / 14 首」 would read as another number. */
 .where {
   overflow-wrap: anywhere;
+  color: var(--p-text-muted-color);
   font-size: 0.875rem;
 }
 
@@ -341,7 +307,13 @@ async function saveOptions(volume: number, shuffle: boolean) {
   white-space: nowrap;
 }
 
+.pl-act {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
 .pl-vol {
+  flex: 1 1 9rem;
   min-width: 0;
 }
 

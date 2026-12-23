@@ -200,7 +200,7 @@ async function replay(id: string) {
     'when outcome end';
   align-items: center;
   gap: 0.25rem 0.625rem;
-  padding: 0.5rem 0.625rem;
+  padding: 0.5rem 0;
   border-bottom: 1px solid var(--p-content-border-color);
 }
 
