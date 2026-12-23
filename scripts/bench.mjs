@@ -122,7 +122,7 @@ async function run(o) {
   const chatGot = new Map()
   const alertSent = new Map()
   const alertGot = new Map()
-  // Overlay sockets: the alerts one makes the presentation queue play; every socket gets every event.
+  // Overlay sockets: the alerts one makes the presentation queue play; each gets only its own kind's events.
   const open = (kind) =>
     new Promise((ok, fail) => {
       const ws = new WebSocket(`ws://${o.host}/ws/overlay?kind=${kind}`, { headers: { Origin: `http://${o.host}` } })
@@ -131,13 +131,15 @@ async function run(o) {
     })
   const alerts = await open('alerts')
   const chatSocket = await open('chat')
-  alerts.onmessage = (m) => {
+  const hear = (m) => {
     const now = performance.now()
     const e = JSON.parse(m.data)
     // `chat.message` carries no Twitch message ID; each bench message has its own text.
     if (e.type === 'chat.message' && e.payload?.text && !chatGot.has(e.payload.text)) chatGot.set(e.payload.text, now)
     if (e.type === 'alert' && e.payload?.userLogin && !alertGot.has(e.payload.userLogin)) alertGot.set(e.payload.userLogin, now)
   }
+  alerts.onmessage = hear
+  chatSocket.onmessage = hear
 
   const before = await recorded()
   await control('stats', { reset: true })
