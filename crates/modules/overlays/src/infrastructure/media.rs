@@ -359,7 +359,12 @@ pub(crate) async fn import_media(
         }
         Err(_) => return error(StatusCode::BAD_REQUEST, "media.unsupported_type"),
     };
-    match s.import_media(&q.name, &bytes).await {
+    // In a task of its own: a page reload drops this request, which must not leave a file without its entry.
+    let importing = {
+        let s = s.clone();
+        tokio::spawn(async move { s.import_media(&q.name, &bytes).await })
+    };
+    match importing.await.expect("importing media does not panic") {
         Ok(entry) => Json(item(&s, entry)).into_response(),
         Err(e) => media_error(e),
     }
@@ -408,7 +413,9 @@ pub(crate) async fn delete_media(
     State(s): State<Arc<Overlays>>,
     Path(id): Path<String>,
 ) -> Response {
-    match s.delete_media(&id).await {
+    // In a task of its own: a page reload drops this request, which must not leave the file without its entry.
+    let deleting = tokio::spawn(async move { s.delete_media(&id).await });
+    match deleting.await.expect("deleting media does not panic") {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => media_error(e),
     }

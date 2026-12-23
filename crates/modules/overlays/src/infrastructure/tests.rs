@@ -425,6 +425,32 @@ async fn media_import_checks_the_type_and_keeps_the_file() {
 }
 
 #[tokio::test]
+async fn media_is_neither_kept_nor_left_behind_when_the_list_cannot_be_read() {
+    let r = rig().await;
+    let (_, kept) = upload(&r.app, "cat.gif", GIF).await;
+    // A row the list cannot be made from.
+    sqlx::query("INSERT INTO overlays_media (id, title, format) VALUES ('odd', 'odd', 'bmp')")
+        .execute(&r.pool)
+        .await
+        .unwrap();
+    let files = || std::fs::read_dir(r.dir.join("media")).unwrap().count();
+
+    let (status, _) = upload(&r.app, "dog.gif", GIF).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(files(), 1, "the new file is gone");
+    let titles: Vec<String> = sqlx::query_scalar("SELECT title FROM overlays_media ORDER BY title")
+        .fetch_all(&r.pool)
+        .await
+        .unwrap();
+    assert_eq!(titles, ["cat", "odd"], "and so is its entry");
+
+    let url = format!("{MEDIA_URL}/{}", kept["id"].as_str().unwrap());
+    let (status, _) = send(&r.app, "DELETE", &url, None).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(files(), 0, "a deleted entry takes its file along");
+}
+
+#[tokio::test]
 async fn media_lengths_are_edited_and_files_served_and_deleted() {
     let r = rig().await;
     let (_, video) = upload(&r.app, "scare.mp4", MP4).await;

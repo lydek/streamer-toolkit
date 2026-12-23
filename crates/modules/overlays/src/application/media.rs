@@ -85,12 +85,23 @@ impl<R: OverlayRepository> OverlayService<R> {
         };
         fs::create_dir_all(&self.media_dir)?;
         let path = self.file_of(&entry).expect("a new UUID");
-        fs::write(&path, bytes)?;
+        toolkit_core::files::write_new(&path, bytes)?;
         if let Err(e) = self.repo.insert_media(&entry).await {
             let _ = fs::remove_file(&path);
             return Err(e.into());
         }
-        self.reload_library().await?;
+        // Told as failed, so it must not stay: importing it again would add a second one.
+        if let Err(e) = self.reload_library().await {
+            let failed = toolkit_core::writes::FailedWrites::default();
+            let delete = || self.repo.delete_media(&entry.id);
+            if toolkit_core::writes::retrying("overlays.storage_failed", &failed, delete)
+                .await
+                .is_ok()
+            {
+                let _ = fs::remove_file(&path);
+            }
+            return Err(e.into());
+        }
         Ok(entry)
     }
 
@@ -126,13 +137,14 @@ impl<R: OverlayRepository> OverlayService<R> {
             .await?
             .ok_or(MediaError::NotFound)?;
         self.repo.delete_media(id).await?;
-        self.reload_library().await?;
+        // Before the list is read again: with the entry gone, nothing else would ever remove the file.
         if let Some(path) = self.file_of(&entry)
             && let Err(e) = fs::remove_file(path)
             && e.kind() != io::ErrorKind::NotFound
         {
             tracing::warn!(error = %e, "media file not removed");
         }
+        self.reload_library().await?;
         Ok(())
     }
 }
