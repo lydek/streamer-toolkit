@@ -21,7 +21,8 @@ use toolkit_core::paths;
 use utoipa::{IntoParams, ToSchema};
 
 use super::{
-    BackupError, BackupState, MAX_ARCHIVE_BYTES, PENDING, RestorePreview, room, stage, stage_failed,
+    BackupError, BackupState, MAX_ARCHIVE_BYTES, PENDING, RestorePreview, export, room, stage,
+    stage_failed,
 };
 use crate::admin::{ErrorBody, error};
 
@@ -220,25 +221,28 @@ pub(crate) async fn check(
             Some(_) => slot.take().expect("checked above"),
         }
     };
-    let flushed = upload.file.flush().await;
-    let path = upload.path.clone();
-    let result = match flushed {
-        Err(e) => Err(stage_failed(e)),
-        Ok(()) => {
-            let _one_at_a_time = s.lock.lock().await;
-            // The confirmed restore applies what is staged now; a replacement in the wait for the restart would
-            // be applied instead.
-            if s.data_dir.join(PENDING).exists() {
-                Err(BackupError::RestorePending)
-            } else {
-                stage(&s.data_dir, &path).await
+    // In a task of its own: the admin window going away (a cancel while it checks) drops this request, and the unpacking
+    // must keep the lock to its end, or it would write into the next staged backup.
+    let checked = tokio::spawn(async move {
+        let result = match upload.file.flush().await {
+            Err(e) => Err(stage_failed(e)),
+            Ok(()) => {
+                let _one_at_a_time = s.lock.lock().await;
+                // The confirmed restore applies what is staged now; a replacement in the wait for the restart would
+                // be applied instead.
+                if s.data_dir.join(PENDING).exists() {
+                    Err(BackupError::RestorePending)
+                } else {
+                    stage(&s.data_dir, &upload.path).await
+                }
             }
-        }
-    };
-    upload.discard();
-    match result {
-        Ok(preview) => Json(preview).into_response(),
-        Err(e) => e.response(),
+        };
+        upload.discard();
+        result
+    });
+    match checked.await.map_err(stage_failed) {
+        Ok(Ok(preview)) => Json(preview).into_response(),
+        Ok(Err(e)) | Err(e) => e.response(),
     }
 }
 
@@ -263,13 +267,17 @@ pub(crate) async fn cancel(
     StatusCode::NO_CONTENT
 }
 
-/// Removes every upload file left in `cache/` (cancelled, cut off, or the app ended mid-way). Call it on start.
+/// Removes every upload and export file left in `cache/` (cancelled, cut off, or the app ended mid-way). Call it on start.
 pub(super) fn clean(data_dir: &Path) {
     let Ok(entries) = fs::read_dir(data_dir.join(paths::CACHE)) else {
         return;
     };
     for entry in entries.flatten() {
-        if entry.file_name().to_string_lossy().starts_with(PREFIX)
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if [PREFIX, export::TEMP_PREFIX]
+            .iter()
+            .any(|p| name.starts_with(p))
             && let Err(e) = fs::remove_file(entry.path())
         {
             tracing::warn!(code = "backup.cleanup_failed", file = %entry.path().display(), error = %e, "left behind");

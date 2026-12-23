@@ -6,7 +6,9 @@ use std::{collections::BTreeSet, fs, path::Path};
 const NOT_SHOWN: &[&str] = &[
     // Mapped to `backup.restore_failed` in the answer, or shown by a desktop dialog in its own words.
     "backup.marker_left",
+    "backup.previous_kept",
     "backup.put_back_failed",
+    "backup.restore_id_damaged",
     "backup.stage_failed",
     // Startup only, shown by a desktop dialog.
     "db.backup_failed",

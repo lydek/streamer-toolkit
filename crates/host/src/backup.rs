@@ -59,6 +59,9 @@ const STAGING_DIR: &str = "restore-staging";
 const STAGING_ID: &str = ".staging-id";
 /// Written when the broadcaster confirms, holding a new restore ID; the next start applies the staged backup.
 const PENDING: &str = "restore-pending";
+/// Written when `restore-pending` cannot be removed after its restore ended (applied or not): what is left of that
+/// restore is only cleaned up, on every start until the marker is gone. Never put back, never applied again.
+const DONE: &str = "restore-done";
 /// The data a restore replaced, kept until the restore has finished so a failure can put it back.
 const PREVIOUS_DIR: &str = "restore-previous";
 /// In `restore-previous/` before anything moves: the ID of the restore it belongs to. Only that restore's
@@ -69,7 +72,7 @@ const RESTORE_ID: &str = ".restore-id";
 /// in place from an item that came from the backup.
 const MOVED: &str = ".moved";
 /// In `restore-previous/` before anything moves: the kinds the restore replaces (JSON), so putting back touches only
-/// those. Absent: both.
+/// those. Absent or damaged: unknown, so nothing is deleted that may not come from the backup.
 const CONTENTS: &str = ".contents";
 
 /// What a backup holds.
@@ -239,12 +242,20 @@ pub enum BackupError {
     /// A restore was cut short (the app ended mid-way); the data from before it is back in place.
     #[error("backup.restore_interrupted")]
     Interrupted,
-    /// The restore failed and the data from before it could not all be put back: it stays in `restore-previous/`
-    /// and the next start tries again.
+    /// The restore failed and the data from before it could not all be put back, or whether it has to be cannot be
+    /// told: it stays in `restore-previous/` and the next start tries again.
     #[error("backup.put_back_failed: {0}")]
     PutBack(String),
-    /// `restore-pending` could not be removed after the restore ended (applied or not). It no longer points at
-    /// any `restore-previous/`, so the next start never puts data back because of it.
+    /// As [`Self::PutBack`], but a restore ID is damaged, which trying again does not mend: the broadcaster removes
+    /// `restore-pending` by hand, and [`Self::Kept`] follows.
+    #[error("backup.restore_id_damaged: {0}")]
+    IdDamaged(String),
+    /// No restore was waiting, or only the leftovers of an ended one, but `restore-previous/` still had the restore ID
+    /// of another: it may hold the only originals of one cut short, so it was moved to this folder instead of deleted.
+    #[error("backup.previous_kept: {}", .0.display())]
+    Kept(PathBuf),
+    /// `restore-pending` could not be removed after the restore ended (applied or not). `restore-done` stands beside
+    /// it, so the next start never puts data back or applies the restore again because of it.
     #[error("backup.marker_left: {0}")]
     MarkerLeft(String),
 }
@@ -273,6 +284,8 @@ impl BackupError {
             | Self::Restore(_)
             | Self::Interrupted
             | Self::PutBack(_)
+            | Self::IdDamaged(_)
+            | Self::Kept(_)
             | Self::MarkerLeft(_) => (StatusCode::INTERNAL_SERVER_ERROR, "backup.restore_failed"),
         };
         if status.is_server_error() {
@@ -433,21 +446,10 @@ pub(crate) async fn export_backup(
 pub(crate) async fn sizes(State(s): State<Arc<BackupState>>) -> Response {
     let data_dir = s.data_dir.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let size = |path: &Path| match fs::symlink_metadata(path) {
-            Ok(m) if m.file_type().is_file() => m.len(),
-            _ => 0,
-        };
-        let data = Content::Data
-            .items()
-            .iter()
-            .map(|item| size(&data_dir.join(item)))
-            .sum();
-        let mut files = Vec::new();
-        for folder in FOLDERS {
-            collect(&data_dir.join(folder), folder, &mut files)?;
-        }
-        let media = files.iter().map(|(_, path)| size(path)).sum();
-        Ok::<_, BackupError>(BackupSizes { data, media })
+        Ok::<_, BackupError>(BackupSizes {
+            data: data_size(&data_dir),
+            media: media_size(&data_dir)?,
+        })
     })
     .await;
     match result {
@@ -485,7 +487,11 @@ pub(crate) async fn confirm_restore(
         return BackupError::StagingChanged.response();
     }
     let id = uuid::Uuid::now_v7().to_string();
-    if let Err(e) = fs::write(s.data_dir.join(PENDING), id) {
+    // One left by an earlier restore would pass this one off as finished.
+    if let Err(e) = remove(&s.data_dir.join(DONE)) {
+        return restore_failed(e).response();
+    }
+    if let Err(e) = write_whole(&s.data_dir.join(PENDING), id.as_bytes()) {
         return restore_failed(e).response();
     }
     let restart = s.restart.clone();
@@ -495,6 +501,17 @@ pub(crate) async fn confirm_restore(
         restart();
     });
     StatusCode::ACCEPTED.into_response()
+}
+
+/// Writes a file whole or not at all, and to the disk before anything relies on it: a restore cut short by a power cut
+/// reads these on the next start.
+fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let temp = path.with_extension("tmp");
+    let mut file = fs::File::create(&temp)?;
+    io::Write::write_all(&mut file, bytes)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(temp, path)
 }
 
 /// Removes a file or a folder; a missing one is fine.
@@ -515,7 +532,7 @@ mod validate;
 #[cfg(test)]
 mod tests;
 
-use export::{check_images, check_settings, collect, export_file};
+use export::{check_images, check_settings, data_size, export_file, media_size};
 use validate::stage;
 
 pub use apply::{apply_pending, restore_pending};

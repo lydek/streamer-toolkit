@@ -211,6 +211,8 @@ pub(super) fn extract(
         let mut out = fs::File::create(&target).map_err(stage_failed)?;
         let entry = zip.by_name(&file.path).map_err(|_| BackupError::Invalid)?;
         copy_checked(entry, file, &mut out)?;
+        // The restore deletes the originals right after moving these into place.
+        out.sync_all().map_err(stage_failed)?;
     }
     // Unreadable settings would silently fall back to defaults after the restart.
     if let Ok(text) = fs::read(staging.join(SETTINGS)) {

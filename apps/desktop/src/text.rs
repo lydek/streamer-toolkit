@@ -64,6 +64,8 @@ fn backup_reason(error: &BackupError) -> String {
         BackupError::Restore(_) => "還原時發生錯誤。",
         BackupError::Interrupted => "上次還原中途中斷，已放回原本的資料。請重新選擇備份檔。",
         BackupError::PutBack(_) | BackupError::MarkerLeft(_) => "檔案可能正被其他程式使用。",
+        BackupError::IdDamaged(_) => "還原的記錄檔已損壞。",
+        BackupError::Kept(_) => "找到上次還原留下的資料。",
     }
     .to_owned()
 }
@@ -124,7 +126,7 @@ pub const RESTORED: &str = "已還原備份。
 
 備份不含 Twitch 登入和 OBS 密碼：需要時請到設定頁重新登入 Twitch、重填 OBS 密碼。
 
-還原前的資料已備份到資料夾的 backups 裡。";
+還原前的資料已備份到資料夾的 backups 裡。如果原本的資料庫已損壞，備份會是 before-restore 開頭的資料夾，不能從設定頁還原。";
 
 pub fn restore_failed(error: &BackupError) -> String {
     let error = backup_reason(error);
@@ -145,7 +147,7 @@ pub fn restore_marker_left(dir: &str, error: &BackupError) -> String {
 
 {error}
 
-請關閉可能正在使用這個資料夾的程式後手動刪除它。在那之前，每次啟動都會提示沒有可還原的備份，現在的資料不會變動。"
+請關閉可能正在使用這個資料夾的程式後手動刪除它。在那之前，每次啟動都會再顯示這則訊息，現在的資料不會變動。"
     )
 }
 
@@ -158,6 +160,30 @@ pub fn restore_put_back_failed(dir: &str, error: &BackupError) -> String {
 {error}
 
 原本的資料在資料夾的 restore-previous 裡，也備份在 backups 裡。請關閉可能正在使用這個資料夾的程式後再啟動，程式會再試一次放回原本的資料。"
+    )
+}
+
+pub fn restore_id_damaged(dir: &str) -> String {
+    format!(
+        "上次還原備份的記錄檔已損壞，無法判斷還原做到哪裡，程式不會繼續執行：
+{dir}
+
+請刪除這個資料夾裡的 restore-pending 檔，再啟動程式。還原前的資料不會刪除，會移到資料夾的 backups 裡。"
+    )
+}
+
+/// `moved`: to `backups/`, said once. Otherwise it is still where it was, and said again on every start.
+pub fn restore_previous_kept(kept: &str, moved: bool) -> String {
+    let stuck = if moved {
+        ""
+    } else {
+        "\n\n這個資料夾目前無法移到 backups，每次啟動都會再提醒。請關閉正在使用它的程式，再重新啟動。"
+    };
+    format!(
+        "上次還原備份沒有完成，還原前的資料保留在：
+{kept}{stuck}
+
+如果現在的資料不完整，請到設定頁還原 backups 裡最新的 before-restore 備份檔。如果那裡只有 before-restore 開頭的資料夾（當時的資料庫已損壞），不能從設定頁還原，請保留它。"
     )
 }
 
@@ -194,12 +220,20 @@ mod tests {
             BackupError::Interrupted,
             BackupError::PutBack(english()),
             BackupError::MarkerLeft(english()),
+            BackupError::IdDamaged(english()),
+            BackupError::Kept(ENGLISH.into()),
         ] {
             worded(restore_failed(&error));
             worded(restore_marker_left("data", &error));
             worded(restore_put_back_failed("data", &error));
         }
         assert!(restore_failed(&BackupError::NoSpace(3 * 1024 * 1024)).contains("3 MB"));
+    }
+
+    #[test]
+    fn the_dialog_for_kept_data_says_when_it_comes_back() {
+        assert!(!restore_previous_kept("data", true).contains("每次啟動"));
+        assert!(restore_previous_kept("data", false).contains("每次啟動"));
     }
 
     #[test]

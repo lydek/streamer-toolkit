@@ -49,6 +49,8 @@ fn a_confirmed_restore_is_pending_until_applied() {
     assert!(!restore_pending(&dir));
     fs::write(dir.join(PENDING), b"id").unwrap();
     assert!(restore_pending(&dir));
+    fs::write(dir.join(DONE), b"").unwrap();
+    assert!(!restore_pending(&dir), "only leftovers to remove");
 }
 
 /// A data folder that is deleted when dropped.
@@ -354,7 +356,7 @@ async fn state_of(dir: &Path) -> FolderState {
 }
 
 fn leftovers(dir: &Path) -> Vec<&'static str> {
-    [STAGING_DIR, PENDING, PREVIOUS_DIR]
+    [STAGING_DIR, PENDING, DONE, PREVIOUS_DIR]
         .into_iter()
         .filter(|l| dir.join(l).exists())
         .collect()
@@ -763,6 +765,8 @@ async fn nothing_replaces_the_staged_backup_once_a_restore_is_confirmed() {
     let previewed = stage_bytes(&dir, a).await.unwrap();
     let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
     let confirmed = serde_json::json!({ "staging_id": previewed.staging_id }).to_string();
+    // Left by an earlier restore.
+    fs::write(dir.join(DONE), "").unwrap();
     let (status, _) = send(
         &app,
         "POST",
@@ -771,6 +775,10 @@ async fn nothing_replaces_the_staged_backup_once_a_restore_is_confirmed() {
     )
     .await;
     assert_eq!(status, StatusCode::ACCEPTED);
+    assert!(
+        !dir.join(DONE).exists(),
+        "it would pass this restore off as finished"
+    );
     let staged_id = fs::read_to_string(dir.join(STAGING_DIR).join(STAGING_ID)).unwrap();
 
     // Another upload finishes while the app waits to restart.
@@ -928,11 +936,13 @@ async fn a_restore_cut_short_is_undone_on_the_next_start() {
     let previous = dir.join(PREVIOUS_DIR);
     let id = "0190a1b2-0000-7000-8000-0000000000aa";
     fs::create_dir_all(previous.join("templates")).unwrap();
+    fs::write(previous.join(CONTENTS), serde_json::to_vec(&BOTH).unwrap()).unwrap();
     fs::write(previous.join(RESTORE_ID), id).unwrap();
     fs::write(previous.join(SETTINGS), "old settings").unwrap();
     fs::write(previous.join(db::DB_FILE), "old db").unwrap();
     fs::write(previous.join("templates/old.css"), "old").unwrap();
-    fs::write(previous.join(MOVED), "").unwrap();
+    let moved = serde_json::to_vec(&[SETTINGS, db::DB_FILE, "templates"]).unwrap();
+    fs::write(previous.join(MOVED), moved).unwrap();
     fs::write(dir.join(db::DB_FILE), "restored db").unwrap();
     fs::create_dir_all(dir.join("sounds")).unwrap();
     fs::write(dir.join("sounds/restored.mp3"), "restored").unwrap();
@@ -1077,9 +1087,188 @@ async fn a_marker_that_cannot_be_removed_is_reported_and_never_undoes_the_restor
     assert!(matches!(e, BackupError::MarkerLeft(_)), "{e}");
     assert_eq!(state_of(&dir).await, before, "the restore went through");
     // The next start puts nothing back and applies nothing again.
-    let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
-    assert!(matches!(e, BackupError::NothingStaged), "{e}");
+    assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
     assert_eq!(state_of(&dir).await, before);
+    assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+}
+
+// Held without delete sharing, as another program does; reading still works.
+#[cfg(windows)]
+fn hold_files(files: &[PathBuf]) -> Vec<fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 1;
+    let open = |file| {
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(file)
+            .unwrap()
+    };
+    files.iter().map(open).collect()
+}
+
+// The app runs between the two starts: the second one must not undo the restore, or apply its emptied staging.
+#[cfg(windows)]
+#[tokio::test]
+async fn what_is_stored_after_a_restore_whose_manifest_and_marker_cannot_be_removed_stays() {
+    for contents in [vec![Content::Media], vec![Content::Data, Content::Media]] {
+        let (dir, pool) = sample_folder("manifest-left").await;
+        let bytes = export_of(&pool, &dir, "1.2.3", &contents).await.unwrap();
+        change_everything(&dir, &pool).await;
+        pool.close().await;
+        stage_bytes(&dir, bytes).await.unwrap();
+        fs::write(dir.join(PENDING), "r1").unwrap();
+        let holding = hold_files(&[dir.join(PENDING), dir.join(STAGING_DIR).join(MANIFEST)]);
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        assert!(matches!(e, BackupError::MarkerLeft(_)), "{e}");
+        assert!(dir.join("music").is_dir(), "the restore went through");
+        toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "later".into()).unwrap();
+        fs::write(dir.join("sounds/later.mp3"), "later").unwrap();
+        let later = state_of(&dir).await;
+
+        // Still held: the same again.
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        assert!(matches!(e, BackupError::MarkerLeft(_)), "{e}");
+        assert_eq!(state_of(&dir).await, later, "{contents:?}");
+        drop(holding);
+        assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
+        assert_eq!(state_of(&dir).await, later, "{contents:?}");
+        assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+    }
+}
+
+// Its restore ID could not be removed either, which without the note reads as a restore cut short.
+#[tokio::test]
+async fn the_leftovers_of_a_finished_restore_are_never_put_back() {
+    let (dir, pool) = sample_folder("id-left").await;
+    pool.close().await;
+    let before = state_of(&dir).await;
+    let previous = dir.join(PREVIOUS_DIR);
+    swap(
+        &dir,
+        &dir.join(STAGING_DIR),
+        &previous,
+        "r1",
+        &[Content::Media],
+    )
+    .unwrap();
+    fs::rename(previous.join("sounds"), dir.join("sounds")).unwrap();
+    let after = state_of(&dir).await;
+    assert_ne!(after, before);
+    fs::write(dir.join(PENDING), "r1").unwrap();
+    fs::write(dir.join(DONE), "").unwrap();
+    assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
+    assert_eq!(state_of(&dir).await, after);
+    assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+}
+
+// Not one item moved, so there is nothing to put back: the staging, half removed, must not go in later.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_restore_that_failed_is_not_applied_later_when_its_files_cannot_be_removed() {
+    let (dir, pool) = sample_folder("failed-files-left").await;
+    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    change_everything(&dir, &pool).await;
+    pool.close().await;
+    stage_bytes(&dir, bytes).await.unwrap();
+    fs::write(dir.join(PENDING), "r1").unwrap();
+    let changed = state_of(&dir).await;
+    let holding = hold_files(&[dir.join(PENDING), dir.join(STAGING_DIR).join(MANIFEST)]);
+    let too_small = Limits {
+        files: 0,
+        ..Limits::REAL
+    };
+    let e = apply_pending_within(&dir, "1.2.3", too_small)
+        .await
+        .unwrap_err();
+    assert!(matches!(e, BackupError::MarkerLeft(_)), "{e}");
+    drop(holding);
+    assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
+    assert_eq!(state_of(&dir).await, changed);
+    assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+}
+
+// Its originals may be the only ones: they are kept in `backups/`, as without the note.
+#[tokio::test]
+async fn cleaning_up_after_a_finished_restore_keeps_the_originals_of_another() {
+    let (dir, pool) = sample_folder("done-and-other").await;
+    pool.close().await;
+    let before = state_of(&dir).await;
+    fs::write(dir.join(PENDING), "r2").unwrap();
+    fs::write(dir.join(DONE), "").unwrap();
+    fs::create_dir_all(dir.join(PREVIOUS_DIR)).unwrap();
+    fs::write(dir.join(PREVIOUS_DIR).join(RESTORE_ID), "r1").unwrap();
+    fs::write(dir.join(PREVIOUS_DIR).join(db::DB_FILE), "original").unwrap();
+    let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+    let BackupError::Kept(kept) = e else {
+        panic!("{e}");
+    };
+    assert_eq!(kept.parent(), Some(dir.join(db::BACKUP_DIR).as_path()));
+    assert_eq!(fs::read(kept.join(db::DB_FILE)).unwrap(), b"original");
+    assert_eq!(state_of(&dir).await, before);
+    assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+    // Said once.
+    assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
+}
+
+// Its folder is said only this once; the marker again on the next start.
+#[cfg(windows)]
+#[tokio::test]
+async fn the_kept_originals_are_named_also_when_the_marker_cannot_be_removed() {
+    // The note that the restore finished may be held as well.
+    for held in [&[PENDING][..], &[PENDING, DONE]] {
+        let (dir, pool) = sample_folder("kept-and-marker-left").await;
+        pool.close().await;
+        fs::write(dir.join(PENDING), "r2").unwrap();
+        fs::write(dir.join(DONE), "").unwrap();
+        fs::create_dir_all(dir.join(PREVIOUS_DIR)).unwrap();
+        fs::write(dir.join(PREVIOUS_DIR).join(RESTORE_ID), "r1").unwrap();
+        fs::write(dir.join(PREVIOUS_DIR).join(db::DB_FILE), "original").unwrap();
+        let files: Vec<PathBuf> = held.iter().map(|f| dir.join(f)).collect();
+        let holding = hold_files(&files);
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        let BackupError::Kept(kept) = e else {
+            panic!("{held:?}: {e}");
+        };
+        assert_eq!(fs::read(kept.join(db::DB_FILE)).unwrap(), b"original");
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        assert!(matches!(e, BackupError::MarkerLeft(_)), "{held:?}: {e}");
+        drop(holding);
+        assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
+        assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+    }
+}
+
+#[tokio::test]
+async fn the_originals_of_another_restore_are_named_where_they_are_until_they_can_be_moved() {
+    let (dir, pool) = sample_folder("done-and-other-stuck").await;
+    pool.close().await;
+    let previous = dir.join(PREVIOUS_DIR);
+    fs::write(dir.join(PENDING), "r2").unwrap();
+    fs::write(dir.join(DONE), "").unwrap();
+    fs::create_dir_all(&previous).unwrap();
+    fs::write(previous.join(RESTORE_ID), "r1").unwrap();
+    fs::write(previous.join(db::DB_FILE), "original").unwrap();
+    let backups = dir.join(db::BACKUP_DIR);
+    let _ = fs::remove_dir_all(&backups);
+    fs::write(&backups, "in the way").unwrap();
+    for _ in 0..2 {
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        assert!(
+            matches!(&e, BackupError::Kept(at) if *at == previous),
+            "{e}"
+        );
+        assert_eq!(fs::read(previous.join(db::DB_FILE)).unwrap(), b"original");
+        // The admin UI can stage a backup again.
+        assert!(!dir.join(PENDING).exists() && !dir.join(DONE).exists());
+    }
+    fs::remove_file(&backups).unwrap();
+    let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+    assert!(
+        matches!(&e, BackupError::Kept(at) if at.parent() == Some(&backups)),
+        "{e}"
+    );
+    assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
     assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
 }
 
@@ -1979,16 +2168,149 @@ async fn putting_back_with_an_unreadable_moved_marker_deletes_nothing_it_cannot_
     fs::create_dir_all(&staging).unwrap();
     fs::write(staging.join(SETTINGS), "restored settings").unwrap();
     swap(&dir, &staging, &previous, "id", &BOTH).unwrap();
-    // The marker was cut short, and a first try had already put the settings back.
-    fs::write(previous.join(MOVED), r#"["settings.js"#).unwrap();
-    fs::remove_file(dir.join(SETTINGS)).unwrap();
-    fs::rename(previous.join(SETTINGS), dir.join(SETTINGS)).unwrap();
+    // The marker was cut short (or to nothing), and a first try had already put the settings back.
+    let first_try = |marker| {
+        fs::write(previous.join(MOVED), marker).unwrap();
+        fs::remove_file(dir.join(SETTINGS)).unwrap();
+        fs::rename(previous.join(SETTINGS), dir.join(SETTINGS)).unwrap();
+        put_back(&dir, &previous).unwrap();
+    };
+    first_try(r#"["settings.js"#);
+    let kept = "the original settings stay, the rest comes back";
+    assert_eq!(state_of(&dir).await, before, "{kept}");
+
+    remove(&previous).unwrap();
+    fs::write(staging.join(SETTINGS), "restored settings").unwrap();
+    swap(&dir, &staging, &previous, "id", &BOTH).unwrap();
+    first_try("");
+    assert_eq!(state_of(&dir).await, before, "{kept}");
+}
+
+#[tokio::test]
+async fn a_staged_database_gone_before_the_restart_leaves_the_current_one() {
+    let (dir, pool) = sample_folder("staged-gone").await;
+    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    pool.close().await;
+    let before = state_of(&dir).await;
+    stage_bytes(&dir, exported).await.unwrap();
+    fs::write(dir.join(PENDING), "confirmed").unwrap();
+    fs::remove_file(dir.join(STAGING_DIR).join(db::DB_FILE)).unwrap();
+    let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+    assert!(matches!(e, BackupError::NothingStaged), "{e}");
+    assert_eq!(state_of(&dir).await, before);
+}
+
+/// A folder as a swap leaves it when the app ends in the middle: everything replaced is in `restore-previous/` and the
+/// staged settings are in place.
+async fn cut_short(name: &str) -> (TestDir, String) {
+    let (dir, pool) = sample_folder(name).await;
+    pool.close().await;
+    let id = "0190a1b2-0000-7000-8000-0000000000aa";
+    let (staging, previous) = (dir.join(STAGING_DIR), dir.join(PREVIOUS_DIR));
+    fs::create_dir_all(&staging).unwrap();
+    fs::write(staging.join(SETTINGS), "restored settings").unwrap();
+    swap(&dir, &staging, &previous, id, &BOTH).unwrap();
+    fs::write(dir.join(PENDING), id).unwrap();
+    (dir, id.to_owned())
+}
+
+#[tokio::test]
+async fn an_unreadable_restore_marker_keeps_the_originals_of_a_cut_short_restore() {
+    // Not text, or cut to nothing: neither says which restore was under way.
+    for damaged in [&b"\xff\xfe"[..], b""] {
+        let (dir, id) = cut_short("unreadable-marker").await;
+        fs::write(dir.join(PENDING), damaged).unwrap();
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        assert!(matches!(e, BackupError::IdDamaged(_)), "{e}");
+        assert!(dir.join(PREVIOUS_DIR).join(db::DB_FILE).exists());
+        // Readable again: the next start puts everything back.
+        fs::write(dir.join(PENDING), id).unwrap();
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        assert!(matches!(e, BackupError::Interrupted), "{e}");
+        assert!(dir.join(db::DB_FILE).exists());
+        assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+    }
+}
+
+#[tokio::test]
+async fn an_unreadable_restore_id_keeps_the_originals_of_a_cut_short_restore() {
+    for damaged in [&b"\xff\xfe"[..], b""] {
+        let (dir, id) = cut_short("unreadable-id").await;
+        let previous = dir.join(PREVIOUS_DIR);
+        fs::write(previous.join(RESTORE_ID), damaged).unwrap();
+        // Still staged, as after a swap cut short: applying it again would delete the originals.
+        fs::write(dir.join(STAGING_DIR).join(MANIFEST), "{}").unwrap();
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        assert!(matches!(e, BackupError::IdDamaged(_)), "{e}");
+        assert!(previous.join(db::DB_FILE).exists());
+        fs::write(previous.join(RESTORE_ID), id).unwrap();
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        assert!(matches!(e, BackupError::Interrupted), "{e}");
+        assert!(dir.join(db::DB_FILE).exists());
+    }
+}
+
+#[tokio::test]
+async fn putting_back_with_damaged_kinds_never_deletes_what_the_restore_did_not_replace() {
+    let (dir, pool) = sample_folder("damaged-kinds").await;
+    // No log of its own, so the one below can only be the restored database's.
+    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    let before = state_of(&dir).await;
+    for log in [paths::DB_WAL_FILE, paths::DB_SHM_FILE] {
+        remove(&dir.join(log)).unwrap();
+    }
+    let (staging, previous) = (dir.join(STAGING_DIR), dir.join(PREVIOUS_DIR));
+    fs::create_dir_all(&staging).unwrap();
+    fs::write(staging.join(SETTINGS), "restored settings").unwrap();
+    // The settings and the database only: the media was neither moved nor backed up.
+    swap(&dir, &staging, &previous, "id", &[Content::Data]).unwrap();
+    fs::write(previous.join(CONTENTS), r#"["da"#).unwrap();
+    // The restored database's log must not be applied to the original one.
+    fs::write(dir.join(paths::DB_WAL_FILE), "restored log").unwrap();
     put_back(&dir, &previous).unwrap();
-    assert_eq!(
-        state_of(&dir).await,
-        before,
-        "the original settings stay, the rest comes back"
-    );
+    assert!(!dir.join(paths::DB_WAL_FILE).exists());
+    assert_eq!(state_of(&dir).await, before, "the media stays");
+}
+
+#[tokio::test]
+async fn putting_media_back_without_its_kinds_leaves_the_database_and_settings() {
+    let (dir, pool) = sample_folder("lost-kinds").await;
+    pool.close().await;
+    let before = state_of(&dir).await;
+    let (staging, previous) = (dir.join(STAGING_DIR), dir.join(PREVIOUS_DIR));
+    fs::create_dir_all(&staging).unwrap();
+    // The media only: the settings and the database were neither moved nor backed up.
+    swap(&dir, &staging, &previous, "id", &[Content::Media]).unwrap();
+    fs::remove_file(previous.join(CONTENTS)).unwrap();
+    put_back(&dir, &previous).unwrap();
+    assert_eq!(state_of(&dir).await, before);
+}
+
+// A file opened without read sharing cannot be read on Windows, as while an antivirus scans it.
+#[cfg(windows)]
+#[tokio::test]
+async fn putting_back_stops_when_its_notes_cannot_be_read() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (dir, _) = cut_short("held-notes").await;
+    let previous = dir.join(PREVIOUS_DIR);
+    for note in [CONTENTS, MOVED, RESTORE_ID] {
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(previous.join(note))
+            .unwrap();
+        let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+        drop(held);
+        assert!(matches!(e, BackupError::PutBack(_)), "{note}: {e}");
+        assert!(previous.join(db::DB_FILE).exists(), "{note}");
+    }
+    let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+    assert!(matches!(e, BackupError::Interrupted), "{e}");
+    assert!(dir.join(db::DB_FILE).exists());
 }
 
 #[tokio::test]
@@ -2172,4 +2494,172 @@ fn every_module_data_folder_is_backed_up() {
     ] {
         assert!(FOLDERS.contains(&folder), "{folder}");
     }
+}
+
+#[tokio::test]
+async fn removing_a_damaged_restore_marker_keeps_the_originals_in_backups() {
+    let (dir, _) = cut_short("damaged-marker-removed").await;
+    fs::remove_file(dir.join(PENDING)).unwrap();
+    let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+    let BackupError::Kept(kept) = e else {
+        panic!("{e}");
+    };
+    assert_eq!(kept.parent(), Some(dir.join(db::BACKUP_DIR).as_path()));
+    assert!(kept.join(db::DB_FILE).exists() && kept.join("sounds").is_dir());
+    assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+    // Said once.
+    assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
+}
+
+#[tokio::test]
+async fn a_new_restore_never_deletes_the_originals_of_one_cut_short() {
+    let (dir, pool) = sample_folder("kept-before-a-new-restore").await;
+    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    pool.close().await;
+    let previous = dir.join(PREVIOUS_DIR);
+    fs::create_dir_all(&previous).unwrap();
+    fs::write(previous.join(RESTORE_ID), "another").unwrap();
+    fs::write(previous.join(SETTINGS), "the only original").unwrap();
+    let kept = || {
+        fs::read_dir(dir.join(db::BACKUP_DIR))
+            .into_iter()
+            .flatten()
+            .map(|e| e.unwrap().path())
+            .find(|p| p.join(SETTINGS).is_file())
+    };
+
+    // `backups/` cannot be used: the new restore is given up, and the originals stay where they are.
+    let backups = dir.join(db::BACKUP_DIR);
+    let _ = fs::remove_dir_all(&backups);
+    fs::write(&backups, "in the way").unwrap();
+    stage_bytes(&dir, exported.clone()).await.unwrap();
+    fs::write(dir.join(PENDING), "new").unwrap();
+    let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+    assert!(matches!(e, BackupError::Restore(_)), "{e}");
+    assert!(previous.join(SETTINGS).exists() && previous.join(RESTORE_ID).exists());
+    assert!(!dir.join(PENDING).exists() && !dir.join(STAGING_DIR).exists());
+
+    fs::remove_file(&backups).unwrap();
+    stage_bytes(&dir, exported).await.unwrap();
+    fs::write(dir.join(PENDING), "newer").unwrap();
+    assert!(apply_pending(&dir, "1.2.3").await.unwrap());
+    assert_eq!(
+        fs::read_to_string(kept().expect("moved").join(SETTINGS)).unwrap(),
+        "the only original"
+    );
+    assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
+}
+
+/// Overwrites the database's pages after the first, as a bad disk would.
+fn damage_database(dir: &Path) -> Vec<u8> {
+    let file = dir.join(db::DB_FILE);
+    let mut bytes = fs::read(&file).unwrap();
+    bytes[4096..].fill(0xAA);
+    fs::write(file, &bytes).unwrap();
+    bytes
+}
+
+#[tokio::test]
+async fn a_damaged_database_does_not_stop_a_good_backup_from_being_restored() {
+    let (dir, pool) = sample_folder("damaged-current").await;
+    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    pool.close().await;
+    let good = state_of(&dir).await;
+    let damaged = damage_database(&dir);
+    fs::write(dir.join("templates/chat/template.html"), "changed").unwrap();
+    stage_bytes(&dir, bytes).await.unwrap();
+    fs::write(dir.join(PENDING), "confirmed").unwrap();
+
+    assert!(apply_pending(&dir, "1.2.3").await.unwrap());
+    assert_eq!(state_of(&dir).await, good);
+    let saved: Vec<PathBuf> = fs::read_dir(dir.join(db::BACKUP_DIR))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    let raw = saved.iter().find(|p| p.is_dir());
+    let raw = raw.expect("the damaged files are kept");
+    assert_eq!(fs::read(raw.join(db::DB_FILE)).unwrap(), damaged);
+    assert!(raw.join(SETTINGS).exists());
+    // The media still goes into a backup file of its own.
+    let file = saved.iter().find(|p| p.is_file()).unwrap();
+    let media = manifest_of(&fs::read(file).unwrap());
+    assert_eq!(media.contents, [Content::Media]);
+}
+
+#[tokio::test]
+async fn an_export_without_room_is_refused_before_the_snapshot() {
+    let (dir, pool) = sample_folder("room-first").await;
+    pool.close().await;
+    damage_database(&dir);
+    let pool = db::open_file(&dir.join(db::DB_FILE)).await.unwrap();
+    let limits = Limits {
+        free_space: |_| Some(0),
+        ..Limits::REAL
+    };
+    // The snapshot of this database would fail.
+    let e = export_file(&pool, &dir, "1.2.3", &BOTH, limits)
+        .await
+        .unwrap_err();
+    assert!(matches!(e, BackupError::NoSpace(_)), "{e}");
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn an_export_cut_short_leaves_nothing_after_the_next_start() {
+    let dir = temp_dir("export-leftovers");
+    let cache = dir.join("cache");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("backup-0190a1b2.db"), "snapshot").unwrap();
+    fs::write(cache.join("backup-Ab12Cd"), "half a backup").unwrap();
+    fs::write(cache.join("other"), "kept").unwrap();
+    assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
+    assert_eq!(cache_files(&dir), ["other"]);
+}
+
+#[tokio::test]
+async fn a_check_whose_request_is_gone_still_runs_to_its_end() {
+    let (dir, pool) = sample_folder("check-dropped").await;
+    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let state = Arc::new(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let upload = upload::start(
+        State(state.clone()),
+        Json(serde_json::from_value(serde_json::json!({ "size": bytes.len() })).unwrap()),
+    )
+    .await;
+    let upload = axum::body::to_bytes(upload.into_body(), 4096)
+        .await
+        .unwrap();
+    let id = serde_json::from_slice::<serde_json::Value>(&upload).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let sent = upload::part(
+        State(state.clone()),
+        axum::extract::Path(id.clone()),
+        Query(serde_json::from_str(r#"{"offset":0}"#).unwrap()),
+        Ok(bytes.into()),
+    )
+    .await;
+    assert_eq!(sent.status(), StatusCode::OK);
+
+    // Held here, the check has taken the upload and waits when its request goes away.
+    let busy = state.lock.lock().await;
+    let request = tokio::spawn(upload::check(State(state.clone()), axum::extract::Path(id)));
+    while state.upload.lock().await.is_some() {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    request.abort();
+    assert!(request.await.unwrap_err().is_cancelled());
+    drop(busy);
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while uploads(&dir) > 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the uploaded file is removed");
+    assert!(dir.join(STAGING_DIR).join(MANIFEST).is_file());
+    pool.close().await;
 }
