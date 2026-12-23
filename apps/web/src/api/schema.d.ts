@@ -9399,6 +9399,8 @@ export interface components {
             amount?: number | null;
             /** @description RFC 3339. */
             at: string;
+            /** @description For a check-in: recorded for a named day, not as that day's own. */
+            backfilled?: boolean | null;
             business_day?: string | null;
             /** @description The group's name when it was joined or left. */
             group?: string | null;

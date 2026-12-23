@@ -412,6 +412,7 @@ async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
         (&history[1]["kind"], &history[1]["business_day"]),
         (&"check_in".into(), &"2026-11-02".into())
     );
+    assert_eq!(history[1]["backfilled"], true);
     assert_eq!(
         &call(&app, Method::GET, "/api/admin/viewers/history")
             .await
@@ -425,6 +426,17 @@ async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
     );
     let (_, list) = call(&app, Method::GET, "/api/admin/viewers").await;
     assert_eq!(list["items"][4]["checkins"], 1);
+
+    // Today's check-in is told apart whatever day the Host counts it on.
+    let (_, today) = send(
+        &app,
+        Method::POST,
+        &format!("{checkin}/check-ins"),
+        Some(serde_json::json!({ "date": null })),
+    )
+    .await;
+    assert_eq!(today["result"], "checked_in");
+    assert_eq!(details("1").await["history"][0]["backfilled"], false);
 
     let close = serde_json::json!({ "enabled": false, "close": true });
     let (status, _) = send(&app, Method::PUT, "/api/admin/modules/checkin", Some(close)).await;

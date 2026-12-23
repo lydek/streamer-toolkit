@@ -316,8 +316,12 @@ pub async fn ensure_viewer(
 /// A change made by hand to someone's check-ins.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HandChange {
-    /// A check-in added by hand for this business day (`YYYY-MM-DD`).
-    CheckIn { business_day: String },
+    /// A check-in added by hand for this business day (`YYYY-MM-DD`); `backfilled` when it was recorded for a
+    /// named day rather than as today's.
+    CheckIn {
+        business_day: String,
+        backfilled: bool,
+    },
     /// Stamps deducted; `reason` is raw text, empty when none was given.
     Deduction { amount: u32, reason: String },
 }
@@ -339,12 +343,22 @@ pub async fn hand_records(
     twitch_user_id: Option<&str>,
     limit: u32,
 ) -> Result<Vec<HandRecord>, sqlx::Error> {
-    type Row = (String, String, String, Option<String>, Option<i64>, String);
+    // A back-fill is placed at the start of its day; today's check-in happened when it was recorded.
+    type Row = (
+        String,
+        String,
+        String,
+        Option<String>,
+        bool,
+        Option<i64>,
+        String,
+    );
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT twitch_user_id, user_name, at, business_day, amount, reason FROM ( \
-         SELECT v.twitch_user_id, v.user_name, r.recorded_at AS at, r.business_day, NULL AS amount, '' AS reason, r.id \
+        "SELECT twitch_user_id, user_name, at, business_day, backfilled, amount, reason FROM ( \
+         SELECT v.twitch_user_id, v.user_name, r.recorded_at AS at, r.business_day, \
+         r.occurred_at <> r.recorded_at AS backfilled, NULL AS amount, '' AS reason, r.id \
          FROM checkin_records r JOIN checkin_viewers v ON v.id = r.viewer_id WHERE r.trigger_kind = 'manual' \
-         UNION ALL SELECT v.twitch_user_id, v.user_name, d.deducted_at, NULL, d.amount, d.reason, d.id \
+         UNION ALL SELECT v.twitch_user_id, v.user_name, d.deducted_at, NULL, 0, d.amount, d.reason, d.id \
          FROM checkin_deductions d JOIN checkin_viewers v ON v.id = d.viewer_id) \
          WHERE ?1 IS NULL OR twitch_user_id = ?1 ORDER BY at DESC, id DESC LIMIT ?2",
     )
@@ -355,17 +369,22 @@ pub async fn hand_records(
     Ok(rows
         .into_iter()
         .map(
-            |(twitch_user_id, user_name, at, business_day, amount, reason)| HandRecord {
-                twitch_user_id,
-                user_name,
-                at: at.parse::<Timestamp>().map(time::millis).unwrap_or(at),
-                change: match business_day {
-                    Some(business_day) => HandChange::CheckIn { business_day },
-                    None => HandChange::Deduction {
-                        amount: amount.and_then(|a| u32::try_from(a).ok()).unwrap_or(0),
-                        reason,
+            |(twitch_user_id, user_name, at, business_day, backfilled, amount, reason)| {
+                HandRecord {
+                    twitch_user_id,
+                    user_name,
+                    at: at.parse::<Timestamp>().map(time::millis).unwrap_or(at),
+                    change: match business_day {
+                        Some(business_day) => HandChange::CheckIn {
+                            business_day,
+                            backfilled,
+                        },
+                        None => HandChange::Deduction {
+                            amount: amount.and_then(|a| u32::try_from(a).ok()).unwrap_or(0),
+                            reason,
+                        },
                     },
-                },
+                }
             },
         )
         .collect())
