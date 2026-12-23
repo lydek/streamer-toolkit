@@ -95,6 +95,10 @@
       </div>
 
       <h2 id="cf-recent" ref="logHead" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
+      <p v-if="record?.failed_writes" role="alert" class="banner error page">
+        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        <span>{{ t('chatFilter.writeFailed', { n: record.failed_writes }) }}</span>
+      </p>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <p v-if="recordFailed" role="alert" class="empty-cell">{{ recordFailed }}</p>
         <ShownList v-else-if="record?.items.length" v-slot="{ items: rows }" :items="record.items" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(row) => `${row.user_name} ${row.message}`">

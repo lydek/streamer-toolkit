@@ -19,6 +19,7 @@ use toolkit_core::{
     modules::{self, Modules},
     settings::{self, ChatFilterSettings},
     time::Timestamp,
+    writes,
 };
 
 use crate::domain::{self, Invalid, Penalty, Recent, Rule};
@@ -188,6 +189,9 @@ pub struct ChatFilter {
     /// Viewers with a timeout or ban on the way (`None`) or just placed: nothing more is done about them until then.
     held: Mutex<HashMap<String, Option<tokio::time::Instant>>>,
     dropped: AtomicU64,
+    /// What was done, on its way to the record: a write that is retried never holds up the next action.
+    done: writes::QueueSender<Action>,
+    failed: writes::FailedWrites,
 }
 
 impl ChatFilter {
@@ -199,6 +203,7 @@ impl ChatFilter {
         records: Arc<dyn Records>,
         changed: Box<dyn Fn() + Send + Sync>,
     ) -> Arc<Self> {
+        let (done, records_due) = writes::queue("chat_filter");
         let filter = Arc::new(Self {
             settings: RwLock::new(settings::load(&data_dir).chat_filter),
             data_dir,
@@ -209,10 +214,13 @@ impl ChatFilter {
             changed,
             lanes: Mutex::default(),
             waiting: Notify::new(),
+            failed: writes::FailedWrites::default(),
             held: Mutex::default(),
             dropped: AtomicU64::new(0),
+            done,
         });
         tokio::spawn(filter.clone().work());
+        tokio::spawn(filter.clone().keep(records_due));
         filter
     }
 
@@ -354,11 +362,11 @@ impl ChatFilter {
                 self.lanes.lock().unwrap().of(job.penalty).push_front(job);
                 continue;
             }
-            self.record(job, done).await;
+            self.record(job, done);
         }
     }
 
-    async fn record(&self, job: Job, done: Result<Option<Ban>, ModerationError>) {
+    fn record(&self, job: Job, done: Result<Option<Ban>, ModerationError>) {
         let timeout_seconds = match job.penalty {
             Penalty::Timeout(seconds) => Some(seconds),
             Penalty::Delete | Penalty::Ban => None,
@@ -396,10 +404,26 @@ impl ChatFilter {
             ban: done.ok().flatten(),
             undone: false,
         };
-        if self.records.add(action).await.is_err() {
-            tracing::warn!("chat filter action not recorded");
+        if self.done.send(action).is_err() {
+            tracing::error!("chat filter action not recorded: the record task ended");
         }
-        (self.changed)();
+    }
+
+    /// Records what was done, in order. What Twitch already did must show in the list, where it can be undone.
+    async fn keep(self: Arc<Self>, mut due: writes::QueueReceiver<Action>) {
+        while let Some(action) = due.recv().await {
+            let _ = writes::retrying("chat_filter.storage_failed", &self.failed, || {
+                let added = self.records.add(action.clone());
+                async { added.await.map_err(|_| "not written") }
+            })
+            .await;
+            (self.changed)();
+        }
+    }
+
+    /// Actions that could not be recorded this session, even after retries; the admin UI warns about them.
+    pub(crate) fn failed_writes(&self) -> u64 {
+        self.failed.count()
     }
 
     /// The latest actions, and how many succeeded from `since` on.

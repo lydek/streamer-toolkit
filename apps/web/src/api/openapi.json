@@ -17139,9 +17139,16 @@
         "type": "object",
         "required": [
           "items",
-          "today"
+          "today",
+          "failed_writes"
         ],
         "properties": {
+          "failed_writes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Actions that could not be recorded since the app started; no undo is offered for them.",
+            "minimum": 0
+          },
           "items": {
             "type": "array",
             "items": {

@@ -352,6 +352,7 @@
     "urlNote": "網域底下的網址都算，例如 youtube.com 也包含 m.youtube.com。",
     "recent": "最近處理紀錄",
     "noRecent": "還沒有處理過的訊息。",
+    "writeFailed": "有 {n} 筆處理重試後仍無法寫入紀錄，不在清單裡；禁言與封鎖要到 Twitch 解除。",
     "time": "時間",
     "viewer": "觀眾",
     "message": "訊息",

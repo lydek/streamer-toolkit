@@ -219,11 +219,21 @@ fn has_term(text: &[char], term: &[char]) -> bool {
     })
 }
 
-/// Whether `host` is one of `allowed` or under one.
+/// Whether `host` is one of `allowed` or under one. What no host name holds (`evil.com=.allowed.com`) is not: the link may
+/// end before it.
 fn covered(host: &str, allowed: &[String]) -> bool {
+    let label = |l: &str| {
+        !l.is_empty()
+            && l.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    };
     allowed.iter().any(|d| {
-        host.strip_suffix(d.as_str())
-            .is_some_and(|sub| sub.is_empty() || sub.ends_with('.'))
+        host.strip_suffix(d.as_str()).is_some_and(|sub| {
+            sub.is_empty()
+                || sub
+                    .strip_suffix('.')
+                    .is_some_and(|sub| sub.split('.').all(label))
+        })
     })
 }
 
@@ -234,6 +244,20 @@ fn authority(rest: &str) -> &str {
     let host = host.rsplit('@').next().unwrap_or(host);
     let host = host.split(':').next().unwrap_or(host);
     host.trim_matches(|c: char| !c.is_ascii_alphanumeric())
+}
+
+/// All that follows the `:` right behind the host `authority` finds, none without one.
+fn behind_host(rest: &str) -> Option<&str> {
+    let end = rest.find(['/', '?', '#', '\\']).unwrap_or(rest.len());
+    let host = rest[..end].rfind('@').map_or(0, |at| at + 1);
+    let colon = rest[host..end].find(':')?;
+    Some(&rest[host + colon + 1..])
+}
+
+/// Whether what follows a host's `:` is a port, with or without a path.
+fn is_port(rest: &str) -> bool {
+    let after = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+    after.is_empty() || after.starts_with(['/', '\\', '?', '#'])
 }
 
 /// What a scheme leads to, past the further slashes a browser skips: `https:///evil.com`.
@@ -269,6 +293,21 @@ fn domain_labels(host: &str) -> Option<Vec<&str>> {
     fine.then_some(labels)
 }
 
+/// `host` up to its listed ending when `-` or `_` runs on from there: `evil.com-1` and `evil.com_hi` name `evil.com`.
+fn up_to_ending(host: &str) -> &str {
+    let last = host.rfind('.').map_or(0, |dot| dot + 1);
+    match host[last..].find(['-', '_']) {
+        Some(at) if TLDS.contains(&&host[last..last + at]) => &host[..last + at],
+        _ => host,
+    }
+}
+
+/// Whether the last part of a path can be a file's name: `evil.com?x=1` and `evil.com..logo.ai` still name a host.
+fn is_file_name(part: &str) -> bool {
+    let name = part.trim_end_matches(|c: char| !c.is_ascii_alphanumeric());
+    !name.contains([':', '?', '#', '=']) && !name.contains("..")
+}
+
 /// Whether one run of URL characters (lowercase) links somewhere not allowed.
 fn unlisted(chunk: &str, allowed: &[String]) -> bool {
     let scheme = ["http://", "https://"]
@@ -276,16 +315,81 @@ fn unlisted(chunk: &str, allowed: &[String]) -> bool {
         .filter_map(|s| chunk.find(s).map(|at| (at, at + s.len())))
         .min();
     if let Some((at, after)) = scheme {
-        let host = authority(after_scheme(&chunk[after..]));
-        // What stands before the scheme is a link of its own: `evil.com/http://allowed.com`.
-        return (!host.is_empty() && !covered(host, allowed)) || unlisted(&chunk[..at], allowed);
+        let rest = after_scheme(&chunk[after..]);
+        let host = authority(rest);
+        // What stands before the scheme is a link of its own (`evil.com/http://allowed.com`), and so is what stands in
+        // the port's place (`http://allowed.com:evil.com`).
+        return (!host.is_empty() && !covered(host, allowed))
+            || behind_host(rest).is_some_and(|r| !is_port(r) && unlisted(r, allowed))
+            || unlisted(&chunk[..at], allowed);
     }
-    let host = authority(chunk);
-    let Some(labels) = domain_labels(host) else {
+    let chunk = chunk.trim_start_matches(|c: char| !c.is_ascii_alphanumeric());
+    // The last part of a Windows path (`c:/art/logo.ai`, `c:\\\\art`) is a file, but not one with a slash behind it.
+    if let [drive, b':', b'/' | b'\\', path @ ..] = chunk.as_bytes()
+        && drive.is_ascii_alphabetic()
+    {
+        let mut parts = path
+            .split(|b| matches!(b, b'/' | b'\\'))
+            .filter_map(|f| std::str::from_utf8(f).ok().filter(|f| !f.is_empty()))
+            .peekable();
+        let mut first = true;
+        while let Some(part) = parts.next() {
+            let file = !first
+                && parts.peek().is_none()
+                && !path.ends_with(b"/")
+                && !path.ends_with(b"\\")
+                && is_file_name(part);
+            if !file && unlisted(part, allowed) {
+                return true;
+            }
+            first = false;
+        }
+        return false;
+    }
+    // Up to the first of these; the rest is looked at below.
+    let (before, rest) = match chunk.split_once([':', '/', '\\', '?', '#', '=']) {
+        Some((before, rest)) => (before, Some(rest)),
+        None => (chunk, None),
+    };
+    // Whether the last host, the one the rest follows, is a link.
+    let mut linked = false;
+    // `hi...evil.com`, `evil.com!1` and `evil.com@hi` name `evil.com`.
+    for whole in before
+        .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '.' | '-' | '_'))
+        .flat_map(|h| h.split(".."))
+    {
+        let whole = whole.trim_matches(['.', '-', '_']);
+        let host = up_to_ending(whole);
+        let is_link = domain_labels(host).is_some_and(|labels| {
+            labels[0] == "www" || TLDS.contains(labels.last().expect("two labels"))
+        });
+        let is_allowed = covered(host, allowed);
+        if is_link && !is_allowed {
+            return true;
+        }
+        // An allowed host is a link whatever its ending.
+        linked = (is_link || is_allowed) && host == whole;
+    }
+    // Behind a link's own host its port and path are not looked at; behind anything else (`dc:evil.com`,
+    // `yt/evil.com`, `allowed.com:evil.com`, `allowed.com..1/evil.com`) the rest is.
+    let Some(rest) = rest else {
         return false;
     };
-    (labels[0] == "www" || TLDS.contains(labels.last().expect("two labels")))
-        && !covered(host, allowed)
+    // So is the end of `art/logo.ai`, of all listed endings the only common one of a file.
+    let file = chunk[before.len()..].starts_with(['/', '\\'])
+        && !rest.contains(['/', '\\'])
+        && is_file_name(rest)
+        && rest
+            .trim_end_matches(|c: char| !c.is_ascii_alphanumeric())
+            .ends_with(".ai");
+    let its_own = linked
+        && match chunk.as_bytes()[before.len()] {
+            b':' => is_port(rest),
+            // No path begins there: `allowed.com=1/evil.com`.
+            b'=' => false,
+            _ => true,
+        };
+    !its_own && !file && unlisted(rest, allowed)
 }
 
 /// Whether `text` holds a link no allowed domain covers.

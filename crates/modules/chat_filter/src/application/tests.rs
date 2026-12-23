@@ -87,7 +87,11 @@ impl Moderation for Arc<Twitch> {
 }
 
 #[derive(Default)]
-struct Kept(Mutex<Vec<Action>>);
+struct Kept(
+    Mutex<Vec<Action>>,
+    /// Writes to fail first.
+    std::sync::atomic::AtomicU32,
+);
 
 impl Kept {
     /// `action message outcome`, oldest first.
@@ -102,6 +106,14 @@ impl Kept {
 
 impl Records for Arc<Kept> {
     fn add(&self, mut action: Action) -> BoxFuture<Result<(), StorageError>> {
+        use std::sync::atomic::Ordering::SeqCst;
+        if self
+            .1
+            .fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+        {
+            return Box::pin(async { Err(StorageError) });
+        }
         let mut kept = self.0.lock().unwrap();
         action.id = kept.len().to_string();
         kept.push(action);
@@ -408,4 +420,32 @@ async fn only_the_ticked_roles_and_groups_are_left_alone() {
     filter.receive_chat(&message("unknown", "9", "abc.com"), Source::Twitch);
     settle().await;
     assert_eq!(twitch.calls().len(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_was_done_is_recorded_even_when_the_first_write_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let kept = Arc::new(Kept::default());
+    kept.1.store(1, std::sync::atomic::Ordering::SeqCst);
+    let filter = keeping(&dir, Arc::default(), kept.clone());
+    filter.receive_chat(&message("a", "7", "abc.com"), Source::Twitch);
+    settle().await;
+    assert_eq!(kept.lines(), ["delete abc.com done"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_record_that_cannot_be_written_never_holds_up_the_next_action() {
+    let dir = tempfile::tempdir().unwrap();
+    let kept = Arc::new(Kept::default());
+    kept.1.store(u32::MAX, std::sync::atomic::Ordering::SeqCst);
+    let twitch: Arc<Twitch> = Arc::default();
+    let filter = keeping(&dir, twitch.clone(), kept);
+    for (id, user) in [("a", "7"), ("b", "8"), ("c", "9")] {
+        filter.receive_chat(&message(id, user, "abc.com"), Source::Twitch);
+    }
+    tokio::time::sleep(BETWEEN_CALLS * 4).await;
+    assert_eq!(twitch.calls().len(), 3);
+    assert_eq!(filter.failed_writes(), 0, "still trying");
+    settle().await;
+    assert_eq!(filter.failed_writes(), 3);
 }

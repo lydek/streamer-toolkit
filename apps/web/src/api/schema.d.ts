@@ -5169,6 +5169,11 @@ export interface components {
             user_name: string;
         };
         ChatFilterActions: {
+            /**
+             * Format: int64
+             * @description Actions that could not be recorded since the app started; no undo is offered for them.
+             */
+            failed_writes: number;
             /** @description The latest 100, newest first. */
             items: components["schemas"]["ChatFilterActionView"][];
             /**
