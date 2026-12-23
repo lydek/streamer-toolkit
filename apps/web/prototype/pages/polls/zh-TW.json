@@ -2,11 +2,11 @@
   "polls": {
     "started": "已開始投票。",
     "predictionStarted": "已開始預測。",
-    "pollOn": "已有進行中的投票。",
+    "replace": "結束並開始",
+    "startNamed": "{start}：{title}",
     "predictionOn": "已有進行中的預測。",
     "won": "「{name}」贏了，點數已發放。",
     "canceledDone": "已取消，點數全部退還。",
-    "endedEarly": "已提早結束投票。",
     "savedDone": "已存成常用題目。"
   }
 }
