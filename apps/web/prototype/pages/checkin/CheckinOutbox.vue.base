@@ -23,15 +23,15 @@
       </template>
       <template #default="{ items }">
       <ul class="plain" aria-labelledby="checkin-dead-letters">
-        <li v-for="d in items" :key="d.event_id" class="dead">
+        <li v-for="d in items" :key="d.event_id" class="dead" tabindex="-1">
           <span>
             <time :datetime="d.occurred_at">{{ formatTime(d.occurred_at) }}</time>
             {{ d.user_name ?? '' }} {{ d.reward_title ? t('app.quoted', { text: d.reward_title }) : '' }}
           </span>
           <span class="error">{{ d.error }}</span>
           <span class="buttons">
-            <Button :label="t('checkin.outbox.retry')" size="small" :disabled="busy" @click="act(d.event_id, 'retry')" />
-            <Button :label="t('checkin.outbox.skip')" size="small" severity="secondary" :disabled="busy" @click="act(d.event_id, 'skip')" />
+            <Button :label="t('checkin.outbox.retry')" size="small" :disabled="busy" @click="act($event, d.event_id, 'retry')" />
+            <Button :label="t('checkin.outbox.skip')" size="small" severity="secondary" :disabled="busy" @click="act($event, d.event_id, 'skip')" />
           </span>
         </li>
       </ul>
@@ -47,6 +47,7 @@ import { useI18n } from 'vue-i18n'
 import ShownList from './ShownList.vue'
 import { type Schemas, api, client } from './api'
 import { loadOutbox, useCheckinOutbox } from './checkinOutbox'
+import { keepFocus, nextRow, secondPress } from './page'
 
 // Backlog while paused and redemptions that kept failing; viewer and reward text is shown as text only.
 defineProps<{ state: Schemas['ModuleState'] | undefined }>()
@@ -62,7 +63,9 @@ const formatTime = (iso: string) =>
 // A fresh read: one already in flight may predate the change just made.
 const load = () => loadOutbox(true)
 
-async function act(eventId: string, action: 'retry' | 'skip') {
+async function act(e: MouseEvent, eventId: string, action: 'retry' | 'skip') {
+  if (secondPress(e)) return
+  const next = nextRow('.dead', (e.currentTarget as HTMLElement).closest('.dead'))
   busy.value = true
   try {
     const params = { params: { path: { event_id: eventId } } }
@@ -77,6 +80,7 @@ async function act(eventId: string, action: 'retry' | 'skip') {
   } finally {
     busy.value = false
   }
+  await keepFocus(next)
 }
 
 onMounted(() => load().catch((e) => emit('error', e)))

@@ -130,7 +130,7 @@
           <span v-if="startBlocked" class="sub">{{ startBlocked }}</span>
           <template v-if="kind === 'poll'">
             <Button :label="t('polls.save')" icon="pi pi-bookmark" text :disabled="busy || !templates" @click="filled($event) && save()" />
-            <Button :label="startLabel" :disabled="busy" @click="filled($event) && start(draft())" />
+            <Button :label="startLabel" :disabled="busy" @click="secondPress($event) || (filled($event) && start(draft()))" />
           </template>
           <Button v-else :label="t('polls.start')" :disabled="busy || predictionOn" @click="filled($event) && startPrediction()" />
         </template>
@@ -151,7 +151,7 @@
           <li v-for="(tpl, at) in shownTemplates" :key="savedKeys[templates.indexOf(tpl)]">
             <button type="button" class="link" :title="t('polls.fill')" @click="fill(tpl)">{{ tpl.title }}</button>
             <span class="sub">{{ tpl.choices.join(' / ') }} · {{ duration(tpl.seconds) }}</span>
-            <Button :label="startLabel" size="small" severity="secondary" :disabled="busy" @click="start(tpl)" />
+            <Button :label="startLabel" size="small" severity="secondary" :disabled="busy" :aria-label="t('polls.startNamed', { start: startLabel, title: tpl.title })" @click="secondPress($event) || start(tpl)" />
             <DeleteButton :label="t('polls.deleteSaved', { name: tpl.title })" :disabled="busy" @delete="remove(templates.indexOf(tpl), at)" />
           </li>
         </ul>
@@ -188,7 +188,7 @@ import limits from '../../../src/api/limits.json'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
-import { keepFocus } from '../../../src/admin/page'
+import { keepFocus, secondPress } from '../../../src/admin/page'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { shortClockText } from '../../../src/clock'

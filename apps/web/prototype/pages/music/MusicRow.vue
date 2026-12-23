@@ -54,7 +54,7 @@
       />
     </div>
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('music.delete')" @keydown.esc.prevent.stop="cancel">
-      <p>{{ t('music.deleteNote') }}</p>
+      <p>{{ t(yt ? 'music.youtube.deleteNote' : 'music.deleteNote') }}</p>
       <template v-if="track.used_by.length">
         <p>{{ t('music.trackUsedBy') }}</p>
         <ul>

@@ -147,7 +147,7 @@ import limits from '../../../src/api/limits.json'
 type Interaction = Schemas['InteractionBody']
 
 defineProps<{ running?: string | null }>()
-const emit = defineEmits<{ changed: []; added: [id: string] }>()
+const emit = defineEmits<{ changed: []; added: [id: string]; removed: [id: string] }>()
 // A new interaction is announced once the dialog has closed and given focus back, so the page can move focus to its row.
 let added = ''
 function announce() {
@@ -306,7 +306,7 @@ async function remove() {
   try {
     await api(client.DELETE('/api/admin/avatar/interactions/{id}', { params: { path: { id } } }))
     if (same()) dialog.value?.close()
-    emit('changed')
+    emit('removed', id)
   } catch (e) {
     if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))

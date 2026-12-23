@@ -25,9 +25,9 @@
         </FormRow>
         <FormRow :label="t('streamInfo.tags')" input-id="si-tags" top>
           <div class="tags">
-            <span v-for="tag in tags" :key="tag" class="tag">
+            <span v-for="tag in tags" :key="tag" class="tag" tabindex="-1">
               {{ tag }}
-              <button type="button" :aria-label="t('streamInfo.removeTag', { tag })" @click="tags = tags.filter((x) => x !== tag)">×</button>
+              <button type="button" :aria-label="t('streamInfo.removeTag', { tag })" @click="secondPress($event) || removeTag($event, tag)">×</button>
             </span>
             <InputText
               id="si-tags"
@@ -79,6 +79,7 @@ import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { keepFocus, nextRow, secondPress } from './page'
 import { servicesDown } from './status'
 import { errorToast, successToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
@@ -127,6 +128,13 @@ function addTag() {
   const tag = newTag.value.trim()
   if (tag && !tags.value.includes(tag) && tags.value.length < limits.streamInfo.tagsMax) tags.value = [...tags.value, tag]
   newTag.value = ''
+}
+
+/** The × pressed goes with its tag: focus moves to the next tag, not its ×, else to the box. */
+async function removeTag(e: Event, tag: string) {
+  const next = nextRow('.tags .tag', (e.currentTarget as HTMLElement).closest('.tag'))
+  tags.value = tags.value.filter((x) => x !== tag)
+  await keepFocus(() => next() ?? document.getElementById('si-tags'))
 }
 
 // Answers can come back out of order; only the latest search fills the list.

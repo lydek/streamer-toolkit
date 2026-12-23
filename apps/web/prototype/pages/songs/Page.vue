@@ -18,7 +18,7 @@
          練唱台 on the right; one column in a narrow window. -->
     <div class="song-board">
       <div class="sb-main">
-        <section class="stage" aria-labelledby="song-now">
+        <section ref="stage" class="stage" aria-labelledby="song-now" tabindex="-1">
           <p class="st-top">
             <span id="song-now" class="st-live"><span class="dot" aria-hidden="true"></span>{{ t('songs.now') }}</span>
             <span v-if="elapsed" class="muted">{{ t('songs.elapsed', { time: elapsed }) }}</span>
@@ -72,7 +72,7 @@
               :label="t('songs.finishNext')"
               icon="pi pi-check"
               :disabled="!board.singing || busy"
-              @click="keepRow($event, '.st-done', finish)"
+              @click="keepRow($event, '', finish)"
             />
             <template v-if="board.singing">
               <Button
@@ -91,7 +91,7 @@
                 icon="pi pi-times"
                 text
                 severity="secondary"
-                @click="keepRow($event, '.st-skip', () => removeRequest(board.singing!.id))"
+                @click="keepRow($event, '', () => removeRequest(board.singing!.id))"
               />
             </template>
           </div>
@@ -135,7 +135,7 @@
           <!-- 待審核: requests from chat no song matched for sure. -->
           <ShownList v-slot="{ items: reviewRows }" :items="reviews" :label="t('songs.searchReviews')" :text="(r) => `${r.viewer ?? ''} ${r.words}`">
           <ul v-if="reviews.length" class="timeline reviews" :aria-label="t('songs.review')">
-            <li v-for="r in reviewRows" :key="r.id" :data-review="r.id" data-fields>
+            <li v-for="r in reviewRows" :key="r.id" :data-review="r.id" data-fields tabindex="-1">
               <i class="pi pi-inbox q-mark" aria-hidden="true"></i>
               <div class="q-rv">
                 <p class="review-top">
@@ -153,9 +153,8 @@
                   <Button
                     :label="t('songs.accept')"
                     icon="pi pi-check"
-                    data-act="accept"
                     :disabled="busy"
-                    @click="filled($event) && keepRow($event, '[data-act=accept]', () => accept(r))"
+                    @click="filled($event) && keepRow($event, '[data-review]', () => accept(r))"
                   />
                   <Select
                     :model-value="null"
@@ -177,7 +176,7 @@
                     severity="secondary"
                     class="skip"
                     :disabled="busy"
-                    @click="keepRow($event, '.reviews .skip', () => skip(r))"
+                    @click="keepRow($event, '[data-review]', () => skip(r))"
                   />
                 </div>
               </div>
@@ -193,6 +192,7 @@
                 :key="r.id"
                 :data-request="r.id"
                 :class="{ [`drop-${dropSide}`]: over === r.id, next: i === 0 }"
+                tabindex="-1"
                 draggable="true"
                 @dragstart="onDragstart($event, r.id)"
                 @dragover="onDragover($event, r.id)"
@@ -223,7 +223,7 @@
                     text
                     data-act="start"
                     :aria-label="t('songs.startLabel', { title: r.title })"
-                    @click="keepRow($event, '[data-act=start]', () => run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } }))))"
+                    @click="keepRow($event, '', () => run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } }))))"
                   />
                   <Button
                     v-if="boothConnected && (!r.random || states.get(r.id) === 'ready')"
@@ -238,9 +238,8 @@
                     class="remove"
                     icon="pi pi-times"
                     text
-                    data-act="remove"
                     :aria-label="t('songs.removeLabel', { title: r.title })"
-                    @click="keepRow($event, '[data-act=remove]', () => removeRequest(r.id))"
+                    @click="keepRow($event, '[data-request]', () => removeRequest(r.id))"
                   />
                 </span>
               </li>
@@ -344,7 +343,7 @@ import BoothChip from '../../../src/admin/BoothChip.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import type { Board, Library, Request, Song } from './extra'
 import FullPage from '../../../src/admin/FullPage.vue'
-import { keepFocusWhile } from '../../../src/admin/page'
+import { keepFocus, keepFocusWhile, nextRow, secondPress } from '../../../src/admin/page'
 import ShownList from '../shell/ShownList.vue'
 import { preparable, useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
@@ -598,31 +597,23 @@ async function run(action: () => Promise<unknown>) {
 
 const removeRequest = (id: string) => run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id } } })))
 
-/** Moves focus to `target` when the control that had it is gone or disabled (a keyboard user would land on the page). */
-async function refocus(target: () => HTMLElement | null | undefined) {
-  await nextTick()
-  const a = document.activeElement as HTMLButtonElement | null
-  if (!a || a === document.body || a.disabled || !a.isConnected) target()?.focus()
-}
-
 /**
- * Runs `action` for the button pressed (`sel` matches that button in every row). Its row goes away with the answer: focus
- * moves to the same button of the row that took its place (the last one at the end of the list), else to the button
- * that goes on from here (唱完了 or 開始唱), else the search box.
+ * Handling a request takes its row and the button pressed away: the focus goes to the row, one of `rows`, that took its
+ * place. With none left, or for the song on stage, it goes to the stage: not to 唱完了, which the same key would press.
  */
-async function keepRow(e: Event, sel: string, action: () => Promise<unknown>) {
-  const at = [...document.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => !b.disabled).indexOf(e.currentTarget as HTMLButtonElement)
+async function keepRow(e: MouseEvent, rows: string, action: () => Promise<unknown>) {
+  if (secondPress(e)) return
+  const next = rows ? nextRow(rows, (e.currentTarget as HTMLElement).closest(rows)) : undefined
   await action()
-  await refocus(() => {
-    const left = [...document.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => !b.disabled)
-    return left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLElement>('.st-done:not(:disabled), [data-act=start]:not(:disabled)') ?? searchBox.value?.$el
-  })
+  await keepFocus(() => next?.() ?? stage.value)
 }
 
-// Names the song on screen, so a second press or another window cannot finish the next one unsung.
+// Names the song on screen, so a second press or another window cannot finish the next one unsung. The focus goes to the
+// stage, or the next Enter would finish the song that comes on.
 async function finish() {
   const { id, title: done } = board.value.singing!
   const upNext = board.value.queued[0]?.title
+  stage.value?.focus({ preventScroll: true })
   busy.value = true
   await run(async () => {
     await api(client.POST('/api/admin/song-requests/finish', { body: { id } }))
@@ -636,7 +627,7 @@ async function finish() {
 async function dismissUnsettled() {
   await run(() => api(client.POST('/api/admin/song-requests/unsettled/dismiss', { body: { ids: board.value.unsettled.map((u) => u.id) } })))
   // The notice goes with its button.
-  await refocus(() => document.querySelector<HTMLElement>('.st-done:not(:disabled)') ?? searchBox.value?.$el)
+  await keepFocus(() => stage.value)
 }
 
 async function redraw(id: string) {
@@ -645,6 +636,7 @@ async function redraw(id: string) {
 }
 
 const searchBox = ref<{ $el: HTMLElement }>()
+const stage = ref<HTMLElement>()
 
 async function add(song: Song) {
   busy.value = true
@@ -677,7 +669,7 @@ async function move(i: number, by: number) {
   ;[ids[i], ids[i + by]] = [ids[i + by], ids[i]]
   await reorder(ids)
   // The row moved, so the arrow pressed lost focus (and is disabled at the top or bottom): the same arrow, else the other.
-  await refocus(() => {
+  await keepFocus(() => {
     const row = document.querySelector(`[data-request="${id}"]`)
     const [same, other] = by < 0 ? ['up', 'down'] : ['down', 'up']
     return row?.querySelector<HTMLElement>(`[data-act=${same}]:not(:disabled)`) ?? row?.querySelector<HTMLElement>(`[data-act=${other}]:not(:disabled)`)

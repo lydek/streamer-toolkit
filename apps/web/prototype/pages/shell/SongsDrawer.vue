@@ -9,17 +9,19 @@
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <p v-else-if="!board">{{ t('app.loading') }}</p>
       <template v-else>
-        <div v-if="board.singing" class="now" data-singing>
-          <p class="title">
-            <b>{{ board.singing.title }}</b>
-          </p>
-          <p class="muted">{{ singingLine }}</p>
-          <div class="acts">
-            <Button :label="t('songs.finish')" icon="pi pi-check" :disabled="busy" @click="finish" />
-            <Button v-if="boothOn" :label="t('appBar.drawer.practice')" icon="pi pi-external-link" severity="secondary" :disabled="states.get(board.singing.id) !== 'ready'" @click="practice(board.singing)" />
+        <div ref="stage" tabindex="-1" role="group" :aria-label="t('songs.now')">
+          <div v-if="board.singing" class="now" data-singing>
+            <p class="title">
+              <b>{{ board.singing.title }}</b>
+            </p>
+            <p class="muted">{{ singingLine }}</p>
+            <div class="acts">
+              <Button :label="t('songs.finish')" icon="pi pi-check" :disabled="busy" @click="secondPress($event) || finish()" />
+              <Button v-if="boothOn" :label="t('appBar.drawer.practice')" icon="pi pi-external-link" severity="secondary" :disabled="states.get(board.singing.id) !== 'ready'" @click="practice(board.singing)" />
+            </div>
           </div>
+          <p v-else class="muted">{{ t('songs.nothingNow') }}</p>
         </div>
-        <p v-else class="muted">{{ t('songs.nothingNow') }}</p>
         <h3>{{ t('songs.queue') }}</h3>
         <p v-if="!board.queued.length" class="muted">{{ t('songs.emptyQueue') }}</p>
         <ol v-else class="next">
@@ -52,7 +54,7 @@ import BoothChip from '../../../src/admin/BoothChip.vue'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
 import { useSingingBooth } from '../../../src/admin/singingBooth'
 import { latestOnly } from '../../../src/admin/latest'
-import { keepFocusWhile } from '../../../src/admin/page'
+import { secondPress } from '../../../src/admin/page'
 
 /** `changed` goes up when the live socket says the requests changed (or reconnects). */
 const props = defineProps<{ title: string; changed: number }>()
@@ -62,7 +64,7 @@ const drawer = useDrawer()
 const board = shallowRef<Schemas['RequestBoard']>()
 const loadFailed = ref('')
 const busy = ref(false)
-keepFocusWhile(() => busy.value)
+const stage = ref<HTMLElement>()
 const { on: boothOn, states, refresh: refreshBooth } = useSingingBooth(() => drawer.current.value === 'songs')
 const singingLine = computed(() => {
   const s = board.value?.singing
@@ -99,6 +101,8 @@ watch(() => props.changed, () => drawer.current.value === 'songs' && void load()
 
 async function finish() {
   const { id } = board.value!.singing!
+  // Off its button, or the next Enter would finish the song that comes on.
+  stage.value?.focus({ preventScroll: true })
   busy.value = true
   try {
     await api(client.POST('/api/admin/song-requests/finish', { body: { id } }))

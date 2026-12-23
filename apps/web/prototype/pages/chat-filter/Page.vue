@@ -93,15 +93,15 @@
                   <table class="fixed-cols table">
                     <thead>
                       <tr>
-                        <SortTh column="item" :sort="sortOf(list)" @sort="(s) => (sorts[list.id] = s)">{{ t(`chatFilter.column.${list.id}`) }}</SortTh>
+                        <SortTh column="item" :sort="sortOf(list)" @sort="(s) => pressed(list, s)">{{ t(`chatFilter.column.${list.id}`) }}</SortTh>
                         <th scope="col" class="w-remove"><span class="sr-only">{{ t('chatFilter.remove') }}</span></th>
                       </tr>
                     </thead>
                     <tbody>
-                      <tr v-for="item in rows" :key="item" :data-item="item">
+                      <tr v-for="item in rows" :key="item" :data-item="item" tabindex="-1">
                         <td>{{ item }}</td>
                         <td class="end">
-                          <Button icon="pi pi-times" text rounded size="small" data-remove :aria-label="t('chatFilter.removeItem', { item })" @click="remove(list, item, $event)" />
+                          <Button icon="pi pi-times" text rounded size="small" :aria-label="t('chatFilter.removeItem', { item })" @click="secondPress($event) || remove(list, item, $event)" />
                         </td>
                       </tr>
                     </tbody>
@@ -119,6 +119,10 @@
       <!-- What was handled is its own page: the rules are set once, the log is read, and undone, while live. -->
       <div v-else class="log">
       <h2 id="cf-recent" class="sr-only" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
+      <p v-if="failedWrites" role="alert" class="banner error page">
+        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        <span>{{ t('chatFilter.writeFailed', { n: failedWrites }) }}</span>
+      </p>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <ShownList v-slot="{ items: rows }" :items="recent" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(r) => `${r.viewer} ${r.message}`">
         <table class="fixed-cols act-beside table">
@@ -141,7 +145,7 @@
               <td :data-label="t('chatFilter.actionColumn')">
                 {{ actionText(r) }} <span v-if="r.failed" class="failed">{{ t('chatFilter.failed') }}</span>
               </td>
-              <td class="end">
+              <td class="end" tabindex="-1">
                 <span v-if="r.undone" class="muted">{{ t(r.undone === 'newer' ? 'chatFilter.newer' : 'chatFilter.undone') }}</span>
                 <Button
                   v-else-if="r.action !== 'delete' && !r.failed"
@@ -149,7 +153,6 @@
                   :aria-label="t('chatFilter.revokeLabel', { name: r.viewer, action: t(`chatFilter.short.${r.action}`) })"
                   text
                   size="small"
-                  data-revoke
                   @click="undo(r, $event)"
                 />
               </td>
@@ -208,7 +211,8 @@ import { errorToast, successToast } from '../../../src/admin/toasts'
 import limits from '../../../src/api/limits.json'
 import { formatList } from '../../../src/format'
 import { groups } from '../viewers/store'
-import { type Handled, type Rule, RULES, exempt, lists, recent, rules } from './store'
+import { type Handled, type Rule, RULES, exempt, failedWrites, lists, recent, rules } from './store'
+import { keepFocus, nextRow, secondPress } from '../../../src/admin/page'
 
 const ACTIONS = ['delete', 'timeout', 'ban']
 const UNITS = ['s', 'm', 'h', 'd']
@@ -245,6 +249,12 @@ const terms = computed(() => lists[0]!.items)
 const listTab = ref<string | number>(lists[0]!.id)
 const sorts = reactive<Record<string, TableSort<'added' | 'item'>>>({})
 const sortOf = (list: List): TableSort<'added' | 'item'> => sorts[list.id] ?? { by: 'added', order: 'asc' }
+/** The heading's third press goes back to the order they were added in: it has no heading of its own. */
+function pressed(list: List, next: TableSort<'added' | 'item'>) {
+  const now = sortOf(list)
+  if (now.by === 'item' && now.order === 'desc') delete sorts[list.id]
+  else sorts[list.id] = next
+}
 const sortColumns = (list: List): SortColumn<'added' | 'item'>[] => [
   { value: 'added', label: t('chatFilter.column.added'), first: 'asc' },
   { value: 'item', label: t(`chatFilter.column.${list.id}`), first: 'asc' },
@@ -267,16 +277,14 @@ async function add(to: List) {
   await nextTick()
   document.querySelector(`.list-box[data-list="${to.id}"]`)?.querySelector<HTMLElement>(`tr[data-item="${CSS.escape(item)}"]`)?.scrollIntoView({ block: 'nearest' })
 }
-// Focus goes to the remove button of the row that took its place, else to the card's input.
-async function remove(from: List, item: string, event: Event) {
+// Focus goes to the row that took its place, not to its button (the same key would remove it too), else to the card's input.
+function remove(from: List, item: string, event: Event) {
   const button = event.currentTarget as HTMLElement
   const card = button.closest('[role="tabpanel"]')!
-  const at = [...card.querySelectorAll('[data-remove]')].indexOf(button)
+  const next = nextRow('[data-item]', button.closest('tr'), card)
   from.items.splice(from.items.indexOf(item), 1)
   info(t(from.removed, { item }))
-  await nextTick()
-  const left = card.querySelectorAll<HTMLElement>('[data-remove]')
-  ;(left[Math.min(at, left.length - 1)] ?? card.querySelector('.cf-add input'))?.focus()
+  void keepFocus(() => next() ?? card.querySelector<HTMLElement>('.cf-add input'))
 }
 
 // 不受影響的人: the broadcaster and mods always; the others (exempt) as ticked.
@@ -306,17 +314,12 @@ const actionText = (r: Handled) =>
   r.action === 'timeout'
     ? t('chatFilter.timeoutFor', { action: t('chatFilter.actions.timeout'), n: r.duration, unit: t(`chatFilter.units.${r.unit}`) })
     : t(`chatFilter.short.${r.action}`)
-// The pressed button becomes words: the focus goes to the next row's, else to the search box (a long list has one),
-// else to the log's heading.
-async function undo(r: Handled, event: Event) {
-  const button = event.currentTarget as HTMLElement
-  const section = button.closest('section')!
-  const at = [...section.querySelectorAll('[data-revoke]')].indexOf(button)
+// The pressed button becomes words: the focus goes to them, never to the next viewer's button.
+function undo(r: Handled, event: Event) {
+  const cell = (event.currentTarget as HTMLElement).closest('td')
   r.undone = r.undo ?? 'done'
   if (r.undone === 'done') toast.add(successToast(t('chatFilter.unblocked', { name: r.viewer, action: t(`chatFilter.short.${r.action}`) })))
-  await nextTick()
-  const left = section.querySelectorAll<HTMLElement>('[data-revoke]')
-  ;(left[Math.min(at, left.length - 1)] ?? section.querySelector<HTMLElement>('.shown-search') ?? document.getElementById('cf-recent'))?.focus()
+  void keepFocus(() => cell)
 }
 
 // A message cut off by the two-line clamp takes a Tab stop, to be read in full; one shown whole does not.
@@ -722,7 +725,14 @@ const vFocusIfClipped = {
   width: 9rem;
 }
 
+/* Why a row cannot be undone, on two lines. */
+.act-beside .end .muted {
+  display: inline-block;
+  min-width: 7rem;
+  white-space: normal;
+}
+
 .act-beside thead th:nth-child(6) {
-  width: 5.5rem;
+  width: 8rem;
 }
 </style>

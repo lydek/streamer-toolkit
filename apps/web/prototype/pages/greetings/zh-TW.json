@@ -17,7 +17,9 @@
         "daysLabel": "天數"
       },
       "reset": "還原預設",
-      "resetFor": "把{name}還原成預設"
+      "resetFor": "把{name}還原成預設",
+      "takeBack": "換回原本的訊息",
+      "takeBackFor": "把{name}換回原本的訊息"
     }
   }
 }

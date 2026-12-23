@@ -185,6 +185,7 @@ import { importMusic, measureUnmeasured } from '../../../src/admin/music'
 import MusicPlayer from './MusicPlayer.vue'
 import MusicRow from '../../../src/admin/MusicRow.vue'
 import { addOverlay, obsProblems, overlayRows, useObsSources } from '../../../src/admin/obsSources'
+import { latestOnly } from '../../../src/admin/latest'
 import { keepFocus } from '../../../src/admin/page'
 import PlaylistRow from '../../../src/admin/PlaylistRow.vue'
 import { revealFocus } from '../../../src/admin/revealFocus'
@@ -305,14 +306,14 @@ async function addToScene() {
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 const report = (e: unknown) => toast.add(errorToast(message(e)))
 
-async function load() {
-  try {
-    library.value = await api(client.GET('/api/admin/music'))
+const load = latestOnly(
+  () => api(client.GET('/api/admin/music')),
+  (now) => {
+    library.value = now
     failed.value = ''
-  } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code) : t('music.loadFailed')
-  }
-}
+  },
+  (e) => (failed.value = e instanceof ApiError ? errorMessage(e.code) : t('music.loadFailed')),
+)
 
 /** Loads the library, then measures the tracks without a length and shows them once saved. */
 async function refresh() {

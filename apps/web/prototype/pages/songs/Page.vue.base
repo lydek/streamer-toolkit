@@ -25,7 +25,7 @@
          練唱台 on the right; one column in a narrow window. -->
     <div class="song-board">
       <div class="sb-main">
-        <section class="stage" aria-labelledby="song-now">
+        <section ref="stage" class="stage" aria-labelledby="song-now" tabindex="-1">
           <p class="st-top">
             <span id="song-now" class="st-live"><span class="dot" aria-hidden="true"></span>{{ t('songs.now') }}</span>
           </p>
@@ -76,7 +76,7 @@
               :label="t('songs.finishNext')"
               icon="pi pi-check"
               :disabled="!board.singing || busy"
-              @click="finish"
+              @click="keepRow($event, '', finish)"
             />
             <template v-if="board.singing">
               <Button
@@ -95,7 +95,7 @@
                 icon="pi pi-times"
                 text
                 severity="secondary"
-                @click="run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id: board.singing!.id } } })))"
+                @click="keepRow($event, '', () => removeRequest(board.singing!.id))"
               />
             </template>
           </div>
@@ -137,7 +137,7 @@
           <!-- 待審核: requests from chat no song matched for sure. -->
           <ShownList v-slot="{ items: reviewRows }" :items="reviews" :label="t('songs.searchReviews')" :text="(r) => `${r.viewer ?? ''} ${r.words}`">
           <ul v-if="reviews.length" class="timeline reviews" :aria-label="t('songs.review')">
-            <li v-for="r in reviewRows" :key="r.id" :data-review="r.id" data-fields>
+            <li v-for="r in reviewRows" :key="r.id" :data-review="r.id" data-fields tabindex="-1">
               <i class="pi pi-inbox q-mark" aria-hidden="true"></i>
               <div class="q-rv">
                 <p class="review-top">
@@ -152,7 +152,7 @@
                   <InputText v-model="edit(r).artist" :maxlength="limits.songs.artistMax" :placeholder="t('songList.artist')" :aria-label="t('songList.artist')" />
                 </div>
                 <div class="review-acts">
-                  <Button :label="t('songs.accept')" icon="pi pi-check" :disabled="busy" @click="filled($event) && accept(r)" />
+                  <Button :label="t('songs.accept')" icon="pi pi-check" :disabled="busy" @click="filled($event) && keepRow($event, '[data-review]', () => accept(r))" />
                   <Select
                     :model-value="null"
                     :options="songs"
@@ -173,7 +173,7 @@
                     severity="secondary"
                     class="skip"
                     :disabled="busy"
-                    @click="skip(r)"
+                    @click="keepRow($event, '[data-review]', () => skip(r))"
                   />
                 </div>
               </div>
@@ -189,6 +189,7 @@
                 :key="r.id"
                 :data-request="r.id"
                 :class="{ [`drop-${dropSide}`]: over === r.id, next: i === 0 }"
+                tabindex="-1"
                 draggable="true"
                 @dragstart="onDragstart($event, r.id)"
                 @dragover="onDragover($event, r.id)"
@@ -214,10 +215,11 @@
                   />
                   <Button
                     v-if="!board.singing"
+                    class="st-start"
                     icon="pi pi-play"
                     text
                     :aria-label="t('songs.startLabel', { title: r.title })"
-                    @click="run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } })))"
+                    @click="keepRow($event, '', () => run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } }))))"
                   />
                   <Button
                     v-if="boothConnected"
@@ -233,7 +235,7 @@
                     icon="pi pi-times"
                     text
                     :aria-label="t('songs.removeLabel', { title: r.title })"
-                    @click="run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id: r.id } } })))"
+                    @click="keepRow($event, '[data-request]', () => removeRequest(r.id))"
                   />
                 </span>
               </li>
@@ -333,7 +335,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
 import BoothStatus from './BoothStatus.vue'
 import FullPage from './FullPage.vue'
-import { keepFocus, keepFocusWhile } from './page'
+import { keepFocus, keepFocusWhile, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
 import { preparable, useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
@@ -551,9 +553,24 @@ async function run(action: () => Promise<unknown>) {
   await load().catch(() => {})
 }
 
-// Names the song on screen, so a second press or another window cannot finish the next one unsung.
+const removeRequest = (id: string) => run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id } } })))
+
+/**
+ * Handling a request takes its row and the button pressed away: the focus goes to the row, one of `rows`, that took its
+ * place. With none left, or for the song on stage, it goes to the stage: not to 唱完了, which the same key would press.
+ */
+async function keepRow(e: MouseEvent, rows: string, action: () => Promise<unknown>) {
+  if (secondPress(e)) return
+  const next = rows ? nextRow(rows, (e.currentTarget as HTMLElement).closest(rows)) : undefined
+  await action()
+  await keepFocus(() => next?.() ?? stage.value)
+}
+
+// Names the song on screen, so a second press or another window cannot finish the next one unsung. The focus goes to the
+// stage, or the next Enter would finish the song that comes on.
 async function finish() {
   const { id } = board.value.singing!
+  stage.value?.focus({ preventScroll: true })
   busy.value = true
   await run(() => api(client.POST('/api/admin/song-requests/finish', { body: { id } })))
   busy.value = false
@@ -564,7 +581,7 @@ async function finish() {
 async function dismissUnsettled() {
   await run(() => api(client.POST('/api/admin/song-requests/unsettled/dismiss', { body: { ids: board.value.unsettled.map((u) => u.id) } })))
   // The notice goes with its button.
-  await keepFocus(() => document.querySelector<HTMLElement>('.st-done:not(:disabled)') ?? searchBox.value?.$el)
+  await keepFocus(() => stage.value)
 }
 
 async function redraw(id: string) {
@@ -573,6 +590,7 @@ async function redraw(id: string) {
 }
 
 const searchBox = ref<{ $el: HTMLElement }>()
+const stage = ref<HTMLElement>()
 
 async function add(song: Song) {
   busy.value = true

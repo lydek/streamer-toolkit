@@ -37,9 +37,9 @@
         </FormRow>
         <FormRow :label="t('streamInfo.tags')" input-id="si-tags">
           <div class="tags">
-            <span v-for="tag in tags" :key="tag" class="tag">
+            <span v-for="tag in tags" :key="tag" class="tag" tabindex="-1">
               {{ tag }}
-              <button type="button" data-remove-tag :aria-label="t('streamInfo.removeTag', { tag })" @click="removeTag($event, tag)">×</button>
+              <button type="button" :aria-label="t('streamInfo.removeTag', { tag })" @click="secondPress($event) || removeTag($event, tag)">×</button>
             </span>
             <InputText
               id="si-tags"
@@ -125,6 +125,7 @@ import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { servicesDown } from '../../../src/admin/status'
+import { keepFocus, nextRow, secondPress } from '../../../src/admin/page'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
 import { filled, vFilled } from '../../../src/admin/validity'
@@ -189,14 +190,11 @@ function addTag() {
   return true
 }
 
-/** The × pressed goes with its tag: focus moves to the next tag's ×, else the last one, else the box. */
+/** The × pressed goes with its tag: focus moves to the next tag, not its ×, else to the box. */
 async function removeTag(e: Event, tag: string) {
-  const at = [...document.querySelectorAll('[data-remove-tag]')].indexOf(e.currentTarget as Element)
+  const next = nextRow('.tags .tag', (e.currentTarget as HTMLElement).closest('.tag'))
   tags.value = tags.value.filter((x) => x !== tag)
-  await refocus(() => {
-    const left = document.querySelectorAll<HTMLElement>('[data-remove-tag]')
-    return left[Math.min(at, left.length - 1)] ?? document.getElementById('si-tags')
-  })
+  await keepFocus(() => next() ?? document.getElementById('si-tags'))
 }
 
 /** Moves focus to `target` when the control that had it is gone or disabled. */

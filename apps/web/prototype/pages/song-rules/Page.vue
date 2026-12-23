@@ -63,9 +63,9 @@
           <template v-if="blockedOpen" #hint>
             <div class="blocked" @keydown.esc="closeBlocked">
               <ul v-if="form.rules.blocked.length" class="names">
-                <li v-for="name in form.rules.blocked" :key="name">
+                <li v-for="name in form.rules.blocked" :key="name" tabindex="-1">
                   {{ name }}
-                  <Button icon="pi pi-times" text size="small" :aria-label="t('songRules.unblock', { name })" @click="unblock(name)" />
+                  <Button icon="pi pi-times" text size="small" :aria-label="t('songRules.unblock', { name })" @click="unblock($event, name)" />
                 </li>
               </ul>
               <form class="add-name" @submit.prevent="block">
@@ -189,6 +189,7 @@ import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import { hintText } from '../../../src/overlay/songs/hint'
 import FullPage from '../../../src/admin/FullPage.vue'
+import { keepFocus, nextRow, secondPress } from '../../../src/admin/page'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { errorToast } from '../../../src/admin/toasts'
 import { vFilled } from '../../../src/admin/validity'
@@ -295,10 +296,12 @@ function block() {
   void save()
 }
 
-function unblock(n: string) {
-  if (!form.value) return
+function unblock(e: MouseEvent, n: string) {
+  if (!form.value || secondPress(e)) return
+  const next = nextRow('.names li', (e.currentTarget as HTMLElement).closest('li'))
   form.value.rules.blocked = form.value.rules.blocked.filter((b) => b !== n)
   void save()
+  void keepFocus(() => next() ?? document.getElementById('sr-blocked'))
 }
 
 // In the save queue, so two quick switches are read back in order.

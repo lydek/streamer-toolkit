@@ -23,7 +23,7 @@
           :aria-label="t('screenTools.media.type')"
         />
         <!-- A narrow page has no column headings to sort by. -->
-        <TablePager compact class="media-sort" :page="0" :size="listed.length" :total="listed.length" :sizes="[listed.length]" :sort="sort" :columns="sortColumns" @sort="(to) => (sort = to)" />
+        <TablePager compact class="media-sort" :page="0" :size="listed.length" :total="listed.length" :sizes="[listed.length]" :sort="sort" :columns="sortColumns" @sort="resort" />
         <FilePick
           ref="pick"
           input-id="media-file"
@@ -44,15 +44,15 @@
             <th scope="col" class="pick">
               <Checkbox binary :model-value="selection.all.value" :indeterminate="!selection.all.value && selection.picked.value.length > 0" :aria-label="t('bulk.all')" data-select-all @update:model-value="selection.setAll" />
             </th>
-            <SortTh column="name" :sort="sort" @sort="(to) => (sort = to)">{{ t('screenTools.media.title') }}</SortTh>
-            <SortTh column="type" :sort="sort" @sort="(to) => (sort = to)">{{ t('screenTools.media.type') }}</SortTh>
-            <SortTh column="length" first="desc" :sort="sort" @sort="(to) => (sort = to)">{{ t('screenTools.media.length') }}</SortTh>
+            <SortTh column="name" :sort="sort" @sort="resort">{{ t('screenTools.media.title') }}</SortTh>
+            <SortTh column="type" :sort="sort" @sort="resort">{{ t('screenTools.media.type') }}</SortTh>
+            <SortTh column="length" first="desc" :sort="sort" @sort="resort">{{ t('screenTools.media.length') }}</SortTh>
             <th scope="col">{{ t('screenTools.media.usedIn') }}</th>
             <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in shownItems" :key="item.id" :data-media="item.id">
+          <tr v-for="item in shownItems" :key="item.id" :data-media="item.id" tabindex="-1">
             <td class="pick">
               <Checkbox binary :model-value="selection.has(item.id)" :aria-label="t('bulk.row', { name: fileName(item.title) })" @update:model-value="(on: boolean) => selection.toggle(item.id, on)" />
             </td>
@@ -85,8 +85,9 @@
             </td>
             <td class="end">
               <span v-if="confirming === item.id" role="group" :aria-label="t('screenTools.media.delete', { title: fileName(item.title) })" @keydown.esc.prevent.stop="cancelDelete(item.id)">
+                <!-- 取消 takes the place of the button just pressed. -->
+                <Button :label="t('screenTools.media.confirmDelete')" icon="pi pi-trash" severity="danger" @click="secondPress($event) || remove(item)" />
                 <Button :ref="cancelButtons.keep(item.id)" :label="t('screenTools.media.cancel')" icon="pi pi-times" text @click="cancelDelete(item.id)" />
-                <Button :label="t('screenTools.media.confirmDelete')" icon="pi pi-trash" severity="danger" @click="remove(item)" />
               </span>
               <Button
                 v-else
@@ -95,6 +96,7 @@
                 text
                 severity="danger"
                 :aria-label="t('screenTools.media.delete', { title: fileName(item.title) })"
+                :disabled="deleting.has(item.id)"
                 @click="askDelete(item.id)"
               />
             </td>
@@ -117,7 +119,7 @@ import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import Select from 'openvue/select'
 import Tag from 'openvue/tag'
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import SortTh from '../../../src/admin/SortTh.vue'
 import TablePager from '../shell/TablePager.vue'
 import type { SortColumn, TableSort } from '../../../src/admin/tableSort'
@@ -132,6 +134,7 @@ import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from '../../../src/admin/media'
 import { formatLength } from '../../../src/clock'
+import { keepFocus, nextRow, secondPress } from '../../../src/admin/page'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { EMPTY } from '../../../src/admin/units'
 import limits from '../../../src/api/limits.json'
@@ -162,7 +165,15 @@ const sortColumns = computed((): SortColumn<'name' | 'type' | 'length'>[] => [
 ])
 const collator = new Intl.Collator('zh-TW', { numeric: true })
 // A GIF without a set length plays for the default one.
-const lengthOf = (m: Schemas['MediaItem']) => m.duration_ms ?? (m.format === 'gif' ? limits.media.gifMs : Infinity)
+const ownLength = (m: Schemas['MediaItem']) => m.duration_ms ?? (m.format === 'gif' ? limits.media.gifMs : Infinity)
+// A row whose seconds were changed keeps its place until an order is picked again: it must not leave from under the
+// box being used.
+const held = shallowRef(new Map<string, number>())
+const lengthOf = (m: Schemas['MediaItem']) => held.value.get(m.id) ?? ownLength(m)
+function resort(to: typeof sort.value) {
+  held.value = new Map()
+  sort.value = to
+}
 const listed = computed(() => {
   const way = sort.value.order === 'asc' ? 1 : -1
   const by = sort.value.by
@@ -256,6 +267,7 @@ async function choose(files: File[]) {
 
 async function setSeconds(item: Schemas['MediaItem'], seconds: number | null) {
   if (!seconds) return
+  held.value = new Map(held.value).set(item.id, lengthOf(item))
   try {
     await saveMedia(item, { duration_ms: Math.round(seconds * 1000) })
     await load()
@@ -264,15 +276,24 @@ async function setSeconds(item: Schemas['MediaItem'], seconds: number | null) {
   }
 }
 
+// Asked again while it is on its way, it would fail as already gone.
+const deleting = reactive(new Set<string>())
 async function remove(item: Schemas['MediaItem']) {
+  // The next row, not its button: the same key would delete that one too.
+  const next = nextRow('[data-media]', cancelButtons.get(item.id)?.$el.closest('[data-media]') ?? null)
   confirming.value = undefined
+  deleting.add(item.id)
   try {
     await api(client.DELETE('/api/admin/screen-tools/media/{id}', { params: { path: { id: item.id } } }))
     await load()
-    pick.value?.element()?.focus()
+    await keepFocus(() => next() ?? pick.value?.element())
   } catch (e) {
     emit('error', e)
+  } finally {
+    deleting.delete(item.id)
   }
+  // Refused, it is still there.
+  await keepFocus(() => deleteButtons.get(item.id)?.$el)
 }
 
 void refresh()
@@ -379,8 +400,15 @@ void refresh()
     font-weight: 400;
   }
 
-  .end {
-    grid-column: 1 / -1;
+  /* Asked, it stays where the button was, so 取消 is under the finger that pressed 刪除. */
+  .table.table tbody tr > td.end {
+    grid-column: -2 / -1;
+    align-self: end;
+  }
+
+  .end > span {
+    display: flex;
+    justify-content: flex-end;
   }
 }
 
@@ -397,11 +425,12 @@ void refresh()
 }
 
 .fixed-cols thead th:nth-child(5) {
-  width: 18rem;
+  width: 11rem;
 }
 
+/* Room for 確定刪除 and 取消 side by side. */
 .fixed-cols thead th:nth-child(6) {
-  width: 5rem;
+  width: 14rem;
 }
 
 .format-pick {

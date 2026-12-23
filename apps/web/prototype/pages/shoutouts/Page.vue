@@ -87,12 +87,12 @@
                 </tr>
               </thead>
               <tbody v-on="onQueue">
-                <tr v-for="c in items" :key="c.entry">
+                <tr v-for="c in items" :key="c.entry" data-clip tabindex="-1">
                   <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="secondary" /></td>
                   <td class="text" :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
                   <td :data-label="t('shoutouts.length')">{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
                   <td class="cell-end">
-                    <Button :label="t('shoutouts.remove')" text size="small" data-remove-clip :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="removeClip($event, c.entry)" />
+                    <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="removeClip($event, c.entry)" />
                   </td>
                 </tr>
               </tbody>
@@ -225,7 +225,7 @@ import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
-import { keepFocus } from '../../../src/admin/page'
+import { keepFocus, nextRow, secondPress } from '../../../src/admin/page'
 import { twitchOverview } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { useSteadyRows } from '../../../src/admin/steadyRows'
@@ -398,17 +398,14 @@ async function sendShoutout() {
 }
 const replayShoutout = (id: string) => change(() => api(client.POST('/api/admin/shoutouts/{id}/replay', { params: { path: { id } } })))
 
-// The button pressed goes with its row (or with the whole queue): focus moves to the next row's 移除, else the last one,
-// else the box that adds a clip.
+// The removed row takes its button along, the last one 清空 as well.
 const clipBox = () => document.querySelector<HTMLElement>('[data-add-clip] input')
-async function removeClip(e: Event, entry: string) {
-  const at = [...document.querySelectorAll('[data-remove-clip]')].indexOf(e.currentTarget as Element)
+async function removeClip(e: MouseEvent, entry: string) {
+  if (secondPress(e)) return
+  const next = nextRow('[data-clip]', (e.currentTarget as HTMLElement).closest('tr'))
   dropClip(entry)
   await change(() => api(client.DELETE('/api/admin/clips/{entry}', { params: { path: { entry } } })))
-  await keepFocus(() => {
-    const left = document.querySelectorAll<HTMLElement>('[data-remove-clip]')
-    return left[Math.min(at, left.length - 1)] ?? clipBox()
-  })
+  await keepFocus(() => next() ?? clipBox())
 }
 async function clear() {
   await change(() => api(client.DELETE('/api/admin/clips')))
@@ -603,14 +600,14 @@ void loadHistory()
 }
 
 /* 佇列 and 本場推薦: the heading sits above its card, as the old file. */
-.sec-head {
+:deep(.sec-head) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
 
-.sec-head h3 {
+:deep(.sec-head) h3 {
   margin: 0;
   font-size: 1.125rem;
 }

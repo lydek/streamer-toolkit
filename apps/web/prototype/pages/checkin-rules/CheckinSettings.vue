@@ -162,7 +162,8 @@ defineExpose({
     loaded: loaded.value,
     command: command.value.value.trim().replace(/^!/, ''),
     allowed: allowed.value.value,
-    reward: reward.value.value === NONE ? null : (rewardOptions.value.find((o) => o.value === reward.value.value)?.label ?? null),
+    // One whose title is not known is left out, not shown by its ID.
+    reward: rewards.value.find((r) => r.id === reward.value.value)?.title ?? null,
     slots: Number(slots.value.value),
   })),
 })

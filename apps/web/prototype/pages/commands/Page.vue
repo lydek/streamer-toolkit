@@ -21,7 +21,7 @@
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
         </template>
         <template #action>
-          <Button :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= limits.bot.commandsMax" @click="found?.reveal(), edit()" />
+          <Button ref="addButton" :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= limits.bot.commandsMax" @click="found?.reveal(), edit()" />
         </template>
         <template #default="{ items }">
         <BulkRows
@@ -217,7 +217,7 @@ import { revealFocus } from '../../../src/admin/revealFocus'
 import { useSwitchValues } from '../../../src/admin/switchValues'
 import { vFilled } from '../../../src/admin/validity'
 import limits from '../../../src/api/limits.json'
-import { keepFocusWhile } from '../../../src/admin/page'
+import { keepFocus, keepFocusWhile, nextRow } from '../../../src/admin/page'
 import { latestOnly } from '../../../src/admin/latest'
 
 // The English line is not in the contract yet.
@@ -250,6 +250,7 @@ const pick = (id: string, on: boolean) => void (on ? picked.value.add(id) : pick
 const pickAll = (rows: readonly { id: string }[], on: boolean) => rows.forEach((x) => pick(x.id, on))
 const failed = ref('')
 const dialog = ref<InstanceType<typeof AppDialog>>()
+const addButton = ref<{ $el: HTMLElement }>()
 const editing = ref<Command>()
 const deleting = ref(false)
 // The command just added, shown once the dialog has closed.
@@ -319,6 +320,7 @@ const load = latestOnly(
     loadFailed.value = ''
   },
 )
+/** Also after a write: a list that cannot be read again says so itself, and never that the write failed. */
 const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 function edit(c?: Command) {
@@ -342,7 +344,7 @@ async function save(id: string | undefined, next: Body, same = () => false) {
         ? client.PUT('/api/admin/bot/commands/{id}', { params: { path: { id } }, body: next })
         : client.POST('/api/admin/bot/commands', { body: next }),
     )
-    await load()
+    await retry()
     if (!id) added = saved.id
     return true
   } catch (e) {
@@ -372,17 +374,19 @@ async function submit() {
 async function remove() {
   const id = editing.value!.id
   const same = dialog.value!.session()
+  const next = nextRow('[data-command]', document.querySelector(`[data-command="${id}"]`))
   busy.value = true
   try {
     await api(client.DELETE('/api/admin/bot/commands/{id}', { params: { path: { id } } }))
     if (same()) dialog.value?.close()
-    await load()
+    await retry()
   } catch (e) {
     if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))
   } finally {
     busy.value = false
   }
+  await keepFocus(() => next()?.querySelector<HTMLElement>('td:last-child button') ?? addButton.value?.$el)
 }
 
 void retry()

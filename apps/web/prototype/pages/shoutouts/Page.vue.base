@@ -79,12 +79,12 @@
                 </tr>
               </thead>
               <tbody v-on="onQueue">
-                <tr v-for="c in items" :key="c.entry">
+                <tr v-for="c in items" :key="c.entry" :data-clip="c.entry" tabindex="-1">
                   <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
                   <td class="text" :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
                   <td :data-label="t('shoutouts.length')">{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
                   <td class="cell-end">
-                    <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="remove(c.entry)" />
+                    <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="remove($event, c.entry)" />
                   </td>
                 </tr>
               </tbody>
@@ -209,6 +209,7 @@ import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { keepFocus, nextRow, secondPress } from './page'
 import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
@@ -381,11 +382,19 @@ async function sendShoutout() {
 }
 const replayShoutout = (id: string) => change(() => api(client.POST('/api/admin/shoutouts/{id}/replay', { params: { path: { id } } })))
 
-const remove = (entry: string) => {
+// The removed row takes its button along, the last one 清空 as well.
+const clipBox = () => document.querySelector<HTMLElement>('[data-add-clip] input')
+async function remove(e: MouseEvent, entry: string) {
+  if (secondPress(e)) return
+  const next = nextRow('[data-clip]', (e.currentTarget as HTMLElement).closest('tr'))
   dropClip(entry)
-  return change(() => api(client.DELETE('/api/admin/clips/{entry}', { params: { path: { entry } } })))
+  await change(() => api(client.DELETE('/api/admin/clips/{entry}', { params: { path: { entry } } })))
+  await keepFocus(() => next() ?? clipBox())
 }
-const clear = () => change(() => api(client.DELETE('/api/admin/clips')))
+async function clear() {
+  await change(() => api(client.DELETE('/api/admin/clips')))
+  await keepFocus(clipBox)
+}
 function command(name: Command) {
   const sessionId = clips.value?.sessionId ?? ''
   return change(() => {

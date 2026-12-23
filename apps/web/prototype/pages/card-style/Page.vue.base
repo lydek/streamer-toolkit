@@ -122,7 +122,7 @@
               <li v-for="p in packs" :key="p.id">
                 <span class="pack-name">{{ p.name }}</span>
                 <Tag v-if="form.preset === `pack:${p.id}`" :value="t('cardStyle.packs.inUse')" severity="success" />
-                <DeleteButton class="pack-del" :label="t('cardStyle.packs.delete', { name: p.name })" @delete="deletePack(p)" />
+                <DeleteButton class="pack-del" :label="t('cardStyle.packs.delete', { name: p.name })" :disabled="deleting.has(p.id)" @delete="deletePack(p)" />
               </li>
             </ul>
           </section>
@@ -148,7 +148,7 @@ import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
 import { useToast } from 'openvue/usetoast'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -250,9 +250,8 @@ async function uploadPack(files: File[]) {
 
 const packPick = ref<InstanceType<typeof FilePick>>()
 // Asked again while it is on its way, it would fail as already gone.
-const deleting = new Set<string>()
+const deleting = reactive(new Set<string>())
 async function deletePack(p: Schemas['CardPack']) {
-  if (deleting.has(p.id)) return
   deleting.add(p.id)
   try {
     await api(client.DELETE('/api/admin/checkin/packs/{id}', { params: { path: { id: p.id } } }))

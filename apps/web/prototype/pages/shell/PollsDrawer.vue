@@ -5,7 +5,7 @@
     </template>
     <template #now>
       <div v-if="poll" class="row">
-        <span class="name"><b>{{ poll.title }}</b> <span class="muted">{{ t(active ? 'polls.running' : `polls.status.${poll.status}`) }}</span></span>
+        <span ref="pollName" class="name" tabindex="-1"><b>{{ poll.title }}</b> <span class="muted">{{ t(active ? 'polls.running' : `polls.status.${poll.status}`) }}</span></span>
         <Button v-if="active" :label="t('polls.end')" size="small" severity="secondary" :disabled="busy" @click="end" />
       </div>
       <p v-else class="muted">{{ t('polls.none.poll') }}</p>
@@ -16,7 +16,7 @@
         <ul>
           <li v-for="(tpl, i) in templates.slice(0, 3)" :key="i" class="row">
             <span class="name">{{ tpl.title }}</span>
-            <Button :label="startLabel" :aria-label="t('polls.startNamed', { start: startLabel, title: tpl.title })" size="small" severity="secondary" :disabled="busy" @click="start(tpl)" />
+            <Button :label="startLabel" :aria-label="t('polls.startNamed', { start: startLabel, title: tpl.title })" size="small" severity="secondary" :disabled="busy" @click="secondPress($event) || start(tpl)" />
           </li>
         </ul>
       </template>
@@ -40,7 +40,7 @@ import AppDrawer from '../../../src/admin/AppDrawer.vue'
 import DrawerNotice from '../../../src/admin/DrawerNotice.vue'
 import { useHomeDrawer } from '../../../src/admin/homeDrawer'
 import { useLiveEvents } from '../../../src/admin/liveState'
-import { keepFocus, keepFocusWhile } from '../../../src/admin/page'
+import { keepFocus, keepFocusWhile, secondPress } from '../../../src/admin/page'
 import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
 import { vFilled } from '../../../src/admin/validity'
 import { startPoll } from '../polls/startPoll'
@@ -54,6 +54,7 @@ const active = computed(() => poll.value?.status === 'active')
 const startLabel = computed(() => t(active.value ? 'polls.replace' : 'polls.start'))
 const templates = shallowRef<Schemas['PollTemplate'][]>([])
 const newHead = ref<HTMLElement>()
+const pollName = ref<HTMLElement>()
 const question = ref('')
 // Two options for two minutes, what a quick question needs; the full page takes more.
 const choices = ref(['', ''])
@@ -82,6 +83,8 @@ const start = (body: Schemas['PollTemplate'], done?: () => void) =>
   run(async () => {
     await startPoll(body, poll.value ?? null, show)
     done?.()
+    // Its button now says 結束並開始, which the same key would press.
+    void keepFocus(() => pollName.value)
     notify(t('polls.started'), false)
   })
 
