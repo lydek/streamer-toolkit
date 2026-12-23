@@ -171,3 +171,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A drawer is one narrow column, so its form's fields and button fill it from edge to edge. */
+.drawer-content :is(form, section > .stack) {
+  align-items: stretch;
+  width: 100%;
+}
+
+.drawer-content form > p {
+  margin: 0;
+}
+
+.drawer-actions > form {
+  margin-top: 0.5rem;
+}
+
+/* The rows of a card or the mixer have no card around them here, so no inset either. */
+.drawer-content section :is(.rows, .mix-row) {
+  padding-inline: 0;
+}

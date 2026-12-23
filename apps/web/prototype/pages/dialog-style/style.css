@@ -336,14 +336,13 @@ body:has(.bulk-float) .p-toast.p-toast-bottom-right.p-toast-bottom-right {
     0 -1px 0 0 var(--p-surface-700);
 }
 
-.p-selectbutton .p-togglebutton:first-child,
-.p-selectbutton .p-togglebutton:first-child .p-togglebutton-content {
+/* Only the focus ring needs the box's corners (the box clips the rest); a hairline would follow them in a wrapped row. */
+.p-selectbutton .p-togglebutton:first-child:focus-visible {
   border-start-start-radius: 5px;
   border-end-start-radius: 5px;
 }
 
-.p-selectbutton .p-togglebutton:last-child,
-.p-selectbutton .p-togglebutton:last-child .p-togglebutton-content {
+.p-selectbutton .p-togglebutton:last-child:focus-visible {
   border-start-end-radius: 5px;
   border-end-end-radius: 5px;
 }

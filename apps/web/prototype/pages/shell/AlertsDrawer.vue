@@ -9,6 +9,7 @@
         <span id="sim-kind">{{ t('simulate.kind') }}</span>
         <SelectButton
           v-model="simAlert.kind"
+          class="kinds"
           :options="[...ALERT_KINDS, ...MORE_KINDS]"
           :option-label="kindName"
           :allow-empty="false"
@@ -77,3 +78,15 @@ const sendAlert = () =>
     notify(t('simulate.alertSent'), false)
   })
 </script>
+
+<style scoped>
+/* Eight kinds take two rows or more: equal columns, so the lines between them meet. */
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
+}
+
+.kinds :deep(.p-togglebutton .p-togglebutton-content) {
+  padding-inline: 0.25rem;
+}
+</style>

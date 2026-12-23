@@ -191,6 +191,10 @@
   background: none;
   color: var(--p-text-muted-color);
 }
+/* The OBS line lost its chip too: no inset, so it starts on the drawer's edge like the rest. */
+.proto-plain-icons .drawer-content .obs-status {
+  padding-inline: 0;
+}
 /* Without its square the icon joins the name's row, and the number, line and actions run from the tile's left edge:
    no empty column where the square was, and about 50px more for the line. */
 .proto-plain-icons :is(.tile, .item) {
