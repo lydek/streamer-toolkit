@@ -18,7 +18,7 @@
         </div>
         <div class="tab-end">
           <!-- Where the counter overlay is in OBS (prototype). -->
-          <ObsStatusLink v-show="tab === 'global'" label="計數器 Overlay" overlay="/overlay/counter/" />
+          <ObsStatusLink v-show="tab === 'global'" :label="t('counter.overlayName')" overlay="/overlay/counter/" />
           <Button
             v-show="tab === 'global'"
             ref="addCounterBtn"

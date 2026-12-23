@@ -1,0 +1,12 @@
+{
+  "alerts": {
+    "recent": {
+      "replayHint": "可以用目前的設定重播；重播不會重新寫入紀錄",
+      "row": {
+        "subscribe": "{name} 訂閱了",
+        "cheer": "{name} 送出 {bits} 小奇點",
+        "raid": "{name} 揪團 {viewers} 人"
+      }
+    }
+  }
+}

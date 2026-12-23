@@ -285,7 +285,7 @@ function editExempt() {
   pickFilter.value = ''
   draft.value = [
     { name: formatList(fixedWho.value), on: true, fixed: true },
-    ...['VIP', '訂閱者', ...groups.map((g) => g.name)].map((name) => ({ name, on: !!exempt[name] })),
+    ...['VIP', t('chatFilter.subscriber'), ...groups.map((g) => g.name)].map((name) => ({ name, on: !!exempt[name] })),
   ]
   exemptDialog.value!.open()
 }

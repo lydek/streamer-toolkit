@@ -67,7 +67,8 @@
     },
     "vtuberPlus": {
       "folderHint": "用來讀取血量；不填就不顯示血量。"
-    }
+    },
+    "languageEnLater": "English（之後）"
   },
   "features": {
     "checkin": {
