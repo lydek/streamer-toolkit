@@ -26,8 +26,9 @@ pre-commit:
 # - apps/web/prototype/ builds on the app and nothing imports it: only the prototype steps check it (web-lint runs
 #   eslint over it too). Frontend changes run those steps as well.
 # - prototype/ is a static HTML mock-up and .agents/ and .claude/ hold agent skills and settings; no check reads them.
-# - Frontend and script checks ignore Rust, except five files they read (WEB_READS_RUST in scripts/ci-changes.mjs);
-#   those live in crates/host/ and apps/desktop/, so those folders still run them here.
+# - Frontend and script checks ignore Rust, except the files they read (WEB_READS_RUST in scripts/ci-changes.mjs);
+#   those live in crates/core/, crates/host/, crates/modules/bot/ and apps/desktop/, so those folders still run them here
+#   (as does bgm: `crates/modules/[!b]*` is every module but those with a b).
 # - Rust-only jobs ignore apps/web/, except cargo-test: the Host embeds dist/ and the overlay's
 #   built-in templates and tests them, so only admin UI, interface text and E2E changes skip it.
 # - fakes-panel builds only fakes and its dev-dependencies core and integrations.
@@ -50,7 +51,8 @@ pre-push:
         - "apps/web/prototype/**"
         - ".agents/**"
         - ".claude/**"
-        - "crates/{arch-tests,core,fakes,integrations,modules}/**"
+        - "crates/{arch-tests,fakes,integrations}/**"
+        - "crates/modules/[!b]*/**"
         - "Cargo.{toml,lock}"
         - "rust-toolchain.toml"
         - "deny.toml"
@@ -95,7 +97,8 @@ pre-push:
                     - "apps/web/prototype/**"
                     - ".agents/**"
                     - ".claude/**"
-                    - "crates/{arch-tests,core,fakes,integrations,modules}/**"
+                    - "crates/{arch-tests,fakes,integrations}/**"
+                    - "crates/modules/[!b]*/**"
                     - "Cargo.{toml,lock}"
                     - "rust-toolchain.toml"
                     - "deny.toml"
@@ -120,7 +123,8 @@ pre-push:
                           - ".agents/**"
                           - ".claude/**"
                           - "apps/web/e2e/**"
-                          - "crates/{arch-tests,core,fakes,integrations,modules}/**"
+                          - "crates/{arch-tests,fakes,integrations}/**"
+                          - "crates/modules/[!b]*/**"
                           - "Cargo.{toml,lock}"
                           - "rust-toolchain.toml"
                           - "deny.toml"
