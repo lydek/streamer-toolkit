@@ -127,7 +127,7 @@
 
       <section class="card" aria-labelledby="chat-title">
         <h2 id="chat-title">{{ t('chat.title') }}</h2>
-        <ul class="chat" role="log" aria-labelledby="chat-title">
+        <ul ref="chatList" class="chat" role="log" aria-labelledby="chat-title">
           <li v-for="m in live.chat" :key="m.id"><b>{{ m.payload.userName }}</b> {{ m.payload.text }}</li>
         </ul>
         <p v-if="!live.chat.length" class="muted">{{ t('chat.empty') }}</p>
@@ -144,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import limits from '../api/limits.json'
 import type { components } from '../api/schema'
 import { remainingMs } from '../overlay/marathon/marathon'
@@ -169,6 +169,18 @@ const codeError = ref('')
 const nameError = ref('')
 const message = ref('')
 const live = shallowRef(emptyLive())
+const chatList = ref<HTMLElement>()
+// The newest message stays in view, unless the reader scrolled up to an older one.
+watch(
+  () => live.value.chat,
+  async () => {
+    const list = chatList.value
+    // Measured before the new line is drawn; a few pixels of slack for zoomed screens.
+    if (list && list.scrollHeight - list.scrollTop - list.clientHeight > 4) return
+    await nextTick()
+    if (chatList.value) chatList.value.scrollTop = chatList.value.scrollHeight
+  },
+)
 const sounds = ref<Sound[]>([])
 const now = ref(Date.now())
 let socket: WebSocket | undefined

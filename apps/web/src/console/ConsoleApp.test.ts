@@ -133,3 +133,22 @@ it('names a missing playlist and keeps the send button on one line', () => {
   const css = readFileSync('src/console/console.css', 'utf8')
   expect(css).toMatch(/\.say button \{\s*flex: none;\s*white-space: nowrap;/)
 })
+
+it('keeps the chat at the newest message, unless the reader scrolled up', async () => {
+  const wrapper = await paired()
+  const say = async (seq: number) => {
+    Socket.all[0].send('chat.message', seq, { userName: 'Fan', text: `m${seq}` })
+    await flushPromises()
+  }
+  await say(1)
+  const list = wrapper.get('.chat').element
+  // jsdom lays nothing out.
+  Object.defineProperties(list, { scrollHeight: { value: 500 }, clientHeight: { value: 100 } })
+  list.scrollTop = 400
+  await say(2)
+  expect(list.scrollTop).toBe(500)
+  list.scrollTop = 120
+  await say(3)
+  expect(list.scrollTop).toBe(120)
+  wrapper.unmount()
+})
