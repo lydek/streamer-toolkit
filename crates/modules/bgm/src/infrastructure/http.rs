@@ -697,6 +697,9 @@ pub(crate) async fn test_player(
     StatusCode::NO_CONTENT.into_response()
 }
 
+/// The most bytes one range request is answered with.
+const RANGE_MAX: u64 = 1024 * 1024;
+
 /// One `bytes=` range as `[start, end)` within `size`; `None` when it cannot be served.
 // shortcut: a single range only, which is what browsers ask for when playing media.
 fn byte_range(value: &str, size: u64) -> Option<(u64, u64)> {
@@ -740,6 +743,8 @@ async fn music_file(
             }
         },
     };
+    // A range is answered in pieces, so a long track is never read whole for one request; the player asks again.
+    let range = range.map(|(start, end)| (start, end.min(start.saturating_add(RANGE_MAX))));
     let (start, end) = range.unwrap_or((0, size));
     let mut bytes = Vec::new();
     if file.seek(SeekFrom::Start(start)).await.is_err()
