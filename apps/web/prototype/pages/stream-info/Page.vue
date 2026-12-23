@@ -1,11 +1,19 @@
 <template>
   <!-- 直播資訊: the title, category, tags and language viewers see on Twitch, read from it and written back. -->
   <FullPage>
+    <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+    <!-- What is on Twitch now and the templates per mode are not set at once: one at a time, the tab naming each. -->
+    <Tabs v-model:value="section" class="page-sections">
+      <TabList>
+        <Tab value="now">{{ t('streamInfo.now') }}</Tab>
+        <Tab value="templates">{{ t('streamInfo.templates.heading') }}</Tab>
+      </TabList>
+      <TabPanels>
+    <TabPanel value="now">
     <div class="stream-info">
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
-      <FormPanel :heading="t('streamInfo.now')" data-fields>
-        <template #aside>
-          <span v-if="synced" class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span>
+      <FormPanel data-fields>
+        <template v-if="synced" #head>
+          <div class="panel-state"><span class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span></div>
         </template>
         <FormRow :label="t('streamInfo.title')" input-id="si-title">
           <InputText id="si-title" v-model="title" v-filled aria-describedby="si-title-hint" class="long" :maxlength="limits.streamInfo.titleMax" :disabled="!loaded" />
@@ -61,11 +69,12 @@
           <Button ref="updateButton" :label="t('streamInfo.update')" :disabled="!loaded || busy" @click="filled($event) && save()" />
         </template>
       </FormPanel>
-
+    </div>
+    </TabPanel>
+    <TabPanel value="templates">
+    <div class="stream-info">
       <section class="tbl-wrap" aria-labelledby="si-templates">
-        <div class="tbl-top">
-          <h3 id="si-templates" class="tbl-head">{{ t('streamInfo.templates.heading') }}</h3>
-        </div>
+        <h3 id="si-templates" class="sr-only">{{ t('streamInfo.templates.heading') }}</h3>
         <table class="table">
           <thead>
             <tr>
@@ -89,6 +98,9 @@
         <div class="tbl-foot"><span class="note">{{ t('streamInfo.scope') }}</span></div>
       </section>
     </div>
+    </TabPanel>
+      </TabPanels>
+    </Tabs>
   </FullPage>
 </template>
 
@@ -97,6 +109,11 @@ import AutoComplete from 'openvue/autocomplete'
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref } from 'vue'
@@ -123,6 +140,7 @@ const modes = reactive(grow([
 ], 8, (i) => ({ name: name(i), icon: 'pi pi-comments', title: line(i), category: 'Just Chatting', on: true })))
 
 const { t, te } = useI18n()
+const section = ref<string | number>('now')
 const toast = useToast()
 const loaded = ref(false)
 const updateButton = ref<{ $el: HTMLElement }>()
@@ -267,6 +285,12 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
   display: grid;
   gap: 1rem;
   max-width: 60rem;
+}
+
+.panel-state {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.75rem 1rem 0;
 }
 
 .synced {

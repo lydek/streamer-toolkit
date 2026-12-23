@@ -58,12 +58,19 @@
         </div>
       </section>
 
-      <div class="split">
-        <div class="column">
+      <!-- The queue, this stream's shout-outs and the settings are not used at once: one at a time. -->
+      <Tabs v-model:value="section" class="page-sections">
+        <TabList>
+          <Tab value="queue">{{ t('shoutouts.queueHeading') }} <span v-if="clips" class="count">{{ clips.queue.length }}</span></Tab>
+          <Tab value="history">{{ t('shoutouts.history') }}</Tab>
+          <Tab value="settings">{{ t('shoutouts.settings') }}</Tab>
+        </TabList>
+        <TabPanels>
+        <TabPanel value="queue">
           <section v-if="clips" aria-labelledby="so-queue">
             <ShownList more :items="clips.queue" head-class="sec-head" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
             <template #head>
-              <h3 id="so-queue">{{ t('shoutouts.queueHeading') }} <span class="count">{{ clips.queue.length }}</span></h3>
+              <h3 id="so-queue" class="sr-only">{{ t('shoutouts.queueHeading') }} <span class="count">{{ clips.queue.length }}</span></h3>
             </template>
             <template v-if="clips.queue.length" #action>
               <Button :label="t('shoutouts.clear')" text size="small" @click="clear" />
@@ -95,10 +102,11 @@
             </template>
             </ShownList>
           </section>
-
+        </TabPanel>
+        <TabPanel value="history">
           <section aria-labelledby="so-history">
             <ShownList :items="history" head-class="sec-head" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
-            <template #head><h3 id="so-history">{{ t('shoutouts.history') }}</h3></template>
+            <template #head><h3 id="so-history" class="sr-only">{{ t('shoutouts.history') }}</h3></template>
             <template #default="{ items }">
             <div class="tbl-wrap">
             <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
@@ -138,10 +146,9 @@
             </template>
             </ShownList>
           </section>
-        </div>
-
-        <div class="column">
-          <FormPanel v-if="loaded" :heading="t('shoutouts.settings')">
+        </TabPanel>
+        <TabPanel value="settings">
+          <FormPanel v-if="loaded">
             <FormRow :label="t('shoutouts.buffer')" input-id="so-buffer" end>
               <span class="unit-field">
                 <InputNumber v-model="buffer" input-id="so-buffer" :aria-label="t('shoutouts.bufferSecs')" :min="0" :max="limits.clips.bufferMax" :max-fraction-digits="0" :allow-empty="false" :use-grouping="false" @update:model-value="commitBuffer" />
@@ -186,8 +193,9 @@
               {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>、<code>!replay</code>
             </p>
           </FormPanel>
-        </div>
-      </div>
+        </TabPanel>
+        </TabPanels>
+      </Tabs>
     </div>
   </FullPage>
 </template>
@@ -197,6 +205,11 @@ import AutoComplete from 'openvue/autocomplete'
 import Button from 'openvue/button'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import Tag from 'openvue/tag'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
@@ -227,6 +240,7 @@ import { latestOnly } from '../../../src/admin/latest'
 type Command = 'play' | 'replay' | 'skip'
 
 const { t } = useI18n()
+const section = ref<string | number>('queue')
 const toast = useToast()
 const clips = ref<Schemas['ClipQueue']>()
 const failed = ref('')
@@ -518,34 +532,15 @@ void loadHistory()
   gap: 0.25rem;
 }
 
-.split {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
-.column {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-}
-
-/* Twitch titles and names can be one long word; in half the page it must wrap, or the card clips the row's button. */
-.split .text {
+/* Twitch titles and names can be one long word: it must wrap, or the card clips the row's button. */
+.page-sections .text {
   overflow-wrap: anywhere;
 }
 
 /* The short cells and the row's button keep their one line; the long ones give way. */
-.split .table :is(th, td:not(.text)),
-.split .table :deep(.p-button-label) {
+.page-sections .table :is(th, td:not(.text)),
+.page-sections .table :deep(.p-button-label) {
   white-space: nowrap;
-}
-
-@container view (max-width: 64rem) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @container view (max-width: 30rem) {
@@ -624,13 +619,6 @@ void loadHistory()
 
 .clear {
   margin-left: auto;
-}
-
-/* The old file's two columns become one at this window width. */
-@media (max-width: 1100px) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 600px) {

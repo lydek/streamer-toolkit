@@ -1,11 +1,20 @@
 <template>
   <FullPage tile="alerts" overlay="alerts">
     <!-- 樣板: the first of the alerts pages (每種事件 and 最近事件 are their own pages). -->
+    <!-- The look and the words are not set at once: one at a time, the tab naming each. -->
+    <Tabs v-model:value="section" class="page-sections">
+      <TabList>
+        <Tab value="look">{{ t('alerts.lookTab') }}</Tab>
+        <Tab value="words">{{ t('alerts.wordsHeading') }}</Tab>
+      </TabList>
+      <TabPanels>
+    <TabPanel value="look">
     <TemplatePicker overlay="alerts" :ids="BUILT_IN" :label="(id) => t(`alerts.templates.${id}`)" :start="start" />
-
+    </TabPanel>
+    <TabPanel value="words">
     <section class="words" aria-labelledby="alert-words">
       <div class="words-head">
-        <h2 id="alert-words">{{ t('alerts.wordsHeading') }}</h2>
+        <h2 id="alert-words" class="sr-only">{{ t('alerts.wordsHeading') }}</h2>
         <span>{{ t('alerts.wordsNote') }}</span>
       </div>
       <div class="card">
@@ -23,12 +32,20 @@
         </FormRow>
       </div>
     </section>
+    </TabPanel>
+      </TabPanels>
+    </Tabs>
   </FullPage>
 </template>
 
 <script setup lang="ts">
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import { useToast } from 'openvue/usetoast'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Incoming } from '../../../src/overlay/chat/chat'
 import type { Schemas } from '../../../src/admin/api'
@@ -44,6 +61,7 @@ import VarInput from '../template-editor/VarInput.vue'
 const BUILT_IN = Object.keys({ default: 0, banner: 0, text: 0 } satisfies Record<Schemas['AlertTemplate'], 0>)
 
 const { t } = useI18n()
+const section = ref<string | number>('look')
 const toast = useToast()
 
 // The wording is shared with the template editor; a field saves when it is left or on Enter.
@@ -86,7 +104,16 @@ const start = (): Incoming[] => [
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  margin-top: 1.5rem;
+}
+
+/* The tab names the section: the picker's own heading stays for screen readers only. */
+.page-sections :deep(#preview-heading) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .words-head {
