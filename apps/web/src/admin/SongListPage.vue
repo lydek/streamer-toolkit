@@ -143,23 +143,23 @@
       <h2 id="song-title">{{ t(editing ? 'songList.editTitle' : 'songList.addTitle') }}</h2>
       <form id="song-form" @submit.prevent="saveSong">
         <FormRow :label="t('songList.title')" input-id="song-name">
-          <InputText id="song-name" v-model="draft.title" v-filled :maxlength="limits.songs.titleMax" />
+          <InputText id="song-name" class="wide" v-model="draft.title" v-filled :maxlength="limits.songs.titleMax" />
         </FormRow>
         <FormRow :label="t('songList.artist')" input-id="song-artist">
-          <InputText id="song-artist" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
+          <InputText id="song-artist" class="wide" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
         </FormRow>
         <FormRow :label="t('songList.category')" input-id="song-category">
-          <Select v-model="draft.category_id" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
+          <Select v-model="draft.category_id" class="wide" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
         </FormRow>
         <FormRow :label="t('songList.youtube')" input-id="song-link">
-          <InputText id="song-link" v-model="draft.youtube_url" />
+          <InputText id="song-link" class="wide" v-model="draft.youtube_url" />
         </FormRow>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
         <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleteSong" />
-        <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy" />
         <Button :label="t('features.cancel')" text @click="songDialog?.close()" />
+        <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy" />
       </div>
     </AppDialog>
 
@@ -174,8 +174,8 @@
       </template>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button :label="t('songList.importOk')" :disabled="busy || !preview || !(preview.added + preview.updated)" @click="applyImport" />
         <Button :label="t('features.cancel')" text @click="importDialog?.close()" />
+        <Button :label="t('songList.importOk')" :disabled="busy || !preview || !(preview.added + preview.updated)" @click="applyImport" />
       </div>
     </AppDialog>
   </FullPage>
@@ -677,7 +677,15 @@ void retry()
   text-align: end;
 }
 
-.song-dialog,
+/* As wide as its fields, which take the whole width: a long link fits, and 儲存 stays near what was typed. */
+.song-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.song-dialog form {
+  display: grid;
+}
+
 .category-dialog,
 .import-dialog {
   width: min(40rem, calc(100vw - 2rem));

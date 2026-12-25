@@ -158,8 +158,8 @@
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
         <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleteSong" />
-        <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy" />
         <Button :label="t('features.cancel')" text @click="songDialog?.close()" />
+        <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy" />
       </div>
     </AppDialog>
 
@@ -174,8 +174,8 @@
       </template>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button :label="t('songList.importOk')" :disabled="busy || !preview || !(preview.added + preview.updated)" @click="applyImport" />
         <Button :label="t('features.cancel')" text @click="importDialog?.close()" />
+        <Button :label="t('songList.importOk')" :disabled="busy || !preview || !(preview.added + preview.updated)" @click="applyImport" />
       </div>
     </AppDialog>
   </FullPage>

@@ -11,8 +11,8 @@
     </form>
     <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
     <div class="buttons sheet-actions">
-      <Button :label="t('rewards.takeover.ok')" type="submit" form="tk-form" :disabled="busy" />
       <Button :label="t('features.cancel')" text autofocus @click="dialog?.close()" />
+      <Button :label="t('rewards.takeover.ok')" type="submit" form="tk-form" :disabled="busy" />
     </div>
   </AppDialog>
 </template>

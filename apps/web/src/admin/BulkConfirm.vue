@@ -4,8 +4,8 @@
   <AppDialog v-if="asking" ref="dialog" class="sheet" :aria-labelledby="titleId" @close="asking = false">
     <h2 :id="titleId">{{ title }}</h2>
     <div class="buttons sheet-actions">
-      <Button :label="confirmLabel" severity="danger" data-bulk-confirm :disabled="disabled" @click="confirm" />
       <Button :label="cancelLabel" text autofocus @click="dialog?.close()" />
+      <Button :label="confirmLabel" severity="danger" data-bulk-confirm :disabled="disabled" @click="confirm" />
     </div>
   </AppDialog>
 </template>

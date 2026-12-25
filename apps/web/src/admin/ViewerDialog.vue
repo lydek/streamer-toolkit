@@ -62,8 +62,8 @@
         <ViewerHistory class="vd-history" :entries="viewer.history" />
       </div>
       <div class="sheet-actions buttons">
-        <label class="test"><Checkbox :model-value="viewer.test" binary :disabled="busy" @update:model-value="markTest" />{{ t('viewers.roles.test') }}</label>
         <Button :label="t('viewers.delete')" severity="danger" text :disabled="busy" @click="askRemove" />
+        <label class="test"><Checkbox :model-value="viewer.test" binary :disabled="busy" @update:model-value="markTest" />{{ t('viewers.roles.test') }}</label>
         <Button :label="t('viewers.close')" severity="secondary" @click="dialog?.close()" />
       </div>
       <!-- Inside the dialog, so it opens over it. -->

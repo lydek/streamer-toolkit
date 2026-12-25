@@ -52,13 +52,13 @@
           :disabled="busy"
           @click="ask(true)"
         />
+        <Button :label="t('features.cancel')" text @click="dialog?.close()" />
         <Button
           :label="t('rewards.dialog.save')"
           type="submit"
           form="rwd-form"
           :disabled="busy"
         />
-        <Button :label="t('features.cancel')" text @click="dialog?.close()" />
       </div>
     </template>
     <template v-else>
@@ -69,8 +69,8 @@
       </ul>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button :label="t('rewards.dialog.delete')" severity="danger" :disabled="busy" @click="remove" />
         <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
+        <Button :label="t('rewards.dialog.delete')" severity="danger" :disabled="busy" @click="remove" />
       </div>
     </template>
   </AppDialog>
@@ -107,7 +107,7 @@ const deleting = ref(false)
 // The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.
 function ask(on: boolean) {
   deleting.value = on
-  void nextTick(() => document.querySelector<HTMLElement>(on ? 'dialog[open] [autofocus]' : 'dialog[open] .delete')?.focus())
+  void nextTick(() => document.querySelector<HTMLElement>(on ? '.reward-dialog [autofocus]' : '.reward-dialog .delete')?.focus())
 }
 const busy = ref(false)
 const failed = ref('')

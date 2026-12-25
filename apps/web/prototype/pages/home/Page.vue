@@ -324,7 +324,7 @@ import { profiles, useProfile } from '../shell/profiles'
 import { useHomeData } from '../shell/homeData'
 import { tileLines, tileName } from '../shell/homeLines'
 import { canPinTop } from '../../../src/admin/pinTop'
-import UpdateNotice from '../shell/UpdateNotice.vue'
+import UpdateNotice from '../../../src/admin/UpdateNotice.vue'
 
 // A drawer mounts when it first opens (`seen`) and stays mounted from then on, keeping its state. Its code loads once
 // home is idle, so that first opening does not wait for it; a load that fails is tried again by the opening.

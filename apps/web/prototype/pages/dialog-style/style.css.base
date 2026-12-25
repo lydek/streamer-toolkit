@@ -1042,6 +1042,8 @@ dialog.sheet::backdrop {
 dialog.sheet :where(.sheet-actions) {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   align-self: stretch;
   gap: 0.5rem;
   margin-top: 1rem;
@@ -1070,7 +1072,8 @@ dialog.sheet :where(.sheet-actions) {
     position: sticky;
     bottom: 0;
     padding-top: 0.5rem;
-    background: inherit;
+    /* Solid: its parent may be a form without a background, and the content scrolls under it. */
+    background: var(--p-content-background);
   }
 
   dialog.sheet .sheet-actions > * {
@@ -1089,4 +1092,28 @@ dialog.sheet :where(.sheet-actions) {
   from {
     transform: translateY(100%);
   }
+}
+
+/* A FormRow in a dialog: the label over the field, no dividers (a switch row keeps its label and switch on one line). */
+dialog.sheet .form-row:not(.end) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+dialog.sheet .form-row:not(.end) .hint {
+  grid-column: 1;
+}
+
+dialog.sheet .form-row.top .label {
+  padding-top: 0;
+}
+
+dialog.sheet .form-row + .form-row {
+  border-top: 0;
+}
+
+/* AppDialog's focus fallbacks (the page heading once the opener is gone, the dialog itself when its focused control was
+   removed): focused by script only, so no ring. */
+main h1[tabindex='-1']:focus,
+dialog[tabindex='-1']:focus {
+  outline: none;
 }

@@ -709,7 +709,7 @@ describe('SettingsView', () => {
       await flushPromises()
       // Check-in asks pause or close before anything is saved.
       expect(client.PUT).not.toHaveBeenCalled()
-      await wrapper.get('dialog[aria-labelledby="checkin-disable-title"]').findAll('button')[0].trigger('click')
+      await wrapper.get('dialog[aria-labelledby="checkin-disable-title"]').findAll('button').at(-1)!.trigger('click')
       await vi.waitFor(() => expect(client.PUT).toHaveBeenCalledTimes(3))
       expect(client.PUT.mock.calls[0]).toEqual([
         '/api/admin/services',

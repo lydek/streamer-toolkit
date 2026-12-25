@@ -26,7 +26,6 @@
     "CounterDrawer.vue": "apps/web/src/admin/CounterDrawer.vue",
     "ImageSizesDrawer.vue": "apps/web/src/admin/ImageSizesDrawer.vue",
     "pendingCounts.ts": "apps/web/src/admin/pendingCounts.ts",
-    "UpdateNotice.vue": "apps/web/src/admin/UpdateNotice.vue",
     "ScreenToolsDrawer.vue": "apps/web/src/admin/ScreenToolsDrawer.vue",
     "dock.ts": "apps/web/src/admin/dock.ts",
     "ObsStatusLink.vue": "apps/web/src/admin/ObsStatusLink.vue",

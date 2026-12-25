@@ -156,8 +156,8 @@
         </span>
       </div>
       <div class="buttons sheet-actions">
-        <Button :label="t('chatFilter.save')" @click="saveExempt" />
         <Button :label="t('features.cancel')" text @click="exemptDialog?.close()" />
+        <Button :label="t('chatFilter.save')" @click="saveExempt" />
       </div>
     </AppDialog>
   </FullPage>

@@ -136,6 +136,42 @@ test('the song list’s search box keeps the card’s padding instead of touchin
   expect(box!.x - card!.x).toBeGreaterThanOrEqual(11)
 })
 
+const longList = {
+  songs: Array.from({ length: 57 }, (_, i) => ({ id: `s${i}`, title: `如果很多年以後我們再次遇見 ${i}`, artist: '雨天製作所', category_id: 'c1', youtube_url: null, last_sung_at: null, request_count: i })),
+  categories: [{ id: 'c1', name: '華語', requestable: true, songs: 57 }],
+}
+
+test('sorting from a pinned column name shows the new order from its first row', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: longList }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/admin/song-list')
+  const first = page.locator('main tbody tr').first()
+  await expect(first).toBeVisible()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await page.getByRole('columnheader', { name: zh.songList.requested }).getByRole('button').click()
+  await expect(first).toHaveAttribute('data-song', 's56')
+  await expect(async () => {
+    const names = (await page.locator('main thead th').first().boundingBox())!
+    expect((await first.boundingBox())!.y).toBeGreaterThanOrEqual(names.y + names.height - 1)
+  }).toPass({ timeout: 5_000 })
+})
+
+test('the song list fits a phone at 150% text, and a song’s fields fill their dialog', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: 150 }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: longList }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/song-list')
+  await expect(page.locator('main tbody tr').first()).toBeVisible()
+  await expect(page.locator('html')).toHaveCSS('font-size', '24px')
+  expect(await scrollsSideways(page)).toBe(false)
+  await page.locator('[data-song] td:last-child button').first().click()
+  const form = page.locator('.song-dialog form')
+  const width = (await form.boundingBox())!.width
+  for (const id of ['#song-name', '#song-artist', '#song-link']) expect((await form.locator(id).boundingBox())!.width).toBeCloseTo(width, 0)
+})
+
 test('KEY and a row’s 練唱 work from the keyboard, and fit at 390px', async ({ page }) => {
   await mockAdmin(page, { modules: [...modules, { id: 'singing-booth', enabled: true, closed: false }] })
   let key = 0

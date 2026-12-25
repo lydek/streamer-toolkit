@@ -8,8 +8,8 @@
       <li v-for="line in shown?.lines" :key="line">{{ line }}</li>
     </ul>
     <div class="buttons sheet-actions">
-      <Button :label="shown?.ok" autofocus @click="el?.close('ok')" />
       <Button :label="t('features.cancel')" text @click="el?.close()" />
+      <Button :label="shown?.ok" autofocus @click="el?.close('ok')" />
     </div>
   </AppDialog>
 </template>

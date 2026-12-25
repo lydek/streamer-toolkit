@@ -163,8 +163,8 @@
       <h2 id="polls-confirm-title">{{ confirm?.title }}</h2>
       <p>{{ confirm?.text }}</p>
       <div class="buttons sheet-actions">
-        <Button :label="confirm?.ok" @click="confirmEl?.close('ok')" />
         <Button :label="t('features.cancel')" text autofocus @click="confirmEl?.close()" />
+        <Button :label="confirm?.ok" @click="confirmEl?.close('ok')" />
       </div>
     </AppDialog>
   </FullPage>
