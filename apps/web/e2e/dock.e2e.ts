@@ -271,7 +271,7 @@ test('badge images, shared chat with 只看本頻道, and display settings that 
   await expect.poll(() => saved.at(-1)).toEqual({ style: 'standard', avatars: true, badges: false, time: true, events: true, textSize: 100 })
 })
 
-test('with chat docked at 1280px the home drawer floats over the tiles instead of squeezing them; wider, it sits beside them', async ({ page }) => {
+test('with chat docked at 1280px the home drawer sits beside the tiles and covers none, as when wider; the tile pressed stays where it was', async ({ page }) => {
   await mockAdmin(page, {
     overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
     modules: [{ id: 'chat', enabled: true, closed: false }, { id: 'alerts', enabled: true, closed: false }, { id: 'sound', enabled: true, closed: false }],
@@ -283,19 +283,28 @@ test('with chat docked at 1280px the home drawer floats over the tiles instead o
   const openDrawer = async () => {
     await page.goto('/admin/')
     await expect(page.locator('[data-drawer-tile]').first()).toBeVisible()
-    const before = (await main.boundingBox())!
-    await page.locator('[data-drawer-tile]').first().click()
+    const tile = page.locator('[data-drawer-tile]').last()
+    await tile.scrollIntoViewIfNeeded()
+    const before = (await tile.boundingBox())!.y
+    await tile.click()
     await expect(aside).toBeVisible()
-    return before
+    // Once the tiles and the drawer have slid into place.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
+    expect(Math.abs((await tile.boundingBox())!.y - before)).toBeLessThanOrEqual(1)
+  }
+  const beside = async () => {
+    const [m, a] = await Promise.all([main.boundingBox(), aside.boundingBox()])
+    expect(a!.x).toBeGreaterThanOrEqual(m!.x + m!.width - 1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   }
 
   // Short enough for home to scroll.
   await page.setViewportSize({ width: 1280, height: 450 })
-  const before = await openDrawer()
-  const [m, a] = await Promise.all([main.boundingBox(), aside.boundingBox()])
-  expect(m!.width).toBeCloseTo(before.width, 0)
-  expect(a!.x).toBeLessThan(m!.x + m!.width - 100)
+  await openDrawer()
+  await beside()
   // Still sticky under the app bar.
+  const a = await aside.boundingBox()
+  await page.mouse.move(400, 300)
   await page.mouse.wheel(0, 300)
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
   await expect.poll(async () => Math.round((await aside.boundingBox())!.y)).toBe(Math.round(a!.y))
@@ -303,8 +312,7 @@ test('with chat docked at 1280px the home drawer floats over the tiles instead o
   docked = false
   await page.setViewportSize({ width: 1440, height: 900 })
   await openDrawer()
-  const [m2, a2] = await Promise.all([main.boundingBox(), aside.boundingBox()])
-  expect(a2!.x).toBeGreaterThanOrEqual(m2!.x + m2!.width - 1)
+  await beside()
 })
 
 test('at 340px wide every chat filter shows whole, wrapping to a second line instead of being cut off', async ({ page }) => {

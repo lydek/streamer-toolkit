@@ -112,6 +112,11 @@ test("while live it shows how long, the peak and this stream's numbers", async (
 test('a stream that ended this run shows its summary, and the next start switches back to live', async ({ page }) => {
   const { state, push } = await open(page, { state: 'offline' }, summary('2026-11-18T14:39:00.000Z'))
   await expect(pressed(page, zh.stage.after)).toHaveAttribute('aria-pressed', 'true')
+  // The summary is a small tile with how long it ran and the peak; it opens in place into the numbers.
+  const summaryTile = page.locator('#tiles [data-expand="summary"]')
+  await expect(summaryTile).toContainText('2:41:00')
+  await expect(summaryTile).toContainText('最高 58 位觀眾')
+  await summaryTile.click()
   await expect(stage(page).getByText(/–.* · 2:41 · 最高 58 位觀眾$/)).toBeVisible()
 
   state.streamSummary = { ...summary(null), startedAt: '2026-11-19T11:00:00.000Z', follows: 0 }
@@ -124,6 +129,7 @@ test('after a restart it shows before, and the last stream stays one click away'
   await expect(pressed(page, zh.stage.before)).toHaveAttribute('aria-pressed', 'true')
   await expect(check(page, zh.stage.checks.obs.bad)).toBeVisible()
   await pressed(page, zh.stage.after).click()
+  await page.locator('#tiles [data-expand="summary"]').click()
   await expect(stage(page).getByText('42', { exact: true })).toBeVisible()
 })
 
@@ -254,6 +260,7 @@ test('signed out and OBS away, the checks say so and fixing leads to the connect
 test('after the stream, 備份 next to 匯出本場紀錄 opens 資料與備份 with its heading focused', async ({ page }) => {
   await open(page, { state: 'offline' }, summary('2026-11-18T14:39:00.000Z'))
   await page.route('**/api/admin/backup/**', (r) => r.fulfill({ json: {} }))
+  await page.locator('#tiles [data-expand="summary"]').click()
   const link = page.getByRole('link', { name: zh.record.backup, exact: true })
   await expect(link).toBeVisible()
   await link.click()

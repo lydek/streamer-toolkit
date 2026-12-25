@@ -160,6 +160,20 @@ onUnmounted(() => {
   display: none;
 }
 
+/* Fades in from the right while the tiles beside it slide to their new places (HomeView). */
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-aside {
+    transition: opacity 0.2s ease-out, translate 0.2s ease-out;
+  }
+
+  @starting-style {
+    .drawer-aside {
+      opacity: 0;
+      translate: 1.5rem 0;
+    }
+  }
+}
+
 /* A bottom sheet (the modal form is only used up to 900px). */
 .drawer-dialog {
   margin: auto 0 0;

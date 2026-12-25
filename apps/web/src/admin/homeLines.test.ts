@@ -10,12 +10,14 @@ describe('tileLines', () => {
     const data = {
       live: { status: 'open' },
       recent: loading,
+      unfulfilled: loading,
       checkinToday: loading,
       sounds: loading,
       playlists: [],
       feed: loading,
       credits: loading,
       stats: loading,
+      summary: loading,
       mixer: loading,
     } as unknown as TileData
     const lines = tileLines(data, (key) => key)
@@ -23,9 +25,24 @@ describe('tileLines', () => {
     expect(lines.raids).toEqual({ state: 'ready', text: 'raids.tile' })
   })
 
+  it('counts the redemptions waiting, names the first one, and says when none are left', () => {
+    const loading = { state: 'loading' } as const
+    const line = (unfulfilled: unknown) =>
+      tileLines(
+        { live: { status: 'open' }, recent: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, stats: loading, summary: loading, mixer: loading, unfulfilled } as unknown as TileData,
+        i18n.global.t,
+      ).fulfill
+    const unit = i18n.global.t('home.units.fulfill')
+    // Counted before the list has any to name.
+    expect(line({ state: 'ready', total: 3, items: [] })).toEqual({ state: 'ready', num: '3', unit, text: '' })
+    expect(line({ state: 'ready', total: 1, items: [{ reward_title: '點歌', user_name: '小魚' }] })).toEqual({ state: 'ready', num: '1', unit, text: '最新：點歌（小魚）' })
+    expect(line({ state: 'ready', total: 0, items: [] })).toEqual({ state: 'ready', text: i18n.global.t('home.noUnfulfilled') })
+    expect(line({ state: 'failed' })).toEqual({ state: 'failed' })
+  })
+
   it("puts the session's alert and chat counts over the latest of each; none before the stream", () => {
     const loading = { state: 'loading' } as const
-    const data = { live: { status: 'open' }, recent: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, stats: loading, mixer: loading } as unknown as TileData
+    const data = { live: { status: 'open' }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, stats: loading, summary: loading, mixer: loading } as unknown as TileData
     const session = { alerts: 6, chatMessages: 1280 } as TileData['session']
     const lines = tileLines({ ...data, session }, (key) => key)
     expect(lines.alerts).toEqual({ state: 'ready', num: '6', unit: 'home.units.alerts', text: 'alerts.empty' })

@@ -118,8 +118,29 @@ describe('HomeView 還沒處理的兌換', () => {
     block().querySelector('a')!.focus()
     await finish()
     expect(block().textContent).toContain(t('home.noUnfulfilled'))
-    // The link that had the focus went with the last redemption.
-    expect(document.activeElement).toBe(document.getElementById('fulfill-heading'))
+    // The link that had the focus went with the last redemption: on to the block's 收合.
+    expect(document.activeElement).toBe(document.querySelector('#block-fulfill [data-expand]'))
+  })
+
+  it('starts open and folds into a small tile with their count, in its own place, and back on top', async () => {
+    const { block } = await afterStream()
+    const ids = () => [...document.querySelectorAll('.tiles > li')].map((li) => li.querySelector('[data-expand], [data-drawer-tile]')!).map((el) => el.getAttribute('data-expand') ?? el.getAttribute('data-drawer-tile'))
+    const small = (id: string) => document.querySelector<HTMLButtonElement>(`[data-expand="${id}"][aria-expanded="false"]`)
+    expect(ids().slice(0, 2)).toEqual(['fulfill', 'summary'])
+    // 本場摘要 starts small; opened last, it goes on top.
+    small('summary')!.click()
+    await flushPromises()
+    expect(ids().slice(0, 2)).toEqual(['summary', 'fulfill'])
+    expect(document.activeElement).toBe(document.querySelector('#block-summary [data-expand]'))
+
+    block().querySelector<HTMLButtonElement>('[data-expand]')!.click()
+    await flushPromises()
+    expect(document.getElementById('block-fulfill')).toBeNull()
+    expect(document.activeElement).toBe(small('fulfill'))
+    expect(small('fulfill')!.closest('.tile-wrap')!.textContent).toContain(`7${t('home.units.fulfill')}`)
+    small('fulfill')!.click()
+    await flushPromises()
+    expect(ids().slice(0, 2)).toEqual(['fulfill', 'summary'])
   })
 
   it('masks their count and list with the other numbers, on the path and the tabs too, until home is left', async () => {
@@ -152,7 +173,7 @@ describe('HomeView 還沒處理的兌換', () => {
     masked()
     // The button that had the focus goes with the last redemption.
     await finish()
-    expect(document.activeElement).toBe(document.getElementById('fulfill-heading'))
+    expect(document.activeElement).toBe(document.querySelector('#block-fulfill [data-expand]'))
 
     setAfterNumbers({ mode: 'hide' })
     await flushPromises()
@@ -392,6 +413,10 @@ describe('HomeView stage blocks', () => {
     expect(headings()).not.toContain(t('home.blocks.pending'))
     expect(document.querySelector('[data-drawer-tile="queue"]')?.getAttribute('aria-expanded')).toBe('false')
     await pickStage('after')
+    // 本場摘要 is a small tile that opens into its block.
+    expect(headings()).not.toContain(t('home.blocks.summary'))
+    document.querySelector<HTMLButtonElement>('[data-expand="summary"]')!.click()
+    await flushPromises()
     expect(headings()).toContain(t('home.blocks.summary'))
   })
 })
@@ -567,6 +592,28 @@ describe('HomeView masked numbers and word values', () => {
 describe('HomeView stats tile after the stream', () => {
   afterEach(() => setAfterNumbers({ mode: 'show', revealed: [] }))
 
+  it('shows on the small 本場摘要 how long the stream ran and its peak, which is masked with the other numbers', async () => {
+    const data: Record<string, unknown> = {
+      ...responses,
+      '/api/admin/home-tiles': ['summary'],
+      '/api/admin/stream/summary': {
+        startedAt: '2026-11-21T10:00:00.000Z', endedAt: '2026-11-21T12:41:05.000Z', endedSinceLaunch: true, peakViewers: 58,
+        follows: 3, subs: 47, bits: 150, raids: 1, redemptions: 42, chatMessages: 10, firstChats: 2, alerts: 6,
+      },
+    }
+    vi.mocked(client.GET).mockImplementation(((path: string) => ok(data[path])) as never)
+    await home()
+    await pickStage('after')
+    const tile = () => document.querySelector('[data-expand="summary"]')!.closest('.tile-wrap')!.textContent!
+    expect(tile()).toContain('2:41:05')
+    expect(tile()).toContain(t('stage.peak', { n: 58 }))
+    setAfterNumbers({ mode: 'mask', revealed: [] })
+    await flushPromises()
+    // How long it ran is no number to mask.
+    expect(tile()).toContain('2:41:05')
+    expect(tile()).toContain(t('stage.peak', { n: '––' }))
+  })
+
   it('masks its counts, folded and opened, when the numbers are masked', async () => {
     const data: Record<string, unknown> = {
       ...responses,
@@ -634,6 +681,8 @@ describe('HomeView stats tile after the stream', () => {
       await flushPromises()
     }
     await pick('after')
+    document.querySelector<HTMLButtonElement>('[data-expand="summary"]')!.click()
+    await flushPromises()
     const tile = (id: string) => document.querySelector(`[data-drawer-tile="${id}"]`)!.closest('.tile-wrap')!.textContent!
     expect(tile('alerts')).toContain('––')
     expect(tile('alerts')).not.toContain(t('home.units.alerts'))

@@ -33,7 +33,8 @@ test('lays out side by side above 900px and as a modal bottom sheet up to 900px'
   await openHarness(page, SIDE)
   await expect(aside(page)).toBeVisible()
   await expect(dialog(page)).toHaveCount(0)
-  expect((await aside(page).boundingBox())!.width).toBe(380)
+  // The layout width: its box is off by a hair while it slides in.
+  expect(await aside(page).evaluate((el: HTMLElement) => el.offsetWidth)).toBe(380)
   // The tiles stay usable beside it.
   await page.getByRole('button', { name: 'Tile B' }).click()
   await expect(page.locator('#drawer-b')).toBeVisible()

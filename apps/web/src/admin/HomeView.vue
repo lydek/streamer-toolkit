@@ -97,21 +97,7 @@
               </ul>
             </section>
             <StageCard v-else-if="tile.id === 'checklist'" part="checklist" :stage="stage" />
-            <StageCard v-else-if="tile.id === 'summary'" part="session" :stage="stage" :maskable="masking" :masked="maskedNumber" @toggle-number="toggleNumber" />
-            <section v-else-if="tile.id === 'fulfill'" class="block" aria-labelledby="fulfill-heading">
-              <div class="block-head">
-                <h2 id="fulfill-heading" tabindex="-1">{{ moduleName('fulfill') }}</h2>
-                <!-- 下播後 with numbers masked: the count shows on a press, with the list (its rows can be counted). -->
-                <button v-if="maskableNumber('fulfill')" type="button" class="count-toggle" :aria-label="fulfillToggle" @click="toggleNumber('fulfill')">
-                  {{ t('home.unfulfilledCount', { n: maskedNumber('fulfill') ? MASKED : waiting }) }}
-                </button>
-                <RouterLink v-if="waiting" to="/redemptions" :aria-label="masking ? t('app.labelled', { label: t('home.unfulfilledAll'), value: moduleName('fulfill') }) : undefined">{{ masking ? t('home.unfulfilledAll') : t('home.unfulfilledCount', { n: waiting }) }}</RouterLink>
-              </div>
-              <p v-if="unfulfilled.state === 'failed'" role="alert">{{ t('redemption.loadFailed') }}</p>
-              <p v-else-if="unfulfilled.state === 'loading'">{{ t('app.loading') }}</p>
-              <RedemptionList v-else-if="unfulfilled.state === 'ready' && !maskedNumber('fulfill')" :records="unfulfilled.items" :empty="t('home.noUnfulfilled')" layout="rows" />
-            </section>
-            <!-- 本場直播 and 事件流: a small tile that opens in place into its block, and back. -->
+            <!-- 本場直播, 本場摘要, 還沒處理的兌換 and 事件流: a small tile that opens in place into its block, and back. -->
             <HomeTile
               v-else-if="tile.id in EXPANDS && !opened.has(tile.id)"
               :id="tile.id"
@@ -121,12 +107,30 @@
               :expanded="false"
               :controls="`block-${tile.id}`"
               :data-expand="tile.id"
-              :immediate="tile.id === 'stats' && shownStage === 'after'"
+              :maskable="maskableNumber(tile.id)"
+              :masked="maskedNumber(tile.id)"
+              :immediate="masking || (tile.id !== 'feed' && shownStage === 'after')"
               @click="openBlock(tile.id)"
+              @toggle-number="toggleNumber(tile.id)"
             />
-            <StageCard v-else-if="tile.id === 'stats'" id="block-stats" part="session" :stage="stage" :maskable="masking" :masked="maskedNumber" @toggle-number="toggleNumber">
-              <template #actions><BlockClose :name="moduleName('stats')" expand-id="stats" @close="closeBlock('stats')" /></template>
+            <StageCard v-else-if="tile.id === 'stats' || tile.id === 'summary'" :id="`block-${tile.id}`" part="session" :stage="stage" :maskable="masking" :masked="maskedNumber" @toggle-number="toggleNumber">
+              <template #actions><BlockClose :name="moduleName(tile.id)" :expand-id="tile.id" @close="closeBlock(tile.id)" /></template>
             </StageCard>
+            <section v-else-if="tile.id === 'fulfill'" id="block-fulfill" class="block" aria-labelledby="fulfill-heading">
+              <div class="block-head">
+                <h2 id="fulfill-heading">{{ moduleName('fulfill') }}</h2>
+                <!-- 下播後 with numbers masked: the count is masked as on its small tile, and shows on a press, with the
+                     list (its rows can be counted). -->
+                <button v-if="maskableNumber('fulfill')" type="button" class="count-toggle" :aria-label="fulfillToggle" @click="toggleNumber('fulfill')">
+                  {{ t('home.unfulfilledCount', { n: maskedNumber('fulfill') ? MASKED : waiting }) }}
+                </button>
+                <RouterLink v-if="waiting" to="/redemptions" :aria-label="masking ? t('app.labelled', { label: t('home.unfulfilledAll'), value: moduleName('fulfill') }) : undefined">{{ masking ? t('home.unfulfilledAll') : t('home.unfulfilledCount', { n: waiting }) }}</RouterLink>
+                <BlockClose :name="moduleName('fulfill')" expand-id="fulfill" @close="closeBlock('fulfill')" />
+              </div>
+              <p v-if="unfulfilled.state === 'failed'" role="alert">{{ t('redemption.loadFailed') }}</p>
+              <p v-else-if="unfulfilled.state === 'loading'">{{ t('app.loading') }}</p>
+              <RedemptionList v-else-if="unfulfilled.state === 'ready' && !maskedNumber('fulfill')" :records="unfulfilled.items" :empty="t('home.noUnfulfilled')" layout="rows" />
+            </section>
             <section v-else-if="tile.id === 'feed'" id="block-feed" class="block" aria-labelledby="feed-heading">
               <div class="block-head">
                 <h2 id="feed-heading">{{ moduleName('feed') }}</h2>
@@ -279,6 +283,7 @@ import BlockClose from './BlockClose.vue'
 import { STAGES, useStage } from './stage'
 import { type Component, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { clockText } from '../clock'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
@@ -323,8 +328,12 @@ import { WS_RETRY_MS } from '../overlay/socket'
 // home is idle, so that first opening does not wait for it; a load that fails is tried again by the opening.
 const drawerCode: (() => Promise<unknown>)[] = []
 function lazy<T extends Component>(load: () => Promise<{ default: T }>) {
-  drawerCode.push(load)
-  return defineAsyncComponent(load)
+  const comp = defineAsyncComponent(load)
+  // Its own loader too, once the code is in: an unresolved async component draws a frame later, and switching from an
+  // open drawer would leave a frame with none (the tiles widen and narrow again). `__asyncLoader` is Vue-internal and
+  // keeps a failed load, hence only after `load` succeeded; without it, the drawer just draws a frame later.
+  drawerCode.push(() => load().then(() => (comp as { __asyncLoader?: () => Promise<unknown> }).__asyncLoader?.()))
+  return comp
 }
 let preload: number | undefined
 onMounted(() => {
@@ -431,6 +440,45 @@ const broadcasterId = computed(() =>
   overview.value?.status.state === 'signed_in' ? overview.value.status.user_id : undefined,
 )
 const dock = useDock()
+
+// A docked drawer or chat panel narrows the home, so the tiles reflow (four a row to three). Each one slides there from
+// where it was instead of jumping: positions are taken before the change and animated once the grid has resized. The
+// tile whose drawer opens or closes keeps its place on screen, since the rows above it grow or shrink.
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const movable = () => [...(tilesEl.value?.querySelectorAll<HTMLElement>('.tiles > li, .pending-grid > li') ?? [])]
+let before: Map<HTMLElement, DOMRect> | undefined
+let held: HTMLElement | undefined
+let forget: number | undefined
+watch([drawer.current, () => dock.open, () => dock.docked], ([id], [was]) => {
+  before = new Map(movable().map((el) => [el, el.getBoundingClientRect()]))
+  held = id === was ? undefined : movable().find((el) => el.querySelector(`[data-drawer-tile="${id ?? was}"]`))
+  // A bottom sheet (up to 900px) resizes nothing: drop the positions rather than animate a later, unrelated move.
+  window.clearTimeout(forget)
+  forget = window.setTimeout(() => (before = undefined), 500)
+})
+const slide = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+  const from = before
+  before = undefined
+  if (!from) return
+  const place = held && from.get(held)
+  if (held?.isConnected && place && place.bottom > 0 && place.top < window.innerHeight)
+    window.scrollBy({ top: held.getBoundingClientRect().top - place.top, behavior: 'instant' })
+  if (reduceMotion.matches) return
+  for (const el of movable()) {
+    const was = from.get(el)
+    if (!was) continue
+    el.getAnimations().forEach((a) => a.cancel())
+    const now = el.getBoundingClientRect()
+    const [dx, dy] = [was.left - now.left, was.top - now.top]
+    if (dx || dy) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' })
+  }
+})
+onMounted(() => tilesEl.value && slide?.observe(tilesEl.value))
+onBeforeUnmount(() => {
+  slide?.disconnect()
+  window.clearTimeout(forget)
+})
+
 const stage = useStage({ live: () => live.value, modules: () => modules.value })
 const shownStage = stage.shown
 // Setting the stage picks it by hand, so pressing the shown one again changes nothing.
@@ -442,7 +490,8 @@ const dockedTiles = computed(() => new Set(dock.docked ? ['chat'] : []))
 // 待處理 shows only with items.
 const hiddenNow = computed(() => new Set([...dockedTiles.value, ...(pending.value.length ? [] : ['pending'])]))
 // Which of the small tiles are open into their block; this window only, never saved.
-const opened = ref(new Set<string>())
+// 還沒處理的兌換 starts open: it is work to do.
+const opened = ref(new Set(['fulfill']))
 const sizeOf = (tile: Tile) => (tile.id in EXPANDS ? (opened.value.has(tile.id) ? EXPANDS[tile.id] : undefined) : tile.size)
 /** Opens a small tile into its block (or closes it) and keeps focus on the same place: the block's 收合, or the tile. */
 async function setOpened(id: string, open: boolean) {
@@ -455,7 +504,7 @@ async function setOpened(id: string, open: boolean) {
 }
 const openBlock = (id: string) => setOpened(id, true)
 const closeBlock = (id: string) => setOpened(id, false)
-const tiles = computed(() =>
+const arranged = computed(() =>
   homeTiles(
     modules.value ?? [],
     arrangedTiles(savedTiles.value[shownStage.value], TILES, stageDefaults(shownStage.value)).filter(
@@ -463,6 +512,11 @@ const tiles = computed(() =>
     ),
   ),
 )
+// An open block goes above everything, the one opened last on top (`opened` keeps that order); the rest keep theirs.
+const tiles = computed(() => {
+  const open = [...opened.value].reverse().flatMap((id) => arranged.value.find((tile) => tile.id === id) ?? [])
+  return [...open, ...arranged.value.filter((tile) => !open.includes(tile))]
+})
 // OBS problems: read again whenever OBS's scenes or items change, so a fixed one goes away.
 const obsSources = useObsSources()
 watch(
@@ -520,10 +574,10 @@ const IMMEDIATE_TILES = new Set(['mixer', 'scene', 'screen-tools', 'bgm', 'count
 const lines = computed(() =>
   tileLines(
     {
-      live: live.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value,
+      live: live.value, unfulfilled: unfulfilled.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value,
       // 開播前 has no stream to count yet: the last one's alerts and messages are not this one's.
       session: shownStage.value === 'before' ? undefined : stage.session.value,
-      stats: statsLine(), mixer: mixerLine(),
+      stats: statsLine(), summary: summaryLine(), mixer: mixerLine(),
     },
     t,
   ),
@@ -544,8 +598,8 @@ const folded = computed(() => shownStage.value === 'after' && numbers.mode === '
 const masking = computed(() => shownStage.value === 'after' && numbers.mode === 'mask')
 // Only a count is a number to mask: a scene, a song or a state (開著, 顯示中) stays, and so does its tile's button.
 const hasCount = (id: string) => {
-  // 待處理兌換 is a block with its count in the head, not a tile's line.
-  if (id === 'fulfill') return waiting.value > 0
+  // 本場摘要 has a time in the number's place: how long it ran, which its open block shows as well.
+  if (id === 'summary') return false
   const line = lines.value[id]
   return id.startsWith('stats.') || (line?.state === 'ready' && !!line.num && COUNT.test(line.num))
 }
@@ -571,9 +625,9 @@ const fulfillToggle = computed(() =>
     : t('app.labelled', { label: t('home.numbers.mask'), value: `${moduleName('fulfill')} ${t('home.unfulfilledCount', { n: waiting.value })}` }),
 )
 // The link to the waiting redemptions and the count's button go with the last of them (or a failed read), the button also
-// once numbers are not masked: their focus moves to the block's heading.
+// once numbers are not masked: their focus moves on in the block's head.
 watch([waiting, masking], () => {
-  if (document.activeElement?.matches('#fulfill-heading ~ :is(a, button)')) void keepFocus(() => document.getElementById('fulfill-heading'))
+  if (document.activeElement?.matches('#block-fulfill .block-head :is(.count-toggle, a)')) void keepFocus(() => document.querySelector<HTMLElement>('#block-fulfill .block-head button'))
 })
 // The path and the tabs count the same redemptions, also while the list loads or fails to.
 watchEffect(() => maskWaiting(folded.value || (masking.value && isMasked('fulfill'))))
@@ -638,10 +692,19 @@ const attention = computed<Record<string, boolean>>(() => ({
 function statsLine(): Line {
   if (stage.failed.value) return { state: 'failed' }
   const s = stage.session.value
-  if (!s) return { state: 'ready', text: t(stage.notLive.value ? 'stage.notLive' : 'stage.waiting') }
+  if (!s) return { state: 'ready', text: t(stage.notLive.value ? 'stage.notLive' : shownStage.value === 'live' ? 'stage.waiting' : 'stage.noStream') }
   // 下播後 with numbers masked: its counts too, each until revealed.
   const n = (key: string, v: number) => (shownStage.value === 'after' && isMasked(`stats.${key}`) ? MASKED : v)
   return { state: 'ready', num: stage.when.value, text: t('home.statsLine', { redemptions: n('redemptions', s.redemptions), subs: n('subs', s.subs) }) }
+}
+
+/** The small 本場摘要 tile: how long the last stream ran, with its peak; as 本場直播 while none has ended (its block is the same). */
+function summaryLine(): Line {
+  if (stage.failed.value) return { state: 'failed' }
+  const s = stage.session.value
+  if (!s?.endedAt) return statsLine()
+  const peak = masking.value && isMasked('stats.peak') ? MASKED : s.peakViewers
+  return { state: 'ready', num: clockText(Date.parse(s.endedAt) - Date.parse(s.startedAt)), text: s.peakViewers == null ? '' : t('stage.peak', { n: peak }) }
 }
 
 
@@ -1017,6 +1080,10 @@ onBeforeUnmount(() => {
    share its height (each tile fills its cell), so their edges line up. */
 .tiles {
   display: grid;
+  /* A small tile before a full-row block leaves room beside it: the next small ones fill it, and Tab and screen readers
+     follow what is seen. */
+  grid-auto-flow: dense;
+  reading-flow: grid-rows;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 0.75rem;
 }
@@ -1122,24 +1189,13 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
-/* Wider than 900px the drawer is an aside beside the page. */
+/* Wider than 900px the drawer is an aside beside the page, however narrow that leaves the tiles: floating over them, it
+   kept the ones under it out of reach. */
 .layout {
-  container: home / inline-size;
   display: flex;
   align-items: flex-start;
-}
-
-/* A narrower home (1280px with chat docked leaves 58.75rem): the drawer floats over the tiles' right side instead of
-   squeezing them to 35rem. The negative margin cancels its width, so it stays sticky in the row. Not on a modal or
-   bottom sheet (≤ 900px). */
-@media not (max-width: 900px) {
-  @container home (max-width: 60rem) {
-    .layout > :deep(.drawer-aside) {
-      z-index: 3;
-      margin-left: -380px;
-      box-shadow: -1rem 0 2rem rgb(0 0 0 / calc(0.65 * var(--tk-shadow-scale, 1)));
-    }
-  }
+  /* The drawer and the tiles slide in from outside the page: no sideways scrollbar meanwhile (`clip` keeps sticky). */
+  overflow-x: clip;
 }
 
 .layout > main {
