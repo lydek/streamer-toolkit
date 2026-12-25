@@ -65,13 +65,13 @@
             <td :data-label="t('screenTools.media.type')"><span><Tag :value="item.format.toUpperCase()" severity="secondary" /></span></td>
             <td :data-label="t('screenTools.media.length')">
               <span v-if="item.format === 'gif'" class="seconds">
-                <InputNumber
+                <NumberBox
                   :model-value="(item.duration_ms ?? limits.media.gifMs) / 1000"
                   :min="1"
                   :max="limits.media.durationMaxMs / 1000"
                   :max-fraction-digits="1"
                   :aria-label="t('screenTools.media.seconds', { title: fileName(item.title) })"
-                  @update:model-value="(v: number | null) => setSeconds(item, v)"
+                  :save="(v: number) => setSeconds(item, v)"
                 />
                 {{ t('screenTools.media.secondsUnit') }}
               </span>
@@ -116,7 +116,6 @@
 const fileName = (title: string) => /（(.+)）$/.exec(title)?.[1] ?? title
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
-import InputNumber from 'openvue/inputnumber'
 import Select from 'openvue/select'
 import Tag from 'openvue/tag'
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
@@ -130,6 +129,7 @@ import FilePick from '../../../src/admin/FilePick.vue'
 import BulkBar from '../../../src/admin/BulkBar.vue'
 import { useRowSelection } from '../../../src/admin/rowSelection'
 import ShownList from '../../../src/admin/ShownList.vue'
+import NumberBox from '../../../src/admin/NumberBox.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from '../../../src/admin/media'
@@ -265,8 +265,7 @@ async function choose(files: File[]) {
   void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-media]')].find((r) => r.dataset.media === last))
 }
 
-async function setSeconds(item: Schemas['MediaItem'], seconds: number | null) {
-  if (!seconds) return
+async function setSeconds(item: Schemas['MediaItem'], seconds: number) {
   held.value = new Map(held.value).set(item.id, lengthOf(item))
   try {
     await saveMedia(item, { duration_ms: Math.round(seconds * 1000) })

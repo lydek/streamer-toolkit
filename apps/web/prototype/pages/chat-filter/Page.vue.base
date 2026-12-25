@@ -34,8 +34,7 @@
             <span class="action">
               <Select v-model="s[r].action" :input-id="`cf-action-${r}`" :options="ACTIONS" :option-label="(a: string) => t(`chatFilter.actions.${a}`)" :aria-label="t('chatFilter.actionFor', { name: t(`chatFilter.rule.${r}.name`) })" @update:model-value="save" />
               <span v-if="s[r].action === 'timeout'" class="dur">
-                <InputNumber
-                  :key="redrawn[r] ?? 0"
+                <NumberBox
                   :model-value="durationOf(r)"
                   :input-id="`cf-length-${r}`"
                   :min="1"
@@ -44,7 +43,7 @@
                   :allow-empty="false"
                   input-class="num-input"
                   :aria-label="t('chatFilter.duration', { name: t(`chatFilter.rule.${r}.name`) })"
-                  @update:model-value="setDuration(r, $event)"
+                  @update:model-value="setTimeoutSeconds(r, $event * SECONDS[units[r]])"
                   @blur="save"
                   @keydown.enter="save"
                 />
@@ -184,6 +183,7 @@ import AppDialog from './AppDialog.vue'
 import { changedSince } from './changedSince'
 import FormPanel from './FormPanel.vue'
 import FullPage from './FullPage.vue'
+import NumberBox from './NumberBox.vue'
 import { useLiveEvents } from './liveState'
 import { twitchOverview } from './status'
 import { errorToast, infoToast, successToast } from './toasts'
@@ -283,27 +283,15 @@ function setValue(r: Rule, key: string, value: number | null) {
 }
 
 const durationOf = (r: Rule) => s.value![r].timeout_seconds / SECONDS[units[r]]
-// A new key draws the number field afresh: at the limit already, its value would not change and it would go on showing
-// what was typed.
-const redrawn = reactive({} as Partial<Record<Rule, number>>)
-async function setTimeoutSeconds(r: Rule, seconds: number) {
+function setTimeoutSeconds(r: Rule, seconds: number) {
   s.value![r].timeout_seconds = Math.min(seconds, MAX_TIMEOUT)
-  if (seconds <= MAX_TIMEOUT) return
-  toast.add(infoToast(t('chatFilter.longest', { n: MAX_TIMEOUT_DAYS })))
-  const id = `cf-length-${r}`
-  const typing = document.activeElement?.id === id
-  redrawn[r] = (redrawn[r] ?? 0) + 1
-  await nextTick()
-  if (typing) document.getElementById(id)?.focus()
-}
-function setDuration(r: Rule, n: number | null) {
-  if (n !== null) void setTimeoutSeconds(r, n * SECONDS[units[r]])
+  if (seconds > MAX_TIMEOUT) toast.add(infoToast(t('chatFilter.longest', { n: MAX_TIMEOUT_DAYS })))
 }
 // The number stays and the unit changes what it means.
 function setUnit(r: Rule, unit: Unit) {
   const n = durationOf(r)
   units[r] = unit
-  void setTimeoutSeconds(r, n * SECONDS[unit])
+  setTimeoutSeconds(r, n * SECONDS[unit])
   void save()
 }
 

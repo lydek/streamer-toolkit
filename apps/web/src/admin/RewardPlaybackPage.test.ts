@@ -129,6 +129,23 @@ it('shows one table with check-in note, gone rewards, and unified OBS testing', 
     params: { path: { reward_id: 'r2' } },
     body: { media_id: 'v1', position: 'full', volume: 100 },
   })
+
+  // Cleared, the volume goes back to the number saved.
+  put.mockClear()
+  const volume = () => wrapper.get<HTMLInputElement>('[data-reward="r2"] .volume input.p-inputnumber-input')
+  await volume().setValue('')
+  await volume().trigger('blur')
+  await flushPromises()
+  expect(volume().element.value).toBe('100%')
+  expect(put).not.toHaveBeenCalled()
+
+  // Refused, too.
+  put.mockImplementationOnce(() => Promise.resolve({ error: { code: 'media.not_found' }, response: new Response(null, { status: 404 }) }))
+  await volume().setValue('80')
+  await volume().trigger('blur')
+  await flushPromises()
+  expect(put).toHaveBeenCalledTimes(1)
+  expect(volume().element.value).toBe('100%')
 })
 
 it('serializes back-to-back media rule updates and still exposes legacy rules on the check-in reward', async () => {

@@ -370,6 +370,19 @@ describe('跳跳 mic', () => {
     expect(w.get('[role="meter"]').attributes('aria-valuenow')).toBe('0')
   })
 
+  it('shows 0 for cleared away minutes, also when they were 0 already', async () => {
+    const w = await page()
+    await hello(obs([input('Mic')]))
+    const minutes = () => w.get<HTMLInputElement>('#av-afk')
+    for (let i = 0; i < 2; i++) {
+      await minutes().setValue('')
+      await minutes().trigger('blur')
+      await flushPromises()
+      expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/mic-avatar/detect', { body: expect.objectContaining({ afkMinutes: 0 }) })
+      expect(minutes().element.value).toBe('0')
+    }
+  })
+
   it('saves the mic and each setting as they change, and never touches the mixer mic', async () => {
     const w = await page()
     await hello(obs([input('Mic'), input('Desktop')]))

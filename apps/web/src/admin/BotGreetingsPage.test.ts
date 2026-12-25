@@ -132,12 +132,18 @@ it('saves a number of days typed and left with the mouse', async () => {
     return ok(sent)
   }) as never)
   const w = await open()
-  const days = w.get<HTMLInputElement>(`input[aria-label="${t('bot.greetings.returning.after')}"]`)
+  const days = () => w.get<HTMLInputElement>(`input[aria-label="${t('bot.greetings.returning.after')}"]`)
   // Typed and then left: the field settles its value only after it says it was left.
-  days.element.value = '30'
-  await days.trigger('blur')
+  days().element.value = '30'
+  await days().trigger('blur')
   await flushPromises()
   expect(sent?.returning.days).toBe(30)
+  // Cleared, it goes back to the number it had.
+  await days().setValue('')
+  await days().trigger('blur')
+  await flushPromises()
+  expect(sent?.returning.days).toBe(30)
+  expect(days().element.value).toBe('30')
 })
 
 it('sends one save at a time, in order', async () => {

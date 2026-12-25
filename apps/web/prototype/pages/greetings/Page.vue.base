@@ -52,7 +52,7 @@
               <label class="days">
                 {{ t('bot.greetings.returning.after') }}
                 <span class="unit-field">
-                  <InputNumber
+                  <NumberBox
                     v-model="g.returning.days"
                     :min="1"
                     :max="limits.bot.returnDaysMax"
@@ -79,7 +79,6 @@
 </template>
 
 <script setup lang="ts">
-import InputNumber from 'openvue/inputnumber'
 import SelectButton from 'openvue/selectbutton'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
@@ -94,6 +93,7 @@ import { changedSince } from './changedSince'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import NumberBox from './NumberBox.vue'
 import { errorToast } from './toasts'
 import limits from '../api/limits.json'
 

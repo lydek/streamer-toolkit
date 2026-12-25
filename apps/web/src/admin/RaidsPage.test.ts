@@ -67,6 +67,16 @@ it('keeps the message typed while the number of days is saving', async () => {
   expect((w.get('.message').element as HTMLInputElement).value).toBe('走囉')
 })
 
+it('puts the days back when their box is cleared', async () => {
+  const w = await open(ALL)
+  const days = () => w.get<HTMLInputElement>('#raid-exclude')
+  await days().setValue('')
+  await days().trigger('blur')
+  await flushPromises()
+  expect(days().element.value).toBe('7')
+  expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/raids/settings', { body: { message: '揪團去 {頻道}！', exclude_days: 7 } })
+})
+
 it('starts a raid with the chat message first, and cancels it', async () => {
   const post = vi.fn(() => ok({ display_name: '鋼琴貓', announce_error: null }))
   const del = vi.fn(() => ok())

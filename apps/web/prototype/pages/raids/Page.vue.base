@@ -77,7 +77,7 @@
           <div v-if="settings" class="exclude">
             <label for="raid-exclude">{{ t('raids.exclude') }}</label>
             <span class="unit-field">
-              <InputNumber
+              <NumberBox
                 v-model="settings.exclude_days"
                 input-id="raid-exclude"
                 :min="0"
@@ -99,7 +99,6 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
-import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref } from 'vue'
@@ -112,6 +111,7 @@ import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import NumberBox from './NumberBox.vue'
 import ShownList from './ShownList.vue'
 import { rollSeconds } from '../overlay/credits/roll'
 import { errorToast, successToast, warnToast } from './toasts'

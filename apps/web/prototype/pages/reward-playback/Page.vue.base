@@ -90,15 +90,15 @@
                     @update:model-value="(follow: boolean) => saveRule(row.id, { volume: follow ? null : 100 })"
                   />
                   <label :for="`follow-${row.id}`">{{ t('screenTools.rules.followMaster') }}</label>
-                  <InputNumber
+                  <NumberBox
                     v-if="ruleOf(row.id)!.volume != null"
-                    :model-value="ruleOf(row.id)!.volume"
+                    :model-value="ruleOf(row.id)!.volume!"
                     :min="0"
                     :max="100"
                     :max-fraction-digits="0"
                     suffix="%"
                     :aria-label="t('screenTools.rules.volumeFor', { reward: row.title })"
-                    @update:model-value="(v: number | null) => v !== null && saveRule(row.id, { volume: v })"
+                    :save="(v: number) => saveRule(row.id, { volume: v })"
                   />
                 </span>
               </td>
@@ -127,7 +127,6 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
-import InputNumber from 'openvue/inputnumber'
 import MultiSelect from 'openvue/multiselect'
 import Select from 'openvue/select'
 import ToggleSwitch from 'openvue/toggleswitch'
@@ -140,6 +139,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { soundLabel } from './combo'
 import { useModules } from './features'
 import FullPage from './FullPage.vue'
+import NumberBox from './NumberBox.vue'
 import { errorToast, successToast } from './toasts'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { EMPTY } from './units'

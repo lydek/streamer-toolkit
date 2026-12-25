@@ -146,6 +146,37 @@ it("drops the last picture's sizes for a picked square until the new picture is 
   expect(wrapper.find('[role="alert"]').text()).toContain(errorMessage('image_sizes.too_large'))
 })
 
+it('a number box shows the frame it made, not what was typed outside the picture or cleared', async () => {
+  // jsdom reads no picture: this one is 200 × 100, so the frame starts as x 50, y 0, 100 × 100.
+  vi.stubGlobal('Image', class {
+    onload = () => {}
+    naturalWidth = 200
+    naturalHeight = 100
+    set src(_: string) {
+      this.onload()
+    }
+  })
+  const wrapper = await page()
+  await wrapper.findAll('[aria-labelledby="is-fit"] button').find((b) => b.text() === t('imageSizes.fits.manual'))!.trigger('click')
+  await pick(wrapper, new File(['png'], 'logo.png', { type: 'image/png' }))
+  await vi.waitFor(() => expect(wrapper.find('#crop-x').exists()).toBe(true))
+  const shown = (f: string) => (wrapper.get(`#crop-${f}`).element as HTMLInputElement).value
+  const type = async (f: string, value: string) => {
+    await wrapper.get(`#crop-${f}`).setValue(value)
+    await wrapper.get(`#crop-${f}`).trigger('blur')
+    await flushPromises()
+  }
+  // Twice: the second time the frame is at the edge already, so its number does not change.
+  for (let i = 0; i < 2; i++) {
+    await type('x', '999')
+    expect(shown('x')).toBe('100')
+  }
+  await type('y', '5')
+  expect(shown('y')).toBe('0')
+  await type('w', '')
+  expect(shown('w')).toBe('100')
+})
+
 it('names the zip after the picture and the size', () => {
   expect(zipName('my.logo.png', 'badge')).toBe('my.logo-badge.zip')
   expect(zipName('.png', 'points')).toBe('image-points.zip')

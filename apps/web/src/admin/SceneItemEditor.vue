@@ -23,35 +23,35 @@
     <template v-if="placements.get(item.id)">
       <span>{{ t('scene.position') }}</span>
       <span class="fields">
-        <InputNumber
+        <NumberBox
           :model-value="round(placements.get(item.id)!.x, 1)"
           :max-fraction-digits="1"
           :disabled="busy || item.locked"
           :aria-label="t('scene.x', { item: item.source })"
           class="coord"
-          @update:model-value="(x: number | null) => edited(x, round(placements.get(item.id)!.x, 1)) && place(item, { x })"
+          :save="(x: number) => place(item, { x })"
         />
-        <InputNumber
+        <NumberBox
           :model-value="round(placements.get(item.id)!.y, 1)"
           :max-fraction-digits="1"
           :disabled="busy || item.locked"
           :aria-label="t('scene.y', { item: item.source })"
           class="coord"
-          @update:model-value="(y: number | null) => edited(y, round(placements.get(item.id)!.y, 1)) && place(item, { y })"
+          :save="(y: number) => place(item, { y })"
         />
         <span v-if="canvas" class="unit-note">{{ t('scene.canvasSize', { width: canvas.width, height: canvas.height }) }}</span>
       </span>
       <!-- Size on the canvas; 等比例 keeps its width ÷ height (on unless turned off). -->
       <span>{{ t('scene.size') }}</span>
       <span class="fields">
-        <InputNumber
+        <NumberBox
           :model-value="Math.round(placements.get(item.id)!.width)"
           v-bind="within(Math.round(placements.get(item.id)!.width), 1)"
           :use-grouping="false"
           :disabled="busy || item.locked || !placements.get(item.id)!.width"
           :aria-label="t('scene.width', { item: item.source })"
           class="coord"
-          @update:model-value="(v: number | null) => edited(v, Math.round(placements.get(item.id)!.width)) && resize(item, 'width', v)"
+          :save="(v: number) => resize(item, 'width', v)"
         />
         <Button
           :label="t('scene.ratio')"
@@ -62,14 +62,14 @@
           :disabled="busy || item.locked"
           @click="toggleRatio(item)"
         />
-        <InputNumber
+        <NumberBox
           :model-value="Math.round(placements.get(item.id)!.height)"
           v-bind="within(Math.round(placements.get(item.id)!.height), 1)"
           :use-grouping="false"
           :disabled="busy || item.locked || !placements.get(item.id)!.height"
           :aria-label="t('scene.height', { item: item.source })"
           class="coord"
-          @update:model-value="(v: number | null) => edited(v, Math.round(placements.get(item.id)!.height)) && resize(item, 'height', v)"
+          :save="(v: number) => resize(item, 'height', v)"
         />
       </span>
       <span>{{ t('scene.align') }}</span>
@@ -116,7 +116,7 @@
             :aria-label="t('scene.relativeCross')"
             :disabled="busy || item.locked || rel.side === 'center'"
           />
-          <InputNumber
+          <NumberBox
             v-model="rel.ox"
             :max-fraction-digits="1"
             :use-grouping="false"
@@ -124,7 +124,7 @@
             class="coord"
             :disabled="busy || item.locked"
           />
-          <InputNumber
+          <NumberBox
             v-model="rel.oy"
             :max-fraction-digits="1"
             :use-grouping="false"
@@ -143,7 +143,7 @@
     <span>{{ t('scene.order') }}</span>
     <span class="fields">
       <label :for="`index-${item.id}`">{{ t('scene.indexBefore') }}</label>
-      <InputNumber
+      <NumberBox
         :input-id="`index-${item.id}`"
         :model-value="at + 1"
         :min="1"
@@ -152,7 +152,7 @@
         :use-grouping="false"
         :disabled="busy"
         class="index"
-        @update:model-value="(n: number | null) => edited(n, at + 1) && $emit('move', n - 1)"
+        :save="(n: number) => move(n - 1)"
       />
       <span>{{ t('scene.indexAfter') }}</span>
       <Select
@@ -181,7 +181,7 @@
     <template v-if="transforms.get(item.id)">
       <span>{{ t('scene.rotation') }}</span>
       <span class="fields">
-        <InputNumber
+        <NumberBox
           :model-value="round(transforms.get(item.id)!.rotation, 1)"
           :max-fraction-digits="1"
           v-bind="within(round(transforms.get(item.id)!.rotation, 1), -360, 360)"
@@ -189,7 +189,7 @@
           :aria-label="t('scene.rotationOf', { item: item.source })"
           :disabled="busy || item.locked"
           class="index"
-          @update:model-value="(v: number | null) => edited(v, round(transforms.get(item.id)!.rotation, 1)) && transform(item, { rotation: v })"
+          :save="(v: number) => transform(item, { rotation: v })"
         />
         <Button
           v-for="d in [0, 90, 180, 270]"
@@ -219,7 +219,7 @@
       <span class="fields">
         <template v-for="side in (['top', 'right', 'bottom', 'left'] as const)" :key="side">
           <span>{{ t(`scene.cropSides.${side}`) }}</span>
-          <InputNumber
+          <NumberBox
             :model-value="transforms.get(item.id)!.crop[side]"
             :min="0"
             :max-fraction-digits="0"
@@ -227,7 +227,7 @@
             :aria-label="t('scene.cropOf', { item: item.source, side: t(`scene.cropSides.${side}`) })"
             :disabled="busy || item.locked"
             class="index"
-            @update:model-value="(v: number | null) => edited(v, transforms.get(item.id)!.crop[side]) && transform(item, { crop: { ...transforms.get(item.id)!.crop, [side]: Math.max(0, v) } })"
+            :save="(v: number) => transform(item, { crop: { ...transforms.get(item.id)!.crop, [side]: Math.max(0, v) } })"
           />
         </template>
       </span>
@@ -283,7 +283,7 @@
         </template>
         <span>{{ t('scene.src.pageSize') }}</span>
         <span class="fields">
-          <InputNumber
+          <NumberBox
             v-for="k in (['width', 'height'] as const)"
             :key="k"
             :model-value="Number(field(item, k) ?? 0)"
@@ -292,7 +292,7 @@
             :use-grouping="false"
             :aria-label="t(`scene.src.${k}`)"
             class="coord"
-            @update:model-value="(v: number | null) => edited(v, Number(field(item, k) ?? 0)) && setField(item, k, v)"
+            :save="(v: number) => setField(item, k, v)"
           />
           <span class="hint">{{ t('scene.src.pageSizeHint') }}</span>
         </span>
@@ -334,14 +334,14 @@
             :aria-label="t('scene.src.fontFace')"
             @change="(e: Event) => setField(item, 'font', { ...fontOf(item), face: (e.target as HTMLInputElement).value })"
           />
-          <InputNumber
+          <NumberBox
             :model-value="Number(fontOf(item).size ?? 36)"
             v-bind="within(Number(fontOf(item).size ?? 36), 1, 1000)"
             :max-fraction-digits="0"
             :use-grouping="false"
             :aria-label="t('scene.src.fontSize')"
             class="index"
-            @update:model-value="(v: number | null) => edited(v, Number(fontOf(item).size ?? 36)) && setField(item, 'font', { ...fontOf(item), size: v })"
+            :save="(v: number) => setField(item, 'font', { ...fontOf(item), size: v })"
           />
           <input
             type="color"
@@ -391,7 +391,6 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
-import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
@@ -401,6 +400,7 @@ import { useI18n } from 'vue-i18n'
 import type { Cross, Side } from './relativeAlign'
 import { ALIGNS, type Align, BOUNDS, type BoundsKind, CROSSES, type ItemChange, type ItemEditor, RESET, SIDES } from './sceneItemEditor'
 import type { ItemRow } from './scenes'
+import NumberBox from './NumberBox.vue'
 
 // The open item's editor, under its row; what it shows and changes lives in `editor`, which the page keeps.
 const { item, editor, siblings } = defineProps<{
@@ -411,8 +411,10 @@ const { item, editor, siblings } = defineProps<{
   siblings: ItemRow[]
   /** OBS runs on this computer. */
   local?: boolean
+  /** Moves the item to a place counted from 0; done once OBS has it there. */
+  move: (to: number) => Promise<void>
 }>()
-defineEmits<{ change: [what: ItemChange]; move: [to: number]; moveBelow: [other: ItemRow] }>()
+defineEmits<{ change: [what: ItemChange]; moveBelow: [other: ItemRow] }>()
 
 const belowSelect = useTemplateRef<{ $el: HTMLElement }>('belowSelect')
 /** Focus the 「放到某項之後」 picker (the page calls it after opening the layout tab). */
@@ -447,10 +449,9 @@ const {
   refreshSource,
 } = editor
 const at = computed(() => siblings.findIndex((r) => r.id === item.id))
-// OpenVue's InputNumber writes its shown text back on every blur and Enter, edited or not: only another value is a
-// change. A field showing fewer digits than OBS has is given the rounded number, and one already outside its limits
-// is widened to it, or the write back would be kept within them and count as a change.
-const edited = (v: number | null, shown: number): v is number => v !== null && v !== shown
+// OpenVue's InputNumber writes its shown text back on every blur and Enter, edited or not, and NumberBox saves only
+// another value. A field showing fewer digits than OBS has is given the rounded number, and one already outside its
+// limits is widened to it, or the write back would be kept within them and count as a change.
 const within = (shown: number, min: number, max = Infinity) => ({ min: Math.min(min, shown), max: Math.max(max, shown) })
 const round = (v: number, digits: number) => Number(v.toFixed(digits))
 </script>

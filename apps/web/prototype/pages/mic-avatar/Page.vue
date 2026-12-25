@@ -43,7 +43,7 @@
         </FormRow>
         <FormRow :label="t('avatar.mic.afk')" input-id="av-afk">
           <span class="unit-field">
-            <InputNumber v-model="afk" input-id="av-afk" :min="0" :max="60" :max-fraction-digits="0" :use-grouping="false" />
+            <InputNumber v-model="afk" input-id="av-afk" :min="0" :max="60" :max-fraction-digits="0" :use-grouping="false" :allow-empty="false" />
             <span>{{ t('avatar.mic.afkUnit') }}</span>
           </span>
         </FormRow>
