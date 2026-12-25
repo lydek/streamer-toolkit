@@ -121,6 +121,43 @@ async fn the_overlay_socket_still_needs_no_token() {
     assert!(first.contains("\"snapshot\""));
 }
 
+#[tokio::test]
+async fn an_overlay_that_stops_reading_no_longer_counts_as_open() {
+    let bus = Arc::new(toolkit_core::bus::EventBus::default());
+    let connections = Arc::new(crate::overlay::OverlayConnections::default());
+    let state = crate::overlay::OverlayState {
+        bus: bus.clone(),
+        connections: connections.clone(),
+    };
+    let router = Router::new()
+        .route("/ws/overlay", axum::routing::get(crate::overlay::ws))
+        .with_state(state);
+    let port = serve_router(router).await;
+    let mut socket = connect(port, "/ws/overlay?kind=chat").await;
+    assert_eq!(snapshot(&mut socket).await["type"], "snapshot");
+    let open = || connections.count(crate::overlay::OverlayKind::Chat);
+    assert_eq!(open(), 1);
+    // The page reads nothing from here on, while events keep coming until its buffers are full.
+    let filler = "x".repeat(512 * 1024);
+    for n in 0..100 {
+        bus.publish(toolkit_core::bus::Event {
+            id: format!("e{n}"),
+            event_type: "chat.message",
+            version: 1,
+            occurred_at: String::new(),
+            source: toolkit_core::events::Source::System,
+            payload: serde_json::json!({ "text": filler }),
+        });
+    }
+    let dropped = tokio::time::timeout(Duration::from_secs(10), async {
+        while open() > 0 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    assert!(dropped.is_ok(), "the stuck overlay still counts as open");
+}
+
 /// The snapshot a socket gets first, as JSON.
 pub(super) async fn snapshot(socket: &mut Socket) -> serde_json::Value {
     let Some(WsMessage::Text(first)) = next(socket).await else {

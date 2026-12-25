@@ -31,7 +31,10 @@ use tokio::{
 use toolkit_core::{bus::EventBus, settings};
 use utoipa::ToSchema;
 
-use crate::admin::{ErrorBody, error};
+use crate::{
+    admin::{ErrorBody, error},
+    overlay::send,
+};
 use devices::PairError;
 #[cfg(test)]
 pub(crate) use devices::hash as devices_hash;
@@ -53,13 +56,6 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 /// The session cookie lasts as long as browsers allow; the Host ends it after 90 idle days or on revocation.
 const COOKIE_MAX_AGE_SECS: u32 = 400 * 24 * 60 * 60;
 /// Every failed pairing waits the same, whatever the reason.
-/// How long one send to a console page may take; a page that stops reading is dropped, so it cannot hold up a
-/// revoke or the listener stopping.
-const SEND_TIMEOUT: Duration = if cfg!(test) {
-    Duration::from_secs(1)
-} else {
-    Duration::from_secs(5)
-};
 const PAIR_FAIL_DELAY: Duration = if cfg!(test) {
     Duration::from_millis(20)
 } else {
@@ -699,11 +695,4 @@ async fn socket(
         }
         send(&mut socket, Message::Close(None)).await;
     })
-}
-
-/// Sends `message`; false when the page is gone or did not take it within [`SEND_TIMEOUT`].
-async fn send(socket: &mut axum::extract::ws::WebSocket, message: Message) -> bool {
-    tokio::time::timeout(SEND_TIMEOUT, socket.send(message))
-        .await
-        .is_ok_and(|sent| sent.is_ok())
 }
