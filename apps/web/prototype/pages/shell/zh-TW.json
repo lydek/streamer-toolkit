@@ -1,6 +1,5 @@
 {
   "appBar": {
-    "home": "回首頁",
     "moreActions": "更多動作",
     "drawer": {
       "checkedIn": "今天打卡",
@@ -89,8 +88,6 @@
       "botRefused": "機器人帳號發言被拒"
     },
     "undo": "復原",
-    "profile": "設定檔：{name}",
-    "manageProfiles": "管理設定檔",
     "pickProfile": "今天播哪一組設定檔",
     "today": "今天播",
     "manage": "管理"
@@ -136,8 +133,7 @@
       "card": "打卡卡片「{viewer} {stamps}/{slots}」",
       "sound": "音效「{sound}」",
       "media": "影片「{media}」"
-    },
-    "stopLabel": "緊急停止"
+    }
   },
   "pages": {
     "commandsOther": {

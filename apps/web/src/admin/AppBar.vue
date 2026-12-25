@@ -1,11 +1,12 @@
 <template>
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
-  <header ref="bar" class="app-bar" :class="{ scrolled }">
-    <div ref="barTop" class="bar-top">
+  <header ref="bar" class="app-bar" :class="{ scrolled }" :style="chatRoom ? { [dock.side === 'left' ? 'paddingLeft' : 'paddingRight']: `calc(var(--gutter) + ${chatRoom}px)` } : undefined">
+    <div ref="barTop" class="bar-top" :class="{ split }">
       <span ref="brandEl" class="brand">
-        <span class="logo" aria-hidden="true"><i class="pi pi-video"></i></span>
+        <!-- The logo and the name go home; the logo is for the pointer only. -->
+        <RouterLink to="/" class="logo" aria-hidden="true" tabindex="-1"><i class="pi pi-video"></i></RouterLink>
         <span class="brand-text">
-          <span class="brand-name">{{ t('app.name') }}</span>
+          <RouterLink to="/" class="brand-name" :title="t('nav.home')">{{ t('app.name') }}</RouterLink>
           <!-- Which settings profile is in use, with the others behind it; nothing to switch with fewer than two. -->
           <button
             v-if="(profiles.list?.length ?? 0) > 1"
@@ -17,7 +18,7 @@
             :aria-expanded="profileOpen"
             @click="profileMenu?.toggle($event)"
           >
-            <span>{{ t('profiles.bar', { name: activeName() }) }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
+            <span class="sr-only">{{ t('profiles.bar', { name: '' }) }}</span><span class="profile-name" :title="t('profiles.bar', { name: activeName() })">{{ activeName() }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
           </button>
           <Menu id="profile-menu" ref="profileMenu" :model="profileItems" popup @show="profileOpen = true" @hide="profileOpen = false" />
         </span>
@@ -25,14 +26,15 @@
       <NavCrumb v-if="!isPhone" :groups="groups" :hidden="hidden" :group-to="target" :category-to="(c) => categoryTarget(c, hidden, lastInCategory[c.id])" :count-of="pending.countOf" />
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
-      <div class="bar-status">
+      <div class="bar-status" :class="{ brief: lightsBrief }">
         <!-- 模式, one button each; those that would add a line to the bar wait behind "More". A narrower bar names only
              the one in use; a phone shows icons only. -->
-        <div v-if="modes.length && !hidden.has('/modes')" class="modes" role="group" :aria-label="t('pages.modes.name')">
+        <div v-if="modes.length && !hidden.has('/modes')" class="modes" :class="{ icons: iconsOnly }" role="group" :aria-label="t('pages.modes.name')">
           <button
             v-for="m in shownModes"
             :key="m.id"
             type="button"
+            :data-mode="m.id"
             :aria-pressed="activeMode === m.id"
             :aria-label="m.name"
             :title="m.name"
@@ -86,7 +88,7 @@
         >
           <template v-if="liveState">
             <span class="dot" aria-hidden="true"></span>{{ liveState }}
-            <span v-if="liveMeta" class="live-meta">{{ liveMeta }}</span>
+            <span v-if="liveMeta && metaShown" class="live-meta">{{ liveMeta }}</span>
           </template>
           <span v-if="obsOut" class="obs-out">{{ obsOut }}</span>
         </button>
@@ -98,6 +100,7 @@
           name="Twitch"
           :light="twitch"
           :class="{ healthy: twitch.state === 'connected' }"
+          :title="t(twitch.key)"
           v-bind="lightAttrs"
           @click="openConnections('twitch', $event.currentTarget)"
         />
@@ -106,6 +109,7 @@
           name="OBS"
           :light="obs"
           :class="{ healthy: obs.state === 'connected' }"
+          :title="t(obs.key)"
           v-bind="lightAttrs"
           @click="openConnections('obs', $event.currentTarget)"
         />
@@ -125,22 +129,22 @@
           ref="simulateButton"
           class="simulate-open"
           icon="pi pi-wrench"
-          :label="t('simulate.dialog.title')"
           text
+          rounded
           :aria-label="t('simulate.dialog.title')"
           :title="t('simulate.dialog.title')"
           @click="simulate?.open()"
         />
         <Button
-          v-if="!hidden.has('/chat')"
+          v-if="!hidden.has('/chat') && !wide"
           ref="chatButton"
           icon="pi pi-comments"
           text
           rounded
           :aria-label="t('dock.title')"
           aria-controls="chat-dock"
-          :aria-expanded="chatOpen"
-          @click="toggleChat"
+          :aria-expanded="dock.sheet"
+          @click="setSheet(!dock.sheet)"
         />
         <Button
           icon="pi pi-cog"
@@ -155,8 +159,8 @@
         <Button
           class="estop"
           icon="pi pi-stop-circle"
+          :label="t('queue.stopLabel')"
           text
-          rounded
           :aria-label="t('queue.stop')"
           :disabled="stopping"
           @click="stop"
@@ -242,7 +246,7 @@ import NavCrumb from './NavCrumb.vue'
 import PendingCount from './PendingCount.vue'
 import { activeName, loadProfiles, summary, switchProfile, useProfiles } from './profiles'
 import StatusLight from './StatusLight.vue'
-import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, useDock } from './dock'
+import { DOCK_WIDE_QUERY, setChatToggle, setSheet, shownWidth, useDock } from './dock'
 import { useModules } from './features'
 import { useTabBar } from './tabbar'
 import TabBarEditor from './TabBarEditor.vue'
@@ -263,11 +267,28 @@ const { live, pending, twitch, obs, unused } = useAppEventsState()
 const { modes, active: activeMode } = useModes()
 const { applying, apply } = useApplyMode()
 
-// As many mode buttons as add no line to the bar; the one in use always keeps its button.
+// A wide bar stays one line while giving way can make it: as many mode buttons as fit, then without the stream's time
+// and viewers. Otherwise (and on a narrow bar) as many as add no line to it. The one in use always keeps its button.
 const barTop = ref<HTMLElement>()
 const brandEl = ref<HTMLElement>()
 const modesShown = ref(Infinity)
-const shownModes = computed(() => firstKeeping(modes.value, modesShown.value, (m) => m.id === activeMode.value))
+const metaShown = ref(true)
+// A wide bar that is two lines anyway takes the narrow layout: the tools beside the name, the status under them.
+const split = ref(false)
+// Whether the other modes show their names (the container query on .modes below).
+const namesShown = ref(true)
+// The last things to give way before a second line: the name of the mode in use, then what is wrong with a light (its
+// label still says it, and at these widths only a light with a problem shows).
+const iconsOnly = ref(false)
+const lightsBrief = ref(false)
+// Without names a mode is its icon, so one whose icon another mode has too waits behind "More": a row of the same moon
+// says nothing.
+const tellable = computed(() =>
+  namesShown.value
+    ? modes.value
+    : modes.value.filter((m) => m.id === activeMode.value || modes.value.every((x) => x.id === m.id || x.icon !== m.icon)),
+)
+const shownModes = computed(() => firstKeeping(tellable.value, modesShown.value, (m) => m.id === activeMode.value))
 const moreModes = computed(() => modes.value.filter((m) => !shownModes.value.includes(m)))
 const modesMenu = ref<InstanceType<typeof Menu>>()
 const modesMoreOpen = ref(false)
@@ -296,10 +317,18 @@ async function onModesHide() {
   if (modesStale) await fitModes()
   else await focusModesMore()
 }
-// Measuring draws "More" anew, so the focus it has, or is owed, goes back to it after the last run.
+// Measuring draws "More" and the modes not in use anew, so the focus one of them has, or is owed, goes back to it after
+// the last run; a mode that no longer fits is in "More" now.
 let modesFocus = false
+let modeFocus: string | undefined
 async function focusModesMore() {
   await nextTick()
+  if (modeFocus && document.activeElement === document.body) {
+    const button = [...(barTop.value?.querySelectorAll<HTMLElement>('[data-mode]') ?? [])].find((b) => b.dataset.mode === modeFocus)
+    if (button) button.focus()
+    else modesFocus = true
+  }
+  modeFocus = undefined
   if (!modesFocus || modesMoreOpen.value) return
   modesFocus = false
   const at = document.activeElement
@@ -328,6 +357,7 @@ const modeItems = computed<MenuItem[]>(() =>
 )
 let modesRun = 0
 let modesStale = false
+const chatRoom = ref(0)
 async function fitModes() {
   const row = barTop.value
   if (!row) return
@@ -335,32 +365,71 @@ async function fitModes() {
   modesStale = modesMoreOpen.value
   if (modesStale) return
   const run = ++modesRun
+  const at = document.activeElement
+  if (at instanceof HTMLElement && row.contains(at) && at.dataset.mode) modeFocus = at.dataset.mode
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  // The chat log shows neither the docked chat panel nor its closed tab (ChatDock.vue): the bar leaves free the room
+  // they take on the other pages (the tab's 2.25rem, App.vue). It then has the same width, for its container queries
+  // too, and so the same lines and buttons, from one page to the next.
+  chatRoom.value = route.path === '/chat-log' && dock.loaded && wide.value && !hidden.value.has('/chat') ? (dock.open ? shownWidth(dock.width, innerWidth) : 2.25 * rem) : 0
+  await nextTick()
+  if (run !== modesRun) return
+  namesShown.value = row.clientWidth > 70 * rem
   if (modesMoreEl.value && document.activeElement === modesMoreEl.value) modesFocus = true
   await measureModes(row, run)
   if (run === modesRun) await focusModesMore()
 }
 async function measureModes(row: HTMLElement, run: number) {
   // Nothing paints between the tries: each await is a microtask.
-  const height = async (n: number) => {
+  const show = async (n: number) => {
     modesShown.value = n
     await nextTick()
-    return row.scrollWidth > row.clientWidth ? Infinity : row.offsetHeight
   }
-  const base = await height(1)
+  // The most buttons for which fits() holds, -1 for not even one. All of them first: without "More" they can fit where
+  // one fewer with it does not.
+  const most = async (fits: () => boolean) => {
+    await show(modes.value.length)
+    if (fits()) return modes.value.length
+    let low = 0
+    let high = modes.value.length - 1
+    while (low < high && run === modesRun) {
+      const mid = (low + high + 1) >> 1
+      await show(mid)
+      if (fits()) low = mid
+      else high = mid - 1
+    }
+    return low || -1
+  }
+  const names = namesShown.value
+  split.value = false
+  metaShown.value = true
+  iconsOnly.value = lightsBrief.value = false
+  if (!isPhone.value && row.clientWidth > 832) {
+    // One line: the tools, last in the row, still start beside the name.
+    const tools = row.querySelector('.bar-tools')
+    const oneLine = () =>
+      row.scrollWidth <= row.clientWidth && (!tools || tools.getBoundingClientRect().top < brandEl.value!.getBoundingClientRect().bottom)
+    for (const gone of [0, 1, 2, 3]) {
+      metaShown.value = gone < 1
+      iconsOnly.value = gone > 1
+      lightsBrief.value = gone > 2
+      if (iconsOnly.value) namesShown.value = false
+      const n = await most(oneLine)
+      if (run !== modesRun) return
+      if (n >= 0) return void (modesShown.value = n)
+    }
+    metaShown.value = true
+    iconsOnly.value = lightsBrief.value = false
+    namesShown.value = names
+    split.value = true
+  }
+  const height = () => (row.scrollWidth > row.clientWidth ? Infinity : row.offsetHeight)
+  await show(1)
+  const base = height()
   // Not even one fits (large text in a narrow window): the rest stay in "More".
   if (run !== modesRun || base === Infinity) return
-  const fits = async (n: number) => (await height(n)) <= base
-  let low = 1
-  let high = modes.value.length
-  // All of them first: without "More" they can fit where one fewer with it does not.
-  if (await fits(high)) return
-  high--
-  while (low < high && run === modesRun) {
-    const mid = (low + high + 1) >> 1
-    if (await fits(mid)) low = mid
-    else high = mid - 1
-  }
-  if (run === modesRun) modesShown.value = low
+  const n = await most(() => height() <= base)
+  if (run === modesRun) modesShown.value = n
 }
 
 // How long the stream has run, ticking each second, and the viewers from the last minute's check.
@@ -431,21 +500,12 @@ async function stop() {
   }
 }
 
-// The chat button: docks or undocks the panel on wide windows (saved), slides it in on narrower ones.
+// The chat button slides the panel in; a wide window docks it instead, opened from its own tab at the side (ChatDock.vue).
 const dock = useDock()
 const wideQuery = window.matchMedia(DOCK_WIDE_QUERY)
 const wide = ref(wideQuery.matches)
 const onWide = () => (wide.value = wideQuery.matches)
 wideQuery.addEventListener('change', onWide)
-const chatOpen = computed(() => (wide.value ? dock.open : dock.sheet))
-function toggleChat() {
-  if (!wide.value) {
-    setSheet(!dock.sheet)
-    return
-  }
-  setOpen(!dock.open)
-  saveDock().catch((e) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e))))
-}
 const simulate = ref<InstanceType<typeof SimulateDialog>>()
 const simulateButton = ref<{ $el: HTMLElement }>()
 const chatButton = useTemplateRef<{ $el: HTMLElement }>('chatButton')
@@ -566,9 +626,10 @@ function onScroll() {
 let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
 let modesObserver: ResizeObserver | undefined
-// Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use.
+// Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use, the path and
+// its counts, the profile's name, the chat panel (measured on the chat log, which hides it).
 watch(
-  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused],
+  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, activeName, () => dock.loaded, () => dock.open, () => dock.width],
   () => void fitModes(),
   { flush: 'post' },
 )
@@ -674,6 +735,13 @@ onBeforeUnmount(() => {
     0 0.5rem 1rem -0.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
 }
 
+/* A phone keeps the icon alone. */
+@container top (max-width: 37.5rem) {
+  .estop :deep(.p-button-label) {
+    display: none;
+  }
+}
+
 .bar-top {
   display: flex;
   flex-wrap: wrap;
@@ -727,21 +795,35 @@ onBeforeUnmount(() => {
   }
 }
 
+.modes.icons button > span,
+.brief :deep(.light-text) {
+  display: none;
+}
+
 @media (max-width: 599.98px) {
   .modes button > span {
     display: none;
   }
 
-  /* Narrow enough that the warning and simulate stay on this line. */
+  /* Narrow enough that the warning and simulate stay on this line: square icon buttons, the group as tall as the
+     live pill beside it (40px buttons, a touch target the group's 2px edge rounds up to 44px). */
+  .modes {
+    padding: 0.125rem;
+  }
+
   .modes button {
-    padding: 0.375rem;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    min-height: 0;
+    padding: 0;
   }
 }
 
 .brand-text {
   display: grid;
   justify-items: start;
-  gap: 0.125rem;
+  min-width: 0;
 }
 
 .profile {
@@ -755,9 +837,17 @@ onBeforeUnmount(() => {
   background: var(--p-surface-900);
   color: var(--p-surface-300);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+/* A long name gives way (its title holds it whole). */
+.profile-name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .profile:hover {
@@ -780,8 +870,32 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
+.brand a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A touch screen makes the link taller than its text. */
+.brand-name {
+  display: flex;
+  align-items: center;
+}
+
+/* The path names where you are; the profile switcher stays. */
+@media (min-width: 600px) {
+  .brand {
+    margin-right: 0;
+  }
+
+  .brand-name {
+    display: none;
+  }
+}
+
 /* The prototype's solid primary square: dark icon on the primary colour (contrast well over 3:1 both ways). */
-.logo {
+.brand .logo {
+  /* Keeps its size on a touch screen. */
+  min-height: 0;
   display: grid;
   flex: none;
   place-items: center;
@@ -825,6 +939,33 @@ onBeforeUnmount(() => {
     flex-basis: 100%;
     justify-content: flex-start;
   }
+
+  /* A long path is cut short rather than taking a line of its own. */
+  .bar-top > .crumb {
+    container: path / inline-size;
+    flex-basis: 0;
+    /* A size container is a layer of its own: its open list stays above the status line. */
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* A wide bar that cannot be one line (fitModes) does the same. */
+.split > .bar-tools {
+  order: 1;
+}
+
+.split > .crumb {
+  container: path / inline-size;
+  flex-basis: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.split > .bar-status {
+  order: 2;
+  flex-basis: 100%;
+  justify-content: flex-start;
 }
 
 .estop {
@@ -946,22 +1087,12 @@ onBeforeUnmount(() => {
 
 .problem {
   display: none;
-}
-
-.problem {
   color: var(--p-yellow-400);
 }
 
 /* Everything shown needs about 84rem of bar, so the connected lights go first (prototype). */
 @container top (max-width: 84rem) {
   .healthy {
-    display: none;
-  }
-}
-
-@container top (max-width: 70rem) {
-  /* A narrower bar shows only the icon; the button keeps its name. */
-  .simulate-open :deep(.p-button-label) {
     display: none;
   }
 }
@@ -1126,9 +1257,9 @@ onBeforeUnmount(() => {
   }
 }
 
-/* The logo stands for the name (screen readers still hear it) on the smallest phones (about 375px and below) and, at a
-   large text size, on a wide bar too small for one row with it (never at 100%, where 44rem is not over 832px). */
-@container top ((max-width: 21rem) or ((width > 832px) and (max-width: 44rem))) {
+/* Smallest phones (about 375px and below): the logo stands for the name, which screen readers still hear, and the
+   warning and simulate join the icon buttons, so no button wraps alone. After the phone rules, so it wins. */
+@container top (max-width: 21rem) {
   .brand-name {
     position: absolute;
     width: 1px;
@@ -1137,11 +1268,12 @@ onBeforeUnmount(() => {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-}
 
-/* Smallest phones: the warning and simulate join the icon buttons, so no button wraps alone. After the phone rules, so
-   it wins. */
-@container top (max-width: 21rem) {
+  /* The name is off screen, so the logo needs no gap to it. */
+  .brand {
+    gap: 0;
+  }
+
   /* At 320px five buttons and the logo need 286px of a 280px line; tighter spacing keeps the stop on it, with a few
      pixels to spare for a button drawn a little wider. */
   .bar-top {

@@ -90,13 +90,14 @@ it('switches modes from the bar: the one in use is lit, and nothing applies with
     { id: 'a', name: '唱歌', icon: 'microphone' },
     { id: 'b', name: '休息', icon: 'moon' },
   ]
-  vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(path === '/api/admin/modes' ? { modes, active: 'a' } : undefined)) as never)
+  let active = 'a'
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(path === '/api/admin/modes' ? { modes, active } : undefined)) as never)
   const post = vi.spyOn(client, 'POST').mockImplementation((() => ok({ failed: [] })) as never)
   const App = defineComponent({ components: { AppBar }, setup: () => void useAppEvents(), template: '<AppBar />' })
   const wrapper = mount(App, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
 
-  const buttons = () => wrapper.findAll('.modes button')
+  const buttons = () => wrapper.findAll<HTMLButtonElement>('.modes button')
   expect(buttons().map((b) => [b.attributes('aria-label'), b.attributes('aria-pressed')])).toEqual([['唱歌', 'true'], ['休息', 'false']])
   expect(buttons()[1]!.attributes('disabled')).toBeDefined()
 
@@ -107,6 +108,15 @@ it('switches modes from the bar: the one in use is lit, and nothing applies with
   await buttons()[1]!.trigger('click')
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/modes/{id}/apply', { params: { path: { id: 'b' } } })
+
+  // Another mode in use has the bar measured again, which takes the other buttons away and draws them anew: one with the
+  // focus keeps it.
+  buttons()[0]!.element.focus()
+  active = 'b'
+  sockets.forEach((s) => s.onmessage!({ data: JSON.stringify({ type: 'modes.changed', version: 1, seq: 2, payload: {} }) }))
+  await flushPromises()
+  expect(buttons()[1]!.attributes('aria-pressed')).toBe('true')
+  expect(document.activeElement).toBe(buttons()[0]!.element)
   wrapper.unmount()
 })
 

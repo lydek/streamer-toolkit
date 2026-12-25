@@ -88,6 +88,7 @@
     "nothingPlaying": "沒有正在播的效果。",
     "cleared": "已清空 {cancelled} 個排隊中的效果，正在播的會播完。",
     "nothingWaiting": "沒有排隊中的效果。",
+    "stopLabel": "緊急停止",
     "stop": "緊急停止：停止目前播放，並取消排隊中的呈現",
     "stopped": "已停止正在播的 {stopped} 個、取消排隊中的 {cancelled} 個；已記錄的資料不受影響。"
   },

@@ -24,7 +24,6 @@
     "CounterDrawer.vue": "apps/web/src/admin/CounterDrawer.vue",
     "ImageSizesDrawer.vue": "apps/web/src/admin/ImageSizesDrawer.vue",
     "ScreenToolsDrawer.vue": "apps/web/src/admin/ScreenToolsDrawer.vue",
-    "dock.ts": "apps/web/src/admin/dock.ts",
     "ObsStatusLink.vue": "apps/web/src/admin/ObsStatusLink.vue",
     "HomeTile.vue": "apps/web/src/admin/HomeTile.vue",
     "TileFace.vue": "apps/web/src/admin/TileFace.vue"

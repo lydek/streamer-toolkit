@@ -8,7 +8,8 @@ async function withModes(page: Page, n: number) {
   const modes = Array.from({ length: n }, (_, i) => ({
     id: `m${i}`,
     name: `mode ${i}`,
-    icon: 'star',
+    // The first has an icon of its own: where only icons show, those that share one all wait behind "More".
+    icon: i ? 'star' : 'moon',
     scene: 'Main',
     sources: [],
     audio: [],

@@ -46,13 +46,15 @@ async function open(page: Page, saved: { open: boolean; width: number } | null =
   return puts
 }
 
+/** Below 1100px, in the app bar; a wide window has the closed panel's tab at its side instead. */
 const chatButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: zh.dock.title, exact: true })
+const chatTab = (page: Page) => page.locator('.chat-rail')
 const panel = (page: Page) => page.getByRole('complementary', { name: zh.dock.title })
 
 test('a panel never saved starts closed under 1440px', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const puts = await open(page)
-  await expect(chatButton(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(chatTab(page)).toBeVisible()
   await expect(panel(page)).toHaveCount(0)
   expect(puts).toEqual([])
 })
@@ -61,26 +63,25 @@ test('docked by default, and the pages still fit; closing saves it, and opening 
   await page.setViewportSize({ width: 1440, height: 800 })
   const puts = await open(page)
   await expect(panel(page)).toBeVisible()
-  await expect(chatButton(page)).toHaveAttribute('aria-expanded', 'true')
+  await expect(chatButton(page)).toHaveCount(0)
   await expect(panel(page).getByText('hello everyone')).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
   expect(puts).toEqual([])
 
   await panel(page).getByRole('button', { name: zh.dock.close }).click()
   await expect(panel(page)).toHaveCount(0)
-  await expect(chatButton(page)).toBeFocused()
+  await expect(chatTab(page)).toBeFocused()
   await expect.poll(() => puts.at(-1)).toEqual({ open: false, width: 340, side: 'right' })
 
-  await chatButton(page).click()
-  await expect(panel(page)).toBeVisible()
-  await expect(chatButton(page)).toHaveAttribute('aria-expanded', 'true')
+  await chatTab(page).click()
+  await expect(panel(page)).toBeFocused()
   await expect.poll(() => puts.at(-1)).toEqual({ open: true, width: 340, side: 'right' })
 })
 
 test('a saved "closed" stays closed', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, { open: false, width: 340 })
-  await expect(chatButton(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(chatTab(page)).toBeVisible()
   await expect(panel(page)).toHaveCount(0)
 })
 
@@ -288,7 +289,8 @@ test('with chat docked at 1280px the home drawer floats over the tiles instead o
     return before
   }
 
-  await page.setViewportSize({ width: 1280, height: 600 })
+  // Short enough for home to scroll.
+  await page.setViewportSize({ width: 1280, height: 450 })
   const before = await openDrawer()
   const [m, a] = await Promise.all([main.boundingBox(), aside.boundingBox()])
   expect(m!.width).toBeCloseTo(before.width, 0)
@@ -377,7 +379,7 @@ test('alerts sit among the chat lines by time, marked when simulated; 事件 off
   // Closing and opening the panel keeps them.
   await panel(page).getByRole('button', { name: zh.dock.close }).click()
   await expect(panel(page)).toHaveCount(0)
-  await page.getByRole('banner').getByRole('button', { name: zh.dock.title, exact: true }).click()
+  await chatTab(page).click()
   await expect(log.locator('[data-alert]')).toHaveCount(2)
 
   // 事件 off: chat only in 全部, saved; the 事件 filter still lists them.

@@ -54,7 +54,9 @@ let chatToggle: HTMLElement | undefined
 export const setChatToggle = (el: HTMLElement | undefined) => {
   chatToggle = el
 }
-export const focusChatToggle = () => chatToggle?.focus()
+// A wide window has no button in the top bar: the closed panel's tab takes the focus once it is drawn.
+export const focusChatToggle = () =>
+  setTimeout(() => (chatToggle?.isConnected ? chatToggle : document.querySelector<HTMLElement>('.chat-rail'))?.focus())
 /** ChatDock.vue says whether the panel is beside the pages right now. */
 export const setDocked = (docked: boolean) => {
   state.docked = docked
