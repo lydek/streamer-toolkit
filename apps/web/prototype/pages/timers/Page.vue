@@ -152,7 +152,7 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import BotReplyCheck from '../../../src/admin/BotReplyCheck.vue'
 import BotTryIt from '../../../src/admin/BotTryIt.vue'
 import BotVarBar from '../../../src/admin/BotVarBar.vue'
-import { TIMER_VARS } from '../../../src/admin/botVars'
+import { TIMER_VARS, timerDue } from '../../../src/admin/botVars'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast } from '../../../src/admin/toasts'
 import { revealFocus } from '../../../src/admin/revealFocus'
@@ -228,9 +228,7 @@ const body = (tm: Timer): Body => ({
 
 function nextText(tm: Timer) {
   if (!tm.enabled) return EMPTY
-  if (!tm.next_at) return t('bot.timers.offline')
-  const minutes = Math.max(0, Math.round((Date.parse(tm.next_at) - Date.now()) / 60_000))
-  return minutes ? t('bot.timers.inMinutes', { n: minutes }) : t('bot.timers.soon')
+  return tm.next_at ? timerDue(tm.next_at, t) : t('bot.timers.offline')
 }
 
 const loaded = ref(false)

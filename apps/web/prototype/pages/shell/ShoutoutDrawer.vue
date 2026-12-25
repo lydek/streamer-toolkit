@@ -32,7 +32,6 @@ import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
 import limits from '../../../src/api/limits.json'
 
 defineProps<{ title: string; live: LiveState }>()
-const emit = defineEmits<{ sent: [] }>()
 const { t } = useI18n()
 const { busy, run, notify } = useHomeDrawer()
 const channel = ref('')
@@ -42,7 +41,6 @@ const send = () =>
     await api(client.POST('/api/admin/shoutouts', { body: { channel: channel.value.trim() } }))
     channel.value = ''
     notify(t('appBar.drawer.recommended'), false)
-    emit('sent')
   })
 </script>
 

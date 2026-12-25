@@ -101,7 +101,7 @@ import { MASKED } from './units'
 /** `maskable`: the session's numbers can be masked one by one (`toggleNumber` with the number's ID); `masked`: which show
  * as 「––」 now. */
 const props = defineProps<{ part: 'checklist' | 'session'; stage: StageState; maskable?: boolean; masked?: (id: string) => boolean }>()
-const emit = defineEmits<{ toggleNumber: [id: string] }>()
+const emit = defineEmits<{ toggleNumber: [id: string]; rewardOpened: [] }>()
 const { t } = useI18n()
 // The Host keeps revealed IDs in lowercase, digits, `.` and `-`: `chatMessages` is `stats.chat-messages`.
 const numberId = (key: string) => `stats.${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
@@ -114,7 +114,7 @@ const headingId = useId()
 // The state object never changes for a block, so its refs are unpacked once for the template.
 const { shown, failed, notLive, session, when, line, stats, exporting, exportNotice, exportIt } =
   props.stage
-const extra = props.part === 'checklist' ? useExtraChecks() : undefined
+const extra = props.part === 'checklist' ? useExtraChecks(() => emit('rewardOpened')) : undefined
 // The connections, then what this stream uses, then the overlays.
 const checks = computed(() => {
   const all = props.stage.checks.value

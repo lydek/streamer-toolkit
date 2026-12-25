@@ -48,5 +48,7 @@ describe('頻道點數獎勵抽屜', () => {
     await open('喝水提醒').trigger('change')
     await flushPromises()
     expect(patch).toHaveBeenCalledWith('/api/admin/rewards/{id}', { params: { path: { id: 'open' } }, body: { is_paused: true } })
+    // Home reads its reward tile again.
+    expect(w.emitted('changed')).toHaveLength(1)
   })
 })

@@ -68,6 +68,7 @@ export default {
     post: (_id, body) => {
       const sent = shoutout(`h${next++}`, body.channel, new Date().toISOString(), false)
       history = [sent, ...history]
+      publish('clips.shoutouts', {})
       return { shoutout: sent, clipError: null, notRecorded: false }
     },
   },

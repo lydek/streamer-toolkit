@@ -1,6 +1,5 @@
 import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import { type Schemas, api, client } from '../../../src/admin/api'
-import type { HomeExtras } from './homeLines'
 import type { useDrawer } from '../../../src/admin/drawer'
 import type { FeedItem } from '../../../src/admin/feed'
 import { managedKey } from '../../../src/admin/pendingCounts'
@@ -26,17 +25,10 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
       if (mine === recentRequest) recent.value = { state: 'failed' }
     }
   }
-  // What the song, bot, reward and shoutout tiles count. A read that fails leaves that tile on its plain line.
-  const extras = shallowRef<HomeExtras>({})
-  const read = <K extends keyof HomeExtras>(key: K, from: Promise<NonNullable<HomeExtras[K]>>) =>
-    from.then((value) => (extras.value = { ...extras.value, [key]: value }), () => {})
+  // Names the reward whose redemptions request a song; a read that fails names none.
+  const songRules = shallowRef<Schemas['SongRulesBody']>()
   const loadExtras = () => {
-    void read('songs', api(client.GET('/api/admin/song-requests')))
-    void read('commands', api(client.GET('/api/admin/bot/commands')))
-    void read('timers', api(client.GET('/api/admin/bot/timers')))
-    void read('rewards', api(client.GET('/api/admin/rewards')))
-    void read('shoutouts', api(client.GET('/api/admin/shoutouts')))
-    void read('songRules', api(client.GET('/api/admin/song-rules')))
+    void api(client.GET('/api/admin/song-rules')).then((rules) => (songRules.value = rules), () => {})
     // The music tile names the playlist.
     void loadPlaylists()
   }
@@ -143,6 +135,6 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
     clearTimeout(creditsTimer)
   })
   return {
-    extras,
+    songRules,
     loadExtras, recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon }
 }

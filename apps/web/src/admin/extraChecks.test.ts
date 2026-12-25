@@ -37,8 +37,8 @@ let checks: ComputedRef<Check[]>
 const lines = () => checks.value.map((c) => [c.id, c.ok, c.text])
 const find = (id: Check['id']) => checks.value.find((c) => c.id === id)
 
-async function open() {
-  mount(defineComponent({ setup: () => ((checks = useExtraChecks()), () => h('div')) }), { global: { plugins: [i18n] } })
+async function open(onOpened?: () => void) {
+  mount(defineComponent({ setup: () => ((checks = useExtraChecks(onOpened)), () => h('div')) }), { global: { plugins: [i18n] } })
   await flushPromises()
 }
 
@@ -143,12 +143,14 @@ it('follows the mode, the song queue and the break card', async () => {
 })
 
 it('opens the reward: gone once Twitch did, still there with the reason when it would not', async () => {
-  await open()
+  const onOpened = vi.fn()
+  await open(onOpened)
   client.PATCH.mockResolvedValueOnce({ error: { code: 'twitch.unavailable' }, response: new Response(null, { status: 502 }) })
   await find('songReward')!.action!.run()
   expect(client.PATCH).toHaveBeenCalledWith('/api/admin/rewards/{id}', { params: { path: { id: 'r1' } }, body: { is_paused: false } })
   expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error' }))
   expect(find('songReward')).toBeDefined()
+  expect(onOpened).not.toHaveBeenCalled()
 
   client.PATCH.mockImplementationOnce(async () => {
     data.rewards = [reward({ is_paused: false })]
@@ -156,6 +158,7 @@ it('opens the reward: gone once Twitch did, still there with the reason when it 
   })
   await find('songReward')!.action!.run()
   expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'success', summary: t('stage.checks.opened', { title: '點歌' }) }))
+  expect(onOpened).toHaveBeenCalledOnce()
   expect(find('songReward')).toBeUndefined()
 })
 

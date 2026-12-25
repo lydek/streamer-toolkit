@@ -135,7 +135,8 @@
       "stats": "本場直播",
       "summary": "本場摘要",
       "fulfill": "還沒處理的兌換",
-      "queue": "呈現佇列"
+      "queue": "呈現佇列",
+      "avatar": "虛擬形象"
     },
     "unfulfilledCount": "{n} 筆未完成",
     "unfulfilledAll": "全部",
@@ -150,8 +151,13 @@
       "queue": "個排隊中",
       "credits": "位要感謝",
       "chat": "則訊息",
-      "alerts": "次"
+      "alerts": "次",
+      "songs": "首待唱",
+      "commands": "個指令",
+      "rewards": "個可兌換",
+      "shoutouts": "次推薦"
     },
+    "nextTimer": "定時訊息",
     "status": {
       "connected": "已連線",
       "failed": "無法取得狀態",

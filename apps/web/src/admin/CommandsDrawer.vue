@@ -58,6 +58,8 @@ const GREETINGS = ['follow', 'firstChat', 'returning', 'sub', 'bits', 'raid'] as
 const KEYS = { follow: 'follow', firstChat: 'first_chat', returning: 'returning', sub: 'sub', bits: 'bits', raid: 'raid' } as const
 
 defineProps<{ title: string }>()
+/** A timed message or a greeting was switched (or that was refused). */
+const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const { failed } = useHomeDrawer()
 const drawer = useDrawer()
@@ -91,6 +93,7 @@ async function change(action: () => Promise<unknown>) {
     failed(e)
   } finally {
     await load()
+    emit('changed')
     busy.value = false
   }
 }

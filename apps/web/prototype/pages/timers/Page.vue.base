@@ -149,7 +149,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import BotReplyCheck from './BotReplyCheck.vue'
 import BotTryIt from './BotTryIt.vue'
 import BotVarBar from './BotVarBar.vue'
-import { TIMER_VARS } from './botVars'
+import { TIMER_VARS, timerDue } from './botVars'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 import { revealFocus } from './revealFocus'
@@ -226,9 +226,7 @@ function ask(on: boolean) {
 
 function nextText(tm: Timer) {
   if (!tm.enabled) return EMPTY
-  if (!tm.next_at) return t('bot.timers.offline')
-  const minutes = Math.max(0, Math.round((Date.parse(tm.next_at) - Date.now()) / 60_000))
-  return minutes ? t('bot.timers.inMinutes', { n: minutes }) : t('bot.timers.soon')
+  return tm.next_at ? timerDue(tm.next_at, t) : t('bot.timers.offline')
 }
 
 const loaded = ref(false)

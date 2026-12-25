@@ -1,8 +1,10 @@
 import { alertTitle } from '../overlay/alerts/alerts'
 import type { Schemas } from './api'
+import { timerDue } from './botVars'
 import { counterTile } from './counters'
 import { type FeedItem, feedTile } from './feed'
 import { type Line, TILES } from './tiles'
+import type { HomeLists } from './homeLists'
 import { type LiveState } from './liveState'
 import { FEATURES } from './features'
 import { GROUPS } from './tabs'
@@ -83,6 +85,38 @@ export function creditsLine(c: Loaded<{ credits: Schemas['Credits'] | null }>, t
   }
 }
 
+/** The 點歌 tile: how many wait to be sung, and the song being sung. */
+export function songsLine({ songs }: HomeLists, t: T): Line {
+  if (!songs) return { state: 'ready', text: t('songs.tile') }
+  const text = songs.singing ? t('app.labelled', { label: t('songs.now'), value: songs.singing.title }) : t('songs.nothingNow')
+  return { state: 'ready', num: count(songs.queued.length), unit: t('home.units.songs'), text }
+}
+
+/** The 指令 tile: how many commands there are, and when the next timed message goes out (only while live). */
+export function commandsLine({ commands, timers }: HomeLists, t: T): Line {
+  if (!commands) return { state: 'ready', text: t('bot.tile') }
+  const [next] = (timers ?? []).flatMap((tm) => (tm.enabled && tm.next_at ? [tm.next_at] : [])).sort((a, b) => Date.parse(a) - Date.parse(b))
+  const text = next ? t('app.labelled', { label: t('home.nextTimer'), value: timerDue(next, t) }) : t('bot.tile')
+  return { state: 'ready', num: count(commands.length), unit: t('home.units.commands'), text }
+}
+
+/** The 獎勵 tile: how many viewers can redeem now, and which are paused. */
+export function rewardsLine({ rewards }: HomeLists, t: T): Line {
+  if (!rewards) return { state: 'ready', text: t('rewards.tile') }
+  const on = rewards.filter((r) => r.is_enabled)
+  const paused = on.filter((r) => r.is_paused)
+  const text = paused.length ? t('app.labelled', { label: t('rewards.pausedTag'), value: formatList(paused.map((r) => r.title)) }) : t('rewards.tile')
+  return { state: 'ready', num: count(on.length - paused.length), unit: t('home.units.rewards'), text }
+}
+
+/** The 虛擬形象 tile: the face on now, and VTuber Plus's connection and health. Its face is not known while not connected. */
+export function avatarLine({ avatar, hp }: LiveState, t: T): Line {
+  const app = (value: string) => t('app.labelled', { label: t('avatar.apps.vtuberPlus'), value })
+  if (!avatar?.connected) return { state: 'ready', text: app(t('avatar.notConnected')) }
+  const health = hp == null ? [] : [t('app.labelled', { label: t('avatar.health'), value: count(hp) })]
+  return { state: 'ready', num: t(`avatar.face.${avatar.expression}`), text: [app(t('home.status.connected')), ...health].join(' · ') }
+}
+
 /** What the tiles' lines are drawn from; 本場直播, 本場摘要 and 音訊混音 come ready-made from the page. */
 export interface TileData {
   live: LiveState
@@ -94,6 +128,7 @@ export interface TileData {
   playlists: Schemas['MusicPlaylist'][]
   feed: Loaded<{ items: FeedItem[] }>
   credits: Loaded<{ credits: Schemas['Credits'] | null }>
+  lists: HomeLists
   /** The session the stage shows (live, or the last one 下播後); none before the stream. */
   session?: Schemas['StreamSummary']
   stats: Line
@@ -137,7 +172,8 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
       status === 'open'
         ? { state: 'ready', ...counted(d.session?.alerts, 'home.units.alerts'), text: lastAlert ? alertTitle(lastAlert.payload) : t('alerts.empty') }
         : { state: status },
-    redemption: recentLine(d.recent, t),
+    // What waits to be handled comes before what came last.
+    redemption: waiting ?? recentLine(d.recent, t),
     checkin: checkinLine(d.checkinToday, t),
     sound:
       d.sounds.state === 'ready'
@@ -163,17 +199,22 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     rehearsal: { state: 'ready', text: t('rehearsal.tile') },
     'image-sizes': { state: 'ready', text: t('imageSizes.tile') },
     'stream-info': { state: 'ready', text: t('streamInfo.tile') },
-    rewards: { state: 'ready', text: t('rewards.tile') },
+    rewards: rewardsLine(d.lists, t),
     polls: { state: 'ready', text: t('polls.tile') },
-    commands: { state: 'ready', text: t('bot.tile') },
-    songs: { state: 'ready', text: t('songs.tile') },
+    commands: commandsLine(d.lists, t),
+    songs: songsLine(d.lists, t),
+    avatar: status === 'open' ? avatarLine(d.live, t) : { state: status },
     raids: { state: 'ready', text: t('raids.tile') },
     credits: creditsLine(d.credits, t),
     viewers: { state: 'ready', text: t('viewers.tile') },
     'chat-filter': { state: 'ready', text: t('chatFilter.tile') },
     shoutouts:
       status === 'open' && d.live.clip
-        ? { state: 'ready', text: t(`shoutouts.state.${d.live.clip.state}`) }
+        ? {
+            state: 'ready',
+            ...(d.lists.shoutouts?.length ? { num: count(d.lists.shoutouts.length), unit: t('home.units.shoutouts') } : {}),
+            text: t(`shoutouts.state.${d.live.clip.state}`),
+          }
         : { state: status === 'open' ? 'loading' : status },
     'screen-tools':
       status !== 'open'
@@ -188,7 +229,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
 export function tileName(id: string, t: T, te: (key: string) => boolean): string {
   const unbuilt = TILES.find((tile) => tile.id === id)?.unbuilt
   if (unbuilt) return t(unbuilt.label)
-  // A stage block has its own name, even when a module shows it (還沒處理的兌換).
+  // A stage block has its own name, even when a module shows it (還沒處理的兌換); so has 虛擬形象, whose page is 3D 形象.
   if (te(`home.blocks.${id}`)) return t(`home.blocks.${id}`)
   // A module's tile goes by its feature's name, as its page does (場景與模式, 休息卡片); the ID stays the module's.
   const module = TILES.find((tile) => tile.id === id)?.module ?? id

@@ -22,13 +22,13 @@ const record = (n: number, over: Partial<Schemas['RedemptionRecord']> = {}): Sch
 })
 
 /** Answers the list endpoint with `page()` and records each request's query. */
-async function mockRecords(page: Page, answer: () => Schemas['RedemptionPage']) {
+async function mockRecords(page: Page, answer: (query: URLSearchParams) => Schemas['RedemptionPage']) {
   const queries: URLSearchParams[] = []
   await page.route('**/api/admin/redemptions*', (r) => {
     const query = new URL(r.request().url()).searchParams
     // The counts (one record for a total: the tabs' waiting one, the header's of every record) are not the list's reads.
     if (query.get('limit') !== '1') queries.push(query)
-    return r.fulfill({ json: answer() })
+    return r.fulfill({ json: answer(query) })
   })
   return queries
 }
@@ -61,10 +61,13 @@ async function liveSocket(page: Page) {
 const modules = [{ id: 'redemption', enabled: true, closed: false }]
 const tile = (page: Page) => page.locator('[data-drawer-tile="redemption"]')
 
-test('the tile shows the latest redemption; its drawer lists recent ones as text', async ({ page }) => {
+test('the tile shows the latest redemption, or how many wait to be handled; its drawer lists recent ones as text', async ({ page }) => {
   await mockAdmin(page, { modules })
-  let items = [record(2, { user_input: HTML }), record(1)]
-  const queries = await mockRecords(page, () => ({ items, total: items.length }))
+  let items = [record(2, { user_input: HTML, status: 'fulfilled' }), record(1, { status: 'fulfilled' })]
+  const queries = await mockRecords(page, (query) => {
+    const asked = items.filter((r) => !query.get('status') || r.status === query.get('status'))
+    return { items: asked, total: asked.length }
+  })
   const live = await liveSocket(page)
   await page.goto('/admin/')
   await toLiveHome(page)
@@ -83,7 +86,8 @@ test('the tile shows the latest redemption; its drawer lists recent ones as text
   items = [record(9, { user_name: 'Newest', reward_title: 'Song' }), ...items]
   await live.changed(1)
   await expect(drawer.getByText('Newest')).toBeVisible()
-  await expect(tile(page)).toContainText('Newest：Song')
+  await expect(tile(page)).toContainText(`1${zh.home.units.fulfill}`)
+  await expect(tile(page)).toContainText(zh.home.latest.replace('{text}', 'Song（Newest）'))
 
   await drawer.getByRole('link', { name: zh.drawer.fullPage }).click()
   await expect(page).toHaveURL(/\/admin\/redemptions$/)
