@@ -455,6 +455,21 @@ const ADMIN_AUTH_TIMEOUT: Duration = if cfg!(test) {
     Duration::from_secs(5)
 };
 
+/// How long one send to a page may take; a page that stops reading is dropped, so its overlay does not count as open
+/// and a console page cannot hold up a revoke or the listener stopping.
+const SEND_TIMEOUT: Duration = if cfg!(test) {
+    Duration::from_secs(1)
+} else {
+    Duration::from_secs(5)
+};
+
+/// Sends `message`; false when the page is gone or did not take it within [`SEND_TIMEOUT`].
+pub(crate) async fn send(socket: &mut WebSocket, message: Message) -> bool {
+    tokio::time::timeout(SEND_TIMEOUT, socket.send(message))
+        .await
+        .is_ok_and(|sent| sent.is_ok())
+}
+
 /// The inputs' latest audio levels (OBS's volume meters), read for each `obs.meters` message.
 pub(crate) type Meters = Arc<dyn Fn() -> Vec<toolkit_core::streaming::InputMeter> + Send + Sync>;
 
@@ -540,7 +555,7 @@ pub(crate) async fn admin_ws(ws: WebSocketUpgrade, State(s): State<AdminSocketSt
                 code: close_code::POLICY,
                 reason: "admin token required".into(),
             };
-            let _ = socket.send(Message::Close(Some(close))).await;
+            send(&mut socket, Message::Close(Some(close))).await;
             return;
         }
         let _watching = s.admin.pins.watch();
@@ -557,7 +572,7 @@ async fn serve(
     admin: Option<&AdminSocketState>,
 ) {
     let (snapshot, mut events) = bus.subscribe_for(&wanted);
-    if socket.send(Message::Text(snapshot.into())).await.is_err() {
+    if !send(&mut socket, Message::Text(snapshot.into())).await {
         return;
     }
     // The subscription lives with this socket: it ends with it, however it ends.
@@ -573,7 +588,7 @@ async fn serve(
                 let Some(admin) = admin else { continue };
                 let now = (admin.meters)();
                 if last_sent.as_ref() != Some(&now) {
-                    if socket.send(Message::Text(meters_message(now.clone()).into())).await.is_err() {
+                    if !send(&mut socket, Message::Text(meters_message(now.clone()).into())).await {
                         return;
                     }
                     last_sent = Some(now);
@@ -582,7 +597,7 @@ async fn serve(
             event = events.recv() => match event {
                 Ok(event) if !wanted(event.event_type) => {}
                 Ok(event) => {
-                    if socket.send(Message::Text(event.text.as_ref().into())).await.is_err() {
+                    if !send(&mut socket, Message::Text(event.text.as_ref().into())).await {
                         return;
                     }
                 }
