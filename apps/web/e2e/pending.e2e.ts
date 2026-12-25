@@ -53,3 +53,46 @@ test('on a phone the count sits on the bottom tab’s icon, not under its name',
   expect(badge!.y + badge!.height).toBeLessThanOrEqual(t!.y + t!.height)
   expect(badge!.x).toBeGreaterThan(icon!.x)
 })
+
+for (const width of [1280, 390]) {
+  test(`at ${width}px home masks the count on the path or the tabs too, keeps the choice over a reload, and gives the count back when left`, async ({ page }) => {
+    await mockAdmin(page, { modules, homeTiles: null })
+    await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [], unsettled: [] } }))
+    await page.route('**/api/admin/redemptions*', (r) => r.fulfill({ json: { total: 12, failed_writes: 0, items: [] } }))
+    let numbers = { mode: 'mask', revealed: [] as string[] }
+    await page.route('**/api/admin/after-numbers', (r) => {
+      if (r.request().method() === 'GET') return r.fulfill({ json: numbers })
+      numbers = r.request().postDataJSON()
+      return r.fulfill({ status: 204 })
+    })
+    await page.setViewportSize({ width, height: 844 })
+    const badges = page.getByRole('navigation', { name: zh.nav.label }).locator('.pending-count')
+    const count = page.locator('.count-toggle')
+    const after = async () => {
+      await page.goto('/admin/')
+      await page.getByRole('button', { name: zh.stage.after, exact: true }).click()
+    }
+
+    await after()
+    await expect(count).toHaveText(zh.home.unfulfilledCount.replace('{n}', '––'))
+    await expect(count).toHaveAccessibleName(new RegExp(`^${zh.home.numbers.reveal}：[^\\d]*$`))
+    await expect(badges).toHaveCount(0)
+    await count.click()
+    await expect(count).toHaveText(zh.home.unfulfilledCount.replace('{n}', '12'))
+    await expect(count).toHaveAccessibleName(new RegExp(`^${zh.home.numbers.mask}：.*12`))
+    await expect(badges.first()).toBeVisible()
+
+    await after()
+    await expect(count).toHaveText(zh.home.unfulfilledCount.replace('{n}', '12'))
+    await count.click()
+    await expect(badges).toHaveCount(0)
+    await after()
+    await expect(count).toHaveText(zh.home.unfulfilledCount.replace('{n}', '––'))
+
+    await page.getByRole('link', { name: zh.home.unfulfilledAll }).click()
+    await expect(page).toHaveURL(/\/admin\/redemptions$/)
+    // The path counts what waits elsewhere; its own page's count is in the list it opens.
+    if (width === 1280) await pathPart(page, 1).click()
+    await expect(badges.first()).toBeVisible()
+  })
+}

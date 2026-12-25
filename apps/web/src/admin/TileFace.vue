@@ -1,8 +1,18 @@
 <template>
   <span class="badge kind-icon" aria-hidden="true"><i :class="icon"></i></span>
   <span class="name">{{ name }}</span>
-  <!-- Masked (下播後 numbers the streamer chose not to see yet): 「––」 in the number's place. -->
-  <button v-if="num && masked && revealable" type="button" class="num fixed masked reveal" :aria-label="t('app.labelled', { label: t('home.numbers.reveal'), value: name })" @click="emit('reveal')">{{ MASKED }}</button>
+  <!-- Masked (下播後 numbers the streamer chose not to see yet): 「––」 in the number's place. One button for both, so
+       focus stays on it. -->
+  <button
+    v-if="num && maskable"
+    type="button"
+    class="num fixed toggle"
+    :class="{ masked }"
+    :aria-label="masked ? t('app.labelled', { label: t('home.numbers.reveal'), value: name }) : t('app.labelled', { label: t('home.numbers.mask'), value: `${name} ${num}` })"
+    @click="emit('toggleNumber')"
+  >
+    {{ masked ? MASKED : num }}<small v-if="unit && !masked">{{ unit }}</small>
+  </button>
   <span v-else-if="num && masked" class="num fixed masked">{{ MASKED }}<span class="sr-only">{{ t('home.numbers.masked') }}</span></span>
   <span v-else-if="num" class="num" :class="{ word: !COUNT.test(num), fixed: rows }">{{ num }}<small v-if="unit">{{ unit }}</small></span>
   <!-- Small tiles keep all three rows, so every one is the same height: a dash for no number, an empty line kept. -->
@@ -19,9 +29,9 @@ import { EMPTY, MASKED } from './units'
 // What a home tile shows, for the tile button and for the same tile while home is edited. The parent is a two-column
 // grid (`auto minmax(0, 1fr)`).
 // `rows`: a small tile, which always shows the name, number and line rows at fixed heights.
-// `revealable`: the masked number is the button that shows it (HomeTile's layer over the tile button).
-const props = defineProps<{ name: string; icon: string; line: Line; rows?: boolean; masked?: boolean; revealable?: boolean }>()
-const emit = defineEmits<{ reveal: [] }>()
+// `maskable`: the number is a button that shows it, or masks it again (HomeTile's layer over the tile button).
+const props = defineProps<{ name: string; icon: string; line: Line; rows?: boolean; masked?: boolean; maskable?: boolean }>()
+const emit = defineEmits<{ toggleNumber: [] }>()
 const { t } = useI18n()
 
 const text = computed(() =>
@@ -70,8 +80,9 @@ const unit = computed(() => (props.line.state === 'ready' ? props.line.unit : un
   letter-spacing: 0.1em;
 }
 
-.num.reveal {
+.num.toggle {
   justify-self: start;
+  max-inline-size: 100%;
   padding: 0;
   border: 0;
   background: none;
@@ -80,7 +91,15 @@ const unit = computed(() => (props.line.state === 'ready' ? props.line.unit : un
   pointer-events: auto;
 }
 
-.num.reveal:hover {
+.num.toggle:not(.masked) {
+  color: inherit;
+}
+
+.num.toggle:not(.masked):hover {
+  color: var(--p-text-muted-color);
+}
+
+.num.masked:hover {
   color: var(--p-text-color);
 }
 

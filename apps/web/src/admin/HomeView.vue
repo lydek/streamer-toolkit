@@ -97,15 +97,19 @@
               </ul>
             </section>
             <StageCard v-else-if="tile.id === 'checklist'" part="checklist" :stage="stage" />
-            <StageCard v-else-if="tile.id === 'summary'" part="session" :stage="stage" :masked="maskedNumber" @reveal="revealNumber" />
+            <StageCard v-else-if="tile.id === 'summary'" part="session" :stage="stage" :maskable="masking" :masked="maskedNumber" @toggle-number="toggleNumber" />
             <section v-else-if="tile.id === 'fulfill'" class="block" aria-labelledby="fulfill-heading">
               <div class="block-head">
                 <h2 id="fulfill-heading" tabindex="-1">{{ moduleName('fulfill') }}</h2>
-                <RouterLink v-if="waiting" to="/redemptions">{{ t('home.unfulfilledCount', { n: waiting }) }}</RouterLink>
+                <!-- 下播後 with numbers masked: the count shows on a press, with the list (its rows can be counted). -->
+                <button v-if="maskableNumber('fulfill')" type="button" class="count-toggle" :aria-label="fulfillToggle" @click="toggleNumber('fulfill')">
+                  {{ t('home.unfulfilledCount', { n: maskedNumber('fulfill') ? MASKED : waiting }) }}
+                </button>
+                <RouterLink v-if="waiting" to="/redemptions" :aria-label="masking ? t('app.labelled', { label: t('home.unfulfilledAll'), value: moduleName('fulfill') }) : undefined">{{ masking ? t('home.unfulfilledAll') : t('home.unfulfilledCount', { n: waiting }) }}</RouterLink>
               </div>
               <p v-if="unfulfilled.state === 'failed'" role="alert">{{ t('redemption.loadFailed') }}</p>
               <p v-else-if="unfulfilled.state === 'loading'">{{ t('app.loading') }}</p>
-              <RedemptionList v-else-if="unfulfilled.state === 'ready'" :records="unfulfilled.items" :empty="t('home.noUnfulfilled')" layout="rows" />
+              <RedemptionList v-else-if="unfulfilled.state === 'ready' && !maskedNumber('fulfill')" :records="unfulfilled.items" :empty="t('home.noUnfulfilled')" layout="rows" />
             </section>
             <!-- 本場直播 and 事件流: a small tile that opens in place into its block, and back. -->
             <HomeTile
@@ -120,7 +124,7 @@
               :immediate="tile.id === 'stats' && shownStage === 'after'"
               @click="openBlock(tile.id)"
             />
-            <StageCard v-else-if="tile.id === 'stats'" id="block-stats" part="session" :stage="stage" :masked="maskedNumber" @reveal="revealNumber">
+            <StageCard v-else-if="tile.id === 'stats'" id="block-stats" part="session" :stage="stage" :maskable="masking" :masked="maskedNumber" @toggle-number="toggleNumber">
               <template #actions><BlockClose :name="moduleName('stats')" expand-id="stats" @close="closeBlock('stats')" /></template>
             </StageCard>
             <section v-else-if="tile.id === 'feed'" id="block-feed" class="block" aria-labelledby="feed-heading">
@@ -154,10 +158,11 @@
               :alarm="tile.id === 'mixer' && !!micState.input?.muted"
               :unbuilt="!!tile.unbuilt"
               :expanded="drawer.current.value === tile.id"
+              :maskable="maskableNumber(tile.id)"
               :masked="maskedNumber(tile.id)"
               :immediate="masking || IMMEDIATE_TILES.has(tile.id)"
               @click="!tile.unbuilt && toggle(tile.id, $event.currentTarget)"
-              @reveal="revealNumber(tile.id)"
+              @toggle-number="toggleNumber(tile.id)"
             >
               <!-- A few tiles act in place: the first counter, the first three sounds, the break card. -->
               <template v-if="tile.id === 'counter' && live.counters?.length" #actions>
@@ -272,7 +277,7 @@ import StageCard from './StageCard.vue'
 import { testSound } from './simulate'
 import BlockClose from './BlockClose.vue'
 import { STAGES, useStage } from './stage'
-import { type Component, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { type Component, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -291,7 +296,7 @@ import { twitchOverview } from './status'
 import { useServices } from './services'
 import { reloadModules, useModules } from './features'
 import { useLiveEvents } from './liveState'
-import { isMasked, reveal, saveAfterNumbers, useAfterNumbers } from './afterNumbers'
+import { isMasked, mask, reveal, saveAfterNumbers, useAfterNumbers } from './afterNumbers'
 import HomeTile from './HomeTile.vue'
 import { obsProblems, useObsSources } from './obsSources'
 import { useCheckinOutbox } from './checkinOutbox'
@@ -306,6 +311,7 @@ import { changesCredits, changesFeed, feedResult, feedText } from './feed'
 import { changesRecords } from './redemptions'
 import { useHomeData } from './homeData'
 import { tileLines, tileName } from './homeLines'
+import { maskWaiting } from './pendingCounts'
 import { canPinTop } from './pinTop'
 import UpdateNotice from './UpdateNotice.vue'
 import ProfileDone from './ProfileDone.vue'
@@ -538,10 +544,15 @@ const folded = computed(() => shownStage.value === 'after' && numbers.mode === '
 const masking = computed(() => shownStage.value === 'after' && numbers.mode === 'mask')
 // Only a count is a number to mask: a scene, a song or a state (開著, 顯示中) stays, and so does its tile's button.
 const hasCount = (id: string) => {
+  // 待處理兌換 is a block with its count in the head, not a tile's line.
+  if (id === 'fulfill') return waiting.value > 0
   const line = lines.value[id]
   return id.startsWith('stats.') || (line?.state === 'ready' && !!line.num && COUNT.test(line.num))
 }
-const maskedNumber = (id: string) => masking.value && isMasked(id) && hasCount(id)
+const maskableNumber = (id: string) => masking.value && hasCount(id)
+// The chat tile's count is the session's 聊天訊息 too: shown or masked in both places at once.
+const numberOf = (id: string) => (id === 'chat' ? 'stats.chat-messages' : id)
+const maskedNumber = (id: string) => maskableNumber(id) && isMasked(numberOf(id))
 // Arranging shows the tiles that 整頁不顯示 folds away, not their numbers, nor a line that has some.
 const maskedInArrange = (id: string) => maskedNumber(id) || (folded.value && hasCount(id))
 const linesInArrange = computed(() =>
@@ -550,13 +561,23 @@ const linesInArrange = computed(() =>
     : lines.value,
 )
 const saveNumbers = (change: Partial<Schemas['AfterNumbers']>) => tileAction(saveAfterNumbers(change))
-const revealNumber = (id: string) => tileAction(reveal(id))
+/** Shows one masked number, or masks it again. */
+const toggleNumber = (id: string) => tileAction(isMasked(numberOf(id)) ? reveal(numberOf(id)) : mask(numberOf(id)))
 
 const waiting = computed(() => (unfulfilled.value.state === 'ready' ? unfulfilled.value.total : 0))
-// The link to the waiting redemptions goes with the last of them (or a failed read): its focus moves to the block's heading.
-watch(waiting, (n) => {
-  if (!n && document.activeElement?.matches('#fulfill-heading ~ a')) void keepFocus(() => document.getElementById('fulfill-heading'))
+const fulfillToggle = computed(() =>
+  maskedNumber('fulfill')
+    ? t('app.labelled', { label: t('home.numbers.reveal'), value: moduleName('fulfill') })
+    : t('app.labelled', { label: t('home.numbers.mask'), value: `${moduleName('fulfill')} ${t('home.unfulfilledCount', { n: waiting.value })}` }),
+)
+// The link to the waiting redemptions and the count's button go with the last of them (or a failed read), the button also
+// once numbers are not masked: their focus moves to the block's heading.
+watch([waiting, masking], () => {
+  if (document.activeElement?.matches('#fulfill-heading ~ :is(a, button)')) void keepFocus(() => document.getElementById('fulfill-heading'))
 })
+// The path and the tabs count the same redemptions, also while the list loads or fails to.
+watchEffect(() => maskWaiting(folded.value || (masking.value && isMasked('fulfill'))))
+onBeforeUnmount(() => maskWaiting(false))
 
 // A tile's in-place action reports a failure as a toast: its drawer, where notices show, is closed.
 const tileAction = (p: Promise<unknown>) =>
@@ -1055,6 +1076,27 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+/* A narrow head breaks its title, never the count or the link beside it. */
+.block-head :is(a, .count-toggle) {
+  white-space: nowrap;
+}
+
+/* The waiting count while numbers are masked: it shows the number, and masks it again. */
+.count-toggle {
+  min-height: 24px;
+  margin-inline: auto 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-text-muted-color);
+  font: inherit;
+  cursor: pointer;
+}
+
+.count-toggle:hover {
+  color: var(--p-text-color);
 }
 
 /* QueueArea's root takes this page's scoped styles, so a queue block on the grid would get the same card. */

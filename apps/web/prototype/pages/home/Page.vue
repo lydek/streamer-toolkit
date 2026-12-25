@@ -272,7 +272,7 @@ import SelectButton from 'openvue/selectbutton'
 import { useToast } from 'openvue/usetoast'
 import QueueArea from '../../../src/admin/QueueArea.vue'
 import { QUEUE_STAGES } from '../../../src/admin/queue'
-import StageCard from '../shell/StageCard.vue'
+import StageCard from '../../../src/admin/StageCard.vue'
 import { testSound } from '../../../src/admin/simulate'
 import BlockClose from '../../../src/admin/BlockClose.vue'
 import { STAGES, useStage } from '../shell/stage'
@@ -297,8 +297,8 @@ import { type Stage } from '../../../src/admin/preStream'
 import { twitchOverview } from '../../../src/admin/status'
 import { reloadModules, useModules } from '../../../src/admin/features'
 import { useLiveEvents } from '../../../src/admin/liveState'
-import { isMasked, reveal, saveAfterNumbers, useAfterNumbers } from '../../../src/admin/afterNumbers'
-import HomeTile from '../shell/HomeTile.vue'
+import { isMasked, mask, reveal, saveAfterNumbers, useAfterNumbers } from '../../../src/admin/afterNumbers'
+import HomeTile from '../../../src/admin/HomeTile.vue'
 import { obsProblems, useObsSources } from '../../../src/admin/obsSources'
 import { useCheckinOutbox } from '../../../src/admin/checkinOutbox'
 import { changesCheckins } from '../../../src/admin/checkins'
@@ -319,7 +319,7 @@ import ShoutoutDrawer from '../shell/ShoutoutDrawer.vue'
 import ViewersDrawer from '../shell/ViewersDrawer.vue'
 import PollsDrawer from '../shell/PollsDrawer.vue'
 import ProfileDone from '../shell/ProfileDone.vue'
-import { waitingMasked } from '../shell/masked'
+import { maskWaiting } from '../../../src/admin/pendingCounts'
 import { profiles, useProfile } from '../shell/profiles'
 import { useHomeData } from '../shell/homeData'
 import { tileLines, tileName } from '../shell/homeLines'
@@ -629,7 +629,9 @@ const hasCount = (id: string) => {
   return id.startsWith('stats.') || (line?.state === 'ready' && !!line.num && COUNT.test(line.num))
 }
 const maskableNumber = (id: string) => masking.value && hasCount(id)
-const maskedNumber = (id: string) => maskableNumber(id) && isMasked(id)
+// The chat tile's count is the session's 聊天訊息 too: shown or masked in both places at once.
+const numberOf = (id: string) => (id === 'chat' ? 'stats.chat-messages' : id)
+const maskedNumber = (id: string) => maskableNumber(id) && isMasked(numberOf(id))
 // Arranging shows the tiles that 整頁不顯示 folds away, not their numbers, nor a line that has some.
 const maskedInArrange = (id: string) => maskedNumber(id) || (folded.value && hasCount(id))
 const linesInArrange = computed(() =>
@@ -639,7 +641,7 @@ const linesInArrange = computed(() =>
 )
 const saveNumbers = (change: Partial<Schemas['AfterNumbers']>) => tileAction(saveAfterNumbers(change))
 /** Shows one masked number, or masks it again. */
-const toggleNumber = (id: string) => tileAction(isMasked(id) ? reveal(id) : saveAfterNumbers({ revealed: numbers.revealed.filter((r) => r !== id) }))
+const toggleNumber = (id: string) => tileAction(isMasked(numberOf(id)) ? reveal(numberOf(id)) : mask(numberOf(id)))
 
 /** The waiting count's button in its open block, named as the one on its small tile. */
 const waiting = computed(() => (unfulfilled.value.state === 'ready' ? unfulfilled.value.total : 0))
@@ -656,9 +658,9 @@ watch(
     if (document.activeElement?.matches('#block-fulfill .block-head :is(.count-toggle, a)')) void keepFocus(() => document.querySelector<HTMLElement>('#block-fulfill .block-head button'))
   },
 )
-// The tabs' badges show the same count, also while the list loads or fails to.
-watchEffect(() => (waitingMasked.value = folded.value || (masking.value && isMasked('fulfill'))))
-onBeforeUnmount(() => (waitingMasked.value = false))
+// The path and the tabs count the same redemptions, also while the list loads or fails to.
+watchEffect(() => maskWaiting(folded.value || (masking.value && isMasked('fulfill'))))
+onBeforeUnmount(() => maskWaiting(false))
 
 // A tile's in-place action reports a failure as a toast: its drawer, where notices show, is closed.
 const tileAction = (p: Promise<unknown>) =>
@@ -1153,6 +1155,7 @@ onBeforeUnmount(() => {
 /* The waiting count while numbers are masked: it shows the number, and masks it again. */
 .count-toggle {
   min-height: 24px;
+  margin-inline: auto 0.5rem;
   padding: 0;
   border: 0;
   background: none;

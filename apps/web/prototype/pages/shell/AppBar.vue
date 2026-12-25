@@ -23,7 +23,7 @@
           <Menu id="profile-menu" ref="profileMenu" :model="profileItems" popup @show="profileOpen = true" @hide="profileOpen = false" />
         </span>
       </span>
-      <NavCrumb v-if="!isPhone" :groups="groups" :hidden="hidden" :group-to="target" :category-to="(c) => categoryTarget(c, hidden, lastInCategory[c.id])" :count-of="countOf" />
+      <NavCrumb v-if="!isPhone" :groups="groups" :hidden="hidden" :group-to="target" :category-to="(c) => categoryTarget(c, hidden, lastInCategory[c.id])" :count-of="pending.countOf" />
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
       <div class="bar-status" :class="{ brief: lightsBrief }">
@@ -190,7 +190,7 @@
           @click.prevent="router.push(target(g))"
         >
           <i :class="g.icon" aria-hidden="true"></i>{{ t(`nav.groups.${g.id}`)
-          }}<PendingCount :n="countOf(g.pages.map((p) => p.path))" />
+          }}<PendingCount :n="pending.countOf(g.pages.map((p) => p.path))" />
         </a>
         <!-- No built page to open (none built yet, or every built one turned off): grey, not focusable. -->
         <span v-else class="off" aria-disabled="true" :title="t('home.unbuilt')" data-group-tab>
@@ -259,7 +259,6 @@ import CommandPalette from '../../../src/admin/CommandPalette.vue'
 import NavCrumb from '../../../src/admin/NavCrumb.vue'
 import PendingCount from '../../../src/admin/PendingCount.vue'
 import { modes as stageModes } from './modes'
-import { waitingMasked } from './masked'
 import { profiles, useProfile } from './profiles'
 import StatusLight from '../../../src/admin/StatusLight.vue'
 import { DOCK_WIDE_QUERY, setChatToggle, setSheet, shownWidth, useDock } from '../../../src/admin/dock'
@@ -281,8 +280,6 @@ const toast = useToast()
 
 // Started by the app (appEvents.ts), which also feeds the alert list the chat panel shows and the tabs' waiting counts.
 const { live, pending, twitch, obs, unused } = useAppEventsState()
-// Not the waiting redemptions while home masks how many there are.
-const countOf = (paths: string[]) => pending.countOf(waitingMasked.value ? paths.filter((p) => p !== '/redemptions') : paths)
 const { modes, active: activeMode } = useModes()
 const { applying, apply } = useApplyMode()
 
@@ -566,7 +563,7 @@ const subItems = computed<{ key: string; label: string; icon?: string; pending: 
         label: t(p.label),
         // Home has no full page (so no icon of its own): its group's icon stands in.
         icon: p.icon ?? p.soon?.icon ?? g.icon,
-        pending: countOf([p.path]),
+        pending: pending.countOf([p.path]),
         to: isGrey(p) ? undefined : p.path,
         current: p.path === route.path ? 'page' : undefined,
       }))
@@ -578,7 +575,7 @@ const subItems = computed<{ key: string; label: string; icon?: string; pending: 
       key: c.id,
       label: t(`nav.categories.${c.id}`),
       icon: c.icon,
-      pending: countOf(pages.map((p) => p.path)),
+      pending: pending.countOf(pages.map((p) => p.path)),
       to: categoryTarget(c, hidden.value, lastInCategory[c.id]),
       current: open ? (pages.length === 1 ? ('page' as const) : ('true' as const)) : undefined,
     }]
@@ -660,7 +657,7 @@ const activeName = () => profiles.active
 // Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use, the path and
 // its counts, the profile's name, the chat panel (measured on the chat log, which hides it).
 watch(
-  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, waitingMasked, activeName, () => dock.loaded, () => dock.open, () => dock.width],
+  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, activeName, () => dock.loaded, () => dock.open, () => dock.width],
   () => void fitModes(),
   { flush: 'post' },
 )

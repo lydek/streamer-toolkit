@@ -53,7 +53,7 @@ async function openEveryTile(page: Page, textSize = 100) {
   await mockAdmin(page, { modules: modules.map((id) => ({ id, enabled: true, closed: false })), homeTiles })
   await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: textSize }))
   await page.goto('/admin/')
-  const names = page.locator('.tiles .tile:not(.reveal-layer) > .name')
+  const names = page.locator('.tiles .tile:not(.number-layer) > .name')
   await expect(names).toHaveCount(homeTiles.length)
   return names
 }

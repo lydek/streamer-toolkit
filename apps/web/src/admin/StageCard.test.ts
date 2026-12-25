@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { i18n } from '../i18n'
 import { client } from './api'
 import { shareModules } from './features'
@@ -85,18 +85,19 @@ describe('StageCard export', () => {
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
-  it('masks the peak viewer count with the other numbers, and reveals just that one', async () => {
+  it('masks the peak viewer count with the other numbers, and shows and masks just that one', async () => {
     vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
       Promise.resolve({
         data: path === '/api/admin/stream/summary' ? summary('2026-11-21T12:00:00.000Z') : undefined,
         response: new Response(null, { status: 200 }),
       })) as never)
     const live = { status: 'open' as const, lastSeq: 1, stream: { state: 'offline' as const, startedAt: null, viewers: null } }
-    const reveal = vi.fn()
+    const toggle = vi.fn()
+    const revealed = ref<string[]>([])
     const Masked = defineComponent({
       setup() {
         const stage = useStage({ live: () => live as LiveState, modules: () => undefined })
-        return () => h(StageCard, { part: 'session', stage, masked: () => true, onReveal: reveal })
+        return () => h(StageCard, { part: 'session', stage, maskable: true, masked: (id: string) => !revealed.value.includes(id), onToggleNumber: toggle })
       },
     })
     const wrapper = mount(Masked, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
@@ -104,11 +105,18 @@ describe('StageCard export', () => {
     expect(wrapper.get('.line').text()).toContain(t('stage.peak', { n: '––' }))
     expect(wrapper.get('.line').text()).not.toContain('42')
     await wrapper.get('.line button').trigger('click')
-    expect(reveal).toHaveBeenCalledWith('stats.peak')
-    // Every ID must pass the Host's check (lowercase, digits, `.`, `-`), or the reveal is refused.
+    expect(toggle).toHaveBeenLastCalledWith('stats.peak')
+    revealed.value = ['stats.peak']
+    await nextTick()
+    const peak = wrapper.get('.line button')
+    expect(peak.text()).toBe(t('stage.peak', { n: 42 }))
+    expect(peak.attributes('aria-label')).toContain(t('home.numbers.mask'))
+    await peak.trigger('click')
+    expect(toggle).toHaveBeenCalledTimes(2)
+    // Every ID must pass the Host's check (lowercase, digits, `.`, `-`), or the choice is refused.
     for (const b of wrapper.findAll('.stats button')) await b.trigger('click')
-    expect(reveal.mock.calls.map(([id]) => id)).toContain('stats.chat-messages')
-    for (const [id] of reveal.mock.calls) expect(id).toMatch(/^[a-z0-9.-]+$/)
+    expect(toggle.mock.calls.map(([id]) => id)).toContain('stats.chat-messages')
+    for (const [id] of toggle.mock.calls) expect(id).toMatch(/^[a-z0-9.-]+$/)
   })
 
   it('offers nothing while live', async () => {

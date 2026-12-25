@@ -9,7 +9,7 @@
   </div>
   <!-- Actions a tile does in place sit beside its button (never inside it), over the line they replace. Clicks and
        attributes given to the tile go to the button. -->
-  <div v-else class="tile-wrap" :class="{ alarm }">
+  <div v-else class="tile-wrap" :class="{ alarm, maskable }">
     <button
       ref="tileEl"
       v-bind="$attrs"
@@ -26,10 +26,10 @@
         <span class="sr-only">{{ t('home.attention') }}</span>
       </template>
     </button>
-    <!-- A masked number's own button, laid over the number's place: the tile button cannot nest one. The layer is the
-         same face with everything but that button invisible, so it lines up whatever the name's length. -->
-    <div v-if="masked" ref="layerEl" class="tile reveal-layer">
-      <TileFace :name="name" :icon="icon" :line="shown" rows masked revealable @reveal="emit('reveal')" />
+    <!-- The button that shows a masked number and masks it again, laid over the number's place: the tile button cannot nest
+         one. The layer is the same face with everything but that button invisible, so it lines up whatever the name's length. -->
+    <div v-if="maskable" ref="layerEl" class="tile number-layer">
+      <TileFace :name="name" :icon="icon" :line="shown" rows :masked="masked" maskable @toggle-number="emit('toggleNumber')" />
     </div>
     <div v-if="$slots.actions" class="tile-actions" role="group" :aria-label="name"><slot name="actions" /></div>
   </div>
@@ -60,11 +60,13 @@ const props = defineProps<{
   unbuilt?: boolean
   /** Its number shows as 「––」 (下播後, masked). */
   masked?: boolean
+  /** Its number is a button that masks it or shows it again. */
+  maskable?: boolean
   /** Its line shows every change at once (the mic's mute, masked numbers, a scene or track that changes rarely, a counter's
    *  +1/−1), not at most every few seconds. */
   immediate?: boolean
 }>()
-const emit = defineEmits<{ reveal: [] }>()
+const emit = defineEmits<{ toggleNumber: [] }>()
 const { t } = useI18n()
 
 // Every tile's line is rebuilt on any live change; an equal one must not hold back the next real change.
@@ -72,13 +74,13 @@ const sameLine = (a: Line, b: Line) =>
   a.state === b.state && (a.state !== 'ready' || b.state !== 'ready' || (a.text === b.text && a.num === b.num && a.unit === b.unit))
 const shown = useThrottled(() => props.line, () => (props.immediate ? 0 : 3000), sameLine)
 
-// The reveal button goes away with the mask: its focus moves to the tile.
+// The number's button goes away once no number is masked: its focus moves to the tile.
 const tileEl = ref<HTMLButtonElement>()
 const layerEl = ref<HTMLElement>()
 watch(
-  () => props.masked,
-  (masked) => {
-    if (!masked && layerEl.value?.contains(document.activeElement)) void nextTick(() => tileEl.value?.focus())
+  () => props.maskable,
+  (maskable) => {
+    if (!maskable && layerEl.value?.contains(document.activeElement)) void nextTick(() => tileEl.value?.focus())
   },
 )
 </script>
@@ -181,20 +183,20 @@ watch(
   color: var(--p-red-400);
 }
 
-.tile.reveal-layer {
+.tile.number-layer {
   position: absolute;
   inset: 0 0 auto;
   pointer-events: none;
 }
 
-.reveal-layer > :deep(.badge),
-.reveal-layer > :deep(.name),
-.reveal-layer > :deep(.line) {
+.number-layer > :deep(.badge),
+.number-layer > :deep(.name),
+.number-layer > :deep(.line) {
   visibility: hidden;
 }
 
-/* The layer's button draws the dashes. */
-button.tile :deep(.num.masked) {
+/* The layer's button draws the number or its dashes. */
+.maskable > button.tile :deep(:is(.num, .num small)) {
   color: transparent;
 }
 

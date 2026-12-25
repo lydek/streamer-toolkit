@@ -5,7 +5,7 @@ import type { Incoming } from '../overlay/chat/chat'
 
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
-import { rewardDeleted, usePendingCounts } from './pendingCounts'
+import { rewardDeleted, maskWaiting, usePendingCounts } from './pendingCounts'
 import { setTwitchOverview } from './status'
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
@@ -32,6 +32,17 @@ function counts(hidden = new Set<string>()) {
 }
 
 describe('usePendingCounts', () => {
+  it('leaves out the waiting redemptions while home masks them, and counts them again after', async () => {
+    const { pending } = counts()
+    pending.onMessage(msg('snapshot'))
+    await flushPromises()
+    maskWaiting(true)
+    expect(pending.countOf(['/redemptions'])).toBe(0)
+    expect(pending.countOf(['/redemptions', '/songs'])).toBe(2)
+    maskWaiting(false)
+    expect(pending.countOf(['/redemptions'])).toBe(7)
+  })
+
   it('an older read that answers last does not undo a newer count', async () => {
     const { pending } = counts()
     let answerOld!: (v: unknown) => void
