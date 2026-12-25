@@ -127,7 +127,7 @@
 
       <section class="card" aria-labelledby="chat-title">
         <h2 id="chat-title">{{ t('chat.title') }}</h2>
-        <ul ref="chatList" class="chat" role="log" aria-labelledby="chat-title">
+        <ul ref="chatList" class="chat" role="log" aria-labelledby="chat-title" @scroll="atEnd = isAtEnd()">
           <li v-for="m in live.chat" :key="m.id"><b>{{ m.payload.userName }}</b> {{ m.payload.text }}</li>
         </ul>
         <p v-if="!live.chat.length" class="muted">{{ t('chat.empty') }}</p>
@@ -171,16 +171,31 @@ const message = ref('')
 const live = shallowRef(emptyLive())
 const chatList = ref<HTMLElement>()
 // The newest message stays in view, unless the reader scrolled up to an older one.
+function isAtEnd() {
+  const list = chatList.value
+  // A few pixels of slack for zoomed screens.
+  return !list || list.scrollHeight - list.scrollTop - list.clientHeight <= 4
+}
+function toEnd() {
+  if (chatList.value) chatList.value.scrollTop = chatList.value.scrollHeight
+}
 watch(
   () => live.value.chat,
   async () => {
-    const list = chatList.value
-    // Measured before the new line is drawn; a few pixels of slack for zoomed screens.
-    if (list && list.scrollHeight - list.scrollTop - list.clientHeight > 4) return
+    // Measured before the new line is drawn.
+    if (!isAtEnd()) return
     await nextTick()
-    if (chatList.value) chatList.value.scrollTop = chatList.value.scrollHeight
+    toEnd()
   },
 )
+// A narrower window wraps the lines, so the end moves away by itself: only the last scroll says where the reader was.
+let atEnd = true
+const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => atEnd && toEnd())
+watch(chatList, (list) => {
+  resized?.disconnect()
+  atEnd = true
+  if (list) resized?.observe(list)
+})
 const sounds = ref<Sound[]>([])
 const now = ref(Date.now())
 let socket: WebSocket | undefined
@@ -351,6 +366,7 @@ async function sayInChat() {
 }
 
 onBeforeUnmount(() => {
+  resized?.disconnect()
   clearInterval(clock)
   clearTimeout(retry)
   clearTimeout(noticeTimer)
