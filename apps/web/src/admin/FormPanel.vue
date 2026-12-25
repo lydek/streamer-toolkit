@@ -50,8 +50,27 @@ const id = useId()
   font-size: 1.0625rem;
 }
 
+/* The label column is as wide as the longest label (up to 12rem), not a fixed 12rem beside a two-word label; switch rows
+   keep their own columns (FormRow). */
 .rows {
+  display: grid;
+  grid-template-columns: fit-content(12rem) minmax(0, 1fr);
+  column-gap: 1.5rem;
   padding: 0 1rem;
+}
+
+.rows > :deep(*) {
+  grid-column: 1 / -1;
+}
+
+.rows > :deep(.form-row:not(.end)) {
+  grid-template-columns: subgrid;
+}
+
+@container (max-width: 34rem) {
+  .rows > :deep(.form-row:not(.end)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .panel-foot {

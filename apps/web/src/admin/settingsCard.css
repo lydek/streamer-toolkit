@@ -37,18 +37,21 @@
   flex-shrink: 0;
 }
 
-/* With a line under the card title, as tall as the two (as the page header's icon, FullPage.vue):
-   h2 1rem × 1.35 + gap 0.125rem + sub 0.8125rem × 1.35 ≈ 2.57rem. */
-.card-head:has(.card-title .sub) .badge-icon {
-  width: 2.5625rem;
-  height: 2.5625rem;
-}
-
+/* The card's state (已連線, 2 台) sits on its title's line. */
 .card-title {
   display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
+  flex: 1 1 10rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.75rem;
   min-width: 0;
+}
+
+/* The small size, so a one-line title is not dwarfed by its buttons. */
+.card-head > .p-button,
+.card-head > .head-actions > .p-button {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
 }
 
 .card-head h2 {
