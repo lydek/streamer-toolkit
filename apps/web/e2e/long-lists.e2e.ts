@@ -92,8 +92,54 @@ test.describe('ticked commands', () => {
     await expect(page.getByText(zh.bulkRows.pickedHidden.replace('{n}', '2').replace('{m}', '2'))).toBeVisible()
     await expect(page.locator('[data-bulk-delete]')).toBeDisabled()
     await page.locator('[data-bulk-clear]').click()
-    await expect(page.locator('.bulk')).toHaveCount(0)
+    await expect(page.locator('.bulk-float')).toHaveCount(0)
     await expect(search(page)).toBeFocused()
+  })
+
+  for (const [name, width, dock] of [
+    ['a wide window', 2400, { open: false, width: 340 }],
+    ['chat docked on the right', 1400, { open: true, width: 340, side: 'right' }],
+    ['chat docked on the left', 1400, { open: true, width: 340, side: 'left' }],
+  ] as const) {
+    test(`have their bar at the middle of the page: ${name}`, async ({ page }) => {
+      await open(page, 'commands', width, 100, () => page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: dock })))
+      const row = pick(page, 0)
+      await row.scrollIntoViewIfNeeded()
+      const before = await row.boundingBox()
+      await row.check()
+      const bar = (await page.locator('.bulk-float').boundingBox())!
+      const main = (await page.locator('main').boundingBox())!
+      expect(Math.abs(bar.x + bar.width / 2 - (main.x + main.width / 2))).toBeLessThan(2)
+      expect(bar.y + bar.height).toBeLessThan(768)
+      // Ticking moves nothing.
+      expect(await row.boundingBox()).toEqual(before)
+    })
+  }
+
+  test('on a phone have their bar over the tab bar, the last row scrolling clear of it and notifications above it', async ({ page }) => {
+    await open(page, 'commands', 375)
+    await pick(page, 0).check()
+    // A search leaves the ticked row off screen: the longest text the bar has.
+    await page.getByRole('button', { name: zh.redemption.next }).click()
+    await expect(page.locator('.bulk-float')).toContainText(zh.bulkRows.pickedHidden.replace('{n}', '1').replace('{m}', '1'))
+    await pick(page, 19).check()
+    const bar = async () => (await page.locator('.bulk-float').boundingBox())!
+    expect((await bar()).x).toBeGreaterThanOrEqual(0)
+    expect((await bar()).x + (await bar()).width).toBeLessThanOrEqual(375)
+    expect((await bar()).y + (await bar()).height).toBeLessThanOrEqual((await page.locator('.tabs').last().boundingBox())!.y)
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+    const last = (await page.locator('main tbody tr').last().boundingBox())!
+    expect(last.y + last.height).toBeLessThanOrEqual((await bar()).y)
+    // A delete that is refused says so, and the row stays ticked.
+    await page.route('**/api/admin/bot/commands/*', (r) => r.fulfill({ status: 500, json: { code: 'internal' } }))
+    await page.locator('[data-bulk-delete]').click()
+    await page.locator('[data-bulk-confirm]').click()
+    const toast = page.locator('.p-toast-message')
+    await expect(toast).toBeVisible()
+    await expect(async () => {
+      const at = (await toast.boundingBox())!
+      expect(at.y + at.height).toBeLessThanOrEqual((await bar()).y)
+    }).toPass({ timeout: 5_000 })
   })
 
   test('are deleted with a count and a way to stop, and the focus ends in the search box', async ({ page }) => {

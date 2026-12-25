@@ -1,7 +1,8 @@
-<!-- Above a table while rows are ticked, on screen or not: how many, and deleting the ones on screen once a dialog
-     confirms it. While that runs, how far it is and a way to stop it. -->
+<!-- Floating at the foot of the window while rows are ticked, on screen or not: how many, and deleting the ones on
+     screen once a dialog confirms it. While that runs, how far it is and a way to stop it. `bulk-float`: style.css, with
+     BulkRows.vue. -->
 <template>
-  <div v-if="count || away || progress" ref="root" class="bulk" role="group" :aria-label="summary">
+  <div v-if="count || away || progress" ref="root" class="bulk-float" role="group" :aria-label="summary">
     <template v-if="progress">
       <span role="status">{{ t('bulk.progress', progress) }}</span>
       <Button ref="stopButton" :label="t('bulk.cancel')" icon="pi pi-times" text size="small" data-bulk-stop @click="emit('stop')" />
@@ -65,18 +66,3 @@ function ask() {
   asking.value = true
 }
 </script>
-
-<style scoped>
-.bulk {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-}
-
-.bulk > span {
-  margin-right: auto;
-}
-</style>

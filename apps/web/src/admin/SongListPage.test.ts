@@ -408,9 +408,9 @@ it('deletes the ticked songs one by one after a second press', async () => {
     return ok()
   }) as never)
   const w = await open()
-  expect(w.find('.bulk').exists()).toBe(false)
+  expect(w.find('.bulk-float').exists()).toBe(false)
   await w.get('[data-select-all] input').setValue(true)
-  expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.selected', { n: 2 }))
+  expect(w.get('.bulk-float [role="status"]').text()).toBe(t('bulk.selected', { n: 2 }))
   await w.get('[data-bulk-delete]').trigger('click')
   expect(del).not.toHaveBeenCalled()
   await w.get('[data-bulk-confirm]').trigger('click')
@@ -437,10 +437,10 @@ it('keeps the bar over ticks that a page turn or a search took off screen, and d
   const w = await open()
   await w.get('[data-select-all] input').setValue(true)
   await w.get('[data-page="1"]').trigger('click')
-  expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.selectedAway', { n: 50, m: 50 }))
+  expect(w.get('.bulk-float [role="status"]').text()).toBe(t('bulk.selectedAway', { n: 50, m: 50 }))
   expect(w.get('[data-bulk-delete]').attributes('disabled')).toBeDefined()
   await w.get('input[type="search"]').setValue('不存在的歌')
-  expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.selectedAway', { n: 50, m: 50 }))
+  expect(w.get('.bulk-float [role="status"]').text()).toBe(t('bulk.selectedAway', { n: 50, m: 50 }))
   expect(del).not.toHaveBeenCalled()
 })
 
@@ -470,7 +470,7 @@ it('shows how far a bulk delete is, can stop it, and gives the focus to the sear
   await w.get('[data-bulk-delete]').trigger('click')
   await w.get('[data-bulk-confirm]').trigger('click')
   await flushPromises()
-  expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.progress', { done: 0, total: 2 }))
+  expect(w.get('.bulk-float [role="status"]').text()).toBe(t('bulk.progress', { done: 0, total: 2 }))
   await w.get('[data-bulk-stop]').trigger('click')
   answers.shift()!()
   await flushPromises()
@@ -482,16 +482,16 @@ it('shows how far a bulk delete is, can stop it, and gives the focus to the sear
 it('keeps the bulk bar and the focus when every song is ticked or the ticks are cleared', async () => {
   const w = await open()
   await w.get('[data-song="s1"] input[type="checkbox"]').setValue(true)
-  const bar = w.get('.bulk').element
-  const all = w.findAll('.bulk button').find((b) => b.text() === t('bulk.all'))!
+  const bar = w.get('.bulk-float').element
+  const all = w.findAll('.bulk-float button').find((b) => b.text() === t('bulk.all'))!
   ;(all.element as HTMLElement).focus()
   await all.trigger('click')
   await flushPromises()
-  expect(w.get('.bulk').element).toBe(bar)
+  expect(w.get('.bulk-float').element).toBe(bar)
   expect(document.activeElement).toBe(w.get('[data-bulk-clear]').element)
   await w.get('[data-bulk-clear]').trigger('click')
   await flushPromises()
-  expect(w.find('.bulk').exists()).toBe(false)
+  expect(w.find('.bulk-float').exists()).toBe(false)
   expect(document.activeElement).toBe(w.get('input[type="search"]').element)
 })
 

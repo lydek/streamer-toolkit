@@ -1,12 +1,13 @@
 <template>
   <!-- What to do with the ticked rows of a table, there while any row is ticked. The actions take the rows on screen
-       only: one the search hides is counted, never touched. -->
+       only: one the search hides or another page holds is counted, never touched. It floats at the foot of the window
+       (`bulk-float`, style.css). -->
   <div ref="root" class="bulk-root" tabindex="-1">
-    <div v-if="progress" class="bulk" role="group" :aria-label="label">
+    <div v-if="progress" class="bulk-float" role="group" :aria-label="label">
       <span role="status" data-bulk-progress>{{ t('bulkRows.progress', progress) }}</span>
       <Button ref="stopButton" :label="t('bulkRows.stop')" icon="pi pi-times" text size="small" data-bulk-stop :disabled="stopping" @click="stopping = true" />
     </div>
-    <div v-else-if="picked.length || hidden" class="bulk" role="group" :aria-label="label">
+    <div v-else-if="picked.length || hidden" class="bulk-float" role="group" :aria-label="label">
       <span role="status">{{ label }}</span>
       <Button v-if="picked.length < items.length" :label="t('bulkRows.all')" text size="small" @click="pickAll" />
       <Button
@@ -93,6 +94,8 @@ async function pickAll() {
 /** One request per row. A row that fails stays ticked, and the rest still go. */
 async function run(rows: T[], act: (item: T) => Promise<unknown>) {
   if (progress.value) return
+  // The page can be turned meanwhile: the ticks there are another action's.
+  const asked = picked.value.map((x) => x.id)
   progress.value = { done: 0, total: rows.length }
   stopping.value = false
   // The button that was pressed goes away with the bar's buttons.
@@ -118,8 +121,8 @@ async function run(rows: T[], act: (item: T) => Promise<unknown>) {
   progress.value = undefined
   if (failures) toast.add(errorToast(t('bulkRows.failed', { n: failures, why })))
   else if (why) toast.add(errorToast(why))
-  // The rows on screen are done; ticks on rows a search hides, or a cancelled run did not reach, are not touched.
-  else if (!stopping.value) for (const x of props.items) selected.value.delete(x.id)
+  // Ticked rows that needed no request are done too; ticks elsewhere, or that a cancelled run did not reach, stay.
+  else if (!stopping.value) for (const id of asked) selected.value.delete(id)
   await moveFocus()
 }
 
@@ -136,15 +139,5 @@ function confirmed() {
 <style scoped>
 .bulk-root:focus {
   outline: none;
-}
-
-.bulk {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-  padding: 0.375rem 0.75rem;
-  border-top: 1px solid var(--p-content-border-color);
-  font-size: 0.875rem;
 }
 </style>

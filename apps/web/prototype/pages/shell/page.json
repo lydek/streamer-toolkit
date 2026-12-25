@@ -3,8 +3,6 @@
   "copies": {
     "AppBar.vue": "apps/web/src/admin/AppBar.vue",
     "tabs.ts": "apps/web/src/admin/tabs.ts",
-    "BulkBar.vue": "apps/web/src/admin/BulkBar.vue",
-    "BulkRows.vue": "apps/web/src/admin/BulkRows.vue",
     "FullPage.vue": "apps/web/src/admin/FullPage.vue",
     "TabBarEditor.vue": "apps/web/src/admin/TabBarEditor.vue",
     "ToastLayer.vue": "apps/web/src/admin/ToastLayer.vue",
