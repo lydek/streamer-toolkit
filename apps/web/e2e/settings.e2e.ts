@@ -1,10 +1,8 @@
 // The settings page, a full page (page.ts, FullPage.vue), with the admin API and IPC mocked.
 import { type Page, expect, test } from '@playwright/test'
-import { mockAdmin, openAdmin, scrollsSideways, zh } from './fixtures'
+import { mockAdmin, openAdmin, pickPath, scrollsSideways, zh } from './fixtures'
 
 const gear = (page: Page) => page.getByRole('button', { name: zh.settings.title, exact: true })
-const homeTab = (page: Page) =>
-  page.getByRole('navigation', { name: zh.nav.label }).getByRole('link', { name: zh.nav.groups.home })
 const title = (page: Page) => page.getByRole('heading', { level: 1, name: zh.settings.title })
 const host = (page: Page) => page.getByLabel(zh.settings.obs.host, { exact: true })
 const editObs = (page: Page) => page.getByRole('main').getByRole('button', { name: zh.settings.obs.edit, exact: true })
@@ -12,8 +10,8 @@ const section = (page: Page, name: string) => page.getByRole('navigation', { nam
 /** vue-router's previous entry: null when home is the first entry, so Back (Alt+←) on home goes nowhere. */
 const previousEntry = (page: Page) => page.evaluate(() => (history.state as { back: string | null }).back)
 
-/** Leaves the settings page with the 首頁 tab or the browser's Back (what Alt+← does in the admin window). */
-const leave = (page: Page, how: string) => (how === 'tab' ? homeTab(page).click() : page.goBack())
+/** Leaves the settings page with 首頁 in the path or the browser's Back (what Alt+← does in the admin window). */
+const leave = (page: Page, how: string) => (how === 'tab' ? pickPath(page, 0, zh.nav.groups.home) : page.goBack())
 
 for (const how of ['tab', 'back']) {
   test(`⚙ beside an open drawer opens settings; ${how} returns there with focus on ⚙`, async ({ page }) => {

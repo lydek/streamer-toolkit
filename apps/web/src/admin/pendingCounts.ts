@@ -3,7 +3,7 @@ import { api, client } from './api'
 import { twitchOverview } from './status'
 import type { Incoming } from '../overlay/chat/chat'
 
-/** The pages whose waiting items the tabs count: song requests in the queue, redemptions not yet fulfilled. */
+/** The pages whose waiting items the tabs count: song requests waiting for review, redemptions not yet fulfilled. */
 export const COUNTED = ['/songs', '/redemptions'] as const
 type Counted = (typeof COUNTED)[number]
 
@@ -30,7 +30,7 @@ export function usePendingCounts(hidden: Ref<Set<string>>) {
   const counts = ref<Record<Counted, number>>({ '/songs': 0, '/redemptions': 0 })
   // Redemptions count only for the rewards the toolkit made, which it can fulfill or refund (all while that is unknown).
   const loaders: Record<Counted, () => Promise<number>> = {
-    '/songs': async () => (await api(client.GET('/api/admin/song-requests'))).queued.length,
+    '/songs': async () => (await api(client.GET('/api/admin/song-requests'))).reviews.length,
     '/redemptions': async () =>
       (await api(client.GET('/api/admin/redemptions', { params: { query: { status: 'unfulfilled', managed: true, limit: 1 } } })))
         .total,

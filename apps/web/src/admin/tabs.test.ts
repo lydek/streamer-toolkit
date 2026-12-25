@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FEATURES, closedFeature, featureOfPage, shareModules, useModules } from './features'
 import { UNBUILT_TILES } from './tiles'
-import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from './tabs'
+import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, firstPage, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from './tabs'
 import { DRAWN, router } from './router'
 
 // The alerts feature's pages: turning it off hides all of them.
@@ -23,22 +23,6 @@ describe('groupOf', () => {
     const paths = GROUPS.flatMap((g) => g.pages.map((p) => p.path))
     expect(new Set(paths).size).toBe(paths.length)
     for (const path of paths) expect(router.resolve(path).matched[0]?.path).toBe(path)
-  })
-})
-
-describe('fittingTabs', () => {
-  it('keeps every tab and no "More" when they all fit with 調整分頁', () => {
-    // 100 + 10 + 100 + 10 + 100 + 10 + 90 = 420.
-    expect(fittingTabs([100, 100, 100], 10, 420, 80, 90)).toBe(3)
-  })
-
-  it('leaves room for "More" once the tabs and 調整分頁 do not fit, even if "More" is narrower', () => {
-    // All tabs with "More" would need 410, but "More" cannot be empty; 100 + 10 + 100 + 10 + 80 = 300 fits.
-    expect(fittingTabs([100, 100, 100], 10, 419, 80, 90)).toBe(2)
-  })
-
-  it('can put every tab into "More"', () => {
-    expect(fittingTabs([100, 100], 10, 90, 80, 90)).toBe(0)
   })
 })
 

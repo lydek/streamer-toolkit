@@ -110,3 +110,30 @@ it('switches modes from the bar: the one in use is lit, and nothing applies with
   wrapper.unmount()
 })
 
+
+it("shows the path away from a phone; a phone has the first four groups in a bar, 更多 and a second row instead", async () => {
+  vi.stubGlobal('WebSocket', class { close() {} })
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  const changed: (() => void)[] = []
+  const phone = { matches: false, addEventListener: (_: string, f: () => void) => changed.push(f), removeEventListener() {} }
+  vi.stubGlobal('matchMedia', (query: string) => (query.includes('599.98') ? phone : { matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.spyOn(client, 'GET').mockImplementation((() => Promise.resolve({ data: undefined, response: new Response(null, { status: 200 }) })) as never)
+  const App = defineComponent({ components: { AppBar }, setup: () => void useAppEvents(), template: '<AppBar />' })
+  const router = testRouter()
+  await router.push('/viewers')
+  const wrapper = mount(App, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  expect(wrapper.find('.crumb').exists()).toBe(true)
+  expect(wrapper.find('.tabs').exists() || wrapper.find('.sub-tabs').exists()).toBe(false)
+
+  phone.matches = true
+  changed.forEach((f) => f())
+  await flushPromises()
+  expect(wrapper.find('.crumb').exists()).toBe(false)
+  const t = i18n.global.t
+  expect(wrapper.findAll('.tabs > *').map((e) => e.text())).toEqual([...['home', 'song', 'chat', 'interact'].map((g) => t(`nav.groups.${g}`)), t('nav.more')])
+  // 觀眾, the open page's group, is in 更多.
+  expect(wrapper.get('.tabs > .more').classes()).toContain('current')
+  expect(wrapper.get('.sub-tabs [aria-current]').text()).toBe(t('nav.categories.viewers'))
+  wrapper.unmount()
+})

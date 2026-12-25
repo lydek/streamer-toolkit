@@ -98,7 +98,7 @@ pub struct Settings {
     /// Services the broadcaster chose not to use, and the modules turned off for that. `None`: both in use.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub services: Option<ServiceUse>,
-    /// The admin UI's tab bar. `None`: never edited, every group is in the bar on top.
+    /// The tab bar of the admin UI on a phone. `None`: never edited, the groups are in their own order.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tab_bar: Option<TabBar>,
     /// The admin UI's text size in percent (the Host checks the range). `None`: never changed, 100.

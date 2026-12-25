@@ -31,8 +31,8 @@
     "more": "更多",
     "searchModes": "搜尋模式",
     "pending": "，{n} 項待處理",
+    "pendingElsewhere": "其他群組有 {n} 項待處理",
     "edit": "調整分頁",
-    "editDirect": "調整分頁",
     "streaming": "串流",
     "live": "直播中",
     "offline": "已下播",
@@ -41,9 +41,7 @@
     "editor": {
       "title": "編輯分頁",
       "pinned": "放在分頁列的群組",
-      "position": "分頁列位置",
-      "top": "上方",
-      "bottom": "下方",
+      "phone": "手機只放前 4 個，其他收進「更多」。",
       "save": "儲存",
       "restore": "還原預設",
       "cancel": "取消"

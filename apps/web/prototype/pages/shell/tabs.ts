@@ -1,8 +1,8 @@
 /*
- * The app bar's group tabs (docs/decisions.md 管理 UI 版面), three levels: groups in the bar; a group's categories in
- * the second row (a group without categories lists its pages there instead); a category's pages as a row under the
- * page title, shown only when it has more than one. Settings is not a tab (it sits behind the gear button), and
- * neither is any route not listed here.
+ * The groups, categories and pages of the admin UI (docs/decisions.md 管理 UI 版面). A desktop window shows them as a path
+ * in the app bar (NavCrumb.vue), a phone as a bottom bar of groups and a second row with a group's categories (its pages
+ * when it has none). A category's pages, or those of a group without categories, are also a row under the page title.
+ * Settings is not among them (it sits behind the gear button), and neither is any route not listed here.
  *
  * Every screen of the design is listed (docs/scope.md 階段 0); a page marked `soon` is not built yet and shows the
  * coming-soon page (`pages.<id>` holds its name and one-line description). `tile` marks the page a coming-soon
@@ -259,18 +259,6 @@ export function firstKeeping<T>(items: readonly T[], n: number, keep: (item: T) 
   const on = items.find(keep)
   if (on && !first.includes(on)) first[n - 1] = on
   return first
-}
-
-/**
- * How many tabs fit in `available` pixels, given each tab's width and the gap between items. The last slot holds
- * 「調整分頁」 (`editWidth`) when every tab fits, else "More" (`moreWidth`) in place of the ones that do not.
- */
-export function fittingTabs(widths: number[], gap: number, available: number, moreWidth: number, editWidth: number): number {
-  const total = (n: number) => widths.slice(0, n).reduce((sum, w) => sum + w, 0) + gap * Math.max(n - 1, 0)
-  if (total(widths.length) + gap + editWidth <= available) return widths.length
-  let n = widths.length - 1
-  while (n > 0 && total(n) + gap + moreWidth > available) n--
-  return n
 }
 
 /** Scrolls a sideways tab row (never the page) so its current tab shows, clear of the row's 2rem edge fade. */

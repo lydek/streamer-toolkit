@@ -10,6 +10,7 @@ import { featureOfPage } from './features'
 import { setServicesDown, setTwitchOverview } from './status'
 import { picking } from './scopes'
 import { navOpened, turnedOn } from './page'
+import { groupOf } from './tabs'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -119,9 +120,15 @@ describe('FullPage page tabs', () => {
     }
   })
 
-  it('has no row for a page without a category, or when only one page of the category is left', async () => {
+  it("lists the group's pages for a group without categories, and names the row after the group", async () => {
+    const nav = (await at('/songs')).get('nav.page-tabs')
+    expect(nav.attributes('aria-label')).toBe(t('nav.groups.song'))
+    expect(nav.findAll('a').map((a) => a.attributes('href'))).toEqual(groupOf('/songs')!.pages.map((p) => p.path))
+    expect(nav.get('[aria-current="page"]').text()).toBe(t('pages.songs.name'))
+  })
+
+  it('has no row for the only page of a category, or when only one page of the category is left', async () => {
     expect((await at('/leaderboard')).find('nav.page-tabs').exists()).toBe(false)
-    expect((await at('/songs')).find('nav.page-tabs').exists()).toBe(false)
     hiddenPages.set = new Set(['/card-style', '/checkin-rules'])
     expect((await at('/checkin')).find('nav.page-tabs').exists()).toBe(false)
   })

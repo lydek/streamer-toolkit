@@ -1,11 +1,12 @@
-// The app bar: sticky top, group tabs, categories, page tabs and "More" (docs/decisions.md 管理 UI 版面), with the API mocked.
+// The app bar: the path of a desktop window, a phone's group tabs, categories and "More", and the page tabs
+// (docs/decisions.md 管理 UI 版面), with the API mocked.
 import { type Page, expect, test } from '@playwright/test'
 import { THEME_IDS } from '../src/admin/themes'
-import { mockAdmin, openAdmin, scrollsSideways, toLiveHome, zh, twitchStatus } from './fixtures'
+import { mockAdmin, openAdmin, pathList, pathPart, pickPath, scrollsSideways, toLiveHome, zh, twitchStatus } from './fixtures'
 
+/** The path of a desktop window, or a phone's bottom bar. */
 const tabs = (page: Page) => page.getByRole('navigation', { name: zh.nav.label })
 const tab = (page: Page, group: string) => tabs(page).getByRole('link', { name: zh.nav.groups[group] })
-const subTab = (page: Page, name: string) => page.getByRole('navigation', { name: zh.nav.sub }).getByRole('link', { name })
 /** The page tabs under the title of a category with several pages. */
 const pageTabs = (page: Page, category: string) => page.getByRole('navigation', { name: zh.nav.categories[category], exact: true })
 const pageTab = (page: Page, category: string, name: string) => pageTabs(page, category).getByRole('link', { name })
@@ -22,52 +23,95 @@ const unbuild = (page: Page, ...paths: string[]) =>
     await r.fulfill({ response: res, body: (await res.text()) + mark })
   })
 
-test('every group, category and page is one click away, and the current one is marked', async ({ page }) => {
+test('the path says where you are and reaches every group, category and page', async ({ page }) => {
   await openAdmin(page)
-  // A group without categories lists its pages in the second row: the group tab marks the group, the sub-tab the page.
-  await expect(tab(page, 'home')).toHaveAttribute('aria-current', 'true')
-  await expect(subTab(page, zh.nav.groups.home)).toHaveAttribute('aria-current', 'page')
+  // A group without categories lists its pages in the second part.
+  await expect(pathPart(page, 0)).toHaveText(zh.nav.groups.home)
+  await expect(pathPart(page, 1)).toHaveText(zh.nav.groups.home)
 
-  // A group goes to its first built page (tabs.test.ts covers skipping unbuilt ones). Its category marks itself, and
-  // when the category has several pages, the page tab under the title marks the page.
-  await tab(page, 'chat').click()
+  // A group goes to its first built page (tabs.test.ts covers skipping unbuilt ones). The last part and the page tab
+  // under the title mark the page.
+  await pickPath(page, 0, zh.nav.groups.chat)
   await expect(page).toHaveURL(/\/admin\/chat-log$/)
-  await expect(tab(page, 'chat')).toHaveAttribute('aria-current', 'true')
-  await expect(subTab(page, zh.nav.categories.chatroom)).toHaveAttribute('aria-current', 'true')
+  await expect(pathPart(page, 0)).toHaveText(zh.nav.groups.chat)
+  await expect(pathPart(page, 1)).toHaveText(zh.nav.categories.chatroom)
+  await expect(pathPart(page, 2)).toHaveText(zh.pages.chatLog.name)
   await expect(pageTab(page, 'chatroom', zh.pages.chatLog.name)).toHaveAttribute('aria-current', 'page')
 
-  await tab(page, 'interact').click()
+  await pickPath(page, 0, zh.nav.groups.interact)
   await expect(page).toHaveURL(/\/admin\/alerts$/)
-  await expect(tab(page, 'interact')).toHaveAttribute('aria-current', 'true')
-  await expect(subTab(page, zh.nav.categories.alerts)).toHaveAttribute('aria-current', 'true')
   await expect(pageTab(page, 'alerts', zh.nav.pageTabs.alertTemplates)).toHaveAttribute('aria-current', 'page')
 
   // A category goes back to the page last seen in it.
-  await subTab(page, zh.nav.categories.checkin).click()
+  await pickPath(page, 1, zh.nav.categories.checkin)
   await expect(page).toHaveURL(/\/admin\/checkin$/)
-  await pageTab(page, 'checkin', zh.pages.cardStyle.name).click()
+  await pickPath(page, 2, zh.pages.cardStyle.name)
   await expect(page).toHaveURL(/\/admin\/card-style$/)
-  await subTab(page, zh.nav.categories.points).click()
+  await pathPart(page, 2).click()
+  await expect(pathList(page).locator('[aria-current="page"]')).toHaveText(zh.pages.cardStyle.name)
+  await page.keyboard.press('Escape')
+  await pickPath(page, 1, zh.nav.categories.points)
   await expect(page).toHaveURL(/\/admin\/rewards$/)
-  await subTab(page, zh.nav.categories.checkin).click()
+  await pickPath(page, 1, zh.nav.categories.checkin)
   await expect(page).toHaveURL(/\/admin\/card-style$/)
 
-  // A group tab goes back to the page last seen in it.
-  await tab(page, 'media').click()
+  // A group goes back to the page last seen in it.
+  await pickPath(page, 0, zh.nav.groups.media)
   await expect(page).toHaveURL(/\/admin\/scenes$/)
-  await tab(page, 'interact').click()
+  await pickPath(page, 0, zh.nav.groups.interact)
   await expect(page).toHaveURL(/\/admin\/card-style$/)
 
-  await tab(page, 'home').click()
+  await pickPath(page, 0, zh.nav.groups.home)
   await expect(page).toHaveURL(/\/admin\/$/)
 })
 
-test('tabs work from the keyboard', async ({ page }) => {
+test('the path works from the keyboard: Enter opens a list with the focus in it, Esc goes back, Tab past its end closes it', async ({ page }) => {
   await openAdmin(page)
-  await tab(page, 'chat').focus()
+  await pathPart(page, 0).focus()
+  await page.keyboard.press('Enter')
+  const links = pathList(page).getByRole('link')
+  await expect(links.first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(pathList(page)).toHaveCount(0)
+  await expect(pathPart(page, 0)).toBeFocused()
+
+  await page.keyboard.press('Enter')
+  for (let i = await links.count(); i > 0; i--) await page.keyboard.press('Tab')
+  // The next part of the path: still in the bar, so the list stays; past the path it closes.
+  await expect(pathPart(page, 1)).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(pathList(page)).toHaveCount(0)
+
+  await pathPart(page, 0).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/admin\/chat-log$/)
+  await expect(pathPart(page, 0)).toBeFocused()
 })
+
+// The longest path: 觀眾 / 揪團與推薦頻道 / a page of it.
+for (const width of [600, 768, 1024, 1280, 1920]) {
+  test(`the path and its lists stay inside a ${width}px window, also at 150% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await mockAdmin(page, { modules: ['chat', 'clips', 'raids'].map((id) => ({ id, enabled: true, closed: false })) })
+    await page.goto('/admin/shoutouts')
+    for (const size of ['16px', '24px']) {
+      await page.evaluate((s) => (document.documentElement.style.fontSize = s), size)
+      await expect(pathPart(page, 2)).toBeVisible()
+      expect(await scrollsSideways(page), size).toBe(false)
+      for (const i of [0, 1, 2]) {
+        await pathPart(page, i).click()
+        const box = (await pathList(page).boundingBox())!
+        expect(box.x, `part ${i}, ${size}`).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `part ${i}, ${size}`).toBeLessThanOrEqual(width)
+        expect(await scrollsSideways(page), `part ${i}, ${size}`).toBe(false)
+        await page.keyboard.press('Escape')
+      }
+    }
+  })
+}
 
 test('the app bar stays in view while the page scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 360 })
@@ -82,29 +126,24 @@ test('the app bar stays in view while the page scrolls', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^OBS：/ })).toBeInViewport()
 })
 
-test('"More" shows only when the groups do not fit, and holds the ones that do not', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 640 })
+test('on a phone 更多 holds the groups past the first four, also at large text', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 })
   await unbuild(page, '/chat-filter')
   await openAdmin(page, chatOff)
-  // 聊天, turned off so it has no page to open, saved last in the bar, so it is the one that moves to "More".
-  await page.route('**/api/admin/tab-bar', (r) =>
-    r.fulfill({ json: { groups: ['home', 'song', 'interact', 'media', 'viewers', 'chat'], position: 'top' } }),
-  )
+  // 聊天, turned off so it has no page to open, saved last in the bar, so it is one of those in 更多.
+  await page.route('**/api/admin/tab-bar', (r) => r.fulfill({ json: { groups: ['home', 'song', 'interact', 'media', 'viewers', 'chat'] } }))
   await page.reload()
   await toLiveHome(page)
-  await expect(more(page)).toBeHidden()
-
-  // Large text: the groups no longer fit in one row at 640px.
-  await page.setViewportSize({ width: 640, height: 640 })
   await page.evaluate(() => (document.documentElement.style.fontSize = '32px'))
   await expect(more(page)).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
   const visible = await tabs(page).locator('[data-group-tab]:visible').count()
+  expect(visible).toBe(4)
   await more(page).click()
-  // The last item of "More" is always 「調整分頁」.
+  // The last item of 更多 is always 「調整分頁」.
   const items = page.locator('#tabs-more').getByRole('menuitem').filter({ hasNotText: zh.nav.edit })
   expect(visible + (await items.count())).toBe(Object.keys(zh.nav.groups).length)
-  // A group with no page to open (聊天) is in "More" too, but greyed; a usable one opens.
+  // A group with no page to open (聊天) is in 更多 too, but greyed; a usable one opens.
   await expect(items.filter({ hasText: zh.nav.groups.chat })).toHaveAttribute('aria-disabled', 'true')
   await expect(items.filter({ hasText: zh.nav.groups.chat })).toHaveAttribute('title', zh.home.unbuilt)
   await page.locator('#tabs-more [role="menuitem"]:not([aria-disabled="true"])').filter({ hasNotText: zh.nav.edit }).last().click()
@@ -113,7 +152,7 @@ test('"More" shows only when the groups do not fit, and holds the ones that do n
 
 test('away from home, a status light goes to its section of settings', async ({ page }) => {
   await openAdmin(page)
-  await tab(page, 'chat').click()
+  await pickPath(page, 0, zh.nav.groups.chat)
   // Until the chat page has loaded the route is still home, where the light opens the drawer instead.
   await expect(page).toHaveURL(/\/admin\/chat-log$/)
   await page.getByRole('button', { name: /^OBS：/ }).click()
@@ -259,9 +298,9 @@ test('when every connection is fine, a narrower bar hides the connected lights, 
 })
 
 test('sub-tabs stay one row, faded at the edge while more are off to the right', async ({ page }) => {
-  await page.setViewportSize({ width: 640, height: 700 })
+  await page.setViewportSize({ width: 590, height: 700 })
   await openAdmin(page)
-  await tab(page, 'interact').click()
+  await tab(page, 'chat').click()
   const sub = page.getByRole('navigation', { name: zh.nav.sub })
   await expect(sub).toHaveClass(/at-end/)
   await page.evaluate(() => (document.documentElement.style.fontSize = '64px'))
@@ -270,17 +309,19 @@ test('sub-tabs stay one row, faded at the edge while more are off to the right',
   expect(rows).toBe(1)
 })
 
-test('a group with no page to open has a grey tab that goes nowhere, and an unbuilt URL leads home', async ({ page }) => {
+test('a group or a category with no page to open is grey in the path and goes nowhere, and an unbuilt URL leads home', async ({ page }) => {
   await unbuild(page, '/chat-filter', '/viewers', '/roles')
   await openAdmin(page, chatOff)
-  const chat = greyTab(page, 'chat')
-  await expect(chat).toHaveAttribute('title', zh.home.unbuilt)
-  await expect(tabs(page).getByRole('link', { name: zh.nav.groups.chat })).toHaveCount(0)
-  // A category whose only page is not built yet is grey in the second row too.
-  await tab(page, 'viewers').click()
-  const sub = page.getByRole('navigation', { name: zh.nav.sub })
-  await expect(sub.locator('[aria-disabled="true"]', { hasText: zh.nav.categories.viewers })).toBeVisible()
-  await expect(sub.getByRole('link', { name: zh.nav.categories.viewers })).toHaveCount(0)
+  const grey = (name: string) => pathList(page).locator('[aria-disabled="true"]', { hasText: name })
+  await pathPart(page, 0).click()
+  await expect(grey(zh.nav.groups.chat)).toHaveAttribute('title', zh.home.unbuilt)
+  await expect(pathList(page).getByRole('link', { name: zh.nav.groups.chat })).toHaveCount(0)
+  await pathList(page).getByRole('link', { name: zh.nav.groups.viewers }).click()
+  await expect(page).toHaveURL(/\/admin\/leaderboard$/)
+  // A category whose only pages are not built yet is grey too.
+  await pathPart(page, 1).click()
+  await expect(grey(zh.nav.categories.viewers)).toBeVisible()
+  await expect(pathList(page).getByRole('link', { name: zh.nav.categories.viewers })).toHaveCount(0)
   await page.goto('/admin/outfits')
   await expect(page).toHaveURL(/\/admin\/$/)
 })
@@ -318,65 +359,55 @@ async function openWithTabBar(page: Page, saved: unknown = null, state: Paramete
   return puts
 }
 
-test('with nothing in "More", 調整分頁 is in the bar; pinning and order are saved and shown', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
+test('調整分頁, in 更多 on a phone, pins groups and sets their order, and gives the defaults back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
   await unbuild(page, '/chat-filter')
   const puts = await openWithTabBar(page, null, chatOff)
-  await expect(more(page)).toBeHidden()
-  await tabs(page).getByRole('button', { name: zh.nav.editDirect, exact: true }).click()
+  const edit = async () => {
+    await more(page).click()
+    await page.locator('#tabs-more').getByRole('menuitem', { name: zh.nav.edit }).click()
+  }
+  await edit()
   const editor = page.getByRole('dialog', { name: zh.nav.editor.title })
+  await expect(editor).toContainText(zh.nav.editor.phone)
   await editor.getByRole('checkbox', { name: zh.nav.groups.viewers, exact: true }).uncheck()
+  await editor.getByRole('button', { name: `${zh.arrange.earlier}：${zh.nav.groups.media}` }).click()
   await editor.getByRole('button', { name: `${zh.arrange.earlier}：${zh.nav.groups.media}` }).click()
   await editor.getByRole('button', { name: zh.nav.editor.save }).click()
   await expect(editor).toBeHidden()
-  await expect.poll(() => puts).toEqual([{ groups: ['home', 'song', 'chat', 'media', 'interact'], position: 'top' }])
+  await expect.poll(() => puts).toEqual([{ groups: ['home', 'song', 'media', 'chat', 'interact'] }])
 
   // 聊天 is turned off: it keeps its place in the bar as a grey tab, not a link.
   const order = await tabs(page).getByRole('link').allTextContents()
-  expect(order.map((t) => t.trim())).toEqual(['home', 'song', 'media', 'interact'].map((g) => zh.nav.groups[g]))
+  expect(order.map((t) => t.trim())).toEqual(['home', 'song', 'media'].map((g) => zh.nav.groups[g]))
   await expect(greyTab(page, 'chat')).toBeVisible()
-  await expect(more(page)).toBeVisible()
   await more(page).click()
   const items = page.locator('#tabs-more').getByRole('menuitem')
-  await expect(items).toHaveText([zh.nav.groups.viewers, zh.nav.edit])
+  await expect(items).toHaveText([zh.nav.groups.interact, zh.nav.groups.viewers, zh.nav.edit])
+  await page.keyboard.press('Escape')
+
+  // The bar as saved, also after a restart.
+  await page.reload()
+  await expect(tabs(page).getByRole('link')).toHaveText(['home', 'song', 'media'].map((g) => zh.nav.groups[g]))
+  await edit()
+  await editor.getByRole('button', { name: zh.nav.editor.restore }).click()
+  await expect.poll(() => puts.at(-1)).toBe(null)
+  await expect(tabs(page).getByRole('link')).toHaveText(['home', 'song', 'interact'].map((g) => zh.nav.groups[g]))
 })
 
-/** How far the last shown item ("More" or 調整分頁) reaches past the tab bar's content box, in pixels. */
-const lastItemOverflow = (page: Page) =>
-  tabs(page).evaluate((nav) => {
-    const right = nav.getBoundingClientRect().right - parseFloat(getComputedStyle(nav).paddingRight)
-    const items = [...nav.children].filter((el) => el.matches('a, button') && (el as HTMLElement).offsetWidth > 0)
-    return items.at(-1)!.getBoundingClientRect().right - right
-  })
-
-for (const position of ['top', 'bottom']) {
-  test(`at any width the ${position} tab bar keeps "More" or 調整分頁 whole`, async ({ page }) => {
-    await page.setViewportSize({ width: 1400, height: 800 })
-    await openWithTabBar(page, { groups: ['home', 'song', 'chat', 'interact', 'media', 'viewers'], position })
-    for (let width = 1400; width >= 600; width -= 5) {
-      await page.setViewportSize({ width, height: 800 })
-      await expect.poll(() => lastItemOverflow(page), `${width}px`).toBeLessThanOrEqual(0.5)
-    }
-  })
-}
-
-test('the tab bar can sit at the bottom, also after a restart, and restoring the defaults puts it back', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  const puts = await openWithTabBar(page, { groups: ['home', 'song', 'chat', 'interact', 'media', 'viewers'], position: 'bottom' })
-  const box = (await tabs(page).boundingBox())!
-  expect(Math.round(box.y + box.height)).toBe(800)
-  // The home drawer ends above the bar, so its bottom row stays reachable.
-  await page.locator('[data-drawer-tile]').first().click()
-  const drawer = page.locator('.drawer-aside:visible')
-  const barTop = (await page.locator('#bottom-tabs').boundingBox())!.y
-  await expect.poll(async () => { const d = (await drawer.boundingBox())!; return d.y + d.height }).toBeLessThanOrEqual(barTop + 0.5)
-  await tab(page, 'chat').click()
-  await expect(page).toHaveURL(/\/admin\/chat-log$/)
-
-  await tabs(page).getByRole('button', { name: zh.nav.editDirect, exact: true }).click()
-  await page.getByRole('dialog', { name: zh.nav.editor.title }).getByRole('button', { name: zh.nav.editor.restore }).click()
-  await expect.poll(() => puts).toEqual([null])
-  await expect.poll(async () => Math.round((await tabs(page).boundingBox())!.y)).toBeLessThan(200)
+test('at any phone width the tab bar keeps 更多 whole', async ({ page }) => {
+  await page.setViewportSize({ width: 599, height: 800 })
+  await openWithTabBar(page, { groups: ['home', 'song', 'chat', 'interact', 'media', 'viewers'] })
+  // How far 更多 reaches past the bar's content box, in pixels.
+  const overflow = () =>
+    tabs(page).evaluate((nav) => {
+      const right = nav.getBoundingClientRect().right - parseFloat(getComputedStyle(nav).paddingRight)
+      return nav.querySelector('.more')!.getBoundingClientRect().right - right
+    })
+  for (let width = 599; width >= 320; width -= 9) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(overflow, `${width}px`).toBeLessThanOrEqual(0.5)
+  }
 })
 
 test('scrollbars set no width (so WebView2 keeps its overlay ones) and use the theme colours, while the tab rows still hide theirs', async ({ page }) => {
@@ -392,6 +423,8 @@ test('scrollbars set no width (so WebView2 keeps its overlay ones) and use the t
   expect(color).toContain('rgba(0, 0, 0, 0)')
   expect((await look('main'))[0]).toBe('auto')
   expect((await look('.page-tabs'))[0]).toBe('none')
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(page.locator('.sub-tabs')).toBeVisible()
   expect((await look('.sub-tabs'))[0]).toBe('none')
 })
 
@@ -423,6 +456,7 @@ for (const [theme, alpha] of [['quiet', 0.5], ['studio-warm', 0.5], ['daylight',
 
 for (const theme of THEME_IDS) {
   test(`the current sub-tab's text has at least 4.5:1 contrast (${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
     await mockAdmin(page)
     await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
     await page.goto('/admin/rewards')
@@ -495,7 +529,8 @@ test('narrowing the window scrolls the sub-tabs and the settings menu to the cur
   for (const [path, current] of [['/polls', '.sub-tabs [aria-current]'], ['/settings/about', '.settings-menu [aria-current]']]) {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(`/admin${path}`)
-    await expect(page.locator(current)).toBeVisible()
+    // The sub-tabs are a phone's: they come with the narrower window.
+    await expect(path === '/polls' ? pathPart(page, 0) : page.locator(current)).toBeVisible()
     // Settled first, so the page's own first scroll to the tab cannot stand in for the one after the resize.
     await page.waitForLoadState('networkidle')
     await page.setViewportSize({ width: 390, height: 800 })

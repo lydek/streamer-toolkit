@@ -238,6 +238,16 @@ export async function toLiveHome(page: Page) {
   await page.locator('[data-drawer-tile], [data-expand], [data-drawer-arrange]').first().waitFor()
 }
 
+/** The path bar's part `i` (0 the group, then the category, then the page), on a window that is no phone. */
+export const pathPart = (page: Page, i: number) => page.getByRole('navigation', { name: zh.nav.label }).locator('button.seg').nth(i)
+/** The open list of a part. */
+export const pathList = (page: Page) => page.getByRole('navigation', { name: zh.nav.label }).locator('.drop')
+/** Opens part `i` of the path bar and goes to `name` in its list. */
+export async function pickPath(page: Page, i: number, name: string) {
+  await pathPart(page, i).click()
+  await pathList(page).getByRole('link', { name, exact: true }).click()
+}
+
 /**
  * True when the page, or the given element, scrolls sideways (WCAG 1.4.10 reflow). Check dialogs and drawers
  * themselves: content in the top layer never widens the page.

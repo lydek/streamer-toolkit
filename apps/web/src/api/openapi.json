@@ -12858,7 +12858,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "The tab bar; `null` when never edited (every group pinned, on top).",
+        "summary": "The tab bar; `null` when never edited (every group pinned).",
         "operationId": "tab_bar",
         "responses": {
           "200": {
@@ -28032,10 +28032,9 @@
       },
       "TabBar": {
         "type": "object",
-        "description": "Which tab groups the admin UI pins in its tab bar, in order (the rest go into \"More\"; `[]` pins none), and\nwhere the bar sits. The Host checks the format only; which group IDs exist is the admin UI's business.",
+        "description": "Which tab groups the admin UI pins in a phone's tab bar, in order (the rest go into \"More\"; `[]` pins none). The Host\nchecks the format only; which group IDs exist is the admin UI's business.",
         "required": [
-          "groups",
-          "position"
+          "groups"
         ],
         "properties": {
           "groups": {
@@ -28043,18 +28042,8 @@
             "items": {
               "type": "string"
             }
-          },
-          "position": {
-            "$ref": "#/components/schemas/TabBarPosition"
           }
         }
-      },
-      "TabBarPosition": {
-        "type": "string",
-        "enum": [
-          "top",
-          "bottom"
-        ]
       },
       "TakenOver": {
         "type": "object",

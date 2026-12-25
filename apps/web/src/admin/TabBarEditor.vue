@@ -1,10 +1,11 @@
 <template>
-  <!-- Edit the tab bar: which groups are pinned and in what order (the rest go into "More"), top or bottom. -->
+  <!-- Edit a phone's tab bar: which groups are pinned and in what order (the rest go into "More"). -->
   <AppDialog ref="dialog" class="sheet editor" aria-labelledby="tab-editor-title" @close="error = ''">
     <h2 id="tab-editor-title">{{ t('nav.editor.title') }}</h2>
     <p v-if="error" role="alert">{{ error }}</p>
     <fieldset>
       <legend>{{ t('nav.editor.pinned') }}</legend>
+      <p class="note">{{ t('nav.editor.phone') }}</p>
       <!-- Drag a row by its grip (or anywhere on it); the arrow buttons do the same from the keyboard. -->
       <ul class="rows">
         <li
@@ -46,13 +47,6 @@
       </ul>
       <p class="sr-only" aria-live="polite">{{ announce }}</p>
     </fieldset>
-    <fieldset class="position">
-      <legend>{{ t('nav.editor.position') }}</legend>
-      <span v-for="p in POSITIONS" :key="p" class="choice">
-        <RadioButton v-model="position" :input-id="`pos-${p}`" :value="p" name="tab-position" />
-        <label :for="`pos-${p}`">{{ t(`nav.editor.${p}`) }}</label>
-      </span>
-    </fieldset>
     <div class="buttons sheet-actions">
       <Button :label="t('nav.editor.restore')" severity="secondary" :disabled="busy" @click="save(null)" />
       <Button :label="t('nav.editor.cancel')" text @click="dialog?.close()" />
@@ -64,7 +58,6 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
-import RadioButton from 'openvue/radiobutton'
 import { useToast } from 'openvue/usetoast'
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -74,7 +67,6 @@ import { ApiError, type Schemas } from './api'
 import { saveTabBar, useTabBar } from './tabbar'
 import { errorToast } from './toasts'
 
-const POSITIONS = ['top', 'bottom'] as const
 const props = defineProps<{ groups: string[] }>()
 const { t } = useI18n()
 const toast = useToast()
@@ -82,7 +74,6 @@ const bar = useTabBar()
 
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const draft = ref<{ id: string; pinned: boolean }[]>([])
-const position = ref<Schemas['TabBarPosition']>('top')
 const busy = ref(false)
 const error = ref('')
 let opener: HTMLElement | null = null
@@ -92,7 +83,6 @@ function open() {
   const pinned = bar.groups ?? props.groups
   const known = pinned.filter((id) => props.groups.includes(id))
   draft.value = [...known.map((id) => ({ id, pinned: true })), ...props.groups.filter((id) => !known.includes(id)).map((id) => ({ id, pinned: false }))]
-  position.value = bar.position
   opener = document.activeElement as HTMLElement | null
   dialog.value?.open()
 }
@@ -157,7 +147,6 @@ const arrangement = (): Schemas['TabBar'] => ({
     ...draft.value.filter((r) => r.pinned).map((r) => r.id),
     ...(bar.groups ?? []).filter((id) => !props.groups.includes(id)),
   ],
-  position: position.value,
 })
 
 async function save(next: Schemas['TabBar'] | null) {
@@ -265,22 +254,6 @@ legend {
 .rows label {
   margin-right: auto;
   white-space: nowrap;
-}
-
-.position {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-}
-
-.position legend {
-  flex-basis: 100%;
-}
-
-.choice {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
 }
 
 .note {

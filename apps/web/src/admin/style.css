@@ -5,8 +5,6 @@
   --tk-on-yellow: #2a2205;
   /* Focused or linked elements scroll clear of the sticky app bar and a page's pinned title (FullPage.vue). */
   scroll-padding-top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
-  /* And clear of the tabs held at the bottom (App.vue #bottom-tabs). */
-  scroll-padding-bottom: var(--bottom-tabs-h, 0px);
   font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
   /* Room at the window's left and right edges: the page, the app bar and the tab rows line up on it (prototype
      `.shell`). */
@@ -199,10 +197,6 @@ main :is(form, p) {
   max-width: calc(100vw - var(--toast-right) - 0.75rem);
 }
 
-body:has(.tabs.bottom) .p-toast.p-toast-bottom-right {
-  bottom: 6.5rem !important;
-}
-
 /* The slide-in chat panel (24rem) too, where the window has room for both side by side (51.5rem). Not a media query:
    its rem does not follow the text size. */
 body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
@@ -218,7 +212,7 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
 
 .bulk-float {
   position: fixed;
-  bottom: calc(1.5rem + var(--bottom-tabs-h, 0px));
+  bottom: 1.5rem;
   left: calc((100% - var(--dock-right, 0px)) / 2);
   left: anchor(--page center, 50%);
   z-index: 5;
@@ -254,7 +248,7 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
 }
 
 :root:has(.bulk-float) {
-  scroll-padding-bottom: calc(5.5rem + var(--bottom-tabs-h, 0px));
+  scroll-padding-bottom: 5.5rem;
 }
 
 /* Below 600px the group tabs are a fixed bottom bar (AppBar.vue); keep the page end clear of it, and show
@@ -266,13 +260,12 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
 
   /* A focused or linked element scrolls clear of the bar too. */
   :root {
-    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px));
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
   }
 
-  .p-toast.p-toast-bottom-right,
-  body:has(.tabs.bottom) .p-toast.p-toast-bottom-right {
+  .p-toast.p-toast-bottom-right {
     --toast-right: 1.25rem;
-    bottom: calc(4.75rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px)) !important;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important;
   }
 
   /* A stack of notifications hid the end of the page: only the newest shows, its kind and words on one line. An error or
@@ -294,9 +287,9 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
     gap: 0 0.5rem;
   }
 
-  /* Above the tab bar, and the sub-tabs on it when the tabs were put at the bottom. */
+  /* Above the tab bar. */
   .bulk-float {
-    bottom: calc(4.75rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px));
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
   }
 
   /* The bar takes two or three lines. */
@@ -305,7 +298,7 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   }
 
   :root:has(.bulk-float) {
-    scroll-padding-bottom: calc(12.5rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px));
+    scroll-padding-bottom: calc(12.5rem + env(safe-area-inset-bottom));
   }
 }
 

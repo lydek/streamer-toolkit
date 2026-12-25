@@ -9,17 +9,18 @@ import { rewardDeleted, usePendingCounts } from './pendingCounts'
 import { setTwitchOverview } from './status'
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
-const board = (n: number) => ({ singing: null, queued: Array.from({ length: n }, (_, i) => ({ id: `r${i}` })), sung: [] })
+/** `n` requests waiting for review; the queued one waits for nothing but its turn, so it is not counted. */
+const board = (n: number) => ({ singing: null, queued: [{ id: 'q' }], reviews: Array.from({ length: n }, (_, i) => ({ id: `r${i}` })), sung: [] })
 const msg = (type: string) => ({ type }) as unknown as Incoming
 
-let queued = 2
+let reviews = 2
 let unfulfilled = 7
 beforeEach(() => {
-  queued = 2
+  reviews = 2
   unfulfilled = 7
   client.GET.mockReset()
   client.GET.mockImplementation((path: string) =>
-    Promise.resolve(ok(path === '/api/admin/song-requests' ? board(queued) : { total: unfulfilled, failed_writes: 0, items: [] })),
+    Promise.resolve(ok(path === '/api/admin/song-requests' ? board(reviews) : { total: unfulfilled, failed_writes: 0, items: [] })),
   )
 })
 
@@ -93,7 +94,7 @@ describe('usePendingCounts', () => {
     pending.onMessage(msg('snapshot'))
     await flushPromises()
     client.GET.mockClear()
-    queued = 3
+    reviews = 3
     pending.onMessage(msg('songs.changed'))
     await flushPromises()
     expect(client.GET).toHaveBeenCalledTimes(1)

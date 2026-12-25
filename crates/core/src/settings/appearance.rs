@@ -37,17 +37,9 @@ pub enum NumbersMode {
     Hide,
 }
 
-/// Which tab groups the admin UI pins in its tab bar, in order (the rest go into "More"; `[]` pins none), and
-/// where the bar sits. The Host checks the format only; which group IDs exist is the admin UI's business.
+/// Which tab groups the admin UI pins in a phone's tab bar, in order (the rest go into "More"; `[]` pins none). The Host
+/// checks the format only; which group IDs exist is the admin UI's business.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct TabBar {
     pub groups: Vec<String>,
-    pub position: TabBarPosition,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum TabBarPosition {
-    Top,
-    Bottom,
 }

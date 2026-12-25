@@ -889,37 +889,30 @@ async fn tab_bar_persists_and_rejects_bad_bodies() {
     assert_eq!(get(app.clone()).await, serde_json::Value::Null);
     let res = app
         .clone()
-        .oneshot(put(
-            r#"{"groups":["media","home","media"],"position":"bottom"}"#,
-        ))
+        .oneshot(put(r#"{"groups":["media","home","media"]}"#))
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::NO_CONTENT);
     // A new router on the same data folder stands in for a restart.
     assert_eq!(
         get(app_for(&dir)).await,
-        serde_json::json!({ "groups": ["media", "home"], "position": "bottom" })
+        serde_json::json!({ "groups": ["media", "home"] })
     );
-    let res = app
-        .clone()
-        .oneshot(put(r#"{"groups":[],"position":"top"}"#))
-        .await
-        .unwrap();
+    let res = app.clone().oneshot(put(r#"{"groups":[]}"#)).await.unwrap();
     assert_eq!(res.status(), StatusCode::NO_CONTENT);
     assert_eq!(
         get(app.clone()).await,
-        serde_json::json!({ "groups": [], "position": "top" }),
+        serde_json::json!({ "groups": [] }),
         "an empty list pins nothing, unlike never edited"
     );
 
     let too_many = format!(
-        r#"{{"groups":{},"position":"top"}}"#,
+        r#"{{"groups":{}}}"#,
         serde_json::to_string(&vec!["a"; 21]).unwrap()
     );
     for bad in [
-        r#"{"groups":["Home"],"position":"top"}"#,
-        r#"{"groups":["home"],"position":"left"}"#,
-        r#"{"groups":["home"]}"#,
+        r#"{"groups":["Home"]}"#,
+        "{}",
         "not json",
         too_many.as_str(),
     ] {

@@ -22,8 +22,8 @@
         <ObsStatusLink v-if="overlay && intro == null" :overlay="`/overlay/${overlay}/`" />
       </div>
     </header>
-    <!-- Third level: the other pages of this page's category, when it has more than one. -->
-    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :aria-label="t(`nav.categories.${category!.id}`)">
+    <!-- Third level: the other pages of this page's category (or of its group, when that has none), if there are any. -->
+    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :class="{ 'group-row': !category }" :aria-label="rowLabel">
       <template v-for="p in pageTabs" :key="p.path">
         <span v-if="isGrey(p)" class="off" aria-disabled="true" :title="t('home.unbuilt')">
           {{ t(p.tabLabel ?? p.label) }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
@@ -77,7 +77,7 @@ import { missingScopes, requestScopes } from './scopes'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { navOpened, turnedOn } from './page'
 import { canPinTop } from './pinTop'
-import { categoryOf, isGrey, revealCurrentTab, tabPage } from './tabs'
+import { categoryOf, groupOf, isGrey, revealCurrentTab, tabPage } from './tabs'
 
 const props = defineProps<{
   /** For a page that is not a page tab (settings); a page tab is titled with its own name. */
@@ -113,7 +113,10 @@ onBeforeUnmount(() => (document.title = t('app.name')))
 const titleEl = ref<HTMLElement>()
 const { hidden } = useModules()
 const category = computed(() => categoryOf(route.path))
-const pageTabs = computed(() => category.value?.pages.filter((p) => !hidden.value.has(p.path)) ?? [])
+const group = computed(() => groupOf(route.path))
+const siblings = computed(() => category.value?.pages ?? (group.value?.categories ? [] : (group.value?.pages ?? [])))
+const pageTabs = computed(() => siblings.value.filter((p) => !hidden.value.has(p.path)))
+const rowLabel = computed(() => (category.value ? t(`nav.categories.${category.value.id}`) : group.value ? t(`nav.groups.${group.value.id}`) : ''))
 const SERVICE_NAMES = { twitch: 'Twitch', obs: 'OBS' }
 const down = computed(() => {
   const f = featureOfPage(route.path)
@@ -387,5 +390,12 @@ onMounted(() => {
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
   background: var(--p-surface-800);
+}
+
+/* A phone's second row (the app bar) already lists a group's pages. */
+@media (max-width: 599.98px) {
+  .page-tabs.group-row {
+    display: none;
+  }
 }
 </style>

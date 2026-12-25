@@ -4,7 +4,6 @@
     "AppBar.vue": "apps/web/src/admin/AppBar.vue",
     "tabs.ts": "apps/web/src/admin/tabs.ts",
     "FullPage.vue": "apps/web/src/admin/FullPage.vue",
-    "TabBarEditor.vue": "apps/web/src/admin/TabBarEditor.vue",
     "StageCard.vue": "apps/web/src/admin/StageCard.vue",
     "stage.ts": "apps/web/src/admin/stage.ts",
     "preStream.ts": "apps/web/src/admin/preStream.ts",
@@ -24,11 +23,9 @@
     "RewardsDrawer.vue": "apps/web/src/admin/RewardsDrawer.vue",
     "CounterDrawer.vue": "apps/web/src/admin/CounterDrawer.vue",
     "ImageSizesDrawer.vue": "apps/web/src/admin/ImageSizesDrawer.vue",
-    "pendingCounts.ts": "apps/web/src/admin/pendingCounts.ts",
     "ScreenToolsDrawer.vue": "apps/web/src/admin/ScreenToolsDrawer.vue",
     "dock.ts": "apps/web/src/admin/dock.ts",
     "ObsStatusLink.vue": "apps/web/src/admin/ObsStatusLink.vue",
-    "App.vue": "apps/web/src/admin/App.vue",
     "HomeTile.vue": "apps/web/src/admin/HomeTile.vue",
     "TileFace.vue": "apps/web/src/admin/TileFace.vue"
   }
