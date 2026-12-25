@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 0afba64e7eaecf557a42bcba4c178947d08fd19b9adbe4ecfa98e4878bdd32b2 -->
+<!-- source: docs/modules/chat-bot.md source-sha256: 266fe11f6e62b21cf286dc1463a0d3512e126f9bb796ff4fc514452c45bb1639 -->
 [繁體中文](../../modules/chat-bot.md) | **English**
 
 # Chat bot
@@ -45,7 +45,6 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
   - `{對象}`: the first word of the arguments without a leading `@`; the viewer themself when there is no such word.
   - `{追隨時間}`: how long the viewer who typed the command has followed (Helix Get Channel Followers, base scope `moderator:read:followers`), in the two largest units (「1 年 3 個月」, 「2 個月 5 天」, 「12 天」, 「不到 1 天」, by the UTC calendar); 未追隨 (not following, the streamer included) without a follow, 查不到 (unknown) when it cannot be asked. Asked when the message's turn comes, once per message.
 - Replacement is a single pass: a viewer's words are never read as variables. When `{參數}` or `{對象}` is used and the template (without leading blanks) does not itself start with `!`, `/` or `.`, every such character and blank at the start of the result is removed (a viewer cannot make the streamer's account type a command); if nothing is left, nothing is sent.
-- Phase 4's song requests add `{歌單網址}`.
 - The buttons under a reply field show the Chinese name and insert the Chinese spelling at the caret (as the default messages are written); `{隨機}`, `{抽}` and `{計數}` then have their sample part selected. Each place lists only what it can use: commands `{user}` `{args}` `{target}` `{followage}` `{random:}` `{pick:}` `{count:}` `{uptime}`; timed messages `{random:}` `{pick:}` `{count:}` `{uptime}`; thanks and greetings have one row, `{user}` `{amount}`, inserting into the field focused last (`{amount}` is enabled only for bits and raids).
 
 ## Trying a message, and "will not be replaced"

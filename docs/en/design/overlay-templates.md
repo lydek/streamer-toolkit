@@ -1,9 +1,9 @@
-<!-- source: docs/design/overlay-templates.md source-sha256: 05d64666788ce8dbfe90f742f1bc06792fbdfc09a66972489ac97148d877beea -->
+<!-- source: docs/design/overlay-templates.md source-sha256: af9e3bea10b6ad5fb6b874aaaf6896eb60f0eef925ff28f599121aefbeda7384 -->
 [繁體中文](../../design/overlay-templates.md) | **English**
 
 # Overlay templates: click to adjust, drag to lay out, and share
 
-Status: design settled (2026-12-06; changed to layer-based editing on 2026-12-07), not yet built. The current rules are in [architecture.md](../architecture.md), "User templates" and the section of each overlay; building this rewrites those sections too. The security rules in `AGENTS.md` do not change.
+Status: design settled (2026-12-06; changed to layer-based editing on 2026-12-07), being built: the prototype (section 12, segment 1) and the template folders' checks and read-only routes (part of segment 2) are done; the admin API, the editor and 「套用到 OBS」 are not, so OBS does not use templates in the new format yet. The current rules are in [architecture.md](../architecture.md), "User templates" and the section of each overlay; building this rewrites those sections too. The security rules in `AGENTS.md` do not change.
 
 ## 1. Goal and scope
 
