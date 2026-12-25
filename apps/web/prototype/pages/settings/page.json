@@ -17,7 +17,6 @@
     "BackupRestore.vue": "apps/web/src/admin/BackupRestore.vue",
     "ThemePicker.vue": "apps/web/src/admin/ThemePicker.vue",
     "OutputDevicePicker.vue": "apps/web/src/admin/OutputDevicePicker.vue",
-    "SettingsConsole.vue": "apps/web/src/admin/SettingsConsole.vue",
-    "CheckinDisableDialog.vue": "apps/web/src/admin/CheckinDisableDialog.vue"
+    "SettingsConsole.vue": "apps/web/src/admin/SettingsConsole.vue"
   }
 }

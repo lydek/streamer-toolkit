@@ -166,16 +166,16 @@
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
           <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="ask(true)" />
-          <Button :label="t('bot.commands.save')" type="submit" form="cmd-form" :disabled="busy" />
           <Button :label="t('features.cancel')" text @click="dialog?.close()" />
+          <Button :label="t('bot.commands.save')" type="submit" form="cmd-form" :disabled="busy" />
         </div>
       </template>
       <template v-else>
         <h2 id="cmd-title">{{ t('bot.commands.deleteTitle', { name: editing?.name }) }}</h2>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
-          <Button :label="t('bot.commands.delete')" severity="danger" :disabled="busy" @click="remove" />
           <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
+          <Button :label="t('bot.commands.delete')" severity="danger" :disabled="busy" @click="remove" />
         </div>
       </template>
     </AppDialog>

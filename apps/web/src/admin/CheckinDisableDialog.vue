@@ -7,7 +7,7 @@
       <template v-if="pending > 0">{{ t('checkin.disable.pendingSkipped', { n: pending }) }}</template>
     </p>
     <div class="buttons sheet-actions">
-      <Button :label="t('checkin.disable.pauseButton')" autofocus @click="choose('pause')" />
+      <Button :label="t('twitch.cancel')" text @click="dialog!.close()" />
       <Button
         :label="t('checkin.disable.closeButton')"
         severity="danger"
@@ -15,7 +15,7 @@
         aria-describedby="checkin-close-warning"
         @click="choose('close')"
       />
-      <Button :label="t('twitch.cancel')" text @click="dialog!.close()" />
+      <Button :label="t('checkin.disable.pauseButton')" autofocus @click="choose('pause')" />
     </div>
   </AppDialog>
 </template>

@@ -137,8 +137,8 @@
         <label for="deduct-reason">{{ t('checkin.deduct.reason') }}</label>
         <InputText id="deduct-reason" v-model="reason" :maxlength="limits.checkin.deductReasonMax" autocomplete="off" />
         <div class="buttons sheet-actions">
-          <Button type="submit" :label="t('checkin.deduct.confirm')" :disabled="busy || !deducting.available" />
           <Button :label="t('checkin.deduct.cancel')" text @click="deductEl?.close()" />
+          <Button type="submit" :label="t('checkin.deduct.confirm')" :disabled="busy || !deducting.available" />
         </div>
       </form>
     </AppDialog>

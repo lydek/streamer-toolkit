@@ -69,7 +69,7 @@ describe('TabBarEditor', () => {
     await target.trigger('dragover', { clientY: 15 })
     await target.trigger('drop')
     expect(order()).toEqual(['home', 'chat', 'interact'])
-    await wrapper.find('.sheet-actions button').trigger('click')
+    await wrapper.findAll('.sheet-actions button').at(-1)!.trigger('click')
     await flushPromises()
     expect(saveTabBar).toHaveBeenCalledWith({ groups: ['home', 'chat', 'interact'], position: 'top' })
   })
@@ -78,14 +78,14 @@ describe('TabBarEditor', () => {
     const wrapper = await opened()
     const dialog = wrapper.get('dialog').element as HTMLDialogElement
     saveTabBar.mockRejectedValueOnce(new Error('down'))
-    await wrapper.find('.sheet-actions button').trigger('click')
+    await wrapper.findAll('.sheet-actions button').at(-1)!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('down')
     expect(toastAdd).not.toHaveBeenCalled()
 
     let refuse!: (e: Error) => void
     saveTabBar.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
-    await wrapper.find('.sheet-actions button').trigger('click')
+    await wrapper.findAll('.sheet-actions button').at(-1)!.trigger('click')
     dialog.close()
     refuse(new Error('down'))
     await flushPromises()

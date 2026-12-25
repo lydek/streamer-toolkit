@@ -66,8 +66,9 @@ export async function focusReturnTarget() {
  */
 export async function keepFocus(target: () => HTMLElement | null | undefined) {
   await nextTick()
-  // In an open dialog the browser hands a lost focus to the dialog itself.
-  if (document.activeElement?.matches('body, dialog, :disabled') ?? true) target()?.focus()
+  // In an open dialog the browser hands a lost focus to the dialog itself; a closed one hands it to the page heading when
+  // its opener is gone (AppDialog).
+  if (document.activeElement?.matches('body, dialog, main h1, :disabled') ?? true) target()?.focus()
 }
 
 /**

@@ -85,8 +85,8 @@
     <h2 :id="refundTitle">{{ t('redemption.refundTitle', { name: refunding?.user_name, reward: refunding?.reward_title }) }}</h2>
     <p>{{ t('redemption.refundText', { n: refunding?.reward_cost }) }}</p>
     <div class="buttons sheet-actions">
-      <Button :label="t('redemption.refund')" severity="danger" @click="refundDialog?.close('ok')" />
       <Button :label="t('features.cancel')" text autofocus @click="refundDialog?.close()" />
+      <Button :label="t('redemption.refund')" severity="danger" @click="refundDialog?.close('ok')" />
     </div>
   </AppDialog>
 </template>

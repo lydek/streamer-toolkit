@@ -91,16 +91,16 @@
         <Button v-if="editing" :label="t('avatar.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="ask(true)" />
         <Button v-if="running === key" :label="t('avatar.stop')" icon="pi pi-stop-circle" severity="secondary" @click="stop" />
         <Button v-else :label="t('avatar.test')" icon="pi pi-play" severity="secondary" @click="filled($event) && test()" />
-        <Button :label="t('avatar.save')" type="submit" form="vtp-form" :disabled="busy" />
         <Button :label="t('features.cancel')" text @click="dialog?.close()" />
+        <Button :label="t('avatar.save')" type="submit" form="vtp-form" :disabled="busy" />
       </div>
     </template>
     <template v-else>
       <h2 id="vtp-title">{{ t('avatar.deleteTitle', { name: editing?.name }) }}</h2>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button :label="t('avatar.delete')" severity="danger" :disabled="busy" @click="remove" />
         <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
+        <Button :label="t('avatar.delete')" severity="danger" :disabled="busy" @click="remove" />
       </div>
     </template>
   </AppDialog>

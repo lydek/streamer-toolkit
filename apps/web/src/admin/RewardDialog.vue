@@ -52,13 +52,13 @@
           :disabled="busy"
           @click="ask(true)"
         />
+        <Button :label="t('features.cancel')" text @click="dialog?.close()" />
         <Button
           :label="t('rewards.dialog.save')"
           type="submit"
           form="rwd-form"
           :disabled="busy"
         />
-        <Button :label="t('features.cancel')" text @click="dialog?.close()" />
       </div>
     </template>
     <template v-else>
@@ -69,8 +69,8 @@
       </ul>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button :label="t('rewards.dialog.delete')" severity="danger" :disabled="busy" @click="remove" />
         <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
+        <Button :label="t('rewards.dialog.delete')" severity="danger" :disabled="busy" @click="remove" />
       </div>
     </template>
   </AppDialog>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { defineComponent, ref } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import AppDialog from './AppDialog.vue'
 
 const Host = defineComponent({
@@ -113,5 +113,49 @@ describe('AppDialog', () => {
     ;(dialog as HTMLDialogElement).close()
     expect(document.activeElement).not.toBe(opener)
     wrapper.unmount()
+  })
+
+  it('takes the focus when it opens, on its autofocus element first', async () => {
+    const { wrapper } = setup()
+    await wrapper.get('#opener').trigger('click')
+    await nextTick()
+    expect(document.activeElement?.id).toBe('inside')
+    ;(wrapper.vm.dlg as InstanceType<typeof AppDialog>).close()
+    wrapper.get('dialog').element.insertAdjacentHTML('beforeend', '<button id="safe" autofocus></button>')
+    await wrapper.get('#opener').trigger('click')
+    await nextTick()
+    expect(document.activeElement?.id).toBe('safe')
+    wrapper.unmount()
+  })
+
+  it('keeps the focus when the focused control is removed while it is open', async () => {
+    const { wrapper, dialog } = setup()
+    await wrapper.get('#opener').trigger('click')
+    const inside = wrapper.get<HTMLInputElement>('#inside').element
+    inside.focus()
+    inside.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    inside.remove()
+    await nextTick()
+    expect(document.activeElement).toBe(dialog)
+    wrapper.unmount()
+  })
+
+  it('gives the focus to the page heading when the opener goes with the close, unless it was opened again', async () => {
+    const page = document.createElement('main')
+    page.innerHTML = '<h1>page</h1>'
+    document.body.append(page)
+    const { wrapper, opener } = setup()
+    const dlg = wrapper.vm.dlg as InstanceType<typeof AppDialog>
+    await wrapper.get('#opener').trigger('click')
+    dlg.close()
+    dlg.open()
+    await nextTick()
+    expect(document.activeElement).not.toBe(page.firstElementChild)
+    dlg.close()
+    opener.remove()
+    await nextTick()
+    expect(document.activeElement).toBe(page.firstElementChild)
+    wrapper.unmount()
+    page.remove()
   })
 })

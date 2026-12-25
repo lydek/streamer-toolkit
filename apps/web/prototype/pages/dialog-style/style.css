@@ -1,8 +1,3 @@
-/*
- * shortcut: the dialog rules at the end of this file (the `order` ones) put 取消 then 儲存 at the right end by
- * CSS `order`, so the Tab order differs from what the eye sees. The real change reorders each dialog's markup instead.
- * Never copy these rules into apps/web/src/admin/style.css.
- */
 /* Sizes in rem so text follows the user's zoom and font size. */
 :root {
   color-scheme: dark;
@@ -1079,6 +1074,8 @@ dialog.sheet::backdrop {
 dialog.sheet :where(.sheet-actions) {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   align-self: stretch;
   gap: 0.5rem;
   margin-top: 1rem;
@@ -1107,7 +1104,7 @@ dialog.sheet :where(.sheet-actions) {
     position: sticky;
     bottom: 0;
     padding-top: 0.5rem;
-    /* Solid: its parent is a transparent form, so `inherit` let the scrolling content show through. */
+    /* Solid: its parent may be a form without a background, and the content scrolls under it. */
     background: var(--p-content-background);
   }
 
@@ -1129,40 +1126,6 @@ dialog.sheet :where(.sheet-actions) {
   }
 }
 
-/*
- * The single-file prototype's dialogs (prototype only, appended to the app's style.css): a field's label above its
- * input, and the buttons at the right end, 取消 then 儲存. The order is CSS only: delete at the left, then the cancel
- * and any secondary action in their markup order, then the main action. The real change reorders each dialog's
- * markup. A dialog whose own scoped rule is more specific than these keeps its layout.
- */
-/* A global `form` / `.stack` is a column with `align-items: flex-start`, which would shrink the footer to its buttons. */
-dialog.sheet .sheet-actions {
-  align-self: stretch;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-dialog.sheet .sheet-actions > * {
-  order: 2;
-}
-
-dialog.sheet .sheet-actions > :is(.p-button-secondary, .p-button-text):not(.p-button-danger) {
-  order: 1;
-}
-
-dialog.sheet .sheet-actions > :is(label, .p-button-danger.p-button-text) {
-  order: 0;
-  margin-inline-end: auto;
-}
-
-/* A leading label (a checkbox) already takes the free space. */
-dialog.sheet .sheet-actions > label ~ .p-button-danger.p-button-text {
-  margin-inline-end: 0;
-}
-
 /* A FormRow in a dialog: the label over the field, no dividers (a switch row keeps its label and switch on one line). */
 dialog.sheet .form-row:not(.end) {
   grid-template-columns: minmax(0, 1fr);
@@ -1180,7 +1143,8 @@ dialog.sheet .form-row + .form-row {
   border-top: 0;
 }
 
-/* AppDialog's focus fallbacks (the page heading once the opener is gone, the dialog itself when its focused control was removed): focused by script only, so no ring. */
+/* AppDialog's focus fallbacks (the page heading once the opener is gone, the dialog itself when its focused control was
+   removed): focused by script only, so no ring. */
 main h1[tabindex='-1']:focus,
 dialog[tabindex='-1']:focus {
   outline: none;

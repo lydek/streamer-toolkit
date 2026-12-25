@@ -112,3 +112,25 @@ test('Esc in a dialog opened from a drawer closes only the dialog, the next one 
   await page.keyboard.press('Escape')
   await expect(page.locator('#drawer-connections')).toHaveCount(0)
 })
+
+test('deleting a mode asks in the same dialog with the focus on 取消, so Enter deletes nothing', async ({ page }) => {
+  const mode = { id: 'm1', name: '唱歌', icon: 'microphone', scene: null, sources: [], audio: [], music: null, break_card: null, chat: null, clips: null, rewards: null }
+  await openAdmin(page, { modules: [] })
+  const puts: unknown[] = []
+  await page.route('**/api/admin/modes', (r) => {
+    if (r.request().method() === 'PUT') puts.push(r.request().postDataJSON())
+    return r.fulfill({ json: { modes: [mode], active: null } })
+  })
+  await page.goto('/admin/modes')
+  await page.getByRole('button', { name: zh.modes.editOf.replace('{name}', '唱歌') }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: zh.modes.delete }).focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toContainText(zh.modes.deleteTitle.replace('{name}', '唱歌'))
+  await expect(dialog.getByRole('button', { name: zh.features.cancel })).toBeFocused()
+  await page.keyboard.press('Enter')
+  // Back on the form, the dialog still holds the focus.
+  await expect(dialog.getByRole('button', { name: zh.modes.save })).toBeVisible()
+  expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+  expect(puts).toEqual([])
+})

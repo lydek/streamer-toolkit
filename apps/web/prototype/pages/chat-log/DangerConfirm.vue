@@ -6,8 +6,8 @@
     <h2 id="danger-confirm-title">{{ shown?.title }}</h2>
     <p>{{ shown?.text }}</p>
     <div class="buttons sheet-actions">
-      <Button :label="shown?.ok" severity="danger" @click="el?.close('ok')" />
       <Button :label="t('features.cancel')" text autofocus @click="el?.close()" />
+      <Button :label="shown?.ok" severity="danger" @click="el?.close('ok')" />
     </div>
   </AppDialog>
 </template>

@@ -20,8 +20,8 @@
       </li>
     </ul>
     <div class="buttons sheet-actions">
-      <Button :label="t(signedIn ? 'features.scopes.grant' : 'features.scopes.signIn')" icon="pi pi-sign-in" autofocus @click="confirm" />
       <Button :label="t('twitch.cancel')" text @click="dialog!.close()" />
+      <Button :label="t(signedIn ? 'features.scopes.grant' : 'features.scopes.signIn')" icon="pi pi-sign-in" autofocus @click="confirm" />
     </div>
   </AppDialog>
 </template>

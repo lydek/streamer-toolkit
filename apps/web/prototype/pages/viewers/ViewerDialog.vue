@@ -59,8 +59,8 @@
       </div>
       <p class="sr-only" role="status">{{ said }}</p>
       <div class="buttons sheet-actions">
-        <label class="test"><Checkbox v-model="viewer.test" binary @change="markTest" />{{ t('viewers.roles.test') }}</label>
         <Button :label="t('viewers.delete')" severity="danger" text @click="askRemove" />
+        <label class="test"><Checkbox v-model="viewer.test" binary @change="markTest" />{{ t('viewers.roles.test') }}</label>
         <Button :label="t('viewers.close')" severity="secondary" @click="dialog?.close()" />
       </div>
       <!-- Inside the dialog, so it opens over it. -->
