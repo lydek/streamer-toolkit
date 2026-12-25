@@ -141,15 +141,16 @@ export function creditsLine(c: Loaded<{ credits: Schemas['Credits'] | null }>, t
   }
 }
 
-/** What the tiles' lines are drawn from; 本場直播 and 音訊混音 come ready-made from the page. */
+/** What the tiles' lines are drawn from; 本場直播, 本場摘要 and 音訊混音 come ready-made from the page. */
 export interface TileData {
   live: LiveState
+  /** The redemptions still to handle: the first ones, and how many in all. */
+  unfulfilled: Loaded<{ items: RedemptionRecord[]; total: number }>
   recent: Loaded<{ items: RedemptionRecord[] }>
   checkinToday: Loaded<{ today: Schemas['CheckinToday'] }>
   sounds: Loaded<{ items: Schemas['Sound'][] }>
   playlists: Schemas['MusicPlaylist'][]
   feed: Loaded<{ items: FeedItem[] }>
-  unfulfilled: Loaded<{ items: RedemptionRecord[]; total: number }>
   extras: HomeExtras
   /** The mode in use. */
   mode: string
@@ -176,7 +177,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
       ? {
           state: 'ready',
           num: count(d.unfulfilled.total),
-          unit: t('appBar.tile.unfulfilled'),
+          unit: t('home.units.fulfill'),
           text: next ? t('home.latest', { text: `${next.reward_title}（${next.user_name}）` }) : '',
         }
       : undefined

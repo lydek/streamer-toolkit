@@ -83,9 +83,11 @@ export function creditsLine(c: Loaded<{ credits: Schemas['Credits'] | null }>, t
   }
 }
 
-/** What the tiles' lines are drawn from; 本場直播 and 音訊混音 come ready-made from the page. */
+/** What the tiles' lines are drawn from; 本場直播, 本場摘要 and 音訊混音 come ready-made from the page. */
 export interface TileData {
   live: LiveState
+  /** The redemptions still to handle: the first ones, and how many in all. */
+  unfulfilled: Loaded<{ items: RedemptionRecord[]; total: number }>
   recent: Loaded<{ items: RedemptionRecord[] }>
   checkinToday: Loaded<{ today: Schemas['CheckinToday'] }>
   sounds: Loaded<{ items: Schemas['Sound'][] }>
@@ -95,6 +97,7 @@ export interface TileData {
   /** The session the stage shows (live, or the last one 下播後); none before the stream. */
   session?: Schemas['StreamSummary']
   stats: Line
+  summary: Line
   mixer: Line
 }
 
@@ -105,11 +108,21 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
   const counted = (n: number | undefined, unit: string) => (n === undefined ? {} : { num: count(n), unit: t(unit) })
   // The stage blocks show their content on home itself; in edit mode they show only their name.
   const block: Line = { state: 'ready', text: '' }
+  const next = d.unfulfilled.state === 'ready' ? d.unfulfilled.items[0] : undefined
+  const waiting: Line | undefined =
+    d.unfulfilled.state === 'ready' && d.unfulfilled.total
+      ? {
+          state: 'ready',
+          num: count(d.unfulfilled.total),
+          unit: t('home.units.fulfill'),
+          text: next ? t('home.latest', { text: `${next.reward_title}（${next.user_name}）` }) : '',
+        }
+      : undefined
   return {
     pending: block,
     checklist: block,
-    summary: block,
-    fulfill: block,
+    summary: d.summary,
+    fulfill: waiting ?? (d.unfulfilled.state === 'ready' ? { state: 'ready', text: t('home.noUnfulfilled') } : { state: d.unfulfilled.state }),
     stats: d.stats,
     queue: queueLine(d.live.queues, t),
     chat:

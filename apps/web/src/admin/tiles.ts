@@ -23,7 +23,7 @@ export interface Tile {
 }
 
 /** The small tiles that open in place into a block, and how wide the block is (prototype `NATURAL`). */
-export const EXPANDS: Record<string, 'm' | 'l' | 'w'> = { stats: 'w', feed: 'l' }
+export const EXPANDS: Record<string, 'm' | 'l' | 'w'> = { stats: 'w', summary: 'w', fulfill: 'w', feed: 'l' }
 
 /** Default home order: the stage blocks, then one tile per module (and the event feed); a disabled module shows no tile. */
 const BUILT_TILES: Tile[] = [
@@ -31,8 +31,8 @@ const BUILT_TILES: Tile[] = [
   { id: 'pending', icon: 'pi pi-exclamation-circle', always: true, size: 'w' },
   { id: 'checklist', icon: 'pi pi-verified', always: true, size: 'w' },
   { id: 'stats', icon: 'pi pi-chart-bar', always: true },
-  { id: 'summary', icon: 'pi pi-flag', always: true, size: 'w' },
-  { id: 'fulfill', module: 'redemption', icon: 'pi pi-inbox', size: 'w' },
+  { id: 'summary', icon: 'pi pi-flag', always: true },
+  { id: 'fulfill', module: 'redemption', icon: 'pi pi-inbox' },
   { id: 'queue', icon: 'pi pi-list', always: true },
   { id: 'chat', icon: 'pi pi-comments' },
   { id: 'alerts', icon: 'pi pi-bell' },
@@ -83,7 +83,7 @@ export function homeTiles(modules: Schemas['ModuleState'][], tiles = TILES) {
 export const STAGE_DEFAULTS: Record<Stage, string[]> = {
   before: ['checklist', 'scene', 'mixer', 'songs', 'rewards', 'commands', 'screen-tools', 'bgm', 'sound', 'alerts', 'chat'],
   live: ['pending', 'chat', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts'],
-  after: ['summary', 'fulfill', 'credits', 'counter', 'redemption', 'checkin', 'songs', 'chat'],
+  after: ['fulfill', 'summary', 'credits', 'counter', 'redemption', 'checkin', 'songs', 'chat'],
 }
 export const stageDefaults = (stage: Stage, tiles = TILES) =>
   STAGE_DEFAULTS[stage].flatMap((id) => tiles.find((t) => t.id === id) ?? [])
