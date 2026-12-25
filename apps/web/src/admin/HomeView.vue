@@ -96,7 +96,7 @@
                 </li>
               </ul>
             </section>
-            <StageCard v-else-if="tile.id === 'checklist'" part="checklist" :stage="stage" />
+            <StageCard v-else-if="tile.id === 'checklist'" part="checklist" :stage="stage" @reward-opened="loadRewards" />
             <!-- 本場直播, 本場摘要, 還沒處理的兌換 and 事件流: a small tile that opens in place into its block, and back. -->
             <HomeTile
               v-else-if="tile.id in EXPANDS && !opened.has(tile.id)"
@@ -237,13 +237,13 @@
         <p>{{ t('streamInfo.tile') }}</p>
       </template>
     </AppDrawer>
-    <RewardsDrawer v-if="seen.has('rewards')" :title="moduleName('rewards')" />
+    <RewardsDrawer v-if="seen.has('rewards')" :title="moduleName('rewards')" @changed="loadRewards" />
     <AppDrawer id="polls" :title="moduleName('polls')" full-page="/polls">
       <template #now>
         <p>{{ t('polls.tile') }}</p>
       </template>
     </AppDrawer>
-    <CommandsDrawer v-if="seen.has('commands')" :title="moduleName('commands')" />
+    <CommandsDrawer v-if="seen.has('commands')" :title="moduleName('commands')" @changed="loadTimers" />
     <SongsDrawer v-if="seen.has('songs')" :title="moduleName('songs')" :changed="songsChanged" />
     <AppDrawer id="shoutouts" :title="moduleName('shoutouts')" full-page="/shoutouts">
       <template #now>
@@ -258,6 +258,11 @@
     <AppDrawer id="chat-filter" :title="moduleName('chat-filter')" full-page="/chat-filter">
       <template #now>
         <p>{{ t('chatFilter.tile') }}</p>
+      </template>
+    </AppDrawer>
+    <AppDrawer id="avatar" :title="moduleName('avatar')" full-page="/avatar">
+      <template #now>
+        <p v-if="lines.avatar.state === 'ready'">{{ lines.avatar.text }}</p>
       </template>
     </AppDrawer>
     <AppDrawer id="raids" :title="moduleName('raids')" full-page="/raids">
@@ -315,6 +320,7 @@ import { hideBreak, showBreak } from './screenTools'
 import { changesCredits, changesFeed, feedResult, feedText } from './feed'
 import { changesRecords } from './redemptions'
 import { useHomeData } from './homeData'
+import { useHomeLists } from './homeLists'
 import { tileLines, tileName } from './homeLines'
 import { maskWaiting } from './pendingCounts'
 import { canPinTop } from './pinTop'
@@ -536,18 +542,7 @@ watch(
   },
   { immediate: true },
 )
-// Song requests waiting for review, read again whenever the live socket says the requests changed.
-const songReviews = ref(0)
-let reviewsRead = 0
-watch(
-  () => [modules.value?.some((m) => m.id === 'songs' && m.enabled), songsChanged.value] as const,
-  async ([songs]) => {
-    const mine = ++reviewsRead
-    const n = songs ? await api(client.GET('/api/admin/song-requests')).then((b) => b.reviews.length, () => songReviews.value) : 0
-    if (mine === reviewsRead) songReviews.value = n
-  },
-  { immediate: true },
-)
+const { lists, songReviews, loadTimers, loadRewards } = useHomeLists()
 // Check-in redemptions that kept failing, read without opening the drawer (the poll is shared with it).
 const checkinOn = computed(() => !!modules.value?.some((m) => m.id === 'checkin' && m.enabled))
 const { outbox } = useCheckinOutbox(() => checkinOn.value)
@@ -568,13 +563,13 @@ const pending = computed<{ id: string; icon: string; text: string; to?: string; 
 })
 
 // Shown at once, not throttled: the mixer (the mic's mute), and lines that change rarely or by the streamer's own
-// click (scene, break card, track, a counter's +1/−1). Busy counts (alerts, chat) stay throttled, except while numbers
+// click (scene, break card, track, a counter's +1/−1, a reward's or timed message's switch). Busy counts (alerts, chat) stay throttled, except while numbers
 // are masked: whether a tile has one to mask goes by its latest line, so an older one left on it would show its number.
-const IMMEDIATE_TILES = new Set(['mixer', 'scene', 'screen-tools', 'bgm', 'counter'])
+const IMMEDIATE_TILES = new Set(['mixer', 'scene', 'screen-tools', 'bgm', 'counter', 'rewards', 'commands'])
 const lines = computed(() =>
   tileLines(
     {
-      live: live.value, unfulfilled: unfulfilled.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value,
+      live: live.value, unfulfilled: unfulfilled.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, lists,
       // 開播前 has no stream to count yet: the last one's alerts and messages are not this one's.
       session: shownStage.value === 'before' ? undefined : stage.session.value,
       stats: statsLine(), summary: summaryLine(), mixer: mixerLine(),
@@ -604,8 +599,9 @@ const hasCount = (id: string) => {
   return id.startsWith('stats.') || (line?.state === 'ready' && !!line.num && COUNT.test(line.num))
 }
 const maskableNumber = (id: string) => masking.value && hasCount(id)
-// The chat tile's count is the session's 聊天訊息 too: shown or masked in both places at once.
-const numberOf = (id: string) => (id === 'chat' ? 'stats.chat-messages' : id)
+// A count that shows in two places is shown or masked in both at once: the chat tile's is the session's 聊天訊息 too, and
+// the redemption tile's is that of 還沒處理的兌換 while any wait.
+const numberOf = (id: string) => (id === 'chat' ? 'stats.chat-messages' : id === 'redemption' && waiting.value ? 'fulfill' : id)
 const maskedNumber = (id: string) => maskableNumber(id) && isMasked(numberOf(id))
 // Arranging shows the tiles that 整頁不顯示 folds away, not their numbers, nor a line that has some.
 const maskedInArrange = (id: string) => maskedNumber(id) || (folded.value && hasCount(id))

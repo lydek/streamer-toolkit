@@ -438,9 +438,13 @@ impl ModesState {
         // Skipped while 點歌 is off: that is not a failure.
         if let Some(rewards) = mode.rewards
             && self.modules.is_enabled(modules::SONGS)
-            && let Err(code) = (self.song_rewards)(rewards == ModePause::Pause).await
         {
-            fail(Step::Rewards, "", &code);
+            if let Err(code) = (self.song_rewards)(rewards == ModePause::Pause).await {
+                fail(Step::Rewards, "", &code);
+            }
+            // The mark was told before Twitch changed them: whoever shows the rewards reads again now. One of the two
+            // can have changed when the other failed.
+            changed(&self.bus);
         }
         if again.is_none()
             && let Some(text) = &mode.chat
@@ -1247,15 +1251,24 @@ mod tests {
         sing.scene = TARGET.into();
         sing.rewards = Some(ModePause::Resume);
         let saved = rig.save(vec![sing]).await;
+        let (_, mut events) = rig.state.bus.subscribe();
+        let mut told = || {
+            std::iter::from_fn(|| events.try_recv().ok())
+                .filter(|e| e.event_type == CHANGED)
+                .count()
+        };
         assert_eq!(
             rig.apply(&saved[0].id).await,
             serde_json::json!([{"step": "rewards", "name": "", "code": "rewards.not_ours"}])
         );
+        // Once for the mark, and once more when Twitch was asked: the home page reads the rewards again on it.
+        assert_eq!(told(), 2);
         rig.state
             .modules
             .set_enabled(modules::SONGS, false)
             .unwrap();
         assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        assert_eq!(told(), 1);
         assert_eq!(*rig.rewards.lock().unwrap(), [false]);
     }
 }

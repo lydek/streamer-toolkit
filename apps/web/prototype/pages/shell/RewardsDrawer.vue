@@ -47,6 +47,8 @@ import { keepFocusWhile } from '../../../src/admin/page'
 import { latestOnly } from '../../../src/admin/latest'
 
 defineProps<{ title: string }>()
+/** A reward was paused or opened (or that was refused). */
+const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const { failed } = useHomeDrawer()
 const drawer = useDrawer()
@@ -78,6 +80,7 @@ async function pause(r: Schemas['ChannelReward'], is_paused: boolean) {
     failed(e)
   } finally {
     await load()
+    emit('changed')
     busy.value = undefined
   }
 }

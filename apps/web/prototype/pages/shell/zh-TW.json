@@ -45,22 +45,11 @@
       "channelLabel": "要推薦的頻道帳號"
     },
     "tile": {
-      "singing": "正在演唱：{title}",
-      "queuedSongs": "首待唱",
-      "commands": "個指令",
-      "nextTimer": "定時訊息 {n} 分鐘後",
-      "openRewards": "個啟用中",
-      "paused": "{names} 已暫停",
-      "hp": "血量 {n}",
-      "avatarOn": "VTuber Plus 已連線",
-      "avatarOff": "VTuber Plus 未連線",
       "seconds": "約 {n} 秒",
       "fullCards": "{n} 人集滿 {slots} 格",
       "mode": "模式：{name}",
       "people": "位",
       "newToday": "今天新來 {n} 位",
-      "shoutouts": "次推薦",
-      "clipPlaying": "正在播 Clip",
       "breakHidden": "沒有顯示",
       "warnings": "警語 {n} 條開著",
       "inputs": "{n} 個聲音來源",
@@ -105,7 +94,6 @@
   },
   "home": {
     "blocks": {
-      "avatar": "虛擬形象",
       "viewers": "觀眾清單",
       "rewards": "頻道點數"
     }

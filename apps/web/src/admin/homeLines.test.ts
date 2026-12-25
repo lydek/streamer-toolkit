@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Schemas } from './api'
-import { type TileData, queueLine, tileLines } from './homeLines'
+import { type TileData, avatarLine, commandsLine, queueLine, rewardsLine, songsLine, tileLines, tileName } from './homeLines'
+import type { HomeLists } from './homeLists'
+import type { LiveState } from './liveState'
 import { TILES } from './tiles'
 import { i18n } from '../i18n'
 
@@ -16,6 +18,7 @@ describe('tileLines', () => {
       playlists: [],
       feed: loading,
       credits: loading,
+      lists: {},
       stats: loading,
       summary: loading,
       mixer: loading,
@@ -29,7 +32,7 @@ describe('tileLines', () => {
     const loading = { state: 'loading' } as const
     const line = (unfulfilled: unknown) =>
       tileLines(
-        { live: { status: 'open' }, recent: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, stats: loading, summary: loading, mixer: loading, unfulfilled } as unknown as TileData,
+        { live: { status: 'open' }, recent: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, lists: {}, stats: loading, summary: loading, mixer: loading, unfulfilled } as unknown as TileData,
         i18n.global.t,
       ).fulfill
     const unit = i18n.global.t('home.units.fulfill')
@@ -40,9 +43,33 @@ describe('tileLines', () => {
     expect(line({ state: 'failed' })).toEqual({ state: 'failed' })
   })
 
+  it('counts the redemptions waiting on the redemption tile too, and the latest ones once none wait', () => {
+    const loading = { state: 'loading' } as const
+    const recent = { state: 'ready', items: [{ user_name: 'Kai', reward_title: '喝水' }] }
+    const lines = (total: number) =>
+      tileLines(
+        { live: { status: 'open' }, recent, unfulfilled: { state: 'ready', total, items: [] }, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
+        i18n.global.t,
+      )
+    expect(lines(3).redemption).toEqual(lines(3).fulfill)
+    expect(lines(0).redemption).toEqual({ state: 'ready', num: '1', unit: i18n.global.t('home.units.redemption'), text: 'Kai：喝水' })
+  })
+
+  it("counts this stream's shoutouts over the clip's state, which stands alone before the first", () => {
+    const loading = { state: 'loading' } as const
+    const line = (shoutouts?: unknown[]) =>
+      tileLines(
+        { live: { status: 'open', clip: { state: 'idle' } }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, lists: { shoutouts }, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
+        (key) => key,
+      ).shoutouts
+    expect(line([{}, {}])).toEqual({ state: 'ready', num: '2', unit: 'home.units.shoutouts', text: 'shoutouts.state.idle' })
+    expect(line([])).toEqual({ state: 'ready', text: 'shoutouts.state.idle' })
+    expect(line()).toEqual({ state: 'ready', text: 'shoutouts.state.idle' })
+  })
+
   it("puts the session's alert and chat counts over the latest of each; none before the stream", () => {
     const loading = { state: 'loading' } as const
-    const data = { live: { status: 'open' }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, stats: loading, summary: loading, mixer: loading } as unknown as TileData
+    const data = { live: { status: 'open' }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData
     const session = { alerts: 6, chatMessages: 1280 } as TileData['session']
     const lines = tileLines({ ...data, session }, (key) => key)
     expect(lines.alerts).toEqual({ state: 'ready', num: '6', unit: 'home.units.alerts', text: 'alerts.empty' })
@@ -50,6 +77,69 @@ describe('tileLines', () => {
     const before = tileLines(data, (key) => key)
     expect(before.alerts).toEqual({ state: 'ready', text: 'alerts.empty' })
     expect(before.chat).toEqual({ state: 'ready', text: 'home.chatEmpty' })
+  })
+})
+
+describe('the lines of the lists read for home', () => {
+  const t = i18n.global.t
+  afterEach(() => vi.useRealTimers())
+
+  it('say what the tile is for while a list is missing', () => {
+    expect(songsLine({}, t)).toEqual({ state: 'ready', text: t('songs.tile') })
+    expect(commandsLine({}, t)).toEqual({ state: 'ready', text: t('bot.tile') })
+    expect(rewardsLine({}, t)).toEqual({ state: 'ready', text: t('rewards.tile') })
+  })
+
+  it('count the songs waiting and name the one being sung', () => {
+    const board = (singing: unknown) => ({ songs: { singing, queued: [{}, {}] } }) as unknown as HomeLists
+    expect(songsLine(board({ title: '晴天' }), t)).toEqual({ state: 'ready', num: '2', unit: t('home.units.songs'), text: '正在演唱：晴天' })
+    expect(songsLine(board(null), t)).toMatchObject({ num: '2', text: t('songs.nothingNow') })
+  })
+
+  it('count the commands and tell when the next timed message goes out', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-26T12:00:00Z') })
+    const line = (...timers: [enabled: boolean, next_at: string | null][]) =>
+      commandsLine({ commands: [{}, {}, {}], timers: timers.map(([enabled, next_at]) => ({ enabled, next_at })) } as unknown as HomeLists, t)
+    // The soonest one that is on, whatever their order and time zone.
+    expect(line([true, '2026-12-26T12:20:00Z'], [true, '2026-12-26T20:07:00+08:00'], [false, '2026-12-26T12:01:00Z'])).toEqual({
+      state: 'ready',
+      num: '3',
+      unit: t('home.units.commands'),
+      text: '定時訊息：7 分鐘後',
+    })
+    // Due, but not read again yet.
+    expect(line([true, '2026-12-26T11:59:00Z'])).toMatchObject({ text: `定時訊息：${t('bot.timers.soon')}` })
+    // Not live: none has a time.
+    expect(line([true, null])).toMatchObject({ num: '3', text: t('bot.tile') })
+  })
+
+  it('count the rewards open to viewers and name the paused ones, not those turned off', () => {
+    const reward = (title: string, is_enabled: boolean, is_paused: boolean) => ({ title, is_enabled, is_paused })
+    const line = (...rewards: unknown[]) => rewardsLine({ rewards } as HomeLists, t)
+    expect(line(reward('點歌', true, true), reward('喝水', true, false), reward('舊的', false, true))).toEqual({
+      state: 'ready',
+      num: '1',
+      unit: t('home.units.rewards'),
+      text: '已暫停：點歌',
+    })
+    expect(line(reward('喝水', true, false))).toMatchObject({ num: '1', text: t('rewards.tile') })
+  })
+})
+
+describe('the 虛擬形象 tile', () => {
+  const { t, te } = i18n.global
+  const line = (live: unknown) => avatarLine(live as LiveState, t)
+
+  it('has its own name, not that of its page', () => {
+    expect(tileName('avatar', t, te)).toBe('虛擬形象')
+  })
+
+  it('shows the face with the connection and the health, and no face while not connected', () => {
+    const avatar = { address: '', connected: true, expression: 'joy' }
+    expect(line({ avatar, hp: 80 })).toEqual({ state: 'ready', num: '開心', text: 'VTuber Plus：已連線 · 血量：80' })
+    expect(line({ avatar, hp: null })).toMatchObject({ num: '開心', text: 'VTuber Plus：已連線' })
+    expect(line({ avatar: { ...avatar, connected: false } })).toEqual({ state: 'ready', text: 'VTuber Plus：未連線' })
+    expect(line({})).toEqual({ state: 'ready', text: 'VTuber Plus：未連線' })
   })
 })
 

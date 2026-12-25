@@ -171,6 +171,20 @@ describe('HomeView 還沒處理的兌換', () => {
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/after-numbers', { body: { mode: 'mask', revealed: [] } })
     masked()
+    // The redemption tile has the same count: masked with it, and shown from either.
+    const tile = () => document.querySelector('[data-drawer-tile="redemption"]')!.closest('.tile-wrap')!
+    expect(tile().textContent).toContain('––')
+    expect(tile().textContent).not.toContain('7')
+    tile().querySelector<HTMLButtonElement>(`[aria-label^="${label('reveal')}："]`)!.click()
+    await flushPromises()
+    expect(put).toHaveBeenLastCalledWith('/api/admin/after-numbers', { body: { mode: 'mask', revealed: ['fulfill'] } })
+    expect(tile().textContent).toContain(`7${t('home.units.fulfill')}`)
+    expect(block().textContent).toContain(t('home.unfulfilledCount', { n: 7 }))
+    toggle().focus()
+    toggle().click()
+    await flushPromises()
+    masked()
+    expect(tile().textContent).toContain('––')
     // The button that had the focus goes with the last redemption.
     await finish()
     expect(document.activeElement).toBe(document.querySelector('#block-fulfill [data-expand]'))
@@ -440,7 +454,7 @@ describe('HomeView stage homes', () => {
     expect(put).toHaveBeenCalledTimes(1)
     expect(put).toHaveBeenCalledWith('/api/admin/home-tiles', {
       params: { query: { stage: 'live' } },
-      body: ['pending', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts'],
+      body: ['pending', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts', 'avatar'],
     })
     // The other stages keep their own orders: 開播前 still has its chat tile, 下播後 stays empty.
     await pickStage('before')

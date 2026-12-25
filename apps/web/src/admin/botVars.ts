@@ -6,6 +6,12 @@ import { ApiError, type Schemas, api, client } from './api'
 export const tryMessage = (body: Schemas['BotPreviewBody']) => api(client.POST('/api/admin/bot/preview', { body }))
 export const tryError = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
+/** How long until a timed message goes out, `at` its next time. */
+export function timerDue(at: string, t: (key: string, values?: Record<string, unknown>) => string) {
+  const minutes = Math.max(0, Math.round((Date.parse(at) - Date.now()) / 60_000))
+  return minutes ? t('bot.timers.inMinutes', { n: minutes }) : t('bot.timers.soon')
+}
+
 /** A variable short enough to list: a very long one is cut. */
 export const shortVar = (v: string) => (v.length > 16 ? `${v.slice(0, 15)}…` : v)
 

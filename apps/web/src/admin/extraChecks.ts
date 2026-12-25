@@ -15,9 +15,10 @@ import { useModes } from './useModes'
 /**
  * The pre-stream checks for what only some streams use: the mode in use, the reward that requests songs, the song list
  * and the break card's countdown. Each reads its own data, and one that cannot be read leaves out its line alone. Call
- * it in a component's setup, only where the checks show: it reads the singing booth every few seconds.
+ * it in a component's setup, only where the checks show: it reads the singing booth every few seconds. `onOpened` runs
+ * once a check has opened the paused reward.
  */
-export function useExtraChecks(): ComputedRef<Check[]> {
+export function useExtraChecks(onOpened?: () => void): ComputedRef<Check[]> {
   const { t } = useI18n()
   const toast = useToast()
   const { modules, hidden } = useModules()
@@ -73,6 +74,7 @@ export function useExtraChecks(): ComputedRef<Check[]> {
       await api(client.PATCH('/api/admin/rewards/{id}', { params: { path: { id: r.id } }, body: { is_paused: false } }))
       toast.add(successToast(t('stage.checks.opened', { title: r.title })))
       await loadReward()
+      onOpened?.()
     } catch (e) {
       toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
     } finally {
