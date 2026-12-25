@@ -25,27 +25,6 @@
   }
 }
 
-/* On a phone a stack of notifications hid the end of the page: only the newest shows, its kind and words on one line.
-   An error or a warning stays: hidden, it would run out unseen. */
-@media (max-width: 599.98px) {
-  .p-toast .p-toast-message:not(:last-child, .p-toast-message-error, .p-toast-message-warn) {
-    display: none;
-  }
-
-  .p-toast .p-toast-message .p-toast-message-content {
-    align-items: center;
-    padding: 0.5rem 0.5rem 0.5rem 0.75rem;
-  }
-
-  .p-toast .p-toast-message .p-toast-message-text {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.5rem;
-  }
-}
-
 /* Cards whose values fill the last line: two columns and one for the button, which a value in the second column spans
    (`to-end`) except on the last line; three columns when there is room. */
 @container view (19.5rem <= width < 29rem) {
