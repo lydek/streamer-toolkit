@@ -236,16 +236,14 @@ test.describe('the search and the pages of a long list stay in reach', () => {
   const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!
   const bar = '.tbl-top.bar-pin'
 
-  test('/commands pins them under the page title, with the column names under them', async ({ page }) => {
+  test('/commands pins them under the app bar, the title scrolled away, with the column names under them', async ({ page }) => {
     await open(page, 'commands', 1280)
     await twentyFive(page)
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
-    const title = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement)
-      return parseFloat(root.getPropertyValue('--appbar-h')) + parseFloat(root.getPropertyValue('--page-top-h'))
-    })
+    const appBar = await box(page, '.app-bar')
     const pinned = await box(page, bar)
-    expect(Math.abs(pinned.y - title)).toBeLessThan(2)
+    expect(Math.abs(pinned.y - (appBar.y + appBar.height))).toBeLessThan(2)
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport()
     expect(Math.abs((await box(page, 'main thead th')).y - (pinned.y + pinned.height))).toBeLessThan(2)
   })
 

@@ -1,10 +1,10 @@
 <template>
   <!-- The layout of every full page (usage in page.ts). -->
   <main ref="root">
-    <!-- Title and page tabs stay under the app bar while the page scrolls (wide and tall enough windows). -->
-    <div ref="top" class="page-top" :class="{ pinned, 'head-focus': headFocus }">
+    <!-- Title and page tabs scroll away with the page: the path in the app bar reaches the same pages from anywhere. -->
+    <div ref="top" class="page-top">
     <!-- The page tab's name and icon; home is the 首頁 tab or Alt+←, so there is no back button. -->
-    <header class="page-header" @focusin="onHeadFocus" @focusout="headFocus = false">
+    <header class="page-header">
       <!-- Icon and title stay side by side; a long status line stays one line under the title (cut short). -->
       <div class="title">
         <span v-if="icon" class="badge kind-icon" aria-hidden="true"><i :class="icon"></i></span>
@@ -19,20 +19,20 @@
       <!-- The page's main buttons, then where its overlay is in OBS, at the right end. On a narrow page with page tabs
            they move under the tabs, so the tabs stay put between pages with and without them. -->
       <Teleport defer :to="`#${barId}`" :disabled="!barBelow">
-      <div v-if="$slots.actions || showChip" class="page-end" :class="{ 'chip-first': route.path === '/credits' }">
-        <!-- Phones: the buttons after the first one wait behind ⋯ (pages with their own `narrow-only` menu keep it). -->
-        <div v-if="$slots.actions" ref="actionsEl" class="actions" :class="{ open: moreOpen }" @click="onAction">
-          <slot name="actions" />
-          <button ref="toggleEl" type="button" class="act-toggle" :aria-label="t('appBar.moreActions')" :aria-expanded="moreOpen" @click.stop="moreOpen = !moreOpen">
-            <i class="pi pi-ellipsis-v" aria-hidden="true"></i>
-          </button>
+        <div v-if="$slots.actions || showChip" class="page-end" :class="{ 'chip-first': route.path === '/credits' }">
+          <!-- Phones: the buttons after the first one wait behind ⋯ (a page with a `narrow-only` menu of its own keeps it). -->
+          <div v-if="$slots.actions" ref="actionsEl" class="actions" :class="{ open: moreOpen }" @click.capture="onAction" @focusin="onHeld" @focusout="onDropped">
+            <slot name="actions" />
+            <button ref="moreEl" type="button" class="act-toggle" :aria-label="t('nav.moreActions')" :title="t('nav.moreActions')" :aria-expanded="moreOpen" @click="toggleMore">
+              <i class="pi pi-ellipsis-v" aria-hidden="true"></i>
+            </button>
+          </div>
+          <ObsStatusLink v-if="showChip" :overlay="`/overlay/${overlay}/`" />
         </div>
-        <ObsStatusLink v-if="showChip" :overlay="`/overlay/${overlay}/`" />
-      </div>
       </Teleport>
     </header>
-    <!-- Third level: the other pages of this page's category, when it has more than one. -->
-    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :class="{ 'group-row': !category, 'at-start': pageSide.atStart.value, 'at-end': pageSide.atEnd.value }" v-on="pageSide.on" @click.capture="pageSide.click" :aria-label="rowLabel">
+    <!-- Third level: the other pages of this page's category (or of its group, when that has none), if there are any. -->
+    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :class="{ 'group-row': !category, 'at-start': pageSide.atStart.value, 'at-end': pageSide.atEnd.value }" :aria-label="rowLabel" v-on="pageSide.on" @click.capture="pageSide.click">
       <template v-for="p in pageTabs" :key="p.path">
         <span v-if="isGrey(p)" class="off" aria-disabled="true" :title="t('home.unbuilt')">
           {{ t(p.tabLabel ?? p.label) }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
@@ -79,7 +79,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch, watchEffect } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
@@ -93,8 +93,9 @@ import { missingScopes, requestScopes, signIn } from '../../../src/admin/scopes'
 import { DEMO_NEEDS, granted } from './demoScopes'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
 import { keepFocus, navOpened, turnedOn } from '../../../src/admin/page'
+import { canPinTop } from '../../../src/admin/pinTop'
+import { useSideScroll } from '../../../src/admin/sideScroll'
 import { categoryOf, groupOf, isGrey, revealCurrentTab, tabPage } from '../../../src/admin/tabs'
-import { useSideScroll } from './sideScroll'
 
 const props = defineProps<{
   /** For a page that is not a page tab (settings); a page tab is titled with its own name. */
@@ -135,15 +136,19 @@ onBeforeUnmount(() => (document.title = t('app.name')))
 const titleEl = ref<HTMLElement>()
 const { hidden } = useModules()
 const category = computed(() => categoryOf(route.path))
-// The pages beside this one: its category's, or its group's when the group has no categories (the path has no second
-// row for them).
 const group = computed(() => groupOf(route.path))
-const siblings = computed(() => category.value?.pages ?? (group.value?.categories ? [] : (group.value?.pages ?? [])))
+// Home's group has no categories either, but home is no full page.
+const siblings = computed(() => category.value?.pages ?? (group.value?.categories || route.path === '/' ? [] : (group.value?.pages ?? [])))
 const pageTabs = computed(() => siblings.value.filter((p) => !hidden.value.has(p.path)))
-// Narrow as the cards' container query (view, 45rem), or too narrow for the header's buttons and chip beside the title
-// (a long title or many buttons): they would wrap under the title there.
+const rowLabel = computed(() => (category.value ? t(`nav.categories.${category.value.id}`) : group.value ? t(`nav.groups.${group.value.id}`) : ''))
+
+// Where the header's buttons and chip go when the view is narrow (45rem, as the cards' container query) or they would wrap
+// under a long title: below the page tabs.
+const top = ref<HTMLElement>()
 const barId = `page-bar-${useId()}`
 const narrowView = ref(false)
+const barBelow = computed(() => narrowView.value && pageTabs.value.length > 1)
+/** Its width on one line; both the title and the buttons are drawn wider or narrower than that. */
 const contentWidth = (el: HTMLElement) => {
   const old = el.style.width
   el.style.width = 'max-content'
@@ -151,28 +156,74 @@ const contentWidth = (el: HTMLElement) => {
   el.style.width = old
   return width
 }
-const setNarrowView = () => {
+function setNarrowView() {
   const el = top.value
-  if (!el) return
+  // No width: not drawn, so nothing to measure.
+  if (!el?.clientWidth) return
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
   const header = el.querySelector<HTMLElement>('.page-header')
   const badge = header?.querySelector<HTMLElement>('.title > .badge')
   const end = el.querySelector<HTMLElement>('.page-end')
-  // The title's own words, not its status line, which is cut short instead; the badge and the header both have a 1rem
-  // gap. The end sits in the page bar as a block, so it is measured at its content's width.
-  const words = document.createRange()
-  if (titleEl.value) words.selectNodeContents(titleEl.value)
-  const titleWidth = (badge ? badge.getBoundingClientRect().width + rem : 0) + words.getBoundingClientRect().width
-  const crowded = !!header && !!titleEl.value && !!end && titleWidth + rem + contentWidth(end) > header.clientWidth
+  // The title alone, not its status line, which is cut short instead; the badge and the header both have a 1rem gap.
+  const titleWidth = (badge ? badge.getBoundingClientRect().width + rem : 0) + (titleEl.value ? contentWidth(titleEl.value) : 0)
+  const crowded = !!header && !!end && titleWidth + rem + contentWidth(end) > header.clientWidth
   narrowView.value = el.clientWidth <= 45 * rem || crowded
+  moveHeld()
 }
-const barBelow = computed(() => narrowView.value && pageTabs.value.length > 1)
-// Moving the buttons under the tabs (or back) takes the focus from the one that has it: it gets it back.
+const actionsEl = ref<HTMLElement>()
+// Moving the buttons takes the focus from the one that has it: it gets it back.
 watch(barBelow, async () => {
   const at = document.activeElement
   if (at instanceof HTMLElement && actionsEl.value?.contains(at)) await keepFocus(() => at)
 })
-const rowLabel = computed(() => (category.value ? t(`nav.categories.${category.value.id}`) : group.value ? t(`nav.groups.${group.value.id}`) : ''))
+const moreEl = ref<HTMLElement>()
+const moreOpen = ref(false)
+// The button with the focus, also once the browser has dropped it because the button was hidden: a window that becomes a
+// phone's hides the buttons behind ⋯, a wider one hides ⋯. The focus then goes to what is there.
+let held: HTMLElement | undefined
+const drawn = (el: HTMLElement) => el.getClientRects().length > 0
+const onHeld = (e: FocusEvent) => (held = e.target as HTMLElement)
+const onDropped = (e: FocusEvent) => {
+  if (e.relatedTarget || drawn(e.target as HTMLElement)) held = undefined
+}
+function moveHeld() {
+  if (!held || drawn(held)) return
+  const from = held
+  held = undefined
+  // Gone from the page, or the user is somewhere else by now.
+  if (!from.isConnected || (document.activeElement !== from && document.activeElement !== document.body)) return
+  ;(from === moreEl.value ? actionsEl.value?.querySelector<HTMLElement>('.p-button') : moreEl.value)?.focus()
+}
+// The buttons ⋯ shows come before it in the tab order, so the first of them takes the focus.
+async function toggleMore() {
+  moreOpen.value = !moreOpen.value
+  if (!moreOpen.value) return
+  await nextTick()
+  actionsEl.value?.querySelector<HTMLElement>(':scope > .p-button ~ .p-button:not(:disabled)')?.focus()
+}
+// Before the button's own click: it is hidden again, so ⋯ takes the focus, and a dialog it opens gives it back there.
+function onAction(e: MouseEvent) {
+  if (!moreOpen.value || !(e.target as Element).closest('.p-button')) return
+  moreOpen.value = false
+  moreEl.value?.focus()
+}
+const onOutside = (e: Event) => {
+  if (!actionsEl.value?.contains(e.target as Node)) moreOpen.value = false
+}
+const onEscape = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || !moreOpen.value) return
+  moreOpen.value = false
+  moreEl.value?.focus()
+}
+onMounted(() => {
+  document.addEventListener('click', onOutside)
+  document.addEventListener('keydown', onEscape)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onOutside)
+  document.removeEventListener('keydown', onEscape)
+})
+
 const SERVICE_NAMES = { twitch: 'Twitch', obs: 'OBS' }
 const down = computed(() => {
   const f = featureOfPage(route.path)
@@ -206,33 +257,12 @@ async function grant() {
   }
 }
 
-// The pinned block's height (0 when the window is too small to pin it) is --page-top-h, so the error bar, focused
-// elements and anchor targets land below it instead of under it. The height needed is counted in text sizes (672px at
-// 100%, 1008px at 150%), which a media query cannot see; a new text size resizes the block, so the observer runs this.
-const top = ref<HTMLElement>()
-const pinned = ref(false)
-// Only focus the user moves: the page's own focus on opening would hold the title out for the whole visit.
-const headFocus = ref(false)
-let opened = false
-function onHeadFocus(e: FocusEvent) {
-  headFocus.value = opened && (e.target as Element).matches(':focus-visible')
-}
-onMounted(() => setTimeout(() => (opened = true)))
-const setTopHeight = () => {
-  const el = top.value
-  if (!el) return
-  const root = document.documentElement
-  // The path bar (NavCrumb) reaches the page tabs from anywhere, so nothing pins it: the title and the page tabs scroll with the page.
-  // The pinning code below stays as in the app, which still pins, so the copy stays diffable.
-  pinned.value = false
-  // With page tabs, only they stay pinned: the title above them slides under the app bar (--page-head-h).
-  const tabs = el.querySelector<HTMLElement>('.page-tabs')
-  const head = pinned.value && tabs ? Math.max(0, tabs.getBoundingClientRect().top - el.getBoundingClientRect().top - 8) : 0
-  root.style.setProperty('--page-head-h', `${head}px`)
-  root.style.setProperty('--page-top-h', `${pinned.value ? el.offsetHeight - head : 0}px`)
-}
+// A page sized to the window (ScenesPage) leaves the title block's height (--page-head-h) free, so the whole page is in
+// view; 0 in a window too short for both, where the title scrolls away first.
+const setHeadHeight = () =>
+  document.documentElement.style.setProperty('--page-head-h', `${canPinTop() ? (top.value?.offsetHeight ?? 0) : 0}px`)
 // The notices under it (a service down, missing scopes) are --page-notes-h, so a page sized to the window (ScenesPage,
-// ObsSourcesPage) leaves room for them. They come and go with the services, which resizes neither the pinned block nor
+// ObsSourcesPage) leaves room for them. They come and go with the services, which resizes neither the title block nor
 // the window, hence the watch; a resize or a new text size can rewrap them.
 const setNotesHeight = () => {
   const notes = [...(root.value?.querySelectorAll<HTMLElement>(':scope > .banner.page') ?? [])]
@@ -246,7 +276,7 @@ const observer =
     ? null
     : new ResizeObserver(() => {
         setNarrowView()
-        setTopHeight()
+        setHeadHeight()
         setNotesHeight()
         revealPageTab()
       })
@@ -258,48 +288,23 @@ const revealPageTab = () => {
   revealCurrentTab(pageTabsEl.value)
   pageSide.check()
 }
-const actionsEl = ref<HTMLElement>()
-const toggleEl = ref<HTMLElement>()
-const moreOpen = ref(false)
-function onAction(e: MouseEvent) {
-  if (moreOpen.value && (e.target as Element).closest('.p-button')) {
-    moreOpen.value = false
-    // The button just used is hidden again: keep the keyboard on ⋯ unless the action moved it (a dialog, a drawer).
-    if (actionsEl.value?.contains(document.activeElement)) toggleEl.value?.focus()
-  }
-}
-const onOutside = (e: Event) => {
-  if (!actionsEl.value?.contains(e.target as Node)) moreOpen.value = false
-}
-const onEscape = (e: KeyboardEvent) => {
-  if (e.key !== 'Escape' || !moreOpen.value) return
-  moreOpen.value = false
-  toggleEl.value?.focus()
-}
-onMounted(() => {
-  document.addEventListener('click', onOutside)
-  document.addEventListener('keydown', onEscape)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('click', onOutside)
-  document.removeEventListener('keydown', onEscape)
-})
 watch(() => route.path, revealPageTab, { flush: 'post' })
 // The next page tab's title or buttons may need another room at the same height, which the observer does not see.
 watch([() => route.path, heading, showChip], setNarrowView, { flush: 'post' })
 onMounted(() => {
+  // Before the observer's first turn: moving the buttons resizes what it observes.
+  setNarrowView()
   revealPageTab()
-  setTopHeight()
+  setHeadHeight()
   setNotesHeight()
   if (top.value) observer?.observe(top.value)
-  addEventListener('resize', setTopHeight)
+  addEventListener('resize', setHeadHeight)
   addEventListener('resize', setNotesHeight)
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
-  removeEventListener('resize', setTopHeight)
+  removeEventListener('resize', setHeadHeight)
   removeEventListener('resize', setNotesHeight)
-  document.documentElement.style.removeProperty('--page-top-h')
   document.documentElement.style.removeProperty('--page-head-h')
   document.documentElement.style.removeProperty('--page-notes-h')
 })
@@ -319,7 +324,7 @@ onMounted(() => {
   if (kept && !target) return
   const tab = fromNav ? root.value?.querySelector<HTMLElement>('.page-tabs [aria-current="page"]') : null
   // The first one shown: a narrow layout may hide some (CheckinsPage moves them into a menu).
-  const actions = [...(root.value?.querySelectorAll<HTMLElement>('.page-top .actions button:not(:disabled)') ?? [])]
+  const actions = [...(root.value?.querySelectorAll<HTMLElement>('.page-top .actions button:not(:disabled, .act-toggle)') ?? [])]
   const first = target ?? tab ?? actions.find((b) => b.offsetParent) ?? actions[0]
   first?.focus()
   // None, or one that is not shown and so takes no focus.
@@ -335,25 +340,9 @@ main {
   margin-inline: 0;
 }
 
-/* Room between the title or tabs and the page. Padding, not margin: --page-top-h is this block's offsetHeight,
-   which counts padding only, so a pinned block still covers what scrolls under it. */
+/* Room between the title or tabs and the page. Padding, not margin: --page-head-h is this block's offsetHeight. */
 .page-top {
   padding-bottom: 1rem;
-}
-
-/* Short or narrow windows (setTopHeight) let it scroll away to keep room for the page. */
-.page-top.pinned {
-  position: sticky;
-  top: calc(var(--appbar-h, 0px) - var(--page-head-h, 0px));
-  z-index: 2;
-  margin-top: -0.5rem;
-  padding-top: 0.5rem;
-  background: var(--p-surface-950);
-}
-
-/* A keyboard user on a header control sees it: the title comes back out from under the app bar. */
-.page-top.pinned.head-focus {
-  top: var(--appbar-h, 0px);
 }
 
 .page-header {
@@ -373,23 +362,22 @@ main {
   outline: none;
 }
 
+/* As tall as a title with a link under it (h1 1.3125rem × 1.3 + a 24px link) on every page, so the page tabs stay put
+   when moving between pages with and without a line there. */
 .title {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   gap: 1rem;
   min-width: 0;
+  min-height: 3.25rem;
 }
 
-/* As tall as a title with a line under it (h1 1.3125rem × 1.3 + a 24px link) on every page, so the page tabs stay put
-   when moving between pages with and without that line. */
 .heading {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  justify-content: center;
   min-width: 0;
-  min-height: 3.25rem;
 }
 
 .actions {
@@ -402,7 +390,7 @@ main {
   display: none;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
   .actions:not(:has(:deep(.narrow-only))) > :deep(.p-button ~ .p-button) {
     display: none;
     order: 2;
@@ -416,7 +404,7 @@ main {
     display: inline-grid;
     order: 1;
     place-items: center;
-    width: 2.5rem;
+    width: 2.75rem;
     border: 0;
     border-radius: 6px;
     background: var(--p-surface-800);
@@ -426,8 +414,8 @@ main {
 }
 
 /* The tabs themselves look as every underlined tab row (`.tab-row`, style.css). Positioned, so the sr-only text of a
-   grey tab scrolls with the row instead of widening the page. */
-/* One line that scrolls sideways (a mouse drags it); a fade at either edge says there is more that way. */
+   grey tab scrolls with the row instead of widening the page. One line that scrolls sideways (a mouse drags it); a fade
+   at either edge says there is more that way. */
 .page-tabs {
   position: relative;
   margin-top: 0.75rem;
@@ -464,15 +452,10 @@ main {
   font-size: 1.125rem;
 }
 
-/* The old file's header chip takes the page's text size and the buttons' height. */
+/* The chip takes the page's text size and the buttons' height. */
 .page-end > .obs-status {
   align-self: stretch;
   font-size: 1rem;
-}
-
-/* The old credits page puts its chip before the buttons. */
-.page-end.chip-first > .obs-status {
-  order: -1;
 }
 
 .page-end {
@@ -504,6 +487,11 @@ main {
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
+}
+
+/* The old credits page puts its chip before the buttons. */
+.page-end.chip-first > .obs-status {
+  order: -1;
 }
 
 /* Under the page tabs: the header's buttons and chip from the line's start. */
@@ -547,7 +535,7 @@ main {
     font-size: 1.125rem;
   }
 
-  .heading {
+  .title {
     min-height: 3rem;
   }
 
@@ -574,7 +562,7 @@ main {
 
 .page-error {
   position: sticky;
-  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+  top: var(--appbar-h, 0px);
   z-index: 1;
   padding: 0.5rem 0.75rem;
   border-radius: 6px;

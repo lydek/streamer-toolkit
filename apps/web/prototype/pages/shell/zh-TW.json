@@ -1,6 +1,5 @@
 {
   "appBar": {
-    "moreActions": "更多動作",
     "drawer": {
       "checkedIn": "今天打卡",
       "full": "集滿",

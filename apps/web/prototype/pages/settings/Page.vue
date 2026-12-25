@@ -275,7 +275,7 @@ onBeforeUnmount(() => {
 
 .settings-menu {
   position: sticky;
-  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + 1rem);
+  top: calc(var(--appbar-h, 0px) + 1rem);
   display: grid;
   gap: 0.125rem;
 }

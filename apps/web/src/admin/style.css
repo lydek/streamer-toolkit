@@ -213,7 +213,7 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
 .bulk-float {
   position: fixed;
   bottom: 1.5rem;
-  left: calc((100% - var(--dock-right, 0px)) / 2);
+  left: calc(min(72rem, 100% - var(--dock-right, 0px)) / 2);
   left: anchor(--page center, 50%);
   z-index: 5;
   anchor-name: --bulk-float;
@@ -222,7 +222,7 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   align-items: center;
   gap: 0.5rem 0.75rem;
   width: max-content;
-  max-width: calc(100% - var(--dock-right, 0px) - 2.5rem);
+  max-width: calc(min(72rem, 100% - var(--dock-right, 0px)) - 2.5rem);
   max-width: calc(anchor-size(--page width, 100%) - 2.5rem);
   padding: 0.375rem 0.5rem 0.375rem 1rem;
   border: 1px solid var(--p-content-border-color);

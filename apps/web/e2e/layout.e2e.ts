@@ -44,6 +44,17 @@ async function mock(page: Page) {
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload })))
 }
 
+/** How many lines the title's buttons, or those moved under the page tabs, take; 0 without any. */
+const headerLines = (page: Page) =>
+  page.evaluate(() => {
+    const mids = [...document.querySelectorAll<HTMLElement>('.page-top .actions > button, .page-top .actions > a')]
+      .filter((e) => e.offsetParent)
+      .map((e) => e.getBoundingClientRect())
+      .map((r) => r.top + r.height / 2)
+      .sort((a, b) => a - b)
+    return mids.filter((m, i) => !i || m - mids[i - 1]! > 12).length
+  })
+
 for (const path of PAGES) {
   test(`${path}: responsive layout stays intact across viewports`, async ({ page }) => {
     await mock(page)
@@ -58,6 +69,7 @@ for (const path of PAGES) {
       expect(issues.overflow, `${path} at ${width}x${height} horizontal overflow (${issues.overflowPx}px)`).toBe(false)
       expect(issues.collapsed, `${path} at ${width}x${height} collapsed`).toEqual([])
       expect(issues.clipped, `${path} at ${width}x${height} clipped`).toEqual([])
+      expect(await headerLines(page), `${path} at ${width}x${height} lines of header buttons`).toBeLessThanOrEqual(1)
     }
   })
 }

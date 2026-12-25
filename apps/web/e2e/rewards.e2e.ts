@@ -90,7 +90,7 @@ async function showAll(page: Page) {
   await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
 }
 
-test('a long table scrolls with the page, its search row and column names pinned under the page title, the action corner on top', async ({ page }) => {
+test('a long table scrolls with the page, its search row and column names pinned under the app bar, the action corner on top', async ({ page }) => {
   await mockAdmin(page)
   await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: manyRewards }))
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -102,13 +102,13 @@ test('a long table scrolls with the page, its search row and column names pinned
   await page.evaluate(() => scrollTo(0, 900))
   const at = await wrap.evaluate((el) => {
     const ths = [...el.querySelectorAll('thead th')]
-    // The pinned heading row with the search and the pages, itself under the page title.
+    // The pinned heading row with the search and the pages, itself under the app bar.
     const bar = document.querySelector('.tbl-top.bar-pin')!.getBoundingClientRect()
     const under = bar.bottom
     const corner = ths.at(-1)!.getBoundingClientRect()
     return {
       scrolled: el.scrollTop,
-      barAt: Math.abs(bar.top - document.querySelector('.page-top')!.getBoundingClientRect().bottom),
+      barAt: Math.abs(bar.top - document.querySelector('.app-bar')!.getBoundingClientRect().bottom),
       inner: el.scrollHeight - el.clientHeight,
       page: document.scrollingElement!.scrollTop,
       tops: ths.map((th) => Math.round(th.getBoundingClientRect().top - under)),

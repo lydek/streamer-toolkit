@@ -221,9 +221,10 @@
       v-if="isPhone && subItems.length > 1"
       ref="subTabsEl"
       class="sub-tabs"
-      :class="{ 'at-end': subAtEnd }"
+      :class="{ 'at-start': subSide.atStart.value, 'at-end': subSide.atEnd.value }"
       :aria-label="t('nav.sub')"
-      @scroll.passive="checkSubEnd"
+      v-on="subSide.on"
+      @click.capture="subSide.click"
     >
       <template v-for="item in subItems" :key="item.key">
         <span v-if="!item.to" class="off" aria-disabled="true" :title="t('home.unbuilt')">
@@ -265,6 +266,7 @@ import { useTabBar } from './tabbar'
 import TabBarEditor from './TabBarEditor.vue'
 import SimulateDialog from './SimulateDialog.vue'
 import { keepFocus, navOpened } from './page'
+import { useSideScroll } from './sideScroll'
 import { useApplyMode, useModes } from './useModes'
 import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from './tabs'
 import { formatList } from '../format'
@@ -617,18 +619,14 @@ const morePt = {
   item: ({ context }: { context: { disabled: boolean } }) => (context.disabled ? { title: t('home.unbuilt') } : {}),
 }
 
-// Sub-tabs scroll sideways in one row; a fade at the right edge says there is more until the end is reached.
+// Sub-tabs scroll sideways in one row (a mouse drags it); a fade at either edge says there is more that way.
 const subTabsEl = ref<HTMLElement>()
-const subAtEnd = ref(true)
-function checkSubEnd() {
-  const el = subTabsEl.value
-  subAtEnd.value = !el || el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
-}
-watch(group, () => void nextTick(checkSubEnd), { flush: 'post' })
+const subSide = useSideScroll(subTabsEl)
+watch(group, () => void nextTick(subSide.check), { flush: 'post' })
 // The current sub-tab may sit past the row's right edge on a narrow window: scroll the row (not the page) to it.
 const revealSubTab = () => {
   revealCurrentTab(subTabsEl.value)
-  checkSubEnd()
+  subSide.check()
 }
 watch(() => route.path, () => void nextTick(revealSubTab), { flush: 'post' })
 
@@ -1198,10 +1196,18 @@ onBeforeUnmount(() => {
   scroll-padding-inline: var(--gutter);
   overflow-x: auto;
   scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+}
+
+.sub-tabs.at-start {
   mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
 }
 
 .sub-tabs.at-end {
+  mask-image: linear-gradient(to right, transparent, #000 2rem);
+}
+
+.sub-tabs.at-start.at-end {
   mask-image: none;
 }
 

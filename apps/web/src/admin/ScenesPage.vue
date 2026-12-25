@@ -1,5 +1,5 @@
 <template>
-  <FullPage tile="scene" :status="state?.scene ? t('scene.current', { scene: state.scene }) : undefined">
+  <FullPage class="scenes-page" tile="scene" :status="state?.scene ? t('scene.current', { scene: state.scene }) : undefined">
     <template v-if="state && obsReady(state)" #actions>
       <span class="switch">
         <ToggleSwitch
@@ -461,16 +461,21 @@ async function change(item: ItemRow, what: ItemChange) {
 </script>
 
 <style scoped>
-/* Wide and tall enough: the page fits the window and each pane scrolls; the table head stays. When the title is not
-   pinned (canPinTop: a short window or a large text size), --page-top-h is 0 and the title scrolls away first. */
+/* A large editor takes the window's whole width, not the 72rem of the other pages. */
+main.scenes-page {
+  max-width: 120rem;
+}
+
+/* Wide and tall enough: the page fits the window and each pane scrolls; the table head stays. In a window too short for
+   that (canPinTop, also a large text size) --page-head-h is 0 and the title scrolls away first. */
 @media (min-height: 560px) {
   @container view (min-width: 48.0625rem) {
     .scene-panes {
       display: grid;
       grid-template-columns: minmax(12rem, min(17rem, 30%)) minmax(0, 1fr);
       gap: 1rem;
-      height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--page-head-h, 0px) - var(--page-notes-h, 0px) - 3rem);
-      /* Low enough that the shortest window that still pins the title fits with a notice showing. */
+      height: calc(100vh - var(--appbar-h, 0px) - var(--page-head-h, 0px) - var(--page-notes-h, 0px) - 3rem);
+      /* Low enough that the shortest window that leaves room for the title fits with a notice showing. */
       min-height: 14rem;
     }
 
