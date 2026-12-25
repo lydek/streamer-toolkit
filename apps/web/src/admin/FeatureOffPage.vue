@@ -14,7 +14,7 @@
         @click="toSettings"
       />
     </div>
-    <FeatureConfirm ref="confirmEl" />
+    <ConfirmDialog ref="confirmEl" />
   </main>
 </template>
 
@@ -26,7 +26,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
-import FeatureConfirm from './FeatureConfirm.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { FEATURES, type Feature, isOn, reloadModules, unusedBy, useModules } from './features'
 import { turnedOn } from './page'
 import { profileWrite } from './profiles'
@@ -59,7 +59,7 @@ const services = useServices()
 const on = (f: Feature) => isOn(f, modules.value ?? [])
 // A page set opened by other features' modules has no switch of its own, like a feature not built yet.
 const canTurnOn = computed(() => !!props.feature.module && !unusedBy(props.feature, services.unused).length)
-const confirmEl = ref<InstanceType<typeof FeatureConfirm>>()
+const confirmEl = ref<InstanceType<typeof ConfirmDialog>>()
 
 /** What it requires is confirmed first. With Twitch scopes missing, the permission list opens with them ticked, then
  *  設定 › 連線 for the sign-in, where the feature turns on once they are granted (scopes.ts useGrant). */

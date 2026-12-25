@@ -8,8 +8,6 @@
     "language": "語言",
     "audioHint": "在 OBS 播放的音效和背景音樂，跟著 OBS 的音訊與監聽設定。",
     "twitch": {
-      "logoutTitle": "登出 Twitch？",
-      "logoutText": "登出後，聊天、獎勵等要用 Twitch 的功能會停止，重新登入才會恢復。",
       "enterCode": "請在 Twitch 驗證頁輸入以下代碼：",
       "guide": "到 Twitch Developer Console 註冊 Public app，OAuth Redirect URL 填 {url}。"
     },

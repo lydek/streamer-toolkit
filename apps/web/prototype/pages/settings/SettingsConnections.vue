@@ -184,7 +184,8 @@
     </div>
   </section>
 
-  <DangerConfirm ref="confirm" />
+  <!-- After the cards: between two it would take the gap that separates them. -->
+  <ConfirmDialog ref="confirm" danger />
 </template>
 
 <script setup lang="ts">
@@ -203,7 +204,7 @@ import FormRow from '../../../src/admin/FormRow.vue'
 import { twitchOverview } from '../../../src/admin/status'
 import { signIn } from '../../../src/admin/scopes'
 import { useSingingBooth } from '../../../src/admin/singingBooth'
-import DangerConfirm from '../chat-log/DangerConfirm.vue'
+import ConfirmDialog from '../../../src/admin/ConfirmDialog.vue'
 import TwitchSignIn from './TwitchSignIn.vue'
 import BotAccountCard from './BotAccountCard.vue'
 import { NOT_GRANTED } from './baseScopes'
@@ -385,8 +386,8 @@ async function pickFolder() {
 // Signing out from the card head: the sign-in button that replaces it takes focus.
 const twitchBody = ref<HTMLElement>()
 const signInView = ref<InstanceType<typeof TwitchSignIn>>()
-const confirm = ref<InstanceType<typeof DangerConfirm>>()
-const askLogout = () => confirm.value?.ask({ title: t('settings.twitch.logoutTitle'), text: t('settings.twitch.logoutText'), ok: t('twitch.logout'), then: logout })
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+const askLogout = () => confirm.value?.ask({ title: t('twitch.logoutTitle'), text: t('twitch.logoutText'), ok: t('twitch.logout'), then: () => void logout() })
 async function logout() {
   await props.run(() => api(client.POST('/api/admin/twitch/logout')))
   // The dialog's close handler already moved focus to the page (the logout button was disabled by then), so it is set here, not by keepFocus.

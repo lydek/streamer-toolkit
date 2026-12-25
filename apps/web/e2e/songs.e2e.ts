@@ -157,6 +157,87 @@ test('sorting from a pinned column name shows the new order from its first row',
   }).toPass({ timeout: 5_000 })
 })
 
+test('with no category, turning the page with songs ticked shows the new page from its first row', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: longList.songs.map((s) => ({ ...s, category_id: null })), categories: [] } }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/admin/song-list')
+  const first = page.locator('main tbody tr').first()
+  await first.getByRole('checkbox').check()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  // Seven rows, so the page is short: tall enough only with the window cut down.
+  await page.setViewportSize({ width: 1280, height: 680 })
+  await page.getByRole('columnheader', { name: zh.songList.requested }).getByRole('button').click()
+  await expect(first).toHaveAttribute('data-song', 's56')
+  await expect(async () => {
+    const names = (await page.locator('main thead th').first().boundingBox())!
+    expect((await first.boundingBox())!.y).toBeGreaterThanOrEqual(names.y + names.height - 1)
+  }).toPass({ timeout: 5_000 })
+})
+
+test('the page menu of a short last page is not drawn under the next card', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  const songs = Array.from({ length: 301 }, (_, i) => ({ ...longList.songs[0]!, id: `s${i}`, title: `歌 ${i}` }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs, categories: [] } }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/admin/song-list')
+  const jump = page.getByRole('combobox', { name: zh.pager.jump })
+  await jump.click()
+  await page.getByRole('option').last().click()
+  await expect(page.locator('main tbody tr')).toHaveCount(1)
+  await jump.click()
+  const last = page.getByRole('option').last()
+  const [option, card] = await Promise.all([last.boundingBox(), page.locator('[data-links]').boundingBox()])
+  // A point on the next card that the menu reaches over: past the card's end the menu is on top whatever the order.
+  const at = { x: option!.x + option!.width / 2, y: card!.y + 20 }
+  expect(option!.y + option!.height).toBeGreaterThan(at.y)
+  await expect.poll(() => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.p-select'), at)).toBe(true)
+})
+
+test('more categories than a page: the dialog’s search and pages stay above them, and a page turn leaves the page behind alone', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  const categories = Array.from({ length: 24 }, (_, i) => ({ id: `c${i}`, name: `分類${i}`, requestable: true, songs: 1 }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: longList.songs, categories } }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/admin/song-list')
+  await page.getByRole('button', { name: zh.songList.manageCategories, exact: true }).click()
+  const dialog = page.locator('.category-dialog')
+  const rows = dialog.locator('[data-category]')
+  await expect(rows).toHaveCount(10)
+  const clear = async () => {
+    const bar = (await dialog.locator('.shown-head').boundingBox())!
+    expect((await rows.first().boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+  }
+  await clear()
+  const before = await page.evaluate(() => scrollY)
+  await dialog.getByRole('button', { name: zh.redemption.next }).click()
+  await expect(rows.first()).toHaveAttribute('data-category', 'c10')
+  await clear()
+  // The scroll back to a pinned bar's first row runs for 600 ms.
+  await page.waitForTimeout(700)
+  expect(await page.evaluate(() => scrollY)).toBe(before)
+})
+
+test('many reviews over a long queue leave the queue’s search in reach', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  const board = {
+    ...fullBoard,
+    queued: Array.from({ length: 20 }, (_, i) => request(`q${i}`, `歌 ${i}`)),
+    reviews: Array.from({ length: 24 }, (_, i) => ({ ...fullBoard.reviews[0], id: `v${i}`, words: `找不到的歌 ${i}` })),
+  }
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: board }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  await page.setViewportSize({ width: 1600, height: 800 })
+  await page.goto('/admin/songs')
+  await page.locator('[data-review]').nth(6).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const search = page.getByRole('searchbox', { name: zh.songs.searchQueue })
+  await expect(search).toBeInViewport()
+  expect(await search.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return el === document.elementFromPoint(r.x + 20, r.y + r.height / 2)
+  })).toBe(true)
+})
+
 test('the song list fits a phone at 150% text, and a song’s fields fill their dialog', async ({ page }) => {
   await mockAdmin(page, { modules })
   await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: 150 }))

@@ -10,8 +10,6 @@
     "pickVideo": "挑影片",
     "saved": "已儲存。",
     "deleted": "已刪除這首歌。",
-    "deleteTitle": "刪除「{title}」？",
-    "deleteText": "它會從歌單移除，不能復原。",
     "deleteCategoryTitle": "刪除分類「{name}」？",
     "deleteCategoryText": "{n} 首歌會變成未分類，歌曲本身不會刪除。"
   }

@@ -80,7 +80,7 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
@@ -91,6 +91,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { dayText } from './chatLogView'
 import { FEATURES } from './features'
 import FullPage from './FullPage.vue'
+import { keepFocus } from './page'
 import RoleChip from './RoleChip.vue'
 import SortTh from './SortTh.vue'
 import TablePager from './TablePager.vue'
@@ -239,8 +240,7 @@ const box = ref<HTMLElement>()
 // The row whose 詳細 had the focus is gone.
 async function afterRemoved() {
   await load()
-  await nextTick()
-  ;(box.value?.querySelector<HTMLElement>('tbody button') ?? box.value)?.focus()
+  await keepFocus(() => box.value?.querySelector<HTMLElement>('tbody button') ?? box.value)
 }
 const history = shallowRef<Schemas['ViewerHistoryEntry'][]>([])
 async function openHistory() {

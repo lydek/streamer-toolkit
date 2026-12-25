@@ -55,13 +55,13 @@
         </div>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="buttons sheet-actions">
-          <Button v-if="editing" :label="t('viewers.groups.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="askRemove" />
+          <Button v-if="editing" :label="t('viewers.groups.delete')" icon="pi pi-trash" severity="danger" text class="delete" :disabled="busy" @click="askRemove" />
           <Button :label="t('viewers.groups.cancel')" severity="secondary" text @click="dialog?.close()" />
           <Button type="submit" :label="t('viewers.groups.save')" :disabled="busy" />
         </div>
       </form>
       <!-- Inside the dialog, so it opens over it. -->
-      <FeatureConfirm ref="confirm" />
+      <ConfirmDialog ref="confirm" danger />
     </AppDialog>
   </FullPage>
 </template>
@@ -78,9 +78,10 @@ import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
-import FeatureConfirm from './FeatureConfirm.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import FullPage from './FullPage.vue'
 import RoleChip from './RoleChip.vue'
+import { keepFocus, keepFocusWhile } from './page'
 import { revealFocus } from './revealFocus'
 import { useSwitchValues } from './switchValues'
 import { errorToast, successToast } from './toasts'
@@ -93,7 +94,7 @@ const { t } = useI18n()
 const found = useTemplateRef<{ reveal: (match?: (g: Group) => boolean) => void }>('found')
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
-const confirm = ref<InstanceType<typeof FeatureConfirm>>()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const addButton = ref<{ $el: HTMLElement }>()
 const list = shallowRef<Group[]>()
 const failed = ref('')
@@ -102,6 +103,7 @@ const name = ref('')
 const color = ref('')
 const error = ref('')
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 // The group just added, shown once the dialog has closed.
 let added = ''
 function reveal() {
@@ -191,24 +193,27 @@ function askRemove() {
   confirm.value?.ask({
     title: t('viewers.groups.deleteTitle', { name: group.name }),
     text: t('viewers.groups.deleteText', { n: group.members }),
-    lines: [],
     ok: t('viewers.groups.delete'),
     then: () => void remove(group),
   })
 }
 
 async function remove(group: Group) {
+  if (busy.value) return
+  busy.value = true
   const same = dialog.value!.session()
   try {
     await api(client.DELETE('/api/admin/viewers/groups/{group_id}', path(group)))
+    if (same()) dialog.value?.close()
+    toast.add(successToast(t('viewers.groups.deleted', { name: group.name })))
+    await load()
+    // The row the dialog was opened from is gone.
+    await keepFocus(() => addButton.value?.$el)
   } catch (e) {
-    return void toast.add(errorToast(message(e)))
+    toast.add(errorToast(message(e)))
+  } finally {
+    busy.value = false
   }
-  if (same()) dialog.value?.close()
-  toast.add(successToast(t('viewers.groups.deleted', { name: group.name })))
-  await load()
-  await nextTick()
-  addButton.value?.$el.focus()
 }
 
 void load()

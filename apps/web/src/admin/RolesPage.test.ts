@@ -146,9 +146,64 @@ describe('自訂身分組', () => {
     await flushPromises()
     expect(w.text()).toContain(t('viewers.groups.deleteText', { n: 2 }))
     expect(del).not.toHaveBeenCalled()
+    // A stray Enter confirms nothing.
+    expect(document.activeElement?.textContent).toBe(t('features.cancel'))
     const ok = w.findAll('.confirm button').find((b) => b.text() === t('viewers.groups.delete'))!
     await ok.trigger('click')
     await flushPromises()
     expect(del).toHaveBeenCalledOnce()
+  })
+
+  describe('while the delete runs', () => {
+    /** Confirms the deletion of 繪師 and leaves it on its way. */
+    async function deleting() {
+      let answered!: (v: unknown) => void
+      del.mockImplementation(() => new Promise((r) => (answered = r)))
+      const w = await page()
+      const pencil = w.get<HTMLElement>('tbody button[data-edit]')
+      pencil.element.focus()
+      await pencil.trigger('click')
+      const remove = button(w, t('viewers.groups.delete'))
+      ;(remove.element as HTMLElement).focus()
+      await remove.trigger('click')
+      await w.findAll('.confirm button').find((b) => b.text() === t('viewers.groups.delete'))!.trigger('click')
+      await flushPromises()
+      const finish = async (status: number, data?: unknown) => {
+        if (status === 204) groups = []
+        answered(await answer(status, data))
+        await flushPromises()
+      }
+      return { w, finish }
+    }
+
+    it('takes neither a second delete nor a save', async () => {
+      const { w, finish } = await deleting()
+      expect(button(w, t('viewers.groups.delete')).attributes('disabled')).toBeDefined()
+      expect(button(w, t('viewers.groups.save')).attributes('disabled')).toBeDefined()
+      await w.get('form').trigger('submit')
+      expect(put).not.toHaveBeenCalled()
+      await finish(204)
+      expect(del).toHaveBeenCalledOnce()
+      expect(document.activeElement).toBe(button(w, t('viewers.groups.add')).element)
+    })
+
+    it('leaves the focus where the user went meanwhile', async () => {
+      const { w, finish } = await deleting()
+      ;(w.get('.group-dialog').element as HTMLDialogElement).close()
+      const elsewhere = document.body.appendChild(document.createElement('input'))
+      elsewhere.focus()
+      await finish(204)
+      expect(document.activeElement).toBe(elsewhere)
+      elsewhere.remove()
+    })
+
+    it('can be tried again after a refusal', async () => {
+      const { w, finish } = await deleting()
+      await finish(500, { code: 'internal' })
+      expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error' }))
+      expect((w.get('.group-dialog').element as HTMLDialogElement).open).toBe(true)
+      expect(button(w, t('viewers.groups.delete')).attributes('disabled')).toBeUndefined()
+      expect(document.activeElement).toBe(button(w, t('viewers.groups.delete')).element)
+    })
   })
 })

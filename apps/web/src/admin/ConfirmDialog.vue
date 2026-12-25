@@ -1,34 +1,38 @@
 <template>
-  <!-- What a feature switch takes along (features.ts plans), confirmed before it happens. A cancel gives the focus back
-       to what opened it (AppDialog). -->
-  <AppDialog ref="el" class="sheet confirm" aria-labelledby="feat-confirm-title" @close="onClose">
-    <h2 id="feat-confirm-title">{{ shown?.title }}</h2>
+  <!-- A question before something happens. `danger` is for what cannot be taken back, or stops what is running (a deletion,
+       a sign-out): the focus is on 取消 then, so a stray Enter confirms nothing. A cancel gives the focus back to what opened
+       it (AppDialog). -->
+  <AppDialog ref="el" class="sheet confirm" :aria-labelledby="titleId" @close="onClose">
+    <h2 :id="titleId">{{ shown?.title }}</h2>
     <p>{{ shown?.text }}</p>
-    <ul>
-      <li v-for="line in shown?.lines" :key="line">{{ line }}</li>
+    <ul v-if="shown?.lines?.length">
+      <li v-for="line in shown.lines" :key="line">{{ line }}</li>
     </ul>
     <div class="buttons sheet-actions">
-      <Button :label="t('features.cancel')" text @click="el?.close()" />
-      <Button :label="shown?.ok" autofocus @click="el?.close('ok')" />
+      <Button :label="t('features.cancel')" text :autofocus="danger" @click="el?.close()" />
+      <Button :label="shown?.ok" :severity="danger ? 'danger' : undefined" :autofocus="!danger" @click="el?.close('ok')" />
     </div>
   </AppDialog>
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from './AppDialog.vue'
 
 export interface Confirm {
   title: string
   text: string
-  lines: string[]
+  /** What else to know, one point each. */
+  lines?: string[]
   ok: string
 }
 
+defineProps<{ danger?: boolean }>()
 const emit = defineEmits<{ cancel: [] }>()
 const { t } = useI18n()
+const titleId = useId()
 const el = ref<InstanceType<typeof AppDialog>>()
 const shown = ref<Confirm & { then: () => void }>()
 
@@ -67,11 +71,5 @@ defineExpose({ ask })
 .confirm p,
 .confirm ul {
   margin: 0;
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 </style>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import { shareModules } from './features'
@@ -458,6 +458,90 @@ it('drops the delete question when another page of the same number of ticks is s
   // One tick on each page: the count is the same, the songs it would delete are not.
   expect(w.find('[data-bulk-confirm]').exists()).toBe(false)
   expect(del).not.toHaveBeenCalled()
+})
+
+describe('deleting a song from its dialog', () => {
+  const answerWith = (answer: () => unknown) =>
+    vi.spyOn(client, 'DELETE').mockImplementation(((_: string, init: { params: { path: { id: string } } }) => {
+      const { id } = init.params.path
+      const res = answer() as { error?: unknown }
+      if (!res.error) library.songs = (library.songs as { id: string }[]).filter((s) => s.id !== id)
+      return Promise.resolve(res)
+    }) as never)
+  const gone = () => ({ response: new Response(null, { status: 204 }) })
+  const pencil = (w: Awaited<ReturnType<typeof open>>, id: string) => w.get<HTMLButtonElement>(`[data-song="${id}"] td:last-child button`)
+  /** Opens s1 and presses its 刪除; the question is on screen. */
+  async function ask() {
+    // Closing tells the dialog, as in a browser.
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement, value?: string) {
+      if (value !== undefined) this.returnValue = value
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    })
+    const w = await open()
+    pencil(w, 's1').element.focus()
+    await pencil(w, 's1').trigger('click')
+    const remove = w.get<HTMLButtonElement>('.song-dialog .delete')
+    remove.element.focus()
+    await remove.trigger('click')
+    await flushPromises()
+    const answer = (label: string) => w.findAll('.confirm button').find((b) => b.text() === label)!
+    return { w, remove, answer }
+  }
+
+  it('asks first, on cancel, which deletes nothing and goes back to the button', async () => {
+    const del = answerWith(gone)
+    const { w, remove, answer } = await ask()
+    expect(w.get('.confirm h2').text()).toBe(t('songList.deleteTitle', { title: '晴天' }))
+    expect(document.activeElement).toBe(answer(t('features.cancel')).element)
+    await answer(t('features.cancel')).trigger('click')
+    await flushPromises()
+    expect(del).not.toHaveBeenCalled()
+    expect((w.get('.song-dialog').element as HTMLDialogElement).open).toBe(true)
+    expect(document.activeElement).toBe(remove.element)
+  })
+
+  it('deletes once confirmed and goes to the next song', async () => {
+    const del = answerWith(gone)
+    const { w, answer } = await ask()
+    await answer(t('songList.delete')).trigger('click')
+    await flushPromises()
+    expect(del).toHaveBeenCalledOnce()
+    expect(w.findAll('[data-song]').map((r) => r.attributes('data-song'))).toEqual(['s2'])
+    expect((w.get('.song-dialog').element as HTMLDialogElement).open).toBe(false)
+    expect(document.activeElement).toBe(pencil(w, 's2').element)
+  })
+
+  it('stays in the song dialog with the reason when it is refused', async () => {
+    answerWith(() => ({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) }))
+    const { w, remove, answer } = await ask()
+    await answer(t('songList.delete')).trigger('click')
+    await flushPromises()
+    expect(w.get('.song-dialog [role="alert"]').text()).toBe(errorMessage('internal'))
+    expect(document.activeElement).toBe(remove.element)
+  })
+})
+
+it('does not turn to a page again that a delete emptied, when songs are added later', async () => {
+  library.songs = Array.from({ length: 101 }, (_, i) => song(`p${String(i).padStart(3, '0')}`, `歌${String(i).padStart(3, '0')}`))
+  vi.spyOn(client, 'PUT').mockImplementation((() => ok({})) as never)
+  const w = await open()
+  // Any change reads the list again.
+  const reread = async () => {
+    await w.get('.chips [data-category="c2"]').trigger('click')
+    await flushPromises()
+  }
+  const pager = w.findComponent({ name: 'TablePager' })
+  pager.vm.$emit('page', 2)
+  await flushPromises()
+  expect(w.findAll('[data-song]').map((r) => r.attributes('data-song'))).toEqual(['p100'])
+  const all = library.songs
+  library.songs = all.slice(0, 100)
+  await reread()
+  expect(w.findAll('[data-song]')).toHaveLength(50)
+  library.songs = all
+  await reread()
+  expect(w.findAll('[data-song]')[0]!.attributes('data-song')).toBe('p050')
 })
 
 it('shows how far a bulk delete is, can stop it, and gives the focus to the search box after', async () => {

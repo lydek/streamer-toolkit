@@ -143,27 +143,27 @@
       </template>
     </AppDialog>
 
-    <DangerConfirm ref="danger" />
+    <ConfirmDialog ref="danger" danger />
 
     <AppDialog ref="songDialog" class="sheet song-dialog" aria-labelledby="song-title">
       <h2 id="song-title">{{ t(editing ? 'songList.editTitle' : 'songList.addTitle') }}</h2>
       <form id="song-form" @submit.prevent="saveSong">
         <FormRow :label="t('songList.title')" input-id="song-name">
-          <InputText id="song-name" v-model="draft.title" v-filled :maxlength="limits.songs.titleMax" />
+          <InputText id="song-name" class="wide" v-model="draft.title" v-filled :maxlength="limits.songs.titleMax" />
         </FormRow>
         <FormRow :label="t('songList.artist')" input-id="song-artist">
-          <InputText id="song-artist" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
+          <InputText id="song-artist" class="wide" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
         </FormRow>
         <FormRow :label="t('songList.category')" input-id="song-category">
-          <Select v-model="draft.category_id" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
+          <Select v-model="draft.category_id" class="wide" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
         </FormRow>
         <FormRow :label="t('songList.youtube')" input-id="song-link">
-          <InputText id="song-link" v-model="draft.youtube_url" />
+          <InputText id="song-link" class="wide" v-model="draft.youtube_url" />
         </FormRow>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="askDeleteSong" />
+        <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" :disabled="busy" @click="askDeleteSong" />
         <Button :label="t('features.cancel')" text @click="songDialog?.close()" />
         <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy" />
       </div>
@@ -200,13 +200,14 @@ import ListBar from '../../../src/admin/ListBar.vue'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import ConfirmDialog from '../../../src/admin/ConfirmDialog.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { lastSungText } from '../../../src/admin/lastSung'
+import { keepFocus, keepFocusWhile, nextRow } from '../../../src/admin/page'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, successToast } from '../../../src/admin/toasts'
-import DangerConfirm from '../chat-log/DangerConfirm.vue'
 import type { Library, Song } from '../songs/extra'
 import BulkBar from '../../../src/admin/BulkBar.vue'
 import { useRowSelection } from '../../../src/admin/rowSelection'
@@ -233,6 +234,7 @@ const categories = ref<Category[]>([])
 const loadFailed = ref('')
 const loaded = ref(false)
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 const failed = ref('')
 const query = ref('')
 const newCategory = ref('')
@@ -249,7 +251,7 @@ async function manageCategories() {
 const importDialog = ref<InstanceType<typeof AppDialog>>()
 const fileInput = ref<HTMLInputElement>()
 const searchBox = ref<{ $el: HTMLElement }>()
-const danger = ref<InstanceType<typeof DangerConfirm>>()
+const danger = ref<InstanceType<typeof ConfirmDialog>>()
 const editing = ref<Song>()
 const picked = ref<File>()
 const preview = ref<ImportResult>()
@@ -376,6 +378,8 @@ const sortColumns = computed((): SortColumn<SongSort['by']>[] => [
 const sorted = computed(() => sortSongs(visible.value, sort.value, categoryName))
 // Deleting the last row of the last page leaves the page before it.
 const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted.value.length / size.value) - 1)))
+// Songs that come later do not turn the page forward again.
+watch(current, (n) => (page.value = n))
 const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
 watch(query, () => (page.value = 0))
 const selection = useRowSelection(() => rows.value, () => [...songs.value, ...more.value])
@@ -450,14 +454,6 @@ function renameCategory(c: Category, input: HTMLInputElement) {
   else if (input.value !== c.name) return saveCategory(c, input.value, c.requestable)
 }
 
-/** The element that had focus is gone with its row: `target` takes the focus instead. */
-async function refocus(target: () => HTMLElement | null | undefined) {
-  await nextTick()
-  const a = document.activeElement
-  // In an open dialog the focus of a removed element falls to the dialog itself.
-  if (!a || !a.isConnected || a.matches('body, dialog')) target()?.focus()
-}
-
 function askDeleteCategory(e: Event, c: Category) {
   const at = [...document.querySelectorAll('[data-delete-category]')].indexOf(e.currentTarget as Element)
   danger.value?.ask({
@@ -467,7 +463,7 @@ function askDeleteCategory(e: Event, c: Category) {
     then: async () => {
       await run(() => api(client.DELETE('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } } })))
       // The next row's trash button, else the last one, else the box for a new category.
-      await refocus(() => {
+      await keepFocus(() => {
         const left = document.querySelectorAll<HTMLElement>('[data-delete-category]')
         return left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLElement>('.add-category input')
       })
@@ -531,28 +527,31 @@ function reveal(id: string) {
 }
 
 function askDeleteSong() {
-  const song = editing.value!
+  const { id, title } = editing.value!
   danger.value?.ask({
-    title: t('songList.deleteTitle', { title: song.title }),
+    title: t('songList.deleteTitle', { title }),
     text: t('songList.deleteText'),
     ok: t('songList.delete'),
-    then: () => deleteSong(song),
+    then: () => void deleteSong(id),
   })
 }
 
-async function deleteSong(song: Song) {
-  const id = song.id
+async function deleteSong(id: string) {
+  busy.value = true
   const same = songDialog.value!.session()
+  const next = nextRow('[data-song]', document.querySelector(`[data-song="${id}"]`))
   try {
     await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
     if (same()) songDialog.value?.close()
     toast.add({ severity: 'info', summary: t('songList.deleted'), life: 3000 })
     await retry()
     // The row the dialog was opened from is gone.
-    await refocus(() => searchBox.value?.$el)
+    await keepFocus(() => next()?.querySelector<HTMLElement>('td:last-child button') ?? searchBox.value?.$el)
   } catch (e) {
     if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))
+  } finally {
+    busy.value = false
   }
 }
 
@@ -799,10 +798,6 @@ void retry()
 
 .song-dialog form {
   display: grid;
-}
-
-.song-dialog form :is(.p-inputtext, .p-select) {
-  width: 100%;
 }
 
 .skipped {

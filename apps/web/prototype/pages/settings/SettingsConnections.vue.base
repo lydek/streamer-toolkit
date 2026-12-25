@@ -17,7 +17,7 @@
         icon="pi pi-sign-out"
         severity="secondary"
         :disabled="busy"
-        @click="logout"
+        @click="askLogout"
       />
     </div>
     <div ref="twitchBody" class="card-body">
@@ -195,6 +195,9 @@
       </FormRow>
     </div>
   </section>
+
+  <!-- After the cards: between two it would take the gap that separates them. -->
+  <ConfirmDialog ref="confirm" danger />
 </template>
 
 <script setup lang="ts">
@@ -213,6 +216,7 @@ import { keepFocus } from './page'
 import { signIn } from './scopes'
 import { useSingingBooth } from './singingBooth'
 import BotAccountCard from './BotAccountCard.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import TwitchSignIn from './TwitchSignIn.vue'
 import { isPort } from '../ports'
 import { formatList } from '../format'
@@ -397,6 +401,8 @@ async function pickFolder() {
 
 // Signing out from the card head: the sign-in button that replaces it takes focus.
 const twitchBody = ref<HTMLElement>()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+const askLogout = () => confirm.value?.ask({ title: t('twitch.logoutTitle'), text: t('twitch.logoutText'), ok: t('twitch.logout'), then: () => void logout() })
 async function logout() {
   await props.run(() => api(client.POST('/api/admin/twitch/logout')))
   await keepFocus(() => twitchBody.value?.querySelector<HTMLElement>('button'))

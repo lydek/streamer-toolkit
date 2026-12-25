@@ -105,6 +105,8 @@ it('asks first for what it requires; a cancel turns nothing on and gives the foc
   expect(dialog.attributes('open')).toBeDefined()
   expect(dialog.get('h2').text()).toBe(t('features.confirm.onTitle', { name: t('features.singingBooth.name') }))
   expect(dialog.findAll('li').map((li) => li.text())).toEqual([t('features.songs.name')])
+  // Nothing is lost by it, so Enter confirms.
+  expect(dialog.get('[autofocus]').text()).toBe(t('features.confirm.onOk'))
   await button(wrapper, t('features.cancel')).trigger('click')
   await flushPromises()
   expect(put).not.toHaveBeenCalled()

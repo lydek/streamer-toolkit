@@ -116,7 +116,7 @@
       </ol>
       <ChatComposer class="composer" :label="t('chatLog.send')" :reply-to="replyTo"><RewardPicker /></ChatComposer>
     </section>
-    <DangerConfirm ref="confirm" />
+    <ConfirmDialog ref="confirm" danger />
   </FullPage>
 </template>
 
@@ -156,7 +156,7 @@ import type { ChatUpdate, LoggedChat } from '../../../src/admin/chatLog'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import ChatPinnedBar from '../../../src/admin/ChatPinnedBar.vue'
 import { useChatPin } from '../../../src/admin/chatPin'
-import DangerConfirm from './DangerConfirm.vue'
+import ConfirmDialog from '../../../src/admin/ConfirmDialog.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { twitchOverview } from '../../../src/admin/status'
@@ -216,7 +216,7 @@ const costOf = (e: LogEvent) => (e as LogEvent & { cost?: number }).cost
 const DELETABLE_MS = 6 * 60 * 60_000
 const tooOldToDelete = (m: LoggedChat) => Date.now() - Date.parse(m.occurredAt) >= DELETABLE_MS
 const replyTo = ref('')
-const confirm = ref<InstanceType<typeof DangerConfirm>>()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 // No contract for these three yet: the line is marked or the action only announced.
 function act(action: 'reply' | 'delete' | 'timeout' | 'ban', message: LoggedChat) {
   const { userName } = message.payload
