@@ -29,7 +29,7 @@
         />
         <span v-if="mic && !state.inputs.some((i) => i.name === mic)" class="muted">{{ t('mixer.micMissing', { input: mic }) }}</span>
       </div>
-      <ShownList skip :items="sections.on" :beside="sections.off" :label="t('mixer.search')" :text="(i) => i.name">
+      <ShownList skip pin :items="sections.on" :beside="sections.off" :label="t('mixer.search')" :text="(i) => i.name">
         <template #head>
           <h2>{{ t('mixer.inScene', { scene }) }}</h2>
         </template>
@@ -108,6 +108,15 @@ const pickOptions = computed(() => {
   padding: 1rem;
   border-radius: 6px;
   background: var(--p-surface-900);
+  --page-bar-bg: var(--p-surface-900);
+}
+
+/* Pinned across the card, over its padding. */
+.mix-page :deep(.bar-pin) {
+  width: calc(100% + 2rem);
+  max-width: none;
+  margin-inline: -1rem;
+  padding-inline: 1rem;
 }
 
 .mix-head {

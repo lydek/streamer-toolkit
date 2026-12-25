@@ -31,7 +31,7 @@ import ProgressBar from 'openvue/progressbar'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from '../../../src/admin/FullPage.vue'
-import ShownList from '../shell/ShownList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { grow, name } from '../../many'
 
 const { t } = useI18n()

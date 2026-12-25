@@ -3,9 +3,10 @@
        and a search box once it is longer. The heading row is drawn here, so the box sits in it. `more` is for a queue,
        whose order runs across pages: its first rows with a way to the rest. `whole` draws every row and keeps the
        search; `skip` adds a link over a long list that moves keyboard focus past the rows. -->
-  <div v-if="$slots.head || $slots.action || searchable || expanded || paged" class="shown-head" :class="headClass">
+  <div v-if="$slots.head || $slots.action || searchable || expanded || paged" ref="bar" class="shown-head" :class="[headClass, { 'bar-pin': barPinned }]">
     <slot name="head" />
-    <!-- Search and pager are one group: on one line when there is room, under the heading as a pair when there is not. -->
+    <!-- Search and pager are one group: on one line when there is room, under the heading as a pair when there is not.
+         It pins with the heading, so the rows can be turned from anywhere in the list. -->
     <div v-if="searchable || expanded || paged || $slots.action" class="shown-end">
       <div v-if="searchable || expanded || paged" class="shown-tools">
         <InputText
@@ -20,7 +21,7 @@
         />
         <!-- Also up here: the button under an opened list can be thousands of pixels down. -->
         <Button v-if="expanded" class="shown-less" :label="t('shownList.less')" text size="small" @click="collapse" />
-        <TablePager v-if="paged" compact :page="current" :size="size" :total="matched.length" :sizes="LIST_PAGE_SIZES" @page="turn" @size="resize" />
+        <TablePager v-if="paged" :page="current" :size="size" :total="matched.length" :sizes="LIST_PAGE_SIZES" @page="turn" @size="resize" />
       </div>
       <div v-if="$slots.action" class="shown-action"><slot name="action" /></div>
     </div>
@@ -42,6 +43,7 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TablePager from './TablePager.vue'
 import SkipList, { LONG_LIST } from './SkipList.vue'
+import { useBarPin } from './stickyBar'
 import { LIST_PAGE_SIZES } from './tableSort'
 
 const FIRST = 10
@@ -58,6 +60,10 @@ const props = defineProps<{
   /** Items drawn whatever the limit and the search say, e.g. the one being edited. */
   keep?: (item: T) => boolean
   headClass?: string
+  /** Pins the heading under the page's top block even with nothing to search or turn. */
+  pin?: boolean
+  /** Never pins: another bar of the same card holds the spot under the page's top block. */
+  unpin?: boolean
   /** Draws every row: no pages. The search stays. */
   whole?: boolean
   /** No pages: the first rows and "show more", for a list whose order is worked on. */
@@ -75,6 +81,7 @@ defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { i
 const { t } = useI18n()
 
 const query = ref('')
+const bar = ref<HTMLElement>()
 const limit = ref(FIRST)
 const page = ref(0)
 const size = ref(LIST_PAGE_SIZES[0]!)
@@ -127,6 +134,10 @@ const shown = computed(() => {
   const open = new Set(matched.value.slice(from, from + (props.more ? limit.value : size.value)))
   return props.items.filter((i) => open.has(i) || props.keep?.(i) || revealed.value?.(i))
 })
+// The heading row of any list with a search or pages pins, so the rows can be searched and turned from wherever the reader is; the
+// column names pin under it. One that is three lines tall in a narrow card is left to scroll: it would take the window.
+// An unpinned bar leaves --list-bar-h to the bar that does pin in the same card.
+const barPinned = props.unpin ? false : useBarPin(bar, () => props.pin || searchable.value || paged.value)
 const expanded = computed(() => !!props.more && limit.value > FIRST && matched.value.length > FIRST)
 const rest = computed(() => matched.value.length - limit.value)
 const moreLabel = computed(() => {
@@ -172,7 +183,8 @@ defineExpose({
 </script>
 
 <style>
-/* A card without a table has nothing to scroll sideways. As a scroll box it would cut off the pager's menus. */
+/* A card without a table has nothing to scroll sideways. As a scroll box it would cut off the pager's menus and
+   bind the pinned heading to itself, not the page. */
 .tbl-wrap:has(> .shown-head):not(:has(table)) {
   overflow-x: clip;
 }
@@ -249,6 +261,43 @@ defineExpose({
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   text-align: center;
+}
+
+/* A card wide enough for it keeps the heading, search and pager on one line and pins that line under the page's top block;
+   a narrower one lets them wrap and scrolls them away, as it always did. Solid, so the rows do not show through. */
+@container view (min-width: 45rem) {
+  .tbl-top.bar-pin {
+    position: sticky;
+    top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+    z-index: 4;
+    padding-bottom: 0.5rem;
+    background: var(--p-surface-900);
+    box-shadow: 0 1px 0 var(--p-content-border-color);
+  }
+
+  /* On the page itself, not in a card: the page's color. */
+  .shown-head.bar-pin:not(.tbl-top) {
+    position: sticky;
+    top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+    z-index: 4;
+    align-self: stretch;
+    justify-self: stretch;
+    padding-block: 0.5rem;
+    background: var(--page-bar-bg, var(--p-surface-950));
+    box-shadow: 0 1px 0 var(--p-content-border-color);
+  }
+
+  .bar-pin .shown-action {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .bar-pin :deep(.tbl-head) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .shown-more {

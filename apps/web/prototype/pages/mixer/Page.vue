@@ -58,7 +58,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ShownList from '../shell/ShownList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError } from '../../../src/admin/api'
 import FullPage from '../../../src/admin/FullPage.vue'
@@ -113,7 +113,7 @@ const pickOptions = computed(() => {
 }
 
 /* Pinned across the card, over its padding. */
-.mix-page :deep(.page-bar) {
+.mix-page :deep(.bar-pin) {
   width: calc(100% + 2rem);
   max-width: none;
   margin-inline: -1rem;

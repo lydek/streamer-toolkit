@@ -101,6 +101,7 @@ test('no records: the drawer and the full page say so', async ({ page }) => {
 
   await page.goto('/admin/redemptions')
   await expect(page.getByText(zh.redemption.empty)).toBeVisible()
+  await page.getByRole('button', { name: zh.redemption.filtersToggle }).click()
   await page.getByLabel(zh.redemption.viewer).fill('nobody')
   await page.getByRole('button', { name: zh.redemption.apply, exact: true }).click()
   await expect(page.getByText(zh.redemption.noMatch)).toBeVisible()
@@ -130,6 +131,7 @@ test('the full page sends the filters, pages through and reloads on changes', as
   await expect(page.getByText(zh.redemption.total.replace('{n}', '120'), { exact: true })).toBeVisible()
   await expect(page.getByText('第 1 / 3 頁')).toBeVisible()
 
+  await page.getByRole('button', { name: zh.redemption.filtersToggle }).click()
   await page.getByLabel(zh.redemption.from).fill('2026-11-01')
   await page.getByLabel(zh.redemption.to).fill('2026-11-16')
   await page.getByLabel(zh.redemption.viewer).fill(' Ali ')
@@ -139,6 +141,8 @@ test('the full page sends the filters, pages through and reloads on changes', as
   await page.getByRole('button', { name: zh.redemption.apply, exact: true }).click()
   await expect.poll(() => queries.at(-1)?.get('status')).toBe('canceled')
   const q = queries.at(-1)!
+  // The header counts every record; how many match is in view while a filter is on.
+  expect((await page.getByText(zh.redemption.total.replace('{n}', '120'), { exact: true }).boundingBox())!.height).toBeGreaterThan(10)
   expect(q.get('viewer')).toBe('Ali')
   expect(q.get('reward')).toBe('song')
   expect(q.get('offset')).toBe('0')

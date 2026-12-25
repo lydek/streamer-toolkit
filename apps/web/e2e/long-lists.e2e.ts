@@ -173,6 +173,122 @@ test.describe('twenty rows are two pages of ten', () => {
   }
 })
 
+test('twenty sounds are two pages of ten', async ({ page }) => {
+  const sounds = rows((i) => ({ id: `s${i}`, kind: 'file', label: `音效${i}`, volume: 80, duration_ms: 1000, steps: [], used_by: [], used_by_combos: [] }))
+  await open(page, 'sounds', 1280, 100, async () => {
+    await page.route('**/api/admin/sounds', (r) => r.fulfill({ json: { sounds, slots: {}, defaults: {} } }))
+  })
+  const drawn = page.locator('main [data-sound]')
+  const ids = () => drawn.evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.sound))
+  await expect(drawn).toHaveCount(10)
+  expect(await ids()).toEqual(sounds.slice(0, 10).map((s) => s.id))
+  await page.getByRole('button', { name: zh.redemption.next }).click()
+  await expect.poll(ids).toEqual(sounds.slice(10).map((s) => s.id))
+})
+
+test.describe('the search and the pages of a long list stay in reach', () => {
+  const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!
+  const bar = '.tbl-top.bar-pin'
+
+  test('/commands pins them under the page title, with the column names under them', async ({ page }) => {
+    await open(page, 'commands', 1280)
+    await twentyFive(page)
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+    const title = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement)
+      return parseFloat(root.getPropertyValue('--appbar-h')) + parseFloat(root.getPropertyValue('--page-top-h'))
+    })
+    const pinned = await box(page, bar)
+    expect(Math.abs(pinned.y - title)).toBeLessThan(2)
+    expect(Math.abs((await box(page, 'main thead th')).y - (pinned.y + pinned.height))).toBeLessThan(2)
+  })
+
+  test('/commands shows the new page from its first row', async ({ page }) => {
+    await open(page, 'commands', 1280)
+    // Low enough that the ten rows scroll.
+    await page.setViewportSize({ width: 1280, height: 680 })
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+    await page.getByRole('button', { name: zh.redemption.next }).click()
+    await expect(page.locator('main tbody tr').first()).toHaveAttribute('data-command', 'c10')
+    await expect(async () => {
+      const names = await box(page, 'main thead th')
+      expect((await box(page, 'main tbody tr')).y).toBeGreaterThanOrEqual(names.y + names.height - 1)
+    }).toPass({ timeout: 5_000 })
+  })
+
+  test('/commands never hides the control Shift+Tab stops at', async ({ page }) => {
+    await open(page, 'commands', 1280)
+    await twentyFive(page)
+    await page.locator('main tbody tr').last().getByRole('button').last().focus()
+    const rowsSeen = new Set<string>()
+    for (let i = 0; i < 120; i++) {
+      await page.keyboard.press('Shift+Tab')
+      const at = await page.evaluate(() => {
+        const el = document.activeElement!
+        const r = el.getBoundingClientRect()
+        const covered = r.top < document.querySelector('main thead th')!.getBoundingClientRect().bottom - 1
+        return { row: el.closest<HTMLElement>('tbody tr')?.dataset.command, covered: covered ? el.outerHTML.slice(0, 120) : '', head: !!el.closest('main thead, main .bar-pin') }
+      })
+      if (at.row === undefined) {
+        // Out of the rows at their top, not lost to the page on the way.
+        expect(at.head).toBe(true)
+        expect(rowsSeen.size).toBe(20)
+        return
+      }
+      rowsSeen.add(at.row)
+      expect(at.covered).toBe('')
+    }
+    throw new Error('Shift+Tab never left the rows')
+  })
+
+  test('/redemptions lets them go while its filters are open', async ({ page }) => {
+    const record = (i: number) => ({
+      id: `r${i}`, twitch_id: `rd-${i}`, reward_id: 'w', user_login: 'a', user_name: '小魚', reward_title: '點歌', reward_cost: 500, user_input: '', status: 'fulfilled',
+      redeemed_at: '2026-11-16T10:00:00.000Z', updated_at: '2026-11-16T10:00:00.000Z', settle_error: null,
+    })
+    await open(page, 'redemptions', 1280, 100, async () => {
+      await page.route('**/api/admin/redemptions?*', (r) => r.fulfill({ json: { items: rows(record), total: 60, failed_writes: 0 } }))
+    })
+    const list = page.locator('.list-bar')
+    await expect(list).toHaveCSS('position', 'sticky')
+    await expect(list.getByRole('button', { name: zh.redemption.next })).toBeVisible()
+    await page.getByRole('button', { name: zh.redemption.filtersToggle }).click()
+    await expect(list).toHaveCSS('position', 'static')
+  })
+
+  for (const path of ['viewers', 'checkin']) {
+    test(`/${path} pins them again once the window is wide again`, async ({ page }) => {
+      const viewer = (i: number) => ({
+        twitch_user_id: `${i}`, login: `v${i}`, display_name: `觀眾${i}`, avatar_url: null, broadcaster: false, moderator: false, vip: false, subscriber: false,
+        test: false, group_ids: [], checkins: 0, count: 0, last_seen_at: '2026-11-16T12:00:00.000Z',
+      })
+      const card = (i: number) => ({ id: `v${i}`, user_login: `v${i}`, user_name: `觀眾${i}`, total: 13, stamps: 3, card_slots: 10, last_check_in: '2026-11-15' })
+      await open(page, path, 1280, 100, async () => {
+        await page.route('**/api/admin/viewers?*', (r) => r.fulfill({ json: { items: rows(viewer), matching: 120, total: 120, groups: null, show_checkins: false } }))
+        await page.route('**/api/admin/checkin/viewers?*', (r) => r.fulfill({ json: { items: rows(card), total: 120 } }))
+      })
+      const list = page.locator('.list-bar')
+      await expect(list).toHaveCSS('position', 'sticky')
+      await page.setViewportSize({ width: 700, height: 768 })
+      await expect(list).toHaveCSS('position', 'static')
+      await page.setViewportSize({ width: 1280, height: 768 })
+      await expect(list).toHaveCSS('position', 'sticky')
+    })
+  }
+
+  for (const [name, width, height] of [
+    ['a phone', 375, 768],
+    ['a short window', 1280, 600],
+  ] as const) {
+    test(`${name} gives them no part of the screen`, async ({ page }) => {
+      await open(page, 'commands', width)
+      await page.setViewportSize({ width, height })
+      // It is `sticky` at every size, by `left`: in a table that scrolls sideways it stays in view.
+      await expect(page.locator('.shown-head').first()).toHaveCSS('top', 'auto')
+    })
+  }
+})
+
 test.describe('a long list is one Tab from being behind you', () => {
   async function skips(page: Page) {
     const link = page.getByRole('link', { name: zh.shownList.skip })

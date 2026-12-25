@@ -6,17 +6,19 @@
       <!-- A list that could not be read is not an empty one: nothing of it is drawn. -->
       <template v-if="loaded || !loadFailed">
 
-      <section class="tbl-wrap" :aria-label="t('pages.songList.name')">
-        <div class="tbl-top">
-          <InputText ref="searchBox" v-model="query" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
-          <div class="tools">
-            <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="manageCategories" />
-            <Button :label="t('songList.import')" icon="pi pi-upload" severity="secondary" @click="fileInput?.click()" />
-            <Button :label="t('songList.add')" icon="pi pi-plus" @click="edit()" />
-          </div>
-        </div>
+      <div class="list-head">
+        <h2 id="list-head">{{ t('pages.songList.name') }}</h2>
+        <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="manageCategories" />
+        <Button :label="t('songList.import')" icon="pi pi-upload" severity="secondary" @click="fileInput?.click()" />
+        <Button :label="t('songList.add')" icon="pi pi-plus" @click="edit()" />
+      </div>
+      <section class="tbl-wrap" aria-labelledby="list-head">
         <input ref="fileInput" type="file" accept=".xlsx,.csv" hidden data-import @change="pick" />
-        <ShownList v-if="categories.length" whole :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
+        <ListBar class="list-bar-head">
+          <InputText ref="searchBox" v-model="query" class="list-search" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
+          <TablePager v-if="songs.length" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
+        </ListBar>
+        <ShownList v-if="categories.length" unpin whole :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
           <template #head><span class="muted">{{ t('songList.openCategories') }}</span></template>
           <template #default="{ items: shownCategories }">
             <div class="chips" role="group" :aria-label="t('songList.openCategories')">
@@ -35,7 +37,6 @@
           </template>
         </ShownList>
         <div v-if="loaded && !songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
-        <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
         <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="deleteSelected" />
         <ShownList v-if="songs.length" :items="rows" whole skip no-search :label="t('songList.search')" :text="(s) => s.title">
         <template #default="{ items: shownSongs }">
@@ -116,7 +117,7 @@
         <InputText v-model="newCategory" v-filled :maxlength="limits.songs.categoryMax" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
         <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text />
       </form>
-      <ShownList ref="categoryList" :items="categories" :label="t('songList.searchCategories')" :text="(c) => c.name">
+      <ShownList ref="categoryList" unpin :items="categories" :label="t('songList.searchCategories')" :text="(c) => c.name">
       <template #default="{ items: shownCategories }">
       <ul class="categories">
         <li v-for="c in shownCategories" :key="c.id" :data-category="c.id">
@@ -189,6 +190,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, shallowRef, watch, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import ListBar from './ListBar.vue'
 import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
@@ -361,6 +363,8 @@ const sortColumns = computed((): SortColumn<SongSort['by']>[] => [
 const sorted = computed(() => sortSongs(visible.value, sort.value, categoryName))
 // Deleting the last row of the last page leaves the page before it.
 const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted.value.length / size.value) - 1)))
+// Songs that come later do not turn the page forward again.
+watch(current, (n) => (page.value = n))
 const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
 watch(query, () => (page.value = 0))
 const searchBox = ref<{ $el: HTMLElement }>()
@@ -560,6 +564,7 @@ void retry()
 <style scoped>
 .song-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   max-width: 72rem;
 }
@@ -630,20 +635,38 @@ void retry()
   gap: 0.25rem;
 }
 
-.tools {
+.list-head {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.list-head h2 {
+  margin: 0 auto 0 0;
+  font-size: 1.125rem;
+}
+
+.list-search {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.list-bar-head {
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+/* Pinned inside the card, so it takes the card's color, not the page's. */
+.song-list .list-bar-head.pin {
+  background: var(--p-surface-900);
 }
 
 .muted,
 .note {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
-}
-
-.list-pager {
-  padding-inline: 0.75rem;
 }
 
 .pick {

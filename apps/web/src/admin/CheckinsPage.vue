@@ -18,28 +18,29 @@
       />
       <Menu id="checkin-more" ref="moreMenu" :model="moreItems" popup />
     </template>
-    <form class="filters" :aria-label="t('checkin.page.filters')" @submit.prevent="apply">
-      <div class="field grow">
-        <label for="cf-search">{{ t('checkin.page.search') }}</label>
-        <InputText id="cf-search" v-model="search" :placeholder="t('checkin.page.searchHint')" autocomplete="off" />
-      </div>
-      <div class="buttons">
-        <Button type="submit" :label="t('redemption.apply')" icon="pi pi-search" />
-      </div>
-      <span class="sep" aria-hidden="true"></span>
-      <div class="field">
-        <label for="cf-date">{{ t('checkin.page.date') }}</label>
-        <InputText id="cf-date" v-model="date" type="date" :max="today" />
-      </div>
-    </form>
-
     <!-- Always in the DOM, so screen readers announce changes to the counts the header shows. -->
     <p role="status" class="counts">{{ counts }}</p>
     <p v-if="page?.failed_writes" role="alert" class="banner error page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('checkin.page.writeFailed', { n: page.failed_writes }) }}</span>
     </p>
-    <TablePager v-if="page" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+    <ListBar>
+      <form class="filters" :aria-label="t('checkin.page.filters')" @submit.prevent="apply">
+        <div class="field grow">
+          <label for="cf-search">{{ t('checkin.page.search') }}</label>
+          <InputText id="cf-search" v-model="search" :placeholder="t('checkin.page.searchHint')" autocomplete="off" />
+        </div>
+        <div class="buttons">
+          <Button type="submit" :label="t('redemption.apply')" icon="pi pi-search" />
+        </div>
+        <span class="sep" aria-hidden="true"></span>
+        <div class="field">
+          <label for="cf-date">{{ t('checkin.page.date') }}</label>
+          <InputText id="cf-date" v-model="date" type="date" :max="today" />
+        </div>
+      </form>
+      <TablePager v-if="page" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+    </ListBar>
     <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="!shown.length">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
@@ -161,6 +162,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import ListBar from './ListBar.vue'
 import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'

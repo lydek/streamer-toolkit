@@ -16,7 +16,7 @@
         <input ref="fileInput" type="file" accept=".xlsx,.csv" hidden data-import @change="pick" />
         <ListBar class="list-bar-head">
           <InputText ref="searchBox" v-model="query" class="list-search" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
-          <TablePager v-if="songs.length" compact :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
+          <TablePager v-if="songs.length" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
         </ListBar>
         <ShownList v-if="categories.length" unpin whole :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
           <template #head><span class="muted">{{ t('songList.openCategories') }}</span></template>
@@ -121,7 +121,7 @@
         <InputText v-model="newCategory" v-filled :maxlength="limits.songs.categoryMax" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
         <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text />
       </form>
-      <ShownList ref="categoryList" :items="categories" :label="t('songList.searchCategories')" :text="(c) => c.name">
+      <ShownList ref="categoryList" unpin :items="categories" :label="t('songList.searchCategories')" :text="(c) => c.name">
       <template #default="{ items: shownCategories }">
       <ul class="categories">
         <li v-for="c in shownCategories" :key="c.id" :data-category="c.id">
@@ -196,6 +196,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, shallowRef, watch, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
+import ListBar from '../../../src/admin/ListBar.vue'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -209,13 +210,11 @@ import DangerConfirm from '../chat-log/DangerConfirm.vue'
 import type { Library, Song } from '../songs/extra'
 import BulkBar from '../../../src/admin/BulkBar.vue'
 import { useRowSelection } from '../../../src/admin/rowSelection'
-import ShownList from '../shell/ShownList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import SortTh from '../../../src/admin/SortTh.vue'
-import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
-import TablePager from '../shell/TablePager.vue'
-import ListBar from '../shell/ListBar.vue'
+import { DEFAULT_PAGE_SIZE, type SortColumn } from '../../../src/admin/tableSort'
+import TablePager from '../../../src/admin/TablePager.vue'
 import { sortSongs, type SongSort } from '../../../src/admin/songSort'
-import { type SortColumn } from '../../../src/admin/tableSort'
 import { vFilled } from '../../../src/admin/validity'
 import { EMPTY } from '../../../src/admin/units'
 import { formatList } from '../../../src/format'
@@ -365,7 +364,7 @@ const visible = computed(() => {
 const DEFAULT_SORT: SongSort = { by: 'title', order: 'asc' }
 const sort = shallowRef(DEFAULT_SORT)
 const page = ref(0)
-const size = ref(PROTO_PAGE_SIZE)
+const size = ref(DEFAULT_PAGE_SIZE)
 const sortColumns = computed((): SortColumn<SongSort['by']>[] => [
   { value: 'title', label: t('songList.title'), first: 'asc' },
   { value: 'artist', label: t('songList.artist'), first: 'asc' },
@@ -634,7 +633,7 @@ void retry()
 
 .list-bar-head {
   align-items: center;
-  padding-inline: 1rem;
+  padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--p-content-border-color);
 }
 

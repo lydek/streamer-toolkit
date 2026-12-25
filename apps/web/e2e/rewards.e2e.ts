@@ -1,5 +1,5 @@
 // 頻道點數 › 獎勵 page layout, with the admin API mocked (the rewards themselves are tested in the Host).
-import { expect, test } from '@playwright/test'
+import { type Page, expect, test } from '@playwright/test'
 import { mockAdmin, zh } from './fixtures'
 
 /** Where an element's text starts on screen, padding left out. */
@@ -83,22 +83,32 @@ const manyRewards = Array.from({ length: 40 }, (_, i) => ({
   is_user_input_required: false, skip_queue: false, cooldown_seconds: null, max_per_stream: null, max_per_user_per_stream: null, manageable: true,
 }))
 
-test('a long table scrolls with the page, its column names pinned under the page title, the action corner on top', async ({ page }) => {
+/** All 40 rows on one page, for a table longer than the window. */
+async function showAll(page: Page) {
+  await page.locator('[data-page-size]').first().click()
+  await page.getByRole('option').last().click()
+  await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
+}
+
+test('a long table scrolls with the page, its search row and column names pinned under the page title, the action corner on top', async ({ page }) => {
   await mockAdmin(page)
   await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: manyRewards }))
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/admin/rewards')
   const wrap = page.locator('.tbl-wrap').first()
-  await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
+  await showAll(page)
   await expect(wrap.locator('thead th')).toHaveCount(7)
   await expect(wrap).toHaveCSS('overflow-x', 'clip')
   await page.evaluate(() => scrollTo(0, 900))
   const at = await wrap.evaluate((el) => {
     const ths = [...el.querySelectorAll('thead th')]
-    const under = document.querySelector('.page-top')!.getBoundingClientRect().bottom
+    // The pinned heading row with the search and the pages, itself under the page title.
+    const bar = document.querySelector('.tbl-top.bar-pin')!.getBoundingClientRect()
+    const under = bar.bottom
     const corner = ths.at(-1)!.getBoundingClientRect()
     return {
       scrolled: el.scrollTop,
+      barAt: Math.abs(bar.top - document.querySelector('.page-top')!.getBoundingClientRect().bottom),
       inner: el.scrollHeight - el.clientHeight,
       page: document.scrollingElement!.scrollTop,
       tops: ths.map((th) => Math.round(th.getBoundingClientRect().top - under)),
@@ -110,6 +120,7 @@ test('a long table scrolls with the page, its column names pinned under the page
   expect(at.scrolled).toBe(0)
   expect(at.inner).toBeLessThanOrEqual(1)
   expect(at.page).toBeGreaterThan(0)
+  expect(at.barAt).toBeLessThanOrEqual(1)
   expect(at.tops.every((t) => Math.abs(t) <= 1)).toBe(true)
   expect(at.bg.every(Boolean)).toBe(true)
   expect(at.top).toBe('TH')
@@ -120,7 +131,7 @@ test('a table wider than its card scrolls sideways with its actions pinned, and 
   await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: manyRewards }))
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/admin/rewards')
-  await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
+  await showAll(page)
   const wrap = page.locator('.tbl-wrap').first()
   const table = wrap.locator(':scope > .table')
   await expect(wrap).toHaveCSS('overflow-x', 'clip')
@@ -142,7 +153,7 @@ test('on a phone a long table is not a scroll box: its names are gone and the pa
   await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: manyRewards }))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/admin/rewards')
-  await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
+  await showAll(page)
   expect(await page.locator('.tbl-wrap').first().evaluate((el) => getComputedStyle(el).maxHeight)).toBe('none')
 })
 
