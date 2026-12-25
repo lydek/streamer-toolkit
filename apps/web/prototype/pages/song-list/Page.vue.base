@@ -216,7 +216,8 @@ import { latestOnly } from './latest'
 type Song = Schemas['SongView']
 type Category = Schemas['CategoryView']
 type ImportResult = Schemas['ImportResult']
-const UNCATEGORISED = ''
+// Not '', which OpenVue's Select shows as nothing picked. Category IDs are UUIDs.
+const UNCATEGORISED = 'none'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -460,7 +461,7 @@ function edit(s?: Song) {
 async function saveSong() {
   busy.value = true
   failed.value = ''
-  const body = { title: draft.title, artist: draft.artist, category_id: draft.category_id || null, youtube_url: draft.youtube_url }
+  const body = { title: draft.title, artist: draft.artist, category_id: draft.category_id === UNCATEGORISED ? null : draft.category_id, youtube_url: draft.youtube_url }
   let added: string | undefined
   const same = songDialog.value!.session()
   try {

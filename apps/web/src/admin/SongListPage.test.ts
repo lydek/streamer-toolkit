@@ -171,6 +171,7 @@ it('adds a song, and shows why the Host refused one', async () => {
   const post = vi.spyOn(client, 'POST').mockImplementationOnce((() => fail('songs.duplicate')) as never)
   const w = await open()
   await w.findAll('button').find((b) => b.text() === t('songList.add'))!.trigger('click')
+  expect(w.get('#song-category').text()).toBe(t('songList.uncategorised'))
   await w.get('#song-name').setValue('晴天')
   await w.get('#song-artist').setValue('周杰倫')
   await w.get('#song-form').trigger('submit')

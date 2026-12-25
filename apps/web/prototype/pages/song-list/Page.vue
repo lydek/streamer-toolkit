@@ -155,7 +155,7 @@
           <InputText id="song-artist" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
         </FormRow>
         <FormRow :label="t('songList.category')" input-id="song-category">
-          <Select v-model="draft.category_id" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" :placeholder="t('songList.uncategorised')" append-to="self" :filter="categoryOptions.length > 15" />
+          <Select v-model="draft.category_id" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
         </FormRow>
         <FormRow :label="t('songList.youtube')" input-id="song-link">
           <InputText id="song-link" v-model="draft.youtube_url" />
@@ -224,7 +224,8 @@ import { latestOnly } from '../../../src/admin/latest'
 
 type Category = Schemas['CategoryView']
 type ImportResult = Schemas['ImportResult']
-const UNCATEGORISED = ''
+// Not '', which OpenVue's Select shows as nothing picked. Category IDs are UUIDs.
+const UNCATEGORISED = 'none'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -499,7 +500,7 @@ function edit(s?: Song) {
 async function saveSong() {
   busy.value = true
   failed.value = ''
-  const body = { title: draft.title, artist: draft.artist, category_id: draft.category_id || null, youtube_url: draft.youtube_url }
+  const body = { title: draft.title, artist: draft.artist, category_id: draft.category_id === UNCATEGORISED ? null : draft.category_id, youtube_url: draft.youtube_url }
   let added: string | undefined
   const same = songDialog.value!.session()
   try {

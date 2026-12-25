@@ -164,8 +164,8 @@ const name = ref('')
 let nextKey = 0
 const steps = ref<{ key: number; form: StepForm }[]>([])
 const events = ref<Event[]>([])
-// No reward: not null, which OpenVue's Select shows as nothing picked.
-const NONE = ''
+// No reward: not null or '', which OpenVue's Select shows as nothing picked. Twitch reward IDs are UUIDs.
+const NONE = 'none'
 const reward = ref(NONE)
 const rewards = shallowRef<Schemas['ChannelReward'][]>([])
 /** The reward saved with the interaction: listed by the title stored with it when Twitch cannot list it. */
