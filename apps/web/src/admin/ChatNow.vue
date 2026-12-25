@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChatEvent } from '../overlay/chat/chat'
 import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, trimOldest, wantAvatars } from './chatDisplay'
@@ -121,13 +121,19 @@ function color(m: ChatEvent) {
 const atBottom = (e: HTMLElement) => e.scrollHeight - e.scrollTop - e.clientHeight <= 2
 
 function toBottom() {
-  if (el.value) lastTop = el.value.scrollTop = el.value.scrollHeight
+  if (!el.value) return
+  el.value.scrollTop = el.value.scrollHeight
+  // Read back: the browser keeps it within the content, and a larger number here would make the next scroll event read
+  // as the reader scrolling up.
+  lastTop = el.value.scrollTop
 }
 
 // Only the reader's own scrolling counts: scrolling up pauses, scrolling down to the end resumes. Scroll events
 // with no movement (a drawer moving between aside and dialog) change nothing.
 function onScroll() {
-  const e = el.value!
+  const e = el.value
+  // A scroll event can arrive after the list left the DOM.
+  if (!e) return
   const up = e.scrollTop < lastTop
   const down = e.scrollTop > lastTop
   lastTop = e.scrollTop
@@ -143,6 +149,9 @@ function onScroll() {
 function follow() {
   if (!props.log.paused) toBottom()
 }
+// A bar appearing above, or the dock dragged smaller, leaves less room for the list.
+const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(follow)
+onBeforeUnmount(() => resized?.disconnect())
 watch(chatDisplay, () => void nextTick(follow), { deep: true })
 
 async function jump() {
@@ -177,6 +186,7 @@ watch(paintedTheme, fitColors, { flush: 'post' })
 
 onMounted(() => {
   fitColors()
+  resized?.observe(el.value!)
   // A reopened drawer starts at the latest message; a paused dock stays where the reader left it.
   if (!props.inDock || !props.log.paused) void jump()
 })

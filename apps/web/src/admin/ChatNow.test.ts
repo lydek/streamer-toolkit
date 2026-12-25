@@ -45,6 +45,13 @@ function layout(el: HTMLElement, height: number) {
   Object.defineProperty(el, 'clientHeight', { configurable: true, value: 100 })
 }
 
+/** Keeps `scrollTop` within the content, as a browser does and jsdom does not. */
+function clampScroll(el: HTMLElement) {
+  let top = 0
+  const max = () => Math.max(0, el.scrollHeight - el.clientHeight)
+  Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => Math.min(top, max()), set: (v: number) => (top = Math.min(v, max())) })
+}
+
 describe('ChatNow', () => {
   it('is a log that does not announce itself and renders viewer text as text', () => {
     const wrapper = setup(receive(EMPTY_LOG, [chat(1, { userName: '<b>x</b>', text: '<img src=x onerror=alert(1)>' })]))
@@ -117,6 +124,68 @@ describe('ChatNow', () => {
     await wrapper.get('[role="log"]').trigger('scroll')
     expect(wrapper.props('log').paused).toBe(false)
     wrapper.unmount()
+  })
+
+  it('keeps following when something above the list makes it smaller, and still pauses for the reader', async () => {
+    const wrapper = setup(receive(EMPTY_LOG, [chat(1), chat(2)]))
+    const log = wrapper.get('[role="log"]')
+    const el = log.element as HTMLElement
+    await flushPromises()
+    layout(el, 500)
+    clampScroll(el)
+    await wrapper.setProps({ log: receive(wrapper.props('log'), [chat(3)]) })
+    expect(el.scrollTop).toBe(400)
+    // The browser's scroll event for that comes a frame later; by then a bar above has made the box shorter.
+    Object.defineProperty(el, 'clientHeight', { configurable: true, value: 60 })
+    await log.trigger('scroll')
+    expect(wrapper.props('log').paused).toBe(false)
+
+    el.scrollTop = 200
+    await log.trigger('scroll')
+    expect(wrapper.props('log').paused).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('stays at the newest line when the list gets shorter, unless the reader scrolled up', async () => {
+    let resized = () => {}
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        resized = callback
+      }
+      observe() {}
+      disconnect() {}
+    })
+    const wrapper = setup(receive(EMPTY_LOG, [chat(1), chat(2)]))
+    vi.unstubAllGlobals()
+    const log = wrapper.get('[role="log"]')
+    const el = log.element as HTMLElement
+    await flushPromises()
+    layout(el, 500)
+    clampScroll(el)
+    el.scrollTop = 400
+    await log.trigger('scroll')
+    Object.defineProperty(el, 'clientHeight', { configurable: true, value: 60 })
+    resized()
+    expect(el.scrollTop).toBe(440)
+
+    el.scrollTop = 200
+    await log.trigger('scroll')
+    expect(wrapper.props('log').paused).toBe(true)
+    resized()
+    expect(el.scrollTop).toBe(200)
+    wrapper.unmount()
+  })
+
+  it('ignores a scroll event that arrives after the list is gone', async () => {
+    const wrapper = setup(receive(EMPTY_LOG, [chat(1)]))
+    const el = wrapper.get('[role="log"]').element
+    await flushPromises()
+    const failed = vi.fn((e: ErrorEvent) => e.preventDefault())
+    window.addEventListener('error', failed)
+    wrapper.unmount()
+    el.dispatchEvent(new Event('scroll'))
+    window.removeEventListener('error', failed)
+    expect(failed).not.toHaveBeenCalled()
   })
 
   it('stays at the newest line when an image loads and the list grows, unless the reader scrolled up', async () => {
