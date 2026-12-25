@@ -29,6 +29,7 @@
     "label": "功能分頁",
     "sub": "子分頁",
     "more": "更多",
+    "home": "回首頁",
     "searchModes": "搜尋模式",
     "pending": "，{n} 項待處理",
     "pendingElsewhere": "其他群組有 {n} 項待處理",

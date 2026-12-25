@@ -6,7 +6,7 @@
         <!-- The logo and the name go home; the logo is for the pointer only. -->
         <RouterLink to="/" class="logo" aria-hidden="true" tabindex="-1"><i class="pi pi-video"></i></RouterLink>
         <span class="brand-text">
-          <RouterLink to="/" class="brand-name" :title="t('appBar.home')">{{ t('app.name') }}</RouterLink>
+          <RouterLink to="/" class="brand-name" :title="t('nav.home')">{{ t('app.name') }}</RouterLink>
           <!-- Which settings profile is in use, with the others behind it; nothing to switch with fewer than two. -->
           <button
             v-if="profiles.list.length > 1"
@@ -18,7 +18,7 @@
             :aria-expanded="profileOpen"
             @click="profileMenu?.toggle($event)"
           >
-            <span v-if="!isPhone" class="sr-only">{{ t('appBar.profile', { name: '' }) }}</span><span :title="t('appBar.profile', { name: profiles.active })">{{ !isPhone ? profiles.active : t('appBar.profile', { name: profiles.active }) }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
+            <span class="sr-only">{{ t('profiles.bar', { name: '' }) }}</span><span class="profile-name" :title="t('profiles.bar', { name: activeName() })">{{ activeName() }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
           </button>
           <Menu id="profile-menu" ref="profileMenu" :model="profileItems" popup @show="profileOpen = true" @hide="profileOpen = false" />
         </span>
@@ -34,6 +34,7 @@
             v-for="m in shownModes"
             :key="m.id"
             type="button"
+            :data-mode="m.id"
             :aria-pressed="activeMode === m.id"
             :aria-label="m.name"
             :title="m.name"
@@ -128,8 +129,8 @@
           ref="simulateButton"
           class="simulate-open"
           icon="pi pi-wrench"
-          :label="t('simulate.dialog.title')"
           text
+          rounded
           :aria-label="t('simulate.dialog.title')"
           :title="t('simulate.dialog.title')"
           @click="simulate?.open()"
@@ -142,8 +143,8 @@
           rounded
           :aria-label="t('dock.title')"
           aria-controls="chat-dock"
-          :aria-expanded="chatOpen"
-          @click="toggleChat"
+          :aria-expanded="dock.sheet"
+          @click="setSheet(!dock.sheet)"
         />
         <Button
           v-if="!isPhone"
@@ -254,13 +255,13 @@ import { useAppEventsState } from '../../../src/admin/appEvents'
 import { drawerId, useDrawer } from '../../../src/admin/drawer'
 import { clockText } from '../../../src/clock'
 import { TOAST_MS, errorToast, successToast, warnToast } from '../../../src/admin/toasts'
-import { modes as stageModes } from './modes'
-import { profiles, useProfile } from './profiles'
-import { waitingMasked } from './masked'
 import NavCrumb from '../../../src/admin/NavCrumb.vue'
 import PendingCount from '../../../src/admin/PendingCount.vue'
+import { modes as stageModes } from './modes'
+import { waitingMasked } from './masked'
+import { profiles, useProfile } from './profiles'
 import StatusLight from '../../../src/admin/StatusLight.vue'
-import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, shownWidth, useDock } from './dock'
+import { DOCK_WIDE_QUERY, setChatToggle, setSheet, shownWidth, useDock } from '../../../src/admin/dock'
 import { useModules } from '../../../src/admin/features'
 import { useTabBar } from '../../../src/admin/tabbar'
 import TabBarEditor from '../../../src/admin/TabBarEditor.vue'
@@ -331,10 +332,18 @@ async function onModesHide() {
   if (modesStale) await fitModes()
   else await focusModesMore()
 }
-// Measuring draws "More" anew, so the focus it has, or is owed, goes back to it after the last run.
+// Measuring draws "More" and the modes not in use anew, so the focus one of them has, or is owed, goes back to it after
+// the last run; a mode that no longer fits is in "More" now.
 let modesFocus = false
+let modeFocus: string | undefined
 async function focusModesMore() {
   await nextTick()
+  if (modeFocus && document.activeElement === document.body) {
+    const button = [...(barTop.value?.querySelectorAll<HTMLElement>('[data-mode]') ?? [])].find((b) => b.dataset.mode === modeFocus)
+    if (button) button.focus()
+    else modesFocus = true
+  }
+  modeFocus = undefined
   if (!modesFocus || modesMoreOpen.value) return
   modesFocus = false
   const at = document.activeElement
@@ -362,8 +371,8 @@ const modeItems = computed<MenuItem[]>(() =>
     })),
 )
 let modesRun = 0
-const chatRoom = ref(0)
 let modesStale = false
+const chatRoom = ref(0)
 async function fitModes() {
   const row = barTop.value
   if (!row) return
@@ -371,10 +380,12 @@ async function fitModes() {
   modesStale = modesMoreOpen.value
   if (modesStale) return
   const run = ++modesRun
+  const at = document.activeElement
+  if (at instanceof HTMLElement && row.contains(at) && at.dataset.mode) modeFocus = at.dataset.mode
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
   // The chat log shows neither the docked chat panel nor its closed tab (ChatDock.vue): the bar leaves free the room
   // they take on the other pages (the tab's 2.25rem, App.vue). It then has the same width, for its container queries
-  // too, and so the same lines, buttons and place of the page tabs, from one page to the next.
+  // too, and so the same lines and buttons, from one page to the next.
   chatRoom.value = route.path === '/chat-log' && dock.loaded && wide.value && !hidden.value.has('/chat') ? (dock.open ? shownWidth(dock.width, innerWidth) : 2.25 * rem) : 0
   await nextTick()
   if (run !== modesRun) return
@@ -483,38 +494,6 @@ watch(
 // Pages of features turned off in settings are hidden, and so is a group left with none.
 const { hidden } = useModules()
 
-// The prototype's other screens (首頁, 開播前檢查) still read the old store: keep its mode in step.
-watch(activeMode, (id) => {
-  const mode = modes.value.find((m) => m.id === id)
-  if (mode) stageModes.active = mode.name
-})
-
-const profileEl = ref<HTMLElement>()
-const profileMenu = ref<InstanceType<typeof Menu>>()
-const profileOpen = ref(false)
-// The one in use carries a check; the others keep its room so the names line up.
-const profileItems = computed<MenuItem[]>(() => [
-  ...profiles.list.map((p) => ({
-    label: p.name,
-    icon: p.name === profiles.active ? 'pi pi-check' : 'pi pi-fw',
-    command: () => void pickProfile(p.name),
-  })),
-  { separator: true },
-  { label: t('appBar.manageProfiles'), icon: 'pi pi-cog', command: () => void router.push('/settings/profiles') },
-])
-async function pickProfile(name: string) {
-  const text = useProfile(name)
-  profileEl.value?.focus()
-  if (!text) return
-  await nextTick()
-  // Home and 設定 › 設定檔 show the note with 復原; anywhere it is not on screen, a toast says it.
-  const onScreen = [...document.querySelectorAll('.pf-done')].some((b) => {
-    const r = b.getBoundingClientRect()
-    return r.height > 0 && r.bottom > 60 && r.top < innerHeight
-  })
-  if (!onScreen) toast.add(successToast(text))
-}
-
 // Emergency stop: ends what plays and cancels what waits on the presentation queue; records are not touched.
 const stopping = ref(false)
 async function stop() {
@@ -529,21 +508,12 @@ async function stop() {
   }
 }
 
-// The chat button: docks or undocks the panel on wide windows (saved), slides it in on narrower ones.
+// The chat button slides the panel in; a wide window docks it instead, opened from its own tab at the side (ChatDock.vue).
 const dock = useDock()
 const wideQuery = window.matchMedia(DOCK_WIDE_QUERY)
 const wide = ref(wideQuery.matches)
 const onWide = () => (wide.value = wideQuery.matches)
 wideQuery.addEventListener('change', onWide)
-const chatOpen = computed(() => (wide.value ? dock.open : dock.sheet))
-function toggleChat() {
-  if (!wide.value) {
-    setSheet(!dock.sheet)
-    return
-  }
-  setOpen(!dock.open)
-  saveDock().catch((e) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e))))
-}
 const simulate = ref<InstanceType<typeof SimulateDialog>>()
 const simulateButton = ref<{ $el: HTMLElement }>()
 const chatButton = useTemplateRef<{ $el: HTMLElement }>('chatButton')
@@ -564,7 +534,7 @@ const pinned = computed(() =>
 const unpinned = computed(() => groups.value.filter((g) => !pinned.value.includes(g)))
 // The second row: categories with a page left (grey when none of them is built), or a group's own pages. A
 // category is the current one while one of its pages is open; it is the page itself when that is its only page.
-const subItems = computed<{ key: string; label: string; icon?: string; pending: number; to?: string; current?: 'page' | 'true'}[]>(() => {
+const subItems = computed<{ key: string; label: string; icon?: string; pending: number; to?: string; current?: 'page' | 'true' }[]>(() => {
   const g = group.value
   if (!g) return []
   if (!g.categories)
@@ -627,11 +597,6 @@ const moreItems = computed<MenuItem[]>(() => [
   { label: t('nav.edit'), icon: 'pi pi-sliders-h', class: 'edit', command: () => editor.value?.open() },
 ])
 
-// Grey items also say why when hovered, like the grey tabs.
-const morePt = {
-  item: ({ context }: { context: { disabled: boolean } }) => (context.disabled ? { title: t('home.unbuilt') } : {}),
-}
-
 const palette = ref<InstanceType<typeof CommandPalette>>()
 // Ctrl+K opens the page search from anywhere, a text field too.
 const onSearchKey = (e: KeyboardEvent) => {
@@ -641,6 +606,12 @@ const onSearchKey = (e: KeyboardEvent) => {
   }
 }
 window.addEventListener('keydown', onSearchKey)
+onBeforeUnmount(() => window.removeEventListener('keydown', onSearchKey))
+
+// Grey items also say why when hovered, like the grey tabs.
+const morePt = {
+  item: ({ context }: { context: { disabled: boolean } }) => (context.disabled ? { title: t('home.unbuilt') } : {}),
+}
 
 // Sub-tabs scroll sideways in one row (a mouse drags it); a fade at either edge says there is more that way.
 const subTabsEl = ref<HTMLElement>()
@@ -671,13 +642,41 @@ function onScroll() {
 let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
 let modesObserver: ResizeObserver | undefined
+// The prototype's other screens (首頁, 開播前檢查) still read the old store: keep its mode in step.
+watch(activeMode, (id) => {
+  const mode = modes.value.find((m) => m.id === id)
+  if (mode) stageModes.active = mode.name
+})
+const activeName = () => profiles.active
 // Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use, the path and
 // its counts, the profile's name, the chat panel (measured on the chat log, which hides it).
 watch(
-  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, waitingMasked, () => profiles.active, () => dock.loaded, () => dock.open, () => dock.width],
+  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, waitingMasked, activeName, () => dock.loaded, () => dock.open, () => dock.width],
   () => void fitModes(),
   { flush: 'post' },
 )
+
+const profileEl = ref<HTMLElement>()
+const profileMenu = ref<InstanceType<typeof Menu>>()
+const profileOpen = ref(false)
+// The one in use carries a check; the others keep its room so the names line up.
+const profileItems = computed<MenuItem[]>(() => [
+  ...profiles.list.map((p) => ({ label: p.name, icon: p.name === activeName() ? 'pi pi-check' : 'pi pi-fw', command: () => void pickProfile(p.name) })),
+  { separator: true },
+  { label: t('profiles.manageAll'), icon: 'pi pi-cog', command: () => void router.push('/settings/profiles') },
+])
+async function pickProfile(name: string) {
+  const text = useProfile(name)
+  profileEl.value?.focus()
+  if (!text) return
+  await nextTick()
+  // Home and 設定 › 設定檔 show the note with 復原; where it is not on screen, a toast says it.
+  const onScreen = [...document.querySelectorAll('.pf-done')].some((b) => {
+    const r = b.getBoundingClientRect()
+    return r.height > 0 && r.bottom > 60 && r.top < innerHeight
+  })
+  if (!onScreen) toast.add(successToast(text))
+}
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -713,9 +712,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.clearInterval(clock)
   window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('keydown', onSearchKey)
-  phone.removeEventListener('change', onPhone)
   wideQuery.removeEventListener('change', onWide)
+  phone.removeEventListener('change', onPhone)
   barObserver?.disconnect()
   tabsObserver?.disconnect()
   modesObserver?.disconnect()
@@ -747,13 +745,6 @@ onBeforeUnmount(() => {
   box-shadow:
     0 1px 0 var(--p-surface-800),
     0 0.5rem 1rem -0.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
-}
-
-/* The tools shrink to icons where the bar is one thin row, so the row still holds the modes and the status. */
-@media (min-width: 600px) {
-  .simulate-open :deep(.p-button-label) {
-    display: none;
-  }
 }
 
 /* A phone keeps the icon alone. */
@@ -836,55 +827,10 @@ onBeforeUnmount(() => {
   }
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-right: auto;
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-
-/* The prototype's solid primary square: dark icon on the primary colour (contrast well over 3:1 both ways). */
-.brand a.logo {
-  color: var(--p-primary-contrast-color);
-  /* Keeps its size on a touch screen. */
-  min-height: 0;
-}
-
-.logo {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 6px;
-  background: var(--p-primary-color);
-  color: var(--p-primary-contrast-color);
-  font-size: 1.125rem;
-}
-
 .brand-text {
   display: grid;
   justify-items: start;
   min-width: 0;
-}
-
-/* A touch screen makes the link taller than its text. */
-.brand-name {
-  display: flex;
-  align-items: center;
-}
-
-/* The path names where you are; the profile switcher stays. */
-@media (min-width: 600px) {
-  .brand {
-    margin-right: 0;
-  }
-
-  .brand-name {
-    display: none;
-  }
 }
 
 .profile {
@@ -904,9 +850,8 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-/* A long name gives way (the button's title holds it whole). */
-.profile > span:not(.sr-only) {
-  min-width: 0;
+/* A long name gives way (its title holds it whole). */
+.profile-name {
   max-width: 12rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -923,9 +868,50 @@ onBeforeUnmount(() => {
   }
 }
 
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
 .brand a {
   color: inherit;
   text-decoration: none;
+}
+
+/* A touch screen makes the link taller than its text. */
+.brand-name {
+  display: flex;
+  align-items: center;
+}
+
+/* The path names where you are; the profile switcher stays. */
+@media (min-width: 600px) {
+  .brand {
+    margin-right: 0;
+  }
+
+  .brand-name {
+    display: none;
+  }
+}
+
+/* The prototype's solid primary square: dark icon on the primary colour (contrast well over 3:1 both ways). */
+.brand .logo {
+  /* Keeps its size on a touch screen. */
+  min-height: 0;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 6px;
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-size: 1.125rem;
 }
 
 /* Wide: name, status and tools on one row. Each group wraps as one unit, so settings never ends up alone on a line;
@@ -960,11 +946,27 @@ onBeforeUnmount(() => {
     flex-basis: 100%;
     justify-content: flex-start;
   }
+
+  /* A long path is cut short rather than taking a line of its own. */
+  .bar-top > .crumb {
+    container: path / inline-size;
+    flex-basis: 0;
+    /* A size container is a layer of its own: its open list stays above the status line. */
+    position: relative;
+    z-index: 1;
+  }
 }
 
 /* A wide bar that cannot be one line (fitModes) does the same. */
 .split > .bar-tools {
   order: 1;
+}
+
+.split > .crumb {
+  container: path / inline-size;
+  flex-basis: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .split > .bar-status {
@@ -1092,27 +1094,12 @@ onBeforeUnmount(() => {
 
 .problem {
   display: none;
-}
-
-.problem {
   color: var(--p-yellow-400);
 }
 
 /* Everything shown needs about 84rem of bar, so the connected lights go first (prototype). */
 @container top (max-width: 84rem) {
   .healthy {
-    display: none;
-  }
-}
-
-@container top (max-width: 70rem) {
-  /* A connected light keeps its dot and name; one that is not keeps its state text too (colour alone is not a cue), so the tools stay on the first row. */
-  .bar-status > .light.connected :deep(.light-text) {
-    display: none;
-  }
-
-  /* A narrower bar shows only the icon; the button keeps its name. */
-  .simulate-open :deep(.p-button-label) {
     display: none;
   }
 }
@@ -1285,9 +1272,9 @@ onBeforeUnmount(() => {
   }
 }
 
-/* The logo stands for the name (screen readers still hear it) on the smallest phones (about 375px and below) and, at a
-   large text size, on a wide bar too small for one row with it (never at 100%, where 44rem is not over 832px). */
-@container top ((max-width: 21rem) or ((width > 832px) and (max-width: 44rem))) {
+/* Smallest phones (about 375px and below): the logo stands for the name, which screen readers still hear, and the
+   warning and simulate join the icon buttons, so no button wraps alone. After the phone rules, so it wins. */
+@container top (max-width: 21rem) {
   .brand-name {
     position: absolute;
     width: 1px;
@@ -1296,11 +1283,12 @@ onBeforeUnmount(() => {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-}
 
-/* Smallest phones: the warning and simulate join the icon buttons, so no button wraps alone. After the phone rules, so
-   it wins. */
-@container top (max-width: 21rem) {
+  /* The name is off screen, so the logo needs no gap to it. */
+  .brand {
+    gap: 0;
+  }
+
   /* At 320px five buttons and the logo need 286px of a 280px line; tighter spacing keeps the stop on it, with a few
      pixels to spare for a button drawn a little wider. */
   .bar-top {
@@ -1313,11 +1301,6 @@ onBeforeUnmount(() => {
 
   .estop::before {
     left: -0.25rem;
-  }
-
-  /* The name is off screen, so the logo needs no gap to it. */
-  .brand {
-    gap: 0;
   }
 
   .bar-tools > .problem,

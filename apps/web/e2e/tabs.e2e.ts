@@ -97,11 +97,17 @@ for (const width of [600, 768, 1024, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 })
     await mockAdmin(page, { modules: ['chat', 'clips', 'raids'].map((id) => ({ id, enabled: true, closed: false })) })
     await page.goto('/admin/shoutouts')
+    // The bar shows home's path until the page is found.
+    await expect(page.getByRole('heading', { level: 1, name: zh.pages.shoutouts.name })).toBeVisible()
     for (const size of ['16px', '24px']) {
       await page.evaluate((s) => (document.documentElement.style.fontSize = s), size)
-      await expect(pathPart(page, 2)).toBeVisible()
+      await expect(pathPart(page, 1)).toBeVisible()
       expect(await scrollsSideways(page), size).toBe(false)
-      for (const i of [0, 1, 2]) {
+      // A bar short of room leaves out the last part: the page tabs under the title have the same pages.
+      const last = await pathPart(page, 2).isVisible()
+      if (!last) await expect(page.locator('.page-tabs [aria-current="page"]')).toBeVisible()
+      if (width >= 1280) expect(last, size).toBe(true)
+      for (const i of last ? [0, 1, 2] : [0, 1]) {
         await pathPart(page, i).click()
         const box = (await pathList(page).boundingBox())!
         expect(box.x, `part ${i}, ${size}`).toBeGreaterThanOrEqual(0)
