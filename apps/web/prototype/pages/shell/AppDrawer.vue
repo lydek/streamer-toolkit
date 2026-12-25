@@ -152,7 +152,7 @@ onUnmounted(() => {
   position: sticky;
   top: var(--appbar-h, 0px);
   /* Full height whatever the content, so the footer stays on the same line. */
-  height: calc(100vh - var(--appbar-h, 0px) - var(--bottom-tabs-h, 0px));
+  height: calc(100vh - var(--appbar-h, 0px));
   display: flex;
   border-left: 1px solid var(--p-surface-700);
   background: var(--p-surface-900);

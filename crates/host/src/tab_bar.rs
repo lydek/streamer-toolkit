@@ -1,4 +1,4 @@
-//! The admin UI's tab bar (pinned groups in order, top or bottom), kept in `settings.json`. The Host checks the
+//! The admin UI's tab bar on a phone (pinned groups in order), kept in `settings.json`. The Host checks the
 //! format only; which group IDs exist is the admin UI's business (it skips unknown ones). Admin routes; the caller
 //! adds the token check.
 
@@ -24,7 +24,7 @@ pub(crate) fn routes(data_dir: PathBuf) -> Router {
         .with_state(data_dir)
 }
 
-/// The tab bar; `null` when never edited (every group pinned, on top).
+/// The tab bar; `null` when never edited (every group pinned).
 #[utoipa::path(
     get,
     path = "/api/admin/tab-bar",
@@ -59,7 +59,7 @@ pub(crate) async fn set_tab_bar(
     let bar = match body {
         None => None,
         Some(bar) => match checked(bar.groups) {
-            Some(groups) => Some(TabBar { groups, ..bar }),
+            Some(groups) => Some(TabBar { groups }),
             None => return error(StatusCode::BAD_REQUEST, "tab_bar.invalid"),
         },
     };

@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useDrawer } from './drawer'
 import { modulesLoaded } from './features'
 import HomeView from './HomeView.vue'
-import { rememberOpener } from './page'
+import { navOpened, rememberOpener } from './page'
 import { needsSetup } from './setup'
 import { SOON_PAGES, showUnbuilt } from './tabs'
 
@@ -90,4 +90,8 @@ router.beforeEach(async (to, from) => {
   if (to.path === '/' && (await needsSetup())) return '/setup'
   await modulesLoaded()
   rememberOpener(to, from, focused)
+})
+// A page that does not open (it is the current one, or a drawer stays) never takes this note.
+router.afterEach((to, _from, failure) => {
+  if (failure && navOpened.path === to.path) navOpened.path = ''
 })

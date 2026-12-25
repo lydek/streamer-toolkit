@@ -3720,7 +3720,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The tab bar; `null` when never edited (every group pinned, on top). */
+        /** The tab bar; `null` when never edited (every group pinned). */
         get: operations["tab_bar"];
         /**
          * Saves the tab bar: up to 20 group IDs of 1-32 characters `[a-z0-9-]`, duplicates keep their first position;
@@ -9122,15 +9122,12 @@ export interface components {
             title: string;
         };
         /**
-         * @description Which tab groups the admin UI pins in its tab bar, in order (the rest go into "More"; `[]` pins none), and
-         *     where the bar sits. The Host checks the format only; which group IDs exist is the admin UI's business.
+         * @description Which tab groups the admin UI pins in a phone's tab bar, in order (the rest go into "More"; `[]` pins none). The Host
+         *     checks the format only; which group IDs exist is the admin UI's business.
          */
         TabBar: {
             groups: string[];
-            position: components["schemas"]["TabBarPosition"];
         };
-        /** @enum {string} */
-        TabBarPosition: "top" | "bottom";
         TakenOver: {
             /** @description The new reward's ID. */
             id: string;

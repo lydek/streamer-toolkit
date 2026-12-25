@@ -4,9 +4,8 @@ import { mockAdmin, pushAdmin, zh } from './fixtures'
 
 const modules = ['chat', 'alerts', 'checkin', 'counter', 'sound', 'bgm', 'screen-tools', 'warnings', 'polls'].map((id) => ({ id, enabled: true, closed: false }))
 
-async function open(page: Page, tabs?: 'bottom') {
+async function open(page: Page) {
   await mockAdmin(page, { modules })
-  if (tabs) await page.route('**/api/admin/tab-bar', (r) => r.fulfill({ json: { groups: ['home', 'media'], position: tabs } }))
   await page.route('**/api/admin/obs/sources', (r) =>
     r.fulfill({ json: { connected: true, local: true, live_scene: 'Game', scenes: ['Opening', 'Game'], sources: [] } }),
   )
@@ -27,11 +26,11 @@ const innerScrollers = (page: Page) =>
       .map((e) => `${e.tagName}.${e.className}`),
   )
 
-/** How far the table's end is below the bottom tab bar's top, with the page scrolled to its end. */
-async function tableEndPastBar(page: Page) {
+/** How far the table's end is below the window's foot, with the page scrolled to its end. */
+async function tableEndPastFoot(page: Page) {
   await page.evaluate(() => scrollTo(0, document.scrollingElement!.scrollHeight))
-  const [table, bar] = await Promise.all([page.locator('.table-scroll').boundingBox(), page.locator('#bottom-tabs').boundingBox()])
-  return table!.y + table!.height - bar!.y
+  const table = await page.locator('.table-scroll').boundingBox()
+  return table!.y + table!.height - page.viewportSize()!.height
 }
 
 for (const [width, height] of [
@@ -53,21 +52,21 @@ for (const [width, height] of [
   })
 }
 
-test('with the tab bar at the bottom the table ends above it and only the page scrolls', async ({ page }) => {
+test('scrolled to its end, the table ends inside the window and only the page scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'bottom')
-  await expect.poll(() => tableEndPastBar(page)).toBeLessThanOrEqual(0)
+  await open(page)
+  await expect.poll(() => tableEndPastFoot(page)).toBeLessThanOrEqual(0)
   expect(await pageScrolls(page)).toBe(true)
   expect(await innerScrollers(page)).toEqual([])
 })
 
-test('with a notice above it (OBS reconnecting) the table still ends above the bottom tab bar and only the page scrolls', async ({ page }) => {
+test('with a notice above it (OBS reconnecting) the table still ends inside the window and only the page scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await open(page, 'bottom')
+  await open(page)
   // The notice comes after the page laid out, as when OBS drops mid-session.
   await pushAdmin(page, { id: 'o', type: 'obs.status', version: 1, seq: 50, occurredAt: '', source: 'obs', payload: { state: 'reconnecting', reason: null } })
   await expect(page.locator('main > .banner.page')).toBeVisible()
-  await expect.poll(() => tableEndPastBar(page)).toBeLessThanOrEqual(0)
+  await expect.poll(() => tableEndPastFoot(page)).toBeLessThanOrEqual(0)
   expect(await pageScrolls(page)).toBe(true)
   expect(await innerScrollers(page)).toEqual([])
 })

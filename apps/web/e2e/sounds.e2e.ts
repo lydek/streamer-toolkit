@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Page, expect, test } from '@playwright/test'
 import type { components } from '../src/api/schema'
-import { mockAdmin, scrollsSideways, zh, zhError } from './fixtures'
+import { mockAdmin, pickPath, scrollsSideways, zh, zhError } from './fixtures'
 import { HOST_PORT } from './ports'
 
 type Schemas = components['schemas']
@@ -159,7 +159,7 @@ test('the page imports, renames, changes the volume and deletes sounds', async (
   await page.getByLabel(zh.sound.volume, { exact: true }).nth(1).fill('40')
   await name.focus()
   // Leaving the page saves what was typed without Enter.
-  await page.getByRole('navigation', { name: zh.nav.label }).getByRole('link', { name: zh.nav.groups.home }).click()
+  await pickPath(page, 0, zh.nav.groups.home)
   await expect(page).toHaveURL(/\/admin\/$/)
   expect(s.puts).toEqual([
     { label: 'Ding', volume: 100 },
@@ -319,7 +319,7 @@ test('a combo’s preview stops on a second press, on another preview and on lea
   await expect(play('c2')).toHaveAttribute('aria-pressed', 'true')
   await expect(play('c1')).toHaveAttribute('aria-pressed', 'false')
 
-  await page.getByRole('navigation', { name: zh.nav.label }).getByRole('link', { name: zh.nav.groups.home }).click()
+  await pickPath(page, 0, zh.nav.groups.home)
   await expect(page).toHaveURL(/\/admin\/$/)
   await page.evaluate(() => history.back())
   await expect(page).toHaveURL(/\/admin\/sounds$/)

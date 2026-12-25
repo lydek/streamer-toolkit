@@ -2,16 +2,16 @@
   <!-- Where you are as a path in the bar: the group, its category (or its page), then the category's page; each part
        opens a short list of its neighbours, so a page tab is a click away however far the page has scrolled
        (prototype). -->
-  <nav ref="root" class="crumb" :aria-label="t('nav.label')" @keydown.esc="close(true)" @focusout="onFocusOut">
+  <nav ref="root" class="crumb" :aria-label="t('nav.label')" @keydown.esc="onEscape" @focusout="onFocusOut">
     <ol>
       <li>
         <button type="button" class="seg" :aria-expanded="openKey === 'g'" @click="toggle('g', $event)">
-          <i :class="group?.icon ?? 'pi pi-home'" aria-hidden="true"></i><span class="label">{{ group ? t(`nav.groups.${group.id}`) : t('nav.groups.home') }}</span>
+          <i :class="here.icon" aria-hidden="true"></i><span class="label">{{ here.name }}</span>
           <!-- What waits in the other groups, so it shows from any page. -->
-          <PendingCount :n="elsewhere" />
+          <PendingCount :n="elsewhere" :say="t('nav.pendingElsewhere', { n: elsewhere })" />
           <i class="pi pi-angle-down caret" aria-hidden="true"></i>
         </button>
-        <ul v-if="openKey === 'g'" class="drop" role="group" :aria-label="t('nav.label')">
+        <ul v-if="openKey === 'g'" class="drop" :aria-label="t('nav.label')">
           <li v-for="g in groups" :key="g.id">
             <a v-if="groupUsable(g, hidden)" :href="router.resolve(groupTo(g)).href" :aria-current="g === group ? 'true' : undefined" @click.prevent="go(groupTo(g))">
               <i :class="g.icon" aria-hidden="true"></i>{{ t(`nav.groups.${g.id}`) }}<PendingCount :n="countOf(g.pages.map((p) => p.path))" />
@@ -34,7 +34,7 @@
             <span class="names"><span v-for="it in s.items" :key="it.key">{{ it.label }}</span></span><i class="pi pi-angle-down caret"></i>
           </span>
         </span>
-        <ul v-if="openKey === s.key" class="drop" role="group" :aria-label="s.here">
+        <ul v-if="openKey === s.key" class="drop" :aria-label="s.here">
           <li v-for="it in s.items" :key="it.key">
             <a v-if="it.to" :href="router.resolve(it.to).href" :aria-current="it.current ? 'page' : undefined" @click.prevent="go(it.to)">
               <i v-if="it.icon" :class="it.icon" aria-hidden="true"></i>{{ it.label }}<PendingCount :n="it.pending" />
@@ -53,9 +53,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { navOpened } from '../../../src/admin/page'
-import PendingCount from '../../../src/admin/PendingCount.vue'
-import { type TabCategory, type TabGroup, categoryOf, groupOf, groupUsable, isGrey } from '../../../src/admin/tabs'
+import { navOpened } from './page'
+import PendingCount from './PendingCount.vue'
+import { type TabCategory, type TabGroup, categoryOf, groupOf, groupUsable, isGrey } from './tabs'
 
 const props = defineProps<{
   groups: TabGroup[]
@@ -74,6 +74,12 @@ type Key = 'g' | 'c' | 'p'
 const openKey = ref<Key>()
 const group = computed(() => groupOf(route.path))
 const category = computed(() => categoryOf(route.path))
+// Settings are in no group; an address with no page stands at home, where its link leads.
+const here = computed(() =>
+  route.path.startsWith('/settings')
+    ? { icon: 'pi pi-cog', name: t('settings.title') }
+    : { icon: group.value?.icon ?? 'pi pi-home', name: t(`nav.groups.${group.value?.id ?? 'home'}`) },
+)
 
 // The second part: the group's categories, or its pages when it has none.
 const items = computed(() => {
@@ -121,6 +127,12 @@ function close(refocus = false) {
   openKey.value = undefined
   if (refocus) opener?.focus()
 }
+// Prevented, so an open drawer leaves this Esc alone (AppDrawer.vue).
+function onEscape(event: KeyboardEvent) {
+  if (!openKey.value) return
+  event.preventDefault()
+  close(true)
+}
 function go(to: string) {
   // The link goes with the menu: focus goes back to what opened it, not to the page's start.
   close(true)
@@ -165,6 +177,8 @@ ol > li {
 
 .stack {
   display: inline-grid;
+  /* The part gives way when the bar is short of room, its name cut. */
+  grid-template-columns: minmax(0, max-content);
   min-width: 0;
 }
 
@@ -194,6 +208,14 @@ ol > li:last-child {
   max-width: 100%;
 }
 
+/* Too narrow for three parts (AppBar.vue names the container where the path may be cut): the page's own tabs and title
+   are right under the bar, the other categories are not. */
+@container path (max-width: 24rem) {
+  ol > li:nth-child(3) {
+    display: none;
+  }
+}
+
 .label {
   min-width: 0;
   overflow: hidden;
@@ -201,6 +223,7 @@ ol > li:last-child {
 }
 
 .slash {
+  flex: none;
   color: var(--p-text-muted-color);
 }
 

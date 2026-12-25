@@ -10,7 +10,7 @@ const toastAdd = vi.hoisted(() => vi.fn())
 vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
-const bar = reactive({ groups: null as string[] | null, position: 'top' as const })
+const bar = reactive({ groups: null as string[] | null })
 const saveTabBar = vi.fn<(next: unknown) => Promise<void>>(async () => {})
 vi.mock('./tabbar', () => ({ useTabBar: () => bar, saveTabBar: (next: unknown) => saveTabBar(next) }))
 
@@ -71,7 +71,7 @@ describe('TabBarEditor', () => {
     expect(order()).toEqual(['home', 'chat', 'interact'])
     await wrapper.findAll('.sheet-actions button').at(-1)!.trigger('click')
     await flushPromises()
-    expect(saveTabBar).toHaveBeenCalledWith({ groups: ['home', 'chat', 'interact'], position: 'top' })
+    expect(saveTabBar).toHaveBeenCalledWith({ groups: ['home', 'chat', 'interact'] })
   })
 
   it('says a refusal in the dialog, or in a toast once it is closed', async () => {

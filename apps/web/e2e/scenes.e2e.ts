@@ -282,11 +282,9 @@ for (const [count, fades, width, height] of [[9, true, 800, 900], [3, false, 800
   })
 }
 
-test('with the tab bar at the bottom both panes end above it; at the top they reach lower', async ({ page }) => {
+test("both panes end inside the window, near its foot", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await mockAdmin(page)
-  let position = 'bottom'
-  await page.route('**/api/admin/tab-bar', (r) => r.fulfill({ json: { groups: ['home', 'media'], position } }))
   // Enough items that the right pane is as tall as the window lets it be.
   const items = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, source: `Source ${i + 1}`, kind: 'image_source', enabled: true, locked: false }))
   const state = { scene: 'Game', scenes: [{ name: 'Game', items }], inputs: [], streaming: false, recording: false }
@@ -296,23 +294,17 @@ test('with the tab bar at the bottom both panes end above it; at the top they re
   )
   const panes = page.locator('.scene-panes > .pane')
   const bottoms = () => panes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))
-  const barTop = async () => (await page.locator('#bottom-tabs').boundingBox())!.y
 
   await page.goto('/admin/scenes')
   await expect(panes).toHaveCount(2)
-  await expect.poll(async () => Math.max(...(await bottoms())) - (await barTop())).toBeLessThanOrEqual(0)
-
-  position = 'top'
-  await page.reload()
-  await expect(panes).toHaveCount(2)
   await expect.poll(async () => Math.max(...(await bottoms()))).toBeGreaterThan(800 - 60)
+  expect(Math.max(...(await bottoms()))).toBeLessThanOrEqual(800)
 })
 
 // 700px: the panes get less than 24rem, which used to be their minimum height and made the page scroll.
-for (const height of [800, 700]) test(`with a notice above them (OBS reconnecting) both panes still end above the bottom tab bar, and the page does not scroll (${height}px)`, async ({ page }) => {
+for (const height of [800, 700]) test(`with a notice above them (OBS reconnecting) both panes still end inside the window, and the page does not scroll (${height}px)`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height })
   await mockAdmin(page)
-  await page.route('**/api/admin/tab-bar', (r) => r.fulfill({ json: { groups: ['home', 'media'], position: 'bottom' } }))
   const items = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, source: `Source ${i + 1}`, kind: 'image_source', enabled: true, locked: false }))
   const state = { scene: 'Game', scenes: [{ name: 'Game', items }], inputs: [], streaming: false, recording: false }
   const obs = [{ id: 's', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: state }]
@@ -326,8 +318,7 @@ for (const height of [800, 700]) test(`with a notice above them (OBS reconnectin
   await page.goto('/admin/scenes')
   await expect(panes).toHaveCount(2)
   await expect(page.locator('main > .banner.page')).toBeVisible()
-  const barTop = (await page.locator('#bottom-tabs').boundingBox())!.y
-  await expect.poll(async () => Math.max(...(await panes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom)))) - barTop).toBeLessThanOrEqual(0)
+  await expect.poll(async () => Math.max(...(await panes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))))).toBeLessThanOrEqual(height)
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(height)
 })
 

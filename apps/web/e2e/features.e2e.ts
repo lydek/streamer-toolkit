@@ -1,6 +1,6 @@
 // Settings › features: every feature by group; a built one switches its module, and its tabs follow (API mocked).
 import { type Page, expect, test } from '@playwright/test'
-import { openAdmin, zh } from './fixtures'
+import { openAdmin, pathList, pathPart, pickPath, zh } from './fixtures'
 
 const ALL_ON = ['chat', 'alerts', 'checkin', 'redemption', 'sound'].map((id) => ({ id, enabled: true, closed: false }))
 
@@ -24,8 +24,11 @@ async function openFeatures(page: Page) {
 }
 
 const sw = (page: Page, feature: string) => page.getByRole('switch', { name: zh.features[feature].name, exact: true })
-const subTab = (page: Page, name: string) => page.getByRole('navigation', { name: zh.nav.sub }).getByRole('link', { name })
-const tabs = (page: Page) => page.getByRole('navigation', { name: zh.nav.label })
+/** The categories of the open page's group, in the path's second part. */
+async function categories(page: Page) {
+  await pathPart(page, 1).click()
+  return pathList(page).getByRole('link').allInnerTexts()
+}
 
 test('turning a built feature off hides its tabs, also after a reload, and on brings them back', async ({ page }) => {
   await openFeatures(page)
@@ -40,20 +43,20 @@ test('turning a built feature off hides its tabs, also after a reload, and on br
 
   await sw(page, 'sound').click()
   await expect(sw(page, 'sound')).not.toBeChecked()
-  await tabs(page).getByRole('link', { name: zh.nav.groups.media }).click()
+  await pickPath(page, 0, zh.nav.groups.media)
   await expect(page).toHaveURL(/\/admin\/scenes$/)
-  await expect(subTab(page, zh.nav.categories.sound)).toHaveCount(0)
+  expect(await categories(page)).not.toContain(zh.nav.categories.sound)
 
   await page.reload()
-  await tabs(page).getByRole('link', { name: zh.nav.groups.media }).click()
-  await expect(subTab(page, zh.nav.categories.obs)).toBeVisible()
-  await expect(subTab(page, zh.nav.categories.sound)).toHaveCount(0)
+  await expect.poll(() => categories(page)).toContain(zh.nav.categories.obs)
+  await expect(pathList(page).getByRole('link', { name: zh.nav.categories.sound })).toHaveCount(0)
 
   await page.goto('/admin/settings/features')
   await sw(page, 'sound').click()
   await expect(sw(page, 'sound')).toBeChecked()
-  await tabs(page).getByRole('link', { name: zh.nav.groups.media }).click()
-  await expect(subTab(page, zh.nav.categories.sound)).toBeVisible()
+  await pickPath(page, 0, zh.nav.groups.media)
+  await expect(page).toHaveURL(/\/admin\/scenes$/)
+  expect(await categories(page)).toContain(zh.nav.categories.sound)
 })
 
 test("a turned-off feature's page turns it on in place and focuses the page's title", async ({ page }) => {
