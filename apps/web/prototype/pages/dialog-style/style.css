@@ -657,6 +657,14 @@ input[type='range'] {
     gap: 0.5rem;
   }
 
+  /* The row's icon-only buttons (edit, delete), or its one worded button, take the last column of the last line instead
+     of a line of their own; a cell with several worded buttons keeps its own line. */
+  .table:has(td[data-label]) tbody td:not([data-label], [colspan]):has(.p-button-icon-only):not(:has(.p-button:not(.p-button-icon-only))),
+  .table:has(td[data-label]) tbody td:not([data-label], [colspan]):has(.p-button):not(:has(.p-button ~ .p-button)) {
+    grid-column: -2 / -1;
+    align-self: end;
+  }
+
   .table:has(td[data-label]) tbody .num {
     text-align: start;
   }
@@ -715,6 +723,43 @@ input[type='range'] {
   }
 }
 
+/* A list shown inside its own field (`append-to="self"`) gets no min-width from OpenVue, unlike one appended to the
+   body: it would be as narrow as its longest option. Positioned inside the field's 1px border, so widened by it on
+   both sides to line up with the field's outer edges, as the body-appended ones do. */
+.p-select > .p-select-overlay,
+.p-multiselect > .p-multiselect-overlay {
+  min-width: calc(100% + 2px);
+  margin-inline-start: -1px;
+}
+
+/* A list never wider than the window: a long option wraps instead of widening it (and the page) past the edge. */
+:is(.p-select-overlay, .p-multiselect-overlay, .p-autocomplete-overlay) {
+  max-width: calc(100vw - 1rem);
+}
+
+:is(.p-select-option, .p-multiselect-option, .p-autocomplete-option) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A box or switch beside a long, wrapping label is a flex item too: it would shrink to make room (打卡 Twitch 權限's
+   first row). Controls keep their size everywhere. */
+.p-checkbox,
+.p-radiobutton,
+.p-toggleswitch {
+  flex-shrink: 0;
+}
+
+/* A multi-select's chips name what is picked and nothing more: taking one off is done in the open list, so a row of
+   chips stays plain and no small ✕ sits where a tap means to open the menu. */
+.p-multiselect-chip .p-chip-remove-icon {
+  display: none;
+}
+
+.p-multiselect .p-multiselect-chip.p-chip {
+  padding-inline: 0.625rem;
+}
+
 /* A text box keeps its default width only while it fits, so large text never widens a narrow page (a drawer and a
    dialog are no part of `main`). */
 :is(main, .drawer-content, dialog) :is(input, .p-inputtext, .p-inputnumber, .p-select) {
@@ -733,6 +778,25 @@ form,
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
+}
+
+/* A drawer is one narrow column, so its form's fields and button fill it from edge to edge. */
+.drawer-content :is(form, section > .stack) {
+  align-items: stretch;
+  width: 100%;
+}
+
+.drawer-content form > p {
+  margin: 0;
+}
+
+.drawer-actions > form {
+  margin-top: 0.5rem;
+}
+
+/* The rows of a card or the mixer have no card around them here, so no inset either. */
+.drawer-content section :is(.rows, .mix-row) {
+  padding-inline: 0;
 }
 
 /* Filter bars on list pages (RedemptionsPage, CheckinsPage): a full-width tinted row that wraps. */
@@ -869,6 +933,14 @@ code {
   --stripe: var(--p-primary-400);
 }
 
+/* On a phone a notice's action stays beside its words (they wrap to two lines, about the button's height) instead of
+   dropping under them as a box larger than the line it follows. */
+@media (max-width: 599.98px) {
+  .banner > span {
+    flex-basis: 8rem;
+  }
+}
+
 /* A page-level notice under the header. */
 .banner.page {
   margin: 0 0 1rem;
@@ -954,6 +1026,12 @@ a {
 @media (pointer: coarse) {
   :is(button, a, input, select, textarea, .p-button, .p-select, .p-inputtext) {
     min-height: 2.75rem;
+  }
+
+  /* As wide as it is tall, so an icon button stays square or round. */
+  .p-button.p-button-icon-only,
+  .preview-replay {
+    min-width: 2.75rem;
   }
 }
 
