@@ -26,11 +26,15 @@ crates/
     viewers/       # 觀眾名冊（薄）
     raids/         # 揪團：從工具發起過的揪團，用來排除最近揪過的頻道（薄）
     avatar/        # 虛擬形象：VTuber Plus 互動（薄）
+    songs/         # 點歌（複雜）：歌單、點歌與待唱佇列
+    bot/           # 聊天機器人（複雜）：指令回覆與限速的發言佇列
+    chat_filter/   # 聊天過濾（複雜）：規則與處理紀錄
   host/            # 組合根：組裝模組、Axum HTTP／WebSocket 路由、Overlay 靜態頁
   arch-tests/      # 只放架構測試（見 §8）
+  fakes/           # 開發與測試用的假 OBS、假 Twitch；不進發布版，沒有 crate 依賴它
 apps/
   desktop/         # Tauri 2 殼：同程序啟動 Host、系統匣、單一實例鎖；管理視窗載入 Host 網址
-  web/             # Vue 3 + TS：管理 UI、Overlay 頁面、port 修改小頁面
+  web/             # Vue 3 + TS：管理 UI、Overlay 頁面、遙控台（`console/`）、port 修改小頁面；`prototype/` 是原型 app（見 dev.md），app 不匯入它
 ```
 
 ## 2. 模組內分層
@@ -103,8 +107,8 @@ apps/
 - 外部平台（Twitch、OBS、雷虎練唱台、VTuber Plus）只出現在 `integrations`；業務模組不依賴外部 SDK，只接收內部事件。外部值在整合層轉換，例如 EventSub 的兌換狀態是小寫（`unfulfilled`／`fulfilled`／`canceled`，另有 `unknown`），Helix API 是大寫，一律轉成內部狀態並處理 `unknown`。
 
 ## 5. 對外通訊
-- 用戶端目前只有管理 UI（Tauri 視窗）與 OBS Overlay，一律走 HTTP＋WebSocket（例外：下方「Tauri IPC 權限」列出的 IPC 指令），只綁 `127.0.0.1`。OBS Dock 與手機瀏覽器控制之後再設計。
-- HTTP 做指令與查詢；WebSocket 推事件。用戶端每次連上 WebSocket，第一則訊息就是快照（Host 先訂閱事件再取快照，兩者之間不漏也不重複），之後的事件依 `seq` 遞增；重連後重新拿到快照。快照的 `payload` 依事件類型列出保留在記憶體的最近事件（例如 `chat.message` 最近 50 則）；特效事件 `alert` 不保留，Overlay 重新載入不會重播；特效一收到就另外發布 `alert.received`（同樣不保留），不論 OBS 裡有沒有特效 Overlay 會播，管理視窗的聊天室「事件」依它列出；管理視窗開啟或重新載入後，等到直播狀態確認（`stream.status` 為 `live` 或 `offline`；`unknown` 時不讀，避免把還沒補上下播時間的舊場次當成直播中）後，用 `GET /api/admin/chat/log` 補回本場（下播時為最近 1 小時）已存的特效（不含兌換），依特效 ID（`events[].id`，和 `alert.received` 的 `id` 相同）去重，讀取失敗時在下一次直播狀態更新（`stream.status`，或重新連線的快照）再試。連線狀態也是事件：`obs.status` 只保留最新一則；OBS 的場景與輸出狀態 `obs.state` 也只保留最新一則。連線狀態不含任何秘密，所以沒帶種類的 `/ws/overlay` 連線也收得到（`obs.state` 收不到）；管理 UI 一連上就從快照拿到目前狀態，也可以用 `GET /api/admin/obs` 讀取。兌換紀錄新增、狀態改變或存下播放結果時發布 `redemption.changed`：只帶紀錄 ID，觀眾的文字不經過 `/ws/overlay`，也不放進快照；管理 UI 收到它或新的快照時，重新讀取 `GET /api/admin/redemptions`。打卡紀錄新增時發布 `checkin.changed`，同樣只帶觀眾 ID、不放進快照；管理 UI 收到它或新的快照時重新讀取打卡資料。Overlay 頁面連線時帶 `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs`，Host 依種類計算開著的連線數（管理 API `GET /api/admin/overlays`；有連線開關時發布 `overlay.connections`，只保留最新一則、只給管理視窗，開播前檢查與模擬對話框依它更新，不再輪詢），用來知道 OBS 裡有沒有放這個 Overlay；沒帶或不認得的種類（舊頁面）照樣連線，算在 `other`。Host 依種類只送該頁面會讀的事件：例如聊天室 Overlay 收聊天訊息、移除、字級、樣板變更與外觀，特效 Overlay 收 `alert`、`screen.media`、樣板變更、`presentation.stopped`／`presentation.skipped` 與外觀；快照的每個 key 都保留，該種類不讀的給空清單，所以快照的格式不變。沒帶或不認得種類的連線只收到某個內建 Overlay 會讀的事件（包括 `alert`，給舊的自訂 Overlay 相容），再加上 `obs.status` 與 `stream.status`；其中 `chat.*`、`checkin.*`、`redemption.*`、`chat_window.*` 仍然不送，只給管理視窗的事件與新事件預設也不送。Twitch 的登入與連線狀態（和 `GET /api/admin/twitch` 同一份內容，含 Client ID、權限、EventSub 與 IRC 是否連上、聊天寫入是否延遲或漏寫）在變動時發布 `twitch.status`，只保留最新一則；Host 聽登入的變動（`TwitchAuth::changes`）、聊天寫入的變動（`ChatService::write_changes`）與連線、Client ID 的變動，內容和上一則一樣就不發。管理 UI 由 `App.vue` 啟動的 `appEvents.ts`依它更新 `twitchOverview`，不再輪詢；自己按了登入、登出等操作後仍會讀一次。管理視窗改連 `/ws/admin`：同一份快照與事件，但連上後第一則訊息要送管理 token（以固定時間比對）；Host 在 token 驗證成功前不訂閱事件、什麼都不送，token 錯誤或 5 秒內沒送就關閉連線。token 不放網址，每次重連都重送；這條連線不算在 Overlay 連線數裡。管理視窗的各頁共用一條連線，只有音量表另開自己的連線：第一個用到的畫面開啟連線，最後一個離開時關閉；後來才開的頁面，會先拿到目前狀態，再收到一份此刻的快照（最近一次快照加上之後的事件，依 Host 保留事件的規則合併），和自己開一條連線時相同。
+- 用戶端有管理 UI（Tauri 視窗）、桌面置頂聊天室、OBS Overlay 與遙控台（配對過的 OBS 停駐視窗或瀏覽器，走另一個監聽，見「本機 API 安全」），一律走 HTTP＋WebSocket（例外：下方「Tauri IPC 權限」列出的 IPC 指令），只綁 `127.0.0.1`。手機瀏覽器控制之後再設計。
+- HTTP 做指令與查詢；WebSocket 推事件。每則訊息最多等 5 秒送出，用戶端停止讀取時 Host 關閉那條連線，也不再算在連線數裡。用戶端每次連上 WebSocket，第一則訊息就是快照（Host 先訂閱事件再取快照，兩者之間不漏也不重複），之後的事件依 `seq` 遞增；重連後重新拿到快照。快照的 `payload` 依事件類型列出保留在記憶體的最近事件（例如 `chat.message` 最近 50 則）；特效事件 `alert` 不保留，Overlay 重新載入不會重播；特效一收到就另外發布 `alert.received`（同樣不保留），不論 OBS 裡有沒有特效 Overlay 會播，管理視窗的聊天室「事件」依它列出；管理視窗開啟或重新載入後，等到直播狀態確認（`stream.status` 為 `live` 或 `offline`；`unknown` 時不讀，避免把還沒補上下播時間的舊場次當成直播中）後，用 `GET /api/admin/chat/log` 補回本場（下播時為最近 1 小時）已存的特效（不含兌換），依特效 ID（`events[].id`，和 `alert.received` 的 `id` 相同）去重，讀取失敗時在下一次直播狀態更新（`stream.status`，或重新連線的快照）再試。連線狀態也是事件：`obs.status` 只保留最新一則；OBS 的場景與輸出狀態 `obs.state` 也只保留最新一則。連線狀態不含任何秘密，所以沒帶種類的 `/ws/overlay` 連線也收得到（`obs.state` 收不到）；管理 UI 一連上就從快照拿到目前狀態，也可以用 `GET /api/admin/obs` 讀取。兌換紀錄新增、狀態改變或存下播放結果時發布 `redemption.changed`：只帶紀錄 ID，觀眾的文字不經過 `/ws/overlay`，也不放進快照；管理 UI 收到它或新的快照時，重新讀取 `GET /api/admin/redemptions`。打卡紀錄新增時發布 `checkin.changed`，同樣只帶觀眾 ID、不放進快照；管理 UI 收到它或新的快照時重新讀取打卡資料。Overlay 頁面連線時帶 `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|mic-avatar|chatwindow`（`chatwindow` 是桌面置頂聊天室，不是 Overlay，不列在下面的連線數裡），Host 依種類計算開著的連線數（管理 API `GET /api/admin/overlays`；有連線開關時發布 `overlay.connections`，只保留最新一則、只給管理視窗，開播前檢查與模擬對話框依它更新，不再輪詢），用來知道 OBS 裡有沒有放這個 Overlay；沒帶或不認得的種類（舊頁面）照樣連線，算在 `other`。Host 依種類只送該頁面會讀的事件：例如聊天室 Overlay 收聊天訊息、移除、字級、樣板變更與外觀，特效 Overlay 收 `alert`、`screen.media`、樣板變更、`presentation.stopped`／`presentation.skipped` 與外觀；快照的每個 key 都保留，該種類不讀的給空清單，所以快照的格式不變。沒帶或不認得種類的連線只收到某個內建 Overlay 會讀的事件（包括 `alert`，給舊的自訂 Overlay 相容），再加上 `obs.status` 與 `stream.status`；其中 `chat.*`、`checkin.*`、`redemption.*`、`chat_window.*` 仍然不送，只給管理視窗的事件與新事件預設也不送。Twitch 的登入與連線狀態（和 `GET /api/admin/twitch` 同一份內容，含 Client ID、權限、EventSub 與 IRC 是否連上、聊天寫入是否延遲或漏寫）在變動時發布 `twitch.status`，只保留最新一則；Host 聽登入的變動（`TwitchAuth::changes`）、聊天寫入的變動（`ChatService::write_changes`）與連線、Client ID 的變動，內容和上一則一樣就不發。管理 UI 由 `App.vue` 啟動的 `appEvents.ts`依它更新 `twitchOverview`，不再輪詢；自己按了登入、登出等操作後仍會讀一次。管理視窗改連 `/ws/admin`：同一份快照與事件，但連上後第一則訊息要送管理 token（以固定時間比對）；Host 在 token 驗證成功前不訂閱事件、什麼都不送，token 錯誤或 5 秒內沒送就關閉連線。token 不放網址，每次重連都重送；這條連線不算在 Overlay 連線數裡。管理視窗的各頁共用一條連線，只有音量表另開自己的連線：第一個用到的畫面開啟連線，最後一個離開時關閉；後來才開的頁面，會先拿到目前狀態，再收到一份此刻的快照（最近一次快照加上之後的事件，依 Host 保留事件的規則合併），和自己開一條連線時相同。
 - WebSocket 事件首版就用固定 envelope：`id`、`type`、`version`、`seq`、`occurredAt`、`source`。內部 domain event 不直接外洩，在 `infrastructure` 轉成對外事件。
 - API 契約 code-first：從 Rust 產生 OpenAPI 與前端 TS 型別，CI 檢查產物是否最新。
 - **Port**：固定預設 port `47810`，存在資料夾的 `settings.json`；dev 建置的新資料夾預設 `47811`，避免佔用 OBS 瀏覽器來源指向的 port。被佔用時不自動換 port，避免 OBS 網址悄悄失效；唯一例外是資料夾第一次啟動（還沒有 `settings.json`，也還沒有 OBS 網址）時，預設 port 被佔用就自動挑一個空的 port 並存下來，之後固定使用。此時 Host 沒有啟動，設定頁也打不開，因此改開 port 修改小頁面（由 Tauri 直接提供，見下方「前端檔案」）：顯示錯誤、讓使用者輸入並驗證新 port、儲存後重試綁定。這個頁面的字串同樣走資源鍵。
@@ -169,7 +173,7 @@ apps/
 - **聊天指令**（`core` 的 `commands`，Host 組合）：各功能的聊天指令存在同一張表，`settings.json` 的 `chat_commands`。每筆以指令的 key 對應名稱、「誰能用」、所屬模組，以及實況主取的稱呼（`label`，例如計數器的名稱）；沒存過的用宣告的預設名稱、所有人可用。固定的指令由模組宣告（key、所屬模組、預設名稱），Host 把所有宣告組合成一張表交給各模組；實況主新增的指令（例如計數器的，key `counter.<ID>`）直接存進表，刪除時一併移除。模組只透過這張表存取自己的指令，不讀別的模組的資料。
   - 撞名：存檔時名稱和表裡其他指令（存過的，以及宣告了但沒存過的）相同（英文不分大小寫）就拒絕，不存任何東西；管理 API 回 409 `commands.taken`，並帶 `module`（用到它的模組）與 `label`（它的稱呼，沒有稱呼時是 `!<名稱>`），管理 UI 寫成：已被計數器的「死亡次數」使用。
   - 誰能用：所有人、訂閱者、VIP、管理員，所有功能用同一個判斷（看 Twitch 聊天徽章顯示的身分）。每一級也包含上面的級別（訂閱者 < VIP < 管理員），實況主本人永遠可以用所有指令。
-  - 固定的指令有打卡（key `checkin`）、點歌（`songs.request`）與推薦頻道的兩個（`clips.so`、`clips.replay`；名稱固定，只開放給實況主與管理員，宣告上標明，見推薦頻道）。
+  - 固定的指令有打卡（key `checkin`）、點歌（`songs.request`）、隨機點歌（`songs.random`）與推薦頻道的兩個（`clips.so`、`clips.replay`；名稱固定，只開放給實況主與管理員，宣告上標明，見推薦頻道）。
   - 列表：聊天機器人的「指令」頁用 `GET /api/admin/bot/other-commands` 唯讀列出表裡其他功能的指令（`module`、`label`、名稱、誰能用、`fixed`），先列宣告的指令（沒存過的，用預設值；固定的，照宣告的「誰能用」），再列其他存過的指令，例如計數器的指令。
 - **音效庫**（sound 模組）：管理 API `GET`／`POST /api/admin/sounds`、`PUT`／`DELETE /api/admin/sounds/{id}`。
   - 匯入：body 就是檔案本身，`?name=` 帶原始檔名；上限 10 MB（`DefaultBodyLimit`，超過回 413 `sound.too_large`）。副檔名與檔案開頭的 magic bytes 必須是同一種格式：MP3（`ID3` 或 MPEG frame sync）、WAV（`RIFF`…`WAVE`）或 OGG（`OggS`），否則回 400 `sound.unsupported_type`。
@@ -255,7 +259,7 @@ apps/
 - **Origin**：所有 WebSocket 連線（含 Overlay）與會改變狀態的請求都檢查 Origin，只接受 `http://127.0.0.1:<port>` 與 `http://localhost:<port>`（目前的 port）；dev 模式另外接受 Vite dev server 的 origin（由 `apps/desktop` 以執行期設定傳入）。沒有 Origin 或 `Origin: null` 的 WebSocket 連線一律拒絕。
 - **CORS**：`/api`、`/ws`、`/admin` 不開。只有建置產物的 `assets/` 目錄（管理 UI 與 Overlay 共用 chunk）與樣板路徑（`/templates`，含內建樣板）送 `Access-Control-Allow-Origin: *`（不帶憑證，內容都是公開程式碼與樣板），因為預覽 iframe 的 origin 是 `null`，Vite 產出的 module script、CSS 與字型都要經 CORS 才能載入。
 - **Overlay**：路由唯讀，只能讀快照與訂閱公開事件，沒有任何會改變狀態的端點；OBS 網址不含 token。
-- **OBS Dock**：目前不做；之後與手機遠端控制一起設計配對方式。
+- **手機遠端控制**：目前不做；遙控台只綁 `127.0.0.1`，只給這台電腦上的 OBS 停駐視窗或瀏覽器用。
 
 ### Twitch 流量限制
 數字以 Twitch 官方文件為準；Twitch 調整時更新這裡。

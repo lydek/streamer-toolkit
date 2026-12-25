@@ -24,14 +24,14 @@
 | 測試 | 首版：Unit＋Integration（真 SQLite）＋Contract（產物是否最新）＋UI E2E（Playwright＋Chromium） |
 | CI | GitHub Actions，skeleton 就建，只跑 Windows，只在 PR 上跑；另跑 `cargo clippy --features tauri/custom-protocol` 檢查正式版才編譯的程式碼；UI E2E 是另一個 workflow，手動觸發與發布前跑；Rust 測試用 `cargo-nextest` 跑（每個測試一個 process），本機 pre-push 有裝 nextest 就用它，沒裝才退回 `cargo test`；nextest 不跑 doc-test，目前也沒有，有了再補 `cargo test --doc` |
 | 正式發布 | 一律用 `tauri build`；不得散布沒有開啟 `tauri/custom-protocol` 的建置產物 |
-| Overlay 自訂 | 初版只開放 HTML／CSS 樣板；聊天室與特效樣板在管理 UI 從內建款式選擇（特效沒有資料夾樣板），不做線上編輯、上傳，也不做字型與顏色調整；聊天室的資料夾自訂樣板（`custom`）管理 UI 不提供入口，要手動在 `settings.json` 指定，重新啟動後生效 |
+| Overlay 自訂 | 目前只開放 HTML／CSS 樣板；聊天室與特效樣板在管理 UI 從內建款式選擇（特效沒有資料夾樣板），還不能編輯、上傳，也不能調整字型與顏色，階段 10 改用統一的樣板系統與編輯器（設計見 [design/overlay-templates.md](design/overlay-templates.md)）；聊天室的資料夾自訂樣板（`custom`）管理 UI 不提供入口，要手動在 `settings.json` 指定，重新啟動後生效 |
 | 平台 | Windows 優先；macOS 之後再評估；Linux 不支援 |
 | 決策紀錄 | 本檔＋architecture.md，不寫 ADR |
 | 文件結構 | README＋`docs/` 四份（scope／architecture／decisions／dev）；複雜模組另寫 `docs/modules/<模組>.md` |
 | 文件語言 | README 與 `docs/` 皆雙語：繁中為權威版本，英文版放在 `docs/en/` 的對應路徑；平時只寫中文，commit 文件前才產生英文；以 hash 檢查同步（規則見 dev.md）。封存文件不翻譯 |
 | 程式語言慣例 | 識別碼、註解、API／DB 欄位、錯誤碼一律英文 |
 | Commit | 英文 Conventional Commits，例：`feat(checkin): add daily check-in rule` |
-| Backlog | GitHub Issues（label 依階段分 `phase-0`～`phase-9`，另有 `later`、`bug`），不寫在文件裡 |
+| Backlog | GitHub Issues（label 依階段分 `phase-0`～`phase-10`，另有 `later`、`bug`），不寫在文件裡 |
 | AI 指引 | `AGENTS.md`（英文）；`CLAUDE.md` 只引用 `AGENTS.md` |
 | 遠端 repo | GitHub public |
 | 授權 | MIT（`LICENSE`） |
@@ -49,7 +49,7 @@
 | Token 刷新 | 同時只允許一個 refresh；新 refresh token 先寫進 keyring 再使用新 access token，寫入失敗時新 token 留在記憶體並重試寫入（若程式在重試成功前關閉，下次需重新登入）；refresh 失敗（400／401）就重新走 Device Code Flow，UI 顯示「需重新登入」。Public client 的 refresh token 30 天後過期，長時間沒使用需重新登入 |
 | 機器人帳號 | 另一個帳號用同樣的 Device Code Flow 登入，只要求 `user:write:chat`，token 存在自己的 Credential Manager 項目；驗證網址只給複製、不自動開啟（系統瀏覽器通常登入的是實況主帳號） |
 | 管理視窗 | 載入 Host 網址 `http://127.0.0.1:<port>/admin`（與 API 同源，不開 CORS）；只能導向 `/admin` 路徑，開新視窗一律拒絕；`/admin` 送嚴格 CSP；Twitch 驗證頁由 Rust 指令用系統瀏覽器開啟；開啟縮放快速鍵（`zoom_hotkeys_enabled(true)`：`Ctrl` 加 `+`／`-`、`Ctrl` 加滾輪）；視窗內容區最小 360×480（寬×高） |
-| Tauri IPC 權限 | app 指令以 `AppManifest` 宣告；三組 capability：port 修改小頁面（限 `port` 視窗）、管理視窗 dev 版（本機，限 `admin` 視窗）、管理視窗正式版（遠端，啟動時依實際 port 建立，URL 限 Host origin，路徑由 `on_navigation` 限制）；「dev」＝沒有開啟 `tauri/custom-protocol` feature（`cfg(dev)`）：`tauri build` 會開啟，是唯一可散布的建置；`tauri dev` 與一般 cargo 指令都是 dev；由 `apps/desktop` 判斷後以執行期設定告知 Host |
+| Tauri IPC 權限 | app 指令以 `AppManifest` 宣告；四組 capability：port 修改小頁面（限 `port` 視窗）、管理視窗 dev 版（本機，限 `admin` 視窗）、管理視窗正式版（遠端，啟動時依實際 port 建立，URL 限 Host origin，路徑由 `on_navigation` 限制）、桌面置頂聊天室（限 `chat-window` 視窗，只能拖曳與關閉自己）；「dev」＝沒有開啟 `tauri/custom-protocol` feature（`cfg(dev)`）：`tauri build` 會開啟，是唯一可散布的建置；`tauri dev` 與一般 cargo 指令都是 dev；由 `apps/desktop` 判斷後以執行期設定告知 Host |
 | 本機 API 安全 | 每次啟動的隨機管理 token，經 IPC 指令交給管理視窗、只放記憶體；Host 標頭白名單；Origin 檢查（拒絕 `Origin: null`）；Overlay 唯讀、不帶 token，Overlay 與樣板路徑都送從 `default-src 'none'` 開始的 CSP，不載外部資源（外部圖片只有 Twitch 圖片 CDN），樣板路徑另禁止腳本；樣板目錄只提供非腳本檔案並加 `nosniff`；樣板預覽放在 sandbox iframe，資料用 `postMessage` 傳入（細節見 architecture.md） |
 | Port | 固定預設 port `47810`（dev 建置的新資料夾為 `47811`）；被佔用時不自動換 port，改開 port 修改小頁面讓使用者修改並重試；例外是資料夾第一次啟動時預設 port 被佔用，自動挑空的 port 並存下來 |
 | 資料夾 | 每個資料夾是一個執行單位，以 `instance-id` 識別：`--data-dir` 指定的資料夾，沒有指定就用執行檔旁的 `data`；設定、記錄檔、快取、WebView2 資料都在裡面；一個資料夾同時只跑一份，不同資料夾可同時執行；Twitch 登入依資料夾分開；無法寫入時顯示錯誤並結束（細節見 architecture.md §6） |
@@ -89,7 +89,7 @@
 | UI 元件庫 | OpenVue 1.2.0（`@openvue/themes` 1.2.0），PrimeVue 4.5.5 的 MIT fork，API 相同；Aura preset 只用深色配色；用 `definePreset` 覆寫 primary 與 surface 色階；其他主題在 `<html>` 覆寫 OpenVue 的色彩變數，淺色主題把 surface 色階反過來排；版本寫死（不用 `^`／`~`）；不換回 PrimeVue 5（改為專有授權） |
 | 圖示 | OpenIcons（`@openvue/openicons` 1.4.0，版本寫死），透過它的 `primeicons.css` 相容層沿用 `pi pi-*` 類別名稱，codepoint 與 PrimeIcons 7.0.0 相同；不換回 PrimeIcons 8（改為專有授權） |
 | 前端路由 | vue-router（history 模式，base `/admin/`）；dev 版管理視窗載入 `admin/`（不是 `admin/index.html`，否則路由對不上），Vite 加深層路徑 fallback |
-| 前端狀態 | Pinia |
+| 前端狀態 | 不用狀態管理套件：共用狀態放在各自的 TS 模組，只匯出 `readonly()` 或 `computed`，只能經由該模組的函式修改（`readOnlyState.test.ts` 檢查 `src/admin`） |
 | 前端測試 | Vitest＋Vue Test Utils；UI E2E 用 Playwright（`@playwright/test`，Apache-2.0，只當開發相依套件）＋Chromium（與 WebView2 同引擎） |
 | 前端 lint | ESLint（flat config＋`eslint-plugin-vue`＋`@vue/eslint-config-typescript`），只用正確性規則，不含排版規則 |
 | UI 字串 | `vue-i18n`＋`@intlify/unplugin-vue-i18n`：資源檔在建置時預先編譯，執行期不需要 `unsafe-eval` |
@@ -106,7 +106,7 @@
 |---|---|
 | **Skeleton 就建立** | 模組啟用／停用開關（停用保留資料；停用期間記憶體事件直接丟棄）、port 被佔用時的修改小頁面、結構化記錄＋錯誤碼、事件模擬器（`source=simulation`）、資料夾規劃（程式與資料分開，見上方「資料夾」）、UI 字串資源鍵（vue-i18n，先只有 `zh-TW`）、a11y 基準（定義見 dev.md）、Token 存 Windows Credential Manager、CI、架構測試、`cargo-deny` 授權與安全公告檢查、本機 API 安全（管理 token、Host 與 Origin 檢查、API 不開 CORS）、Twitch app 註冊引導與 Device Code Flow 登入、Token 自動刷新 |
 | **用到的切片再做** | SQLite 與 migration 前自動備份（兌換紀錄切片，第一張資料表；切片 3 已建立）、outbox 與停用時的「暫停／關閉」（打卡簽到切片；切片 4 已建立）、可攜備份格式 `.stbackup`（備份還原切片；切片 6 已建立）、release workflow 與 `THIRD_PARTY_LICENSES`（可攜版切片；切片 7 已建立） |
-| **之後** | OBS Dock、macOS 安裝檔、PostgreSQL／NAS 儲存（Storage Port）、外掛 SDK、Mutation Testing、第二語系 `en`、遠端／手機控制、可攜版自動更新（下載後驗證 ed25519 簽章，使用者按下才替換）、Overlay 自訂 JS 沙箱、診斷報告匯出、深淺主題／DPI 驗證 |
+| **之後** | macOS 安裝檔、PostgreSQL／NAS 儲存（Storage Port）、外掛 SDK、Mutation Testing、第二語系 `en`、遠端／手機控制、可攜版自動更新（下載後驗證 ed25519 簽章，使用者按下才替換）、Overlay 自訂 JS 沙箱、診斷報告匯出、深淺主題／DPI 驗證 |
 | **不做** | 輕量 Harness（只保留「不得放寬驗收」規則，寫在 dev.md）、微服務、GraphQL／gRPC、WebSocket RPC、通用規則引擎、Linux、原生手機 App |
 
 ## 變更紀錄
