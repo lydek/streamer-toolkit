@@ -14,6 +14,9 @@ export interface SortColumn<C extends string = string> {
   first: SortOrder
 }
 
+/** The page sizes of a list the page holds whole (ShownList), the first one to start with. */
+export const LIST_PAGE_SIZES = [10, 25, 50]
+/** The page sizes of a table the Host pages, and of the song list. */
 export const PAGE_SIZES = [25, 50, 100]
 /** What the Host gives without a `limit`. */
 export const DEFAULT_PAGE_SIZE = 50

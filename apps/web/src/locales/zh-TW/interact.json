@@ -183,7 +183,6 @@
     "deleteFor": "刪除：{name}",
     "search": "搜尋計數器",
     "noMatch": "找不到計數器",
-    "showAll": "顯示全部（{n}）",
     "reset": "歸零",
     "more": "更多：{name}",
     "delete": "刪除",

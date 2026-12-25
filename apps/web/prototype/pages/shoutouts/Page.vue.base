@@ -61,7 +61,7 @@
       <div class="split">
         <div class="column">
           <section v-if="clips" class="tbl-wrap" aria-labelledby="so-queue">
-            <ShownList :items="queued" head-class="tbl-top" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
+            <ShownList more :items="queued" head-class="tbl-top" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
             <template #head>
               <h3 id="so-queue" class="tbl-head">{{ t('shoutouts.queue', { n: clips.queue.length }) }}</h3>
             </template>

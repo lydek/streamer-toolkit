@@ -29,20 +29,20 @@
         />
         <span v-if="mic && !state.inputs.some((i) => i.name === mic)" class="muted">{{ t('mixer.micMissing', { input: mic }) }}</span>
       </div>
-      <ShownList whole skip :items="[...sections.on, ...sections.off]" :label="t('mixer.search')" :text="(i) => i.name">
+      <ShownList skip :items="sections.on" :beside="sections.off" :label="t('mixer.search')" :text="(i) => i.name">
         <template #head>
           <h2>{{ t('mixer.inScene', { scene }) }}</h2>
         </template>
-        <template #default="{ items }">
+        <template #default="{ items, matched, beside }">
           <p v-if="!sections.on.length" class="muted">{{ t('mixer.none') }}</p>
           <ul class="mix-list">
-            <MixerRow v-for="i in sections.on.filter((x) => items.some((y) => y.name === x.name))" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
+            <MixerRow v-for="i in items" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
           </ul>
-          <!-- A search opens the sources outside the scene, where its match may be. -->
-          <details v-if="sections.off.length" class="mix-off" :open="items.length < allCount || offOpen || undefined" @toggle="toggleOff($event, items.length === allCount)">
-            <summary>{{ t('mixer.notInScene', { n: sections.off.length }) }}</summary>
+          <!-- All of them, whatever page the scene's are on. A search opens them, where its match may be, and so does a scene with none. -->
+          <details v-if="beside.length" class="mix-off" :open="offForced(items.length, matched + beside.length) || offOpen || undefined" @toggle="toggleOff($event, !offForced(items.length, matched + beside.length))">
+            <summary>{{ t('mixer.notInScene', { n: beside.length }) }}</summary>
             <ul class="mix-list">
-              <MixerRow v-for="i in sections.off.filter((x) => items.some((y) => y.name === x.name))" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
+              <MixerRow v-for="i in beside" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
             </ul>
           </details>
         </template>
@@ -83,11 +83,12 @@ async function pickMic(input: string | null) {
 const scene = computed(() => (state.value ? mixScene(state.value, mixPick.value) : undefined))
 const sections = computed(() => (state.value ? mixSections(state.value, scene.value) : { on: [], off: [] }))
 const allCount = computed(() => sections.value.on.length + sections.value.off.length)
-// Whether the user opened the sources outside the scene; a search opens them without changing this.
+// Whether the user opened the sources outside the scene; a search or a scene without rows opens them without changing this.
 const offOpen = ref(false)
-function toggleOff(e: Event, whole: boolean) {
-  if (whole) offOpen.value = (e.target as HTMLDetailsElement).open
+function toggleOff(e: Event, chosen: boolean) {
+  if (chosen) offOpen.value = (e.target as HTMLDetailsElement).open
 }
+const offForced = (inScene: number, matched: number) => matched < allCount.value || !inScene
 const kinds = computed(() => (state.value ? sourceKinds(state.value) : new Map<string, string>()))
 const pickOptions = computed(() => {
   const s = state.value

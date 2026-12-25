@@ -83,7 +83,7 @@ describe('自訂身分組', () => {
     await w.get('#gr-name').setValue('新組')
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(w.findAll('tbody tr')).toHaveLength(11)
+    expect(w.findAll('tbody tr')).toHaveLength(1)
     expect(w.find('[data-edit="g81"]').exists()).toBe(true)
     expect(document.activeElement).toBe(w.get('[data-edit="g81"]').element)
   })

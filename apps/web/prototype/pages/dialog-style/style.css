@@ -392,6 +392,9 @@ input[type='range'] {
   /* The containing block of the rows' absolutely placed screen-reader-only text and switch inputs: without it
      they escape a scrolling or clipped table and stretch the page. */
   position: relative;
+  /* Keeps the z-indexes of the heading, the column names and the pinned cells inside the card: names pushed out by the
+     table's end slide under the page's title, not over it. */
+  isolation: isolate;
   margin-top: 0.75rem;
   border-radius: 6px;
   background: var(--p-surface-900);
@@ -422,6 +425,16 @@ input[type='range'] {
 .tbl-wrap > :is(.tbl-head, .tbl-top, .tbl-foot, .empty-cell, .empty) {
   position: sticky;
   left: 0;
+}
+
+/* Above the pinned names and cells, so a menu opened in the heading (the pager's) is not drawn behind them; and its card
+   above the next one while it is open. */
+.tbl-wrap > .tbl-top {
+  z-index: 4;
+}
+
+.tbl-wrap:has(> .tbl-top .p-select-open) {
+  z-index: 1;
 }
 
 /* A trailing column whose header is for screen readers only holds the row's actions: pinned at the right edge, on
@@ -457,15 +470,13 @@ input[type='range'] {
    table fits it (`data-fits`, fitTables.ts) clips instead. A wider table keeps scrolling sideways and its names scroll
    away with the page. `:where`: a card that scrolls by its own rule (the scenes' two panes) keeps it. The names need a
    solid background so the rows do not show through. The corner of the pinned action column sits above both the names
-   and the pinned cells. Not on a narrow page, where the names are gone. */
-@container view not (max-width: 45rem) {
-  .tbl-wrap:where([data-fits]) {
-    overflow-x: clip;
-    /* Keeps the names' and pinned cells' z-indexes inside the card: names pushed out by the table's end slide under
-       the page's title, not over it. */
-    isolation: isolate;
-  }
+   and the pinned cells. */
+.tbl-wrap:where([data-fits]) {
+  overflow-x: clip;
+}
 
+/* Not on a narrow page, where the names are gone. */
+@container view not (max-width: 45rem) {
   /* A row focused with Shift+Tab stops under the pinned names, not behind them. */
   :where(.tbl-wrap > .table) tbody * {
     scroll-margin-top: calc(2.75rem + var(--list-bar-h, 0px));

@@ -103,6 +103,7 @@
 
         <section class="sb-queue" aria-labelledby="song-queue">
           <ShownList
+            more
             :items="reviewsOnly ? [] : board.queued"
             :label="t('songs.searchQueue')"
             :text="requestText"

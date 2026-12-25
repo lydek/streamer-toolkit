@@ -19,6 +19,8 @@ const gif: Schemas['MediaItem'] = { id: 'g1', title: '貓咪跳舞', format: 'gi
 const video: Schemas['MediaItem'] = { id: 'v1', title: '驚嚇', format: 'webm', duration_ms: null, url: '/media/v1', missing: false }
 
 beforeAll(() => {
+  // OpenVue's Select reads it.
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.open = true
   }
@@ -123,6 +125,19 @@ it('moves focus to the cancel button of the row asked about, and back to its del
   await wrapper.findAll('[data-media="v1"] button').find((b) => b.text() === t('screenTools.media.cancel'))!.trigger('click')
   await flushPromises()
   expect(document.activeElement).toBe(deleteBtn().element)
+})
+
+it('gives the focus to the search box when the row asked about went off with its page', async () => {
+  items = Array.from({ length: 30 }, (_, i) => ({ ...structuredClone(gif), id: `m${i}`, title: `檔案${i}` }))
+  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  await wrapper.get(`[data-media="m0"] button[aria-label="${t('screenTools.media.delete', { title: '檔案0' })}"]`).trigger('click')
+  await wrapper.get('[data-page="1"]').trigger('click')
+  // Still drawn, for its question.
+  await wrapper.findAll('[data-media="m0"] button').find((b) => b.text() === t('screenTools.media.cancel'))!.trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[data-media="m0"]').exists()).toBe(false)
+  expect(document.activeElement).toBe(wrapper.get('.shown-search').element)
 })
 
 it('deletes nothing on a double click, asks for one delete at a time, and keeps the focus when it is refused', async () => {

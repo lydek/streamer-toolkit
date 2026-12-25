@@ -193,13 +193,13 @@ describe('CountersPage', () => {
     expect([panel('global').style.display, panel('viewers').style.display]).toEqual(['none', ''])
   })
 
-  it('shows the first ten of a long list, and searches it by name or command', async () => {
+  it('shows a long list ten a page, and searches it by name or command', async () => {
     counters = Array.from({ length: 16 }, (_, i) => ({ ...deaths, id: `c${i + 1}`, name: `計數${i + 1}`, command: `cmd${i + 1}` }))
     const wrapper = await page()
     const shown = () => wrapper.findAll('li.counter').filter((r) => (r.element as HTMLElement).style.display !== 'none').length
     expect(shown()).toBe(10)
-    await wrapper.findAll('button').find((b) => b.text() === t('counter.showAll', { n: 16 }))!.trigger('click')
-    expect(shown()).toBe(16)
+    await wrapper.get('[data-page="1"]').trigger('click')
+    expect(shown()).toBe(6)
     const search = wrapper.get(`input[aria-label="${t('counter.search')}"]`)
     await search.setValue('!cmd16')
     expect(shown()).toBe(1)
@@ -207,15 +207,18 @@ describe('CountersPage', () => {
     expect(wrapper.text()).toContain(t('counter.noMatch'))
   })
 
-  it('opens a long list fifty rows a press, and draws a search result\'s first ten', async () => {
+  it('turns a long list ten rows a press, and draws a search result\'s first ten', async () => {
     counters = Array.from({ length: 70 }, (_, i) => ({ ...deaths, id: `c${i + 1}`, name: `計數${i + 1}`, command: `cmd${i + 1}` }))
     const w = await page()
-    const press = (label: string) => w.findAll('button').find((b) => b.text() === label)!.trigger('click')
-    expect(w.findAll('li.counter')).toHaveLength(10)
-    await press(t('shownList.more', { n: 50 }))
-    expect(w.findAll('li.counter')).toHaveLength(60)
-    await press(t('shownList.all', { n: 70 }))
-    expect(w.findAll('li.counter')).toHaveLength(70)
+    const ids = () => w.findAll('li.counter').map((r) => r.attributes('data-id'))
+    const seen = ids()
+    expect(seen).toHaveLength(10)
+    for (let page = 2; page <= 7; page++) {
+      await w.get('[data-page="1"]').trigger('click')
+      expect(ids()).toHaveLength(10)
+      seen.push(...ids())
+    }
+    expect(new Set(seen).size).toBe(70)
     await w.get(`input[aria-label="${t('counter.search')}"]`).setValue('計數')
     expect(w.findAll('li.counter')).toHaveLength(10)
     expect(w.findAll(`input[aria-label="${t('counter.search')}"]`)).toHaveLength(1)

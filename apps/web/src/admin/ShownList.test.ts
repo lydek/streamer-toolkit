@@ -1,25 +1,30 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { type Component, defineComponent, nextTick, ref } from 'vue'
 import { i18n } from '../i18n'
 import ShownList from './ShownList.vue'
 
+beforeAll(() => {
+  // OpenVue's Select reads it.
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+})
 enableAutoUnmount(afterEach)
 const t = i18n.global.t
 const names = (n: number) => Array.from({ length: n }, (_, i) => `歌${String(i).padStart(2, '0')}`)
 
-function list(n: number) {
+// `more`, a queue: its first rows with a way to the rest. Without it a list is paged (below).
+function list(n: number, more = true) {
   const items = ref(names(n))
   const kept = ref('')
   const shown = ref<{ reveal: (match: (item: string) => boolean) => void }>()
   const wrapper = mount(
     defineComponent({
       components: { ShownList: ShownList as unknown as Component },
-      setup: () => ({ items, kept, shown, text: (s: string) => s }),
+      setup: () => ({ items, kept, shown, more, text: (s: string) => s }),
       template: `
-        <ShownList ref="shown" v-slot="{ items: rows }" :items="items" label="搜尋歌" :text="text" :keep="(s) => s === kept">
+        <ShownList ref="shown" v-slot="{ items: rows }" :more="more" :items="items" label="搜尋歌" :text="text" :keep="(s) => s === kept">
           <ul><li v-for="r in rows" :key="r">{{ r }}</li></ul>
         </ShownList>`,
     }),
@@ -126,6 +131,104 @@ it('reveals an item past the first rows, clearing the search', async () => {
   await nextTick()
   expect(rows()).toEqual(names(25))
   expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('')
+})
+
+const paged = (n: number) => {
+  const l = list(n, false)
+  const pick = (what: 'size' | 'jump', value: number) =>
+    l.wrapper.findAllComponents({ name: 'Select' }).find((s) => s.attributes(`data-page-${what}`) !== undefined)!.vm.$emit('update:modelValue', value)
+  return { ...l, pick, next: () => l.wrapper.get('[data-page="1"]').trigger('click') }
+}
+
+it('pages: draws a list of ten whole, with no pager', () => {
+  const { wrapper, rows } = paged(10)
+  expect(rows()).toEqual(names(10))
+  expect(wrapper.find('nav').exists()).toBe(false)
+})
+
+it('pages: turns a longer list ten rows at a time, and draws more a page when asked', async () => {
+  const { wrapper, rows, next, pick } = paged(30)
+  expect(rows()).toEqual(names(10))
+  expect(wrapper.find('.shown-more').exists()).toBe(false)
+  await next()
+  expect(rows()).toEqual(names(30).slice(10, 20))
+  pick('jump', 2)
+  await nextTick()
+  expect(rows()).toEqual(names(30).slice(20))
+  pick('size', 25)
+  await nextTick()
+  expect(rows()).toEqual(names(25))
+})
+
+it('pages: searches every page, from the first page of what it finds', async () => {
+  const { wrapper, rows, next } = paged(30)
+  await next()
+  await wrapper.get('input').setValue('歌2')
+  expect(rows()).toEqual(names(30).slice(20))
+  expect(wrapper.find('nav').exists()).toBe(false)
+  await wrapper.get('input').setValue('歌')
+  expect(rows()).toEqual(names(10))
+})
+
+it('pages: goes back a page when the last row of the last one is deleted', async () => {
+  const { items, rows, pick } = paged(21)
+  pick('jump', 2)
+  await nextTick()
+  expect(rows()).toEqual(['歌20'])
+  items.value = names(20)
+  await nextTick()
+  expect(rows()).toEqual(names(20).slice(10))
+  // One that comes later does not take the reader forward again.
+  items.value = names(21)
+  await nextTick()
+  expect(rows()).toEqual(names(21).slice(10, 20))
+})
+
+it('pages: always draws a kept item, in its place', async () => {
+  const { kept, rows } = paged(30)
+  kept.value = '歌20'
+  await nextTick()
+  expect(rows()).toEqual([...names(10), '歌20'])
+})
+
+it('pages: turns to a revealed item, also one that arrives later, unless the reader turned the page meanwhile', async () => {
+  const { wrapper, items, shown, rows, next } = paged(30)
+  await wrapper.get('input').setValue('歌03')
+  shown.value!.reveal((s) => s === '歌24')
+  await nextTick()
+  expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('')
+  expect(rows()).toEqual(names(30).slice(20))
+
+  shown.value!.reveal((s) => s === '歌30')
+  await nextTick()
+  expect(rows()).toEqual(names(30).slice(20))
+  items.value = names(31)
+  await nextTick()
+  expect(rows()).toEqual(['歌30'])
+
+  shown.value!.reveal((s) => s === '歌31')
+  await wrapper.get('[data-page="-1"]').trigger('click')
+  items.value = names(32)
+  await nextTick()
+  expect(rows()).toEqual(names(30).slice(20))
+  await next()
+  expect(rows()).toEqual(['歌30', '歌31'])
+})
+
+it('pages: hands back what is drawn beside the pages, searched with them', async () => {
+  const beside = names(6).map((s) => `旁${s}`)
+  const wrapper = mount(ShownList as unknown as Component, {
+    props: { items: names(12), beside, label: '列', text: (s: string) => s },
+    slots: { default: (p: { items: string[]; matched: number; beside: string[] }) => `${p.items.length}/${p.matched}+${p.beside.join()}` },
+    global: { plugins: [i18n, OpenVue] },
+  })
+  expect(wrapper.text()).toContain(`10/12+${beside.join()}`)
+  await wrapper.get('input').setValue('歌05')
+  expect(wrapper.text()).toContain('1/1+旁歌05')
+  // A match beside the pages is a match: nothing says there is none.
+  await wrapper.get('input').setValue('旁')
+  expect(wrapper.text()).toContain('0/0+')
+  expect(wrapper.find('[role="status"]').exists()).toBe(false)
 })
 
 // A `whole` list: every row drawn, searched, with the skip link; what the pages with pinned table headings use.

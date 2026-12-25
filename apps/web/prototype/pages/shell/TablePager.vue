@@ -9,6 +9,7 @@
         option-label="label"
         option-value="value"
         :aria-label="t('pager.sortBy')"
+        append-to="self"
         data-sort-by
         @update:model-value="sortBy"
       />
@@ -27,6 +28,7 @@
         option-label="label"
         option-value="value"
         :aria-label="t('pager.size')"
+        append-to="self"
         data-page-size
         @update:model-value="(n: number) => change('size', n)"
       />
@@ -36,6 +38,7 @@
         option-label="label"
         option-value="value"
         :aria-label="t('pager.jump')"
+        append-to="self"
         data-page-jump
         @update:model-value="(n: number) => change('page', n)"
       />
