@@ -7,6 +7,7 @@
       <span class="ready">{{ t('stage.checks.ready', { ok: checks.filter((c) => c.ok).length, all: checks.length }) }}</span>
       <!-- Folded, only this row shows, whatever is still not ready: the count says how many are. -->
       <Button
+        ref="foldButton"
         :label="t(openChecks ? 'stage.checks.fold' : 'stage.checks.unfold')"
         :icon="openChecks ? 'pi pi-angle-up' : 'pi pi-angle-down'"
         text
@@ -17,13 +18,13 @@
       />
     </div>
     <ul :id="`${headingId}-list`" class="plain checks" v-show="openChecks">
-      <!-- An overlay not in OBS yet only warns: the stream works without it. -->
-      <li v-for="c in listed" :key="c.id" :class="c.ok ? 'ok' : c.id.startsWith('overlay.') ? 'warn' : 'bad'">
-        <i :class="c.ok ? 'pi pi-check-circle' : c.id.startsWith('overlay.') ? 'pi pi-exclamation-circle' : 'pi pi-times-circle'" aria-hidden="true"></i>
-        <span>{{ t(`stage.checks.${c.id}.${c.ok ? 'ok' : 'bad'}`) }}</span>
+      <li v-for="c in listed" :key="c.id" :class="c.ok ? 'ok' : c.warn ? 'warn' : 'bad'">
+        <i :class="c.ok ? 'pi pi-check-circle' : c.warn ? 'pi pi-exclamation-circle' : 'pi pi-times-circle'" aria-hidden="true"></i>
+        <span>{{ textOf(c) }}</span>
         <!-- An overlay is fixed on the OBS sources page, which adds it to a scene. -->
         <ObsStatusLink v-if="!c.ok && c.id.startsWith('overlay.')" :overlay="pathOf(c)" class="fix" />
-        <RouterLink v-else-if="!c.ok" :to="c.fix" class="fix">{{ t('stage.checks.fix') }}</RouterLink>
+        <Button v-else-if="!c.ok && c.action" :label="c.action.label" :aria-label="t('app.labelled', { label: c.action.label, value: textOf(c) })" text size="small" class="fix short" @click="act(c.action)" />
+        <RouterLink v-else-if="!c.ok" :to="c.fix" class="fix short">{{ c.fixLabel ?? t('stage.checks.fix') }}</RouterLink>
       </li>
       <!-- With OBS connected on this PC, the overlays not in it yet make one line that adds them all to the scene on
            air, at their suggested size; where they go in it is left to OBS. -->
@@ -87,6 +88,8 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
 import { OVERLAYS, addOverlay, missingFrom, useObsSources } from './obsSources'
+import { useExtraChecks } from './extraChecks'
+import { keepFocus } from './page'
 import type { Check } from './preStream'
 import type { StageState } from './stage'
 import ObsStatusLink from './ObsStatusLink.vue'
@@ -103,10 +106,24 @@ const numberId = (key: string) => `stats.${key.replace(/[A-Z]/g, (c) => `-${c.to
 // A stage may hold both 本場直播 and 本場摘要 (both `session`), so each block names its own heading.
 const headingId = useId()
 // The state object never changes for a block, so its refs are unpacked once for the template.
-const { shown, failed, notLive, checks, session, when, line, stats, exporting, exportNotice, exportIt } =
+const { shown, failed, notLive, session, when, line, stats, exporting, exportNotice, exportIt } =
   props.stage
+const extra = props.part === 'checklist' ? useExtraChecks() : undefined
+// The connections, then what this stream uses, then the overlays.
+const checks = computed(() => {
+  const all = props.stage.checks.value
+  const overlays = all.filter((c) => c.id.startsWith('overlay.'))
+  return [...all.filter((c) => !overlays.includes(c)), ...(extra?.value ?? []), ...overlays]
+})
+const textOf = (c: Check) => c.text ?? t(`stage.checks.${c.id}.${c.ok ? 'ok' : 'bad'}`)
 // 開播前檢查 starts unfolded.
 const openChecks = ref(true)
+const foldButton = ref<{ $el: HTMLElement }>()
+// A check that is fixed goes, and its button with it.
+async function act(action: NonNullable<Check['action']>) {
+  await action.run()
+  await keepFocus(() => foldButton.value?.$el)
+}
 
 const toast = useToast()
 const pathOf = (c: Check) => `/overlay/${c.id.slice('overlay.'.length)}/`
@@ -208,7 +225,8 @@ async function addAll() {
   margin: 0;
 }
 
-/* The fix link or OBS tag drops to its own line before it squeezes the item's name. */
+/* The OBS tag or the button that adds all drops to its own line before it squeezes the item's name. A short link or
+   button stays on the item's line, and the text wraps beside it. */
 .checks li {
   display: flex;
   flex-wrap: wrap;
@@ -218,8 +236,14 @@ async function addAll() {
   padding: 0.375rem 0;
 }
 
+.checks li:has(> .short) {
+  flex-wrap: nowrap;
+}
+
 .checks li > span {
   flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .checks li + li {

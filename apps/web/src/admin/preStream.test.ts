@@ -56,12 +56,12 @@ describe('pre-stream checks', () => {
 
   it('lists Twitch, EventSub, OBS and the overlay of each enabled feature, with where to fix them', () => {
     expect(preStreamChecks(signedIn(true), live('connected'), modules, overlays)).toEqual([
-      { id: 'twitch', ok: true, fix: '/settings/connections#twitch' },
-      { id: 'eventsub', ok: true, fix: '/settings/connections#twitch' },
+      // Both fine: one line.
+      { id: 'twitchAndEventsub', ok: true, fix: '/settings/connections#twitch' },
       { id: 'obs', ok: true, fix: '/settings/connections#obs' },
-      { id: 'overlay.chat', ok: true, fix: '/chat' },
-      { id: 'overlay.alerts', ok: false, fix: '/alerts' },
-      { id: 'overlay.bgm', ok: true, fix: '/music' },
+      { id: 'overlay.chat', ok: true, warn: true, fix: '/chat' },
+      { id: 'overlay.alerts', ok: false, warn: true, fix: '/alerts' },
+      { id: 'overlay.bgm', ok: true, warn: true, fix: '/music' },
     ])
   })
 
@@ -70,6 +70,7 @@ describe('pre-stream checks', () => {
     expect(preStreamChecks(signedIn(true), live('connected'), withClips, overlays).at(-1)).toEqual({
       id: 'overlay.clip',
       ok: false,
+      warn: true,
       fix: '/shoutouts',
     })
   })
@@ -79,6 +80,7 @@ describe('pre-stream checks', () => {
     expect(preStreamChecks(signedIn(true), live('connected'), withPolls, { ...overlays, polls: 1 }).at(-1)).toEqual({
       id: 'overlay.polls',
       ok: true,
+      warn: true,
       fix: '/polls',
     })
   })

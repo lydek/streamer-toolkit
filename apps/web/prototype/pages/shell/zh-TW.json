@@ -100,15 +100,8 @@
       "obs": {
         "bad": "OBS 連不到 127.0.0.1:4455"
       },
-      "twitchAndEventsub": "Twitch 已登入、EventSub 已連線",
-      "mode": "模式：{name}（場景「{scene}」）",
       "title": "直播標題還是上次的「{title}」",
-      "titleFix": "改標題",
-      "songList": "今天的歌單 {songs} 首 · 待唱的伴奏 {ready} / {queued} 已就緒",
-      "songReward": "頻道點數「{title}」還是暫停的",
-      "open": "開放",
-      "opened": "已開放「{title}」兌換。",
-      "standby": "準備中卡片：{until} 開播倒數"
+      "titleFix": "改標題"
     }
   },
   "home": {
