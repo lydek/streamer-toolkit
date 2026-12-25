@@ -13,7 +13,7 @@
       <span class="push head-actions">
         <Button v-if="shown === 'out'" data-bot :disabled="busy || signedOut" :label="t('settings.bot.login')" icon="pi pi-sign-in" severity="secondary" @click="act('login')" />
         <Button v-if="shown === 'expired'" data-bot :disabled="busy || signedOut" :label="t('settings.bot.relogin')" icon="pi pi-sign-in" @click="act('login')" />
-        <Button v-if="shown === 'in' || shown === 'expired'" data-bot :label="t('settings.bot.logout')" icon="pi pi-sign-out" severity="secondary" :disabled="busy" @click="act('logout')" />
+        <Button v-if="shown === 'in' || shown === 'expired'" data-bot :label="t('settings.bot.logout')" icon="pi pi-sign-out" severity="secondary" :disabled="busy" @click="askLogout" />
       </span>
     </div>
 
@@ -46,6 +46,7 @@
     </BotRefusal>
 
     <p class="help">{{ t('settings.bot.help') }}</p>
+    <ConfirmDialog ref="confirm" danger />
   </section>
 </template>
 
@@ -58,6 +59,7 @@ import { RouterLink } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
 import BotRefusal from './BotRefusal.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { keepFocus } from './page'
 import { errorToast, successToast } from './toasts'
 import { formatMinSec } from '../clock'
@@ -106,6 +108,10 @@ async function act(action: 'login' | 'cancel' | 'logout') {
   await props.run(() => api(client.POST(`/api/admin/twitch/bot/${action}`)))
   await keepFocus(() => card.value?.querySelector<HTMLElement>('[data-copy-url]') ?? card.value?.querySelector<HTMLElement>('[data-bot]'))
 }
+
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+const askLogout = () =>
+  confirm.value?.ask({ title: t('settings.bot.logoutTitle'), text: t('settings.bot.logoutText'), ok: t('settings.bot.logout'), then: () => void act('logout') })
 
 async function copy(text: string, done: string) {
   try {

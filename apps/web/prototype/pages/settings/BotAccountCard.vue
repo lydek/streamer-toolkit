@@ -13,7 +13,7 @@
       <span class="push head-actions">
         <Button v-if="shown === 'out'" data-bot :disabled="signedOut" :label="t('settings.bot.login')" icon="pi pi-sign-in" severity="secondary" @click="go('pending')" />
         <Button v-if="shown === 'expired'" data-bot :disabled="signedOut" :label="t('settings.bot.relogin')" icon="pi pi-sign-in" @click="go('pending')" />
-        <Button v-if="shown === 'in' || shown === 'expired'" data-bot :label="t('settings.bot.logout')" icon="pi pi-sign-out" severity="secondary" @click="go('out')" />
+        <Button v-if="shown === 'in' || shown === 'expired'" data-bot :label="t('settings.bot.logout')" icon="pi pi-sign-out" severity="secondary" @click="askLogout" />
       </span>
     </div>
 
@@ -55,6 +55,7 @@
     <p v-if="demos.length" class="demos">
       <button v-for="d in demos" :key="d" type="button" data-bot class="demo" @click="go(d)">{{ t(`settings.bot.demo.${d}`) }}</button>
     </p>
+    <ConfirmDialog ref="confirm" danger />
   </section>
 </template>
 
@@ -64,6 +65,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import ConfirmDialog from '../../../src/admin/ConfirmDialog.vue'
 import { twitchOverview } from '../../../src/admin/status'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { botState as state, relogin, setBot, type BotState } from './bot'
@@ -99,6 +101,10 @@ async function go(next: BotState) {
 }
 // Cancelling is not signing out: a sign-in again goes back to needing one.
 const cancel = () => go(relogin.value ? 'expired' : 'out')
+
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+const askLogout = () =>
+  confirm.value?.ask({ title: t('settings.bot.logoutTitle'), text: t('settings.bot.logoutText'), ok: t('settings.bot.logout'), then: () => void go('out') })
 
 async function copy(text: string, done: string) {
   try {

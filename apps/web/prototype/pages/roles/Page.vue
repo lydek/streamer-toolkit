@@ -58,7 +58,7 @@
         </div>
       </form>
       <!-- Inside the dialog, so it opens over it. -->
-      <DangerConfirm ref="confirm" />
+      <ConfirmDialog ref="confirm" danger />
     </AppDialog>
   </FullPage>
 </template>
@@ -77,7 +77,7 @@ import { revealFocus } from '../../../src/admin/revealFocus'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import limits from '../../../src/api/limits.json'
 import { vFilled } from '../../../src/admin/validity'
-import DangerConfirm from '../chat-log/DangerConfirm.vue'
+import ConfirmDialog from '../../../src/admin/ConfirmDialog.vue'
 import RoleChip from '../viewers/RoleChip.vue'
 import { type Group, groups, removeGroup } from '../viewers/store'
 
@@ -87,7 +87,7 @@ const { t } = useI18n()
 const found = useTemplateRef<{ reveal: (match?: (g: Group) => boolean) => void }>('found')
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
-const confirm = ref<InstanceType<typeof DangerConfirm>>()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const addButton = ref<{ $el: HTMLElement }>()
 const editing = ref<Group>()
 const name = ref('')

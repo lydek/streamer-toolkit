@@ -64,7 +64,7 @@
         <Button :label="t('viewers.close')" severity="secondary" @click="dialog?.close()" />
       </div>
       <!-- Inside the dialog, so it opens over it. -->
-      <FeatureConfirm ref="confirm" />
+      <ConfirmDialog ref="confirm" danger />
     </template>
   </AppDialog>
 </template>
@@ -77,7 +77,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
-import FeatureConfirm from '../../../src/admin/FeatureConfirm.vue'
+import ConfirmDialog from '../../../src/admin/ConfirmDialog.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import AuditList from './AuditList.vue'
@@ -88,7 +88,7 @@ const emit = defineEmits<{ removed: [] }>()
 const { t } = useI18n()
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
-const confirm = ref<InstanceType<typeof FeatureConfirm>>()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const title = ref<HTMLElement>()
 const add = ref<{ $el: HTMLElement }>()
 const viewer = ref<Viewer>()

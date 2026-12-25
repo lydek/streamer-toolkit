@@ -18,7 +18,7 @@
     <div v-if="overview.status.state === 'signed_in' && place !== 'settings'" class="stack">
       <p>{{ t('twitch.signedIn') }}<strong>{{ overview.status.login }}</strong></p>
       <p class="muted">{{ t(overview.irc_connected ? 'twitch.firstChat.irc' : 'twitch.firstChat.fallback') }}</p>
-      <Button ref="primary" :label="t('twitch.logout')" icon="pi pi-sign-out" severity="secondary" :disabled="busy" @click="logout" />
+      <Button ref="primary" :label="t('twitch.logout')" icon="pi pi-sign-out" severity="secondary" :disabled="busy" @click="askLogout" />
     </div>
 
     <div v-else-if="overview.status.state === 'pending'" class="stack">
@@ -51,6 +51,7 @@
     </details>
     <Button v-else-if="place !== 'setup'" :label="t('twitch.changeClientId')" text @click="startEditClientId" />
   </template>
+  <ConfirmDialog ref="confirm" danger />
 </template>
 
 <script setup lang="ts">
@@ -62,6 +63,7 @@ import { useToast } from 'openvue/usetoast'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { errorToast, successToast } from './toasts'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
@@ -128,6 +130,8 @@ async function toClientId() {
 // The permission list comes first; the sign-in grants what is ticked there.
 const login = () => act(() => signIn())
 const logout = () => act(() => api(client.POST('/api/admin/twitch/logout')))
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+const askLogout = () => confirm.value?.ask({ title: t('twitch.logoutTitle'), text: t('twitch.logoutText'), ok: t('twitch.logout'), then: () => void logout() })
 function cancelEdit() {
   editingClientId.value = false
   void refocus()

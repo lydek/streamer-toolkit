@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
 import { picking } from './scopes'
@@ -54,6 +54,16 @@ async function press(wrapper: ReturnType<typeof mountSignIn>, label: string) {
   await flushPromises()
 }
 
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function (value?: string) {
+    if (value !== undefined) this.returnValue = value
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+})
 afterEach(() => (document.body.innerHTML = ''))
 
 // Each action replaces the button it was started from; focus goes to the main control of the new state.
@@ -62,7 +72,21 @@ describe('TwitchSignIn focus', () => {
     client.POST.mockResolvedValue(ok())
     const wrapper = mountSignIn(signedIn, signedOut)
     await press(wrapper, t('twitch.logout'))
+    // It asks first.
+    expect(client.POST).not.toHaveBeenCalled()
+    await wrapper.findAll('.confirm button').find((b) => b.text() === t('twitch.logout'))!.trigger('click')
+    await flushPromises()
+    expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/logout')
     expect(document.activeElement?.textContent).toBe(t('twitch.login'))
+  })
+
+  it('stays signed in when the question before signing out is cancelled', async () => {
+    const wrapper = mountSignIn(signedIn, signedOut)
+    await press(wrapper, t('twitch.logout'))
+    expect(document.activeElement?.textContent).toBe(t('features.cancel'))
+    await press(wrapper, t('features.cancel'))
+    expect(client.POST).not.toHaveBeenCalled()
+    expect(document.activeElement?.textContent).toBe(t('twitch.logout'))
   })
 
   it('after starting a sign-in, is on opening the activation page', async () => {

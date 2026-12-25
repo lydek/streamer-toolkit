@@ -139,6 +139,8 @@
       </template>
     </AppDialog>
 
+    <ConfirmDialog ref="danger" danger />
+
     <AppDialog ref="songDialog" class="sheet song-dialog" aria-labelledby="song-title">
       <h2 id="song-title">{{ t(editing ? 'songList.editTitle' : 'songList.addTitle') }}</h2>
       <form id="song-form" @submit.prevent="saveSong">
@@ -157,7 +159,7 @@
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleteSong" />
+        <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" :disabled="busy" @click="askDeleteSong" />
         <Button :label="t('features.cancel')" text @click="songDialog?.close()" />
         <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy" />
       </div>
@@ -194,6 +196,7 @@ import ListBar from './ListBar.vue'
 import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import ConfirmDialog from './ConfirmDialog.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { lastSungText } from './lastSung'
@@ -202,7 +205,7 @@ import { useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 import BulkBar from './BulkBar.vue'
 import DeleteButton from './DeleteButton.vue'
-import { keepFocus, nextRow } from './page'
+import { keepFocus, keepFocusWhile, nextRow } from './page'
 import { useRowSelection } from './rowSelection'
 import ShownList from './ShownList.vue'
 import SortTh from './SortTh.vue'
@@ -228,6 +231,7 @@ const categories = ref<Category[]>([])
 const loadFailed = ref('')
 const loaded = ref(false)
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 const failed = ref('')
 const query = ref('')
 const newCategory = ref('')
@@ -495,16 +499,32 @@ function reveal(id: string) {
   })
 }
 
-async function deleteSong() {
-  const id = editing.value!.id
+const danger = ref<InstanceType<typeof ConfirmDialog>>()
+function askDeleteSong() {
+  const { id, title } = editing.value!
+  danger.value?.ask({
+    title: t('songList.deleteTitle', { title }),
+    text: t('songList.deleteText'),
+    ok: t('songList.delete'),
+    then: () => void deleteSong(id),
+  })
+}
+
+async function deleteSong(id: string) {
+  busy.value = true
   const same = songDialog.value!.session()
+  const next = nextRow('[data-song]', document.querySelector(`[data-song="${id}"]`))
   try {
     await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
     if (same()) songDialog.value?.close()
     await retry()
+    // The row the dialog was opened from is gone.
+    await keepFocus(() => next()?.querySelector<HTMLElement>('td:last-child button') ?? searchBox.value?.$el)
   } catch (e) {
     if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))
+  } finally {
+    busy.value = false
   }
 }
 

@@ -102,7 +102,7 @@
     </section>
   </template>
 
-  <FeatureConfirm ref="confirmEl" @cancel="onCancel" />
+  <ConfirmDialog ref="confirmEl" @cancel="onCancel" />
 </template>
 
 <script setup lang="ts">
@@ -111,7 +111,7 @@ import InputText from 'openvue/inputtext'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import FeatureConfirm, { type Confirm } from './FeatureConfirm.vue'
+import ConfirmDialog, { type Confirm } from './ConfirmDialog.vue'
 import { keepFocus } from './page'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
@@ -192,7 +192,7 @@ const shownGroups = computed(() => {
 })
 
 // One confirmation dialog for what a switch takes along (features.ts plans).
-const confirmEl = ref<InstanceType<typeof FeatureConfirm>>()
+const confirmEl = ref<InstanceType<typeof ConfirmDialog>>()
 const ask = (c: Confirm & { then: () => void }) => confirmEl.value?.ask(c)
 function onCancel() {
   drawn.value++

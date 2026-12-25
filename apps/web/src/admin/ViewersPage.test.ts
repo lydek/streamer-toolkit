@@ -252,11 +252,28 @@ describe('觀眾詳細', () => {
     await button(w, t('viewers.delete')).trigger('click')
     await flushPromises()
     expect(w.text()).toContain(t('viewers.deleteKept'))
+    expect(w.get('.viewer-dialog dialog [autofocus]').text()).toBe(t('features.cancel'))
     expect(del).not.toHaveBeenCalled()
     await button(w, t('viewers.deleteOk')).trigger('click')
     await flushPromises()
     expect(del).toHaveBeenCalledOnce()
     expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('viewers.deletedDone', { name: '名字 1' }) }))
+  })
+
+  it('leaves the focus where the user went while a delete runs', async () => {
+    let answered!: (v: unknown) => void
+    vi.spyOn(client, 'DELETE').mockImplementation((() => new Promise((r) => (answered = r))) as never)
+    const w = await open()
+    await button(w, t('viewers.delete')).trigger('click')
+    await flushPromises()
+    await button(w, t('viewers.deleteOk')).trigger('click')
+    await flushPromises()
+    ;(w.get('.viewer-dialog').element as HTMLDialogElement).close()
+    const search = w.get<HTMLInputElement>('#vw-name').element
+    search.focus()
+    answered(await ok())
+    await flushPromises()
+    expect(document.activeElement).toBe(search)
   })
 
   it('adds to a custom group and takes out again, and the list shows and filters by groups', async () => {

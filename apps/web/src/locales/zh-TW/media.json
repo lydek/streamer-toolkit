@@ -303,6 +303,8 @@
     "editTitle": "編輯歌曲",
     "save": "儲存",
     "delete": "刪除",
+    "deleteTitle": "刪除「{title}」？",
+    "deleteText": "它會從歌單移除，不能復原。",
     "categoryName": "分類名稱：{name}",
     "count": "{n} 首",
     "deleteCategory": "刪除分類：{name}",

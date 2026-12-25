@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
 import BotAccountCard from './BotAccountCard.vue'
@@ -13,6 +13,16 @@ const client = vi.hoisted(() => ({ POST: vi.fn(async () => ({ data: undefined, r
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
 enableAutoUnmount(afterEach)
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function (value?: string) {
+    if (value !== undefined) this.returnValue = value
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+})
 
 const overview = (bot?: Schemas['BotAccountStatus'], state = 'signed_in') =>
   ({ client_id: 'id', status: state === 'signed_in' ? { state, user_id: '1', login: 'me' } : { state }, bot_account: bot, scopes: [], eventsub_connected: true, irc_connected: true }) as Schemas['Overview']
@@ -60,6 +70,25 @@ describe('機器人帳號', () => {
     expect(expired.get('[role="alert"]').text()).toBe(t('errors.twitch.bot_same_account'))
     expect(button(expired, t('settings.bot.relogin'))).toBeDefined()
     expect(button(expired, t('settings.bot.logout'))).toBeDefined()
+  })
+
+  it.each(['signed_in', 'expired'] as const)('asks before signing out while %s; cancel keeps it', async (state) => {
+    client.POST.mockClear()
+    const w = card(overview({ state, login: 'mybot' }))
+    const logout = button(w, t('settings.bot.logout'))!
+    ;(logout.element as HTMLElement).focus()
+    await logout.trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.textContent).toBe(t('features.cancel'))
+    await button(w, t('features.cancel'))!.trigger('click')
+    await flushPromises()
+    expect(client.POST).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(logout.element)
+
+    await logout.trigger('click')
+    await w.findAll('.confirm button').find((b) => b.text() === t('settings.bot.logout'))!.trigger('click')
+    await flushPromises()
+    expect(client.POST).toHaveBeenCalledExactlyOnceWith('/api/admin/twitch/bot/logout')
   })
 
   it('says why Twitch refused the last message, with the /mod command when a moderator would get through', async () => {

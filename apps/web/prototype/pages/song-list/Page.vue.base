@@ -139,25 +139,27 @@
       </template>
     </AppDialog>
 
+    <ConfirmDialog ref="danger" danger />
+
     <AppDialog ref="songDialog" class="sheet song-dialog" aria-labelledby="song-title">
       <h2 id="song-title">{{ t(editing ? 'songList.editTitle' : 'songList.addTitle') }}</h2>
       <form id="song-form" @submit.prevent="saveSong">
         <FormRow :label="t('songList.title')" input-id="song-name">
-          <InputText id="song-name" v-model="draft.title" v-filled :maxlength="limits.songs.titleMax" />
+          <InputText id="song-name" class="wide" v-model="draft.title" v-filled :maxlength="limits.songs.titleMax" />
         </FormRow>
         <FormRow :label="t('songList.artist')" input-id="song-artist">
-          <InputText id="song-artist" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
+          <InputText id="song-artist" class="wide" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
         </FormRow>
         <FormRow :label="t('songList.category')" input-id="song-category">
-          <Select v-model="draft.category_id" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
+          <Select v-model="draft.category_id" class="wide" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
         </FormRow>
         <FormRow :label="t('songList.youtube')" input-id="song-link">
-          <InputText id="song-link" v-model="draft.youtube_url" />
+          <InputText id="song-link" class="wide" v-model="draft.youtube_url" />
         </FormRow>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleteSong" />
+        <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" :disabled="busy" @click="askDeleteSong" />
         <Button :label="t('features.cancel')" text @click="songDialog?.close()" />
         <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy" />
       </div>
@@ -194,6 +196,7 @@ import ListBar from './ListBar.vue'
 import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import ConfirmDialog from './ConfirmDialog.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { lastSungText } from './lastSung'
@@ -202,7 +205,7 @@ import { useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 import BulkBar from './BulkBar.vue'
 import DeleteButton from './DeleteButton.vue'
-import { keepFocus, nextRow } from './page'
+import { keepFocus, keepFocusWhile, nextRow } from './page'
 import { useRowSelection } from './rowSelection'
 import ShownList from './ShownList.vue'
 import SortTh from './SortTh.vue'
@@ -228,6 +231,7 @@ const categories = ref<Category[]>([])
 const loadFailed = ref('')
 const loaded = ref(false)
 const busy = ref(false)
+keepFocusWhile(() => busy.value)
 const failed = ref('')
 const query = ref('')
 const newCategory = ref('')
@@ -363,6 +367,8 @@ const sortColumns = computed((): SortColumn<SongSort['by']>[] => [
 const sorted = computed(() => sortSongs(visible.value, sort.value, categoryName))
 // Deleting the last row of the last page leaves the page before it.
 const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted.value.length / size.value) - 1)))
+// Songs that come later do not turn the page forward again.
+watch(current, (n) => (page.value = n))
 const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
 watch(query, () => (page.value = 0))
 const searchBox = ref<{ $el: HTMLElement }>()
@@ -493,16 +499,32 @@ function reveal(id: string) {
   })
 }
 
-async function deleteSong() {
-  const id = editing.value!.id
+const danger = ref<InstanceType<typeof ConfirmDialog>>()
+function askDeleteSong() {
+  const { id, title } = editing.value!
+  danger.value?.ask({
+    title: t('songList.deleteTitle', { title }),
+    text: t('songList.deleteText'),
+    ok: t('songList.delete'),
+    then: () => void deleteSong(id),
+  })
+}
+
+async function deleteSong(id: string) {
+  busy.value = true
   const same = songDialog.value!.session()
+  const next = nextRow('[data-song]', document.querySelector(`[data-song="${id}"]`))
   try {
     await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
     if (same()) songDialog.value?.close()
     await retry()
+    // The row the dialog was opened from is gone.
+    await keepFocus(() => next()?.querySelector<HTMLElement>('td:last-child button') ?? searchBox.value?.$el)
   } catch (e) {
     if (same()) failed.value = message(e)
     else toast.add(errorToast(message(e)))
+  } finally {
+    busy.value = false
   }
 }
 
@@ -562,6 +584,7 @@ void retry()
 <style scoped>
 .song-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   max-width: 72rem;
 }
@@ -674,7 +697,15 @@ void retry()
   text-align: end;
 }
 
-.song-dialog,
+/* As wide as its fields, which take the whole width: a long link fits, and 儲存 stays near what was typed. */
+.song-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.song-dialog form {
+  display: grid;
+}
+
 .category-dialog,
 .import-dialog {
   width: min(40rem, calc(100vw - 2rem));

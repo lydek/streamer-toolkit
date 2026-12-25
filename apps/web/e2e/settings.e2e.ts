@@ -243,7 +243,22 @@ test('the Twitch card names the account once, signs out from its head, and folds
   await expect(card.locator('details > summary')).toHaveText(zh.twitch.clientId)
   await expect(card.getByLabel(zh.twitch.clientId, { exact: true })).toBeHidden()
 
-  await card.locator('.card-head').getByRole('button', { name: zh.twitch.logout }).click()
+  // The question before signing out sits after the cards, so it takes no gap between them.
+  const bot = (await page.locator('section.conn-card', { has: page.locator('h2#bot-account') }).boundingBox())!
+  const box = (await card.boundingBox())!
+  expect(bot.y - (box.y + box.height)).toBeGreaterThanOrEqual(12)
+
+  const logout = card.locator('.card-head').getByRole('button', { name: zh.twitch.logout })
+  await logout.click()
+  const ask = page.getByRole('dialog', { name: zh.twitch.logoutTitle })
+  await expect(ask.getByRole('button', { name: zh.features.cancel })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(ask).toBeHidden()
+  await expect(logout).toBeFocused()
+  expect(state.overview!.status.state).toBe('signed_in')
+
+  await logout.click()
+  await ask.getByRole('button', { name: zh.twitch.logout }).click()
   await expect(card.getByRole('button', { name: zh.twitch.login })).toBeFocused()
 })
 
