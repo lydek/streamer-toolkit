@@ -1,4 +1,4 @@
-import { type Ref, computed, ref, watch } from 'vue'
+import { type Ref, computed, readonly, ref, watch } from 'vue'
 import { api, client } from './api'
 import { twitchOverview } from './status'
 import type { Incoming } from '../overlay/chat/chat'
@@ -20,6 +20,14 @@ export const managedKey = computed(() => {
   const user = o?.status.state === 'signed_in' ? o.status.user_id : ''
   return `${user}|${[...(o?.scopes ?? [])].sort().join(' ')}|${rewardsChanged.value}`
 })
+
+const masked = ref(false)
+/**
+ * Home shows the count of waiting redemptions as 「––」 or folds its numbers away: the path and the tabs must not give it
+ * away. Home sets it, and takes it back when it is left.
+ */
+export const waitingMasked = readonly(masked)
+export const maskWaiting = (on: boolean) => (masked.value = on)
 
 /**
  * What the tabs show as waiting, owned by the app so every page shows the same numbers. A page that is off
@@ -60,7 +68,8 @@ export function usePendingCounts(hidden: Ref<Set<string>>) {
     else if (msg.type === 'songs.changed') void load('/songs')
     else if (msg.type === 'redemption.changed') void load('/redemptions')
   }
+  const shown = computed(() => (waitingMasked.value ? { ...counts.value, '/redemptions': 0 } : counts.value))
   /** The waiting items on these pages together. */
-  const countOf = (paths: string[]) => paths.reduce((sum, p) => sum + (counts.value[p as Counted] ?? 0), 0)
-  return { counts: computed(() => counts.value), countOf, onMessage, loadAll }
+  const countOf = (paths: string[]) => paths.reduce((sum, p) => sum + (shown.value[p as Counted] ?? 0), 0)
+  return { counts: shown, countOf, onMessage, loadAll }
 }

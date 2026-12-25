@@ -8,6 +8,7 @@ import { setAfterNumbers } from './afterNumbers'
 import { setDocked } from './dock'
 import { shareModules } from './features'
 import { onDrawerSubmit, useDrawer } from './drawer'
+import { waitingMasked } from './pendingCounts'
 import { switchProfile } from './profiles'
 import { type Stage } from './preStream'
 import { TILES, type Tile } from './tiles'
@@ -70,7 +71,10 @@ afterEach(async () => {
 })
 
 describe('HomeView 還沒處理的兌換', () => {
-  it('lists the waiting redemptions with their count after the stream, and reloads when they change', async () => {
+  afterEach(() => setAfterNumbers({ mode: 'show', revealed: [] }))
+
+  /** Home after the stream with 7 waiting redemptions, one of them listed. */
+  async function afterStream() {
     let socket!: { onmessage?: (e: { data: string }) => void }
     vi.stubGlobal('WebSocket', class {
       onmessage?: (e: { data: string }) => void
@@ -91,22 +95,70 @@ describe('HomeView 還沒處理的兌換', () => {
       const own: Record<string, unknown> = { '/api/admin/modules': [{ id: 'redemption', enabled: true, closed: false }], '/api/admin/rewards': [], '/api/admin/checkin/today': { count: 0, recent: [] } }
       return ok(own[path] ?? responses[path])
     }) as never)
-    await home()
+    const wrapper = await home()
     await pickStage('after')
     const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.message', 'clip.state', 'songs.queue']
     socket.onmessage!({ data: JSON.stringify({ seq: 1, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
     await flushPromises()
     const block = () => document.getElementById('fulfill-heading')!.closest('section')!
+    /** The last of them is done. */
+    const finish = async () => {
+      items = []
+      socket.onmessage!({ data: JSON.stringify({ seq: 2, type: 'redemption.changed', payload: {} }) })
+      await flushPromises()
+    }
+    return { wrapper, block, finish }
+  }
+
+  it('lists the waiting redemptions with their count after the stream, and reloads when they change', async () => {
+    const { block, finish } = await afterStream()
     expect(block().querySelector('h2')!.textContent).toBe(t('home.blocks.fulfill'))
     expect(block().textContent).toContain(t('home.unfulfilledCount', { n: 7 }))
     expect(block().textContent).toContain(t('redemption.line', { name: '小魚', reward: '點歌' }))
-    items = []
     block().querySelector('a')!.focus()
-    socket.onmessage!({ data: JSON.stringify({ seq: 2, type: 'redemption.changed', payload: {} }) })
-    await flushPromises()
+    await finish()
     expect(block().textContent).toContain(t('home.noUnfulfilled'))
     // The link that had the focus went with the last redemption.
     expect(document.activeElement).toBe(document.getElementById('fulfill-heading'))
+  })
+
+  it('masks their count and list with the other numbers, on the path and the tabs too, until home is left', async () => {
+    setAfterNumbers({ mode: 'mask', revealed: [] })
+    const { wrapper, block, finish } = await afterStream()
+    const line = t('redemption.line', { name: '小魚', reward: '點歌' })
+    const toggle = () => block().querySelector<HTMLButtonElement>('.count-toggle')!
+    const label = (key: string) => t(`home.numbers.${key}`)
+    const masked = () => {
+      expect(block().textContent).toContain(t('home.unfulfilledCount', { n: '––' }))
+      expect(block().innerHTML).not.toMatch(/7 筆/)
+      expect(block().textContent).not.toContain(line)
+      expect(toggle().getAttribute('aria-label')).toContain(label('reveal'))
+      expect(waitingMasked.value).toBe(true)
+    }
+    masked()
+    toggle().focus()
+    toggle().click()
+    await flushPromises()
+    expect(put).toHaveBeenLastCalledWith('/api/admin/after-numbers', { body: { mode: 'mask', revealed: ['fulfill'] } })
+    expect(toggle().textContent).toContain(t('home.unfulfilledCount', { n: 7 }))
+    expect(toggle().getAttribute('aria-label')).toContain(label('mask'))
+    expect(block().textContent).toContain(line)
+    expect(waitingMasked.value).toBe(false)
+    expect(document.activeElement).toBe(toggle())
+
+    toggle().click()
+    await flushPromises()
+    expect(put).toHaveBeenLastCalledWith('/api/admin/after-numbers', { body: { mode: 'mask', revealed: [] } })
+    masked()
+    // The button that had the focus goes with the last redemption.
+    await finish()
+    expect(document.activeElement).toBe(document.getElementById('fulfill-heading'))
+
+    setAfterNumbers({ mode: 'hide' })
+    await flushPromises()
+    expect(waitingMasked.value).toBe(true)
+    wrapper.unmount()
+    expect(waitingMasked.value).toBe(false)
   })
 })
 
@@ -448,7 +500,16 @@ describe('HomeView numbers after the stream', () => {
     expect(put).toHaveBeenLastCalledWith('/api/admin/after-numbers', { body: { mode: 'mask', revealed: ['sound'] } })
     expect(tile().querySelector('.num')!.textContent).toContain('1')
     expect(drawer.current.value).toBeNull()
-    expect(document.activeElement).toBe(tile())
+    // The same button masks it again, so the focus stays on it.
+    expect(show.getAttribute('aria-label')).toContain(t('home.numbers.mask'))
+    expect(document.activeElement).toBe(show)
+    show.click()
+    await flushPromises()
+    expect(put).toHaveBeenLastCalledWith('/api/admin/after-numbers', { body: { mode: 'mask', revealed: [] } })
+    expect(show.textContent).toBe('––')
+    expect(show.getAttribute('aria-label')).not.toContain('1')
+    show.click()
+    await flushPromises()
     expect(await arranged()).toContain('1')
 
     setAfterNumbers({ mode: 'hide' })
@@ -546,7 +607,7 @@ describe('HomeView stats tile after the stream', () => {
     })
     const data: Record<string, unknown> = {
       ...responses,
-      '/api/admin/home-tiles': ['alerts', 'chat'],
+      '/api/admin/home-tiles': ['summary', 'alerts', 'chat'],
       '/api/admin/checkin/today': { count: 0, recent: [] },
       '/api/admin/modules': ['alerts', 'chat'].map((id) => ({ id, enabled: true, closed: false })),
       '/api/admin/stream/summary': {
@@ -578,6 +639,15 @@ describe('HomeView stats tile after the stream', () => {
     expect(tile('alerts')).not.toContain(t('home.units.alerts'))
     expect(tile('chat')).toContain('––')
     expect(tile('chat')).not.toContain('128')
+    // 本場摘要 has the same count of messages: shown or masked in one place, it is in the other too.
+    const inSummary = () => [...document.querySelectorAll<HTMLButtonElement>('.stats button')].find((b) => b.getAttribute('aria-label')?.includes(t('stage.stats.chatMessages')))!
+    const onTile = () => document.querySelector('[data-drawer-tile="chat"]')!.parentElement!.querySelector<HTMLButtonElement>('.number-layer button')!
+    for (const [press, shown] of [[inSummary, true], [inSummary, false], [onTile, true]] as const) {
+      press().click()
+      await flushPromises()
+      expect(inSummary().textContent!.includes('128')).toBe(shown)
+      expect(tile('chat').includes('128')).toBe(shown)
+    }
     setAfterNumbers({ mode: 'show' })
     await flushPromises()
     vi.advanceTimersByTime(3000)

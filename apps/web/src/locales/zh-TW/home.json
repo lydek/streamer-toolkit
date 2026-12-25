@@ -138,6 +138,7 @@
       "queue": "呈現佇列"
     },
     "unfulfilledCount": "{n} 筆未完成",
+    "unfulfilledAll": "全部",
     "noUnfulfilled": "沒有未完成的兌換",
     "sceneCount": "{n} 個場景",
     "units": {

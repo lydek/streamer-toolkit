@@ -53,6 +53,24 @@ describe('after numbers', () => {
     expect(state).toEqual({ mode: 'mask', revealed: ['counter', 'stats.redemptions'] })
   })
 
+  it('keeps a choice made before the first read answers, and puts back what that read found when saving fails', async () => {
+    for (const fails of [false, true]) {
+      vi.resetModules()
+      let answer!: (saved: unknown) => void
+      get.mockReturnValue(new Promise((r) => (answer = r)))
+      const { useAfterNumbers, saveAfterNumbers, isMasked } = await import('./afterNumbers')
+      const state = useAfterNumbers()
+      put.mockImplementation(() => (fails ? Promise.reject(new Error('down')) : Promise.resolve()))
+      const saving = saveAfterNumbers({ mode: 'mask' }).catch(() => 'refused')
+      await flushPromises()
+      expect(isMasked('counter')).toBe(true)
+      answer({ mode: 'hide', revealed: [] })
+      expect(await saving).toBe(fails ? 'refused' : undefined)
+      await flushPromises()
+      expect(state.mode).toBe(fails ? 'hide' : 'mask')
+    }
+  })
+
   it('saves one change at a time, and an older refused change leaves the newer choice', async () => {
     const { state, saveAfterNumbers } = await loaded({ mode: 'show', revealed: [] })
     let refuse!: (e: Error) => void

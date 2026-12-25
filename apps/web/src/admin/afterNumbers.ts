@@ -16,16 +16,21 @@ let queue: Promise<unknown> = Promise.resolve()
 let latest = 0
 
 export function useAfterNumbers() {
-  loading ??= api(client.GET('/api/admin/after-numbers'))
-    .then((saved) => {
-      if (saved) {
-        Object.assign(state, saved)
+  if (!loading) {
+    // In line with the saves, so a slow read never comes after one; a choice made while it runs is newer than its answer.
+    const at = latest
+    loading = queue
+      .then(() => api(client.GET('/api/admin/after-numbers')))
+      .then((saved) => {
+        if (!saved) return
         held = { mode: saved.mode, revealed: [...saved.revealed] }
-      }
-    })
-    .catch(() => {
-      loading = undefined
-    })
+        if (at === latest) Object.assign(state, saved)
+      })
+      .catch(() => {
+        loading = undefined
+      })
+    queue = loading
+  }
   return shallowReadonly(state)
 }
 
@@ -57,6 +62,9 @@ export function setAfterNumbers(change: Partial<AfterNumbers>) {
 
 /** Whether the number with this ID shows as 「––」. */
 export const isMasked = (id: string) => state.mode === 'mask' && !state.revealed.includes(id)
+
+/** Masks one shown number again. */
+export const mask = (id: string) => saveAfterNumbers({ revealed: state.revealed.filter((r) => r !== id) })
 
 /** Shows one masked number from now on (the Host keeps at most 50). */
 export const reveal = (id: string) =>
