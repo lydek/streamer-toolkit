@@ -134,6 +134,35 @@ it('names a missing playlist and keeps the send button on one line', () => {
   expect(css).toMatch(/\.say button \{\s*flex: none;\s*white-space: nowrap;/)
 })
 
+it('stays at the newest message when a narrower window wraps the lines, unless the reader scrolled up', async () => {
+  let resized = () => {}
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) {
+      resized = callback
+    }
+    observe() {}
+    disconnect() {}
+  })
+  const wrapper = await paired()
+  const list = wrapper.get('.chat').element
+  // jsdom lays nothing out.
+  const height = (value: number) => Object.defineProperty(list, 'scrollHeight', { value, configurable: true })
+  Object.defineProperty(list, 'clientHeight', { value: 100 })
+  height(500)
+  list.scrollTop = 400
+  await wrapper.get('.chat').trigger('scroll')
+  height(700)
+  resized()
+  expect(list.scrollTop).toBe(700)
+
+  list.scrollTop = 120
+  await wrapper.get('.chat').trigger('scroll')
+  height(900)
+  resized()
+  expect(list.scrollTop).toBe(120)
+  wrapper.unmount()
+})
+
 it('keeps the chat at the newest message, unless the reader scrolled up', async () => {
   const wrapper = await paired()
   const say = async (seq: number) => {
