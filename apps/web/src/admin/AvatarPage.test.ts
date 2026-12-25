@@ -124,6 +124,7 @@ describe('AvatarPage', () => {
     await w.findAll('button').find((b) => b.text() === t('avatar.add'))!.trigger('click')
     await w.get('#vtp-name').setValue('丟球')
     expect(w.get('#vtp-steps').text()).toContain(`最多 ${limits.avatar.stepsMax} 個`)
+    expect(w.get('#vtp-reward').text()).toBe(t('avatar.noReward'))
     await w.findAll('button').find((b) => b.text() === t('avatar.test'))!.trigger('click')
     const three = { kind: 'throw', item: -1, amount: { mode: 'once', count: 3 }, damage: 0 }
     expect(client.POST).toHaveBeenCalledWith('/api/admin/avatar/interactions/test', { body: { steps: [three], id: undefined } })
