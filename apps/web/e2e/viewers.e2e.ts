@@ -50,7 +50,7 @@ test('the role filter says 全部 at first, and 實況主 narrows the list', asy
 
   await filter.click()
   await page.getByRole('option', { name: zh.viewers.roles.broadcaster }).click()
-  await page.getByRole('button', { name: zh.viewers.searchButton }).click()
+  await page.getByRole('button', { name: zh.viewers.searchButton, exact: true }).click()
   await expect.poll(() => roles.at(-1)).toBe('broadcaster')
   await expect(filter).toContainText(zh.viewers.roles.broadcaster)
 })

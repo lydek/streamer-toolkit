@@ -6,7 +6,7 @@
         <!-- The logo and the name go home; the logo is for the pointer only. -->
         <RouterLink to="/" class="logo" aria-hidden="true" tabindex="-1"><i class="pi pi-video"></i></RouterLink>
         <span class="brand-text">
-          <RouterLink to="/" class="brand-name" :title="t('nav.home')">{{ t('app.name') }}</RouterLink>
+          <RouterLink to="/" ref="nameEl" class="brand-name" :title="t('nav.home')">{{ t('app.name') }}</RouterLink>
           <!-- Which settings profile is in use, with the others behind it; nothing to switch with fewer than two. -->
           <button
             v-if="profiles.list.length > 1"
@@ -148,7 +148,7 @@
         />
         <Button
           v-if="!isPhone"
-          class="search-open"
+          ref="searchButton"
           icon="pi pi-search"
           text
           rounded
@@ -214,7 +214,7 @@
       <Menu id="tabs-more" ref="moreMenu" class="tabs-more" :model="moreItems" :pt="morePt" popup @show="moreOpen = true" @hide="onMoreHide" />
     </nav>
     <TabBarEditor ref="editor" :groups="groups.map((g) => g.id)" />
-    <CommandPalette ref="palette" :hidden="hidden" />
+    <CommandPalette ref="palette" :hidden="hidden" @home="onPaletteHome" />
     <SimulateDialog ref="simulate" :bgm="live.bgm" :overlays="live.overlays" @closed="simulateButton?.$el.focus()" />
     <!-- And a second row under the app bar: the group's categories, or its pages when it has none. -->
     <nav
@@ -255,6 +255,7 @@ import { useAppEventsState } from '../../../src/admin/appEvents'
 import { drawerId, useDrawer } from '../../../src/admin/drawer'
 import { clockText } from '../../../src/clock'
 import { TOAST_MS, errorToast, successToast, warnToast } from '../../../src/admin/toasts'
+import CommandPalette from '../../../src/admin/CommandPalette.vue'
 import NavCrumb from '../../../src/admin/NavCrumb.vue'
 import PendingCount from '../../../src/admin/PendingCount.vue'
 import { modes as stageModes } from './modes'
@@ -265,9 +266,8 @@ import { DOCK_WIDE_QUERY, setChatToggle, setSheet, shownWidth, useDock } from '.
 import { useModules } from '../../../src/admin/features'
 import { useTabBar } from '../../../src/admin/tabbar'
 import TabBarEditor from '../../../src/admin/TabBarEditor.vue'
-import CommandPalette from './CommandPalette.vue'
 import SimulateDialog from '../../../src/admin/SimulateDialog.vue'
-import { navOpened } from '../../../src/admin/page'
+import { keepFocus, navOpened } from '../../../src/admin/page'
 import { useApplyMode, useModes } from '../../../src/admin/useModes'
 import { useSideScroll } from './sideScroll'
 import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from '../../../src/admin/tabs'
@@ -519,12 +519,22 @@ const simulateButton = ref<{ $el: HTMLElement }>()
 const chatButton = useTemplateRef<{ $el: HTMLElement }>('chatButton')
 watch(chatButton, (b) => setChatToggle(b?.$el), { flush: 'post' })
 onBeforeUnmount(() => setChatToggle(undefined))
+// The page search. Home takes no focus of its own; the name stands in for the button a phone does not have.
+const palette = ref<InstanceType<typeof CommandPalette>>()
+const searchButton = ref<{ $el: HTMLElement }>()
+const nameEl = ref<{ $el: HTMLElement }>()
+const onPaletteHome = () => (searchButton.value ?? nameEl.value)?.$el.focus()
 const groups = computed(() => GROUPS.filter((g) => g.pages.some((p) => !hidden.value.has(p.path))))
 // A phone's tab bar: room for the first PHONE_TABS of the user's pinned groups, in their order; the rest are in "More".
 const PHONE_TABS = 4
 const phone = window.matchMedia('(max-width: 599.98px)')
 const isPhone = ref(phone.matches)
-const onPhone = () => (isPhone.value = phone.matches)
+const onPhone = () => {
+  const inBar = !!bar.value?.contains(document.activeElement)
+  isPhone.value = phone.matches
+  // The path and the magnifier are the wide bar's, the tabs the phone's: what had the focus may be gone.
+  if (inBar) void keepFocus(() => bar.value?.querySelector<HTMLElement>(isPhone.value ? '.tabs > :is([aria-current], .current)' : '.crumb .seg') ?? nameEl.value?.$el)
+}
 phone.addEventListener('change', onPhone)
 const tabBar = useTabBar()
 const editor = ref<InstanceType<typeof TabBarEditor>>()
@@ -596,17 +606,6 @@ const moreItems = computed<MenuItem[]>(() => [
   { separator: true },
   { label: t('nav.edit'), icon: 'pi pi-sliders-h', class: 'edit', command: () => editor.value?.open() },
 ])
-
-const palette = ref<InstanceType<typeof CommandPalette>>()
-// Ctrl+K opens the page search from anywhere, a text field too.
-const onSearchKey = (e: KeyboardEvent) => {
-  if (!e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
-    e.preventDefault()
-    palette.value?.toggle()
-  }
-}
-window.addEventListener('keydown', onSearchKey)
-onBeforeUnmount(() => window.removeEventListener('keydown', onSearchKey))
 
 // Grey items also say why when hovered, like the grey tabs.
 const morePt = {
@@ -1275,7 +1274,7 @@ onBeforeUnmount(() => {
 /* Smallest phones (about 375px and below): the logo stands for the name, which screen readers still hear, and the
    warning and simulate join the icon buttons, so no button wraps alone. After the phone rules, so it wins. */
 @container top (max-width: 21rem) {
-  .brand-name {
+  .brand-name:not(:focus-visible) {
     position: absolute;
     width: 1px;
     height: 1px;

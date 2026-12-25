@@ -133,13 +133,13 @@ it("shows the path away from a phone; a phone has the first four groups in a bar
   await router.push('/viewers')
   const wrapper = mount(App, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
-  expect(wrapper.find('.crumb').exists()).toBe(true)
+  expect(wrapper.find('nav.crumb').exists()).toBe(true)
   expect(wrapper.find('.tabs').exists() || wrapper.find('.sub-tabs').exists()).toBe(false)
 
   phone.matches = true
   changed.forEach((f) => f())
   await flushPromises()
-  expect(wrapper.find('.crumb').exists()).toBe(false)
+  expect(wrapper.find('nav.crumb').exists()).toBe(false)
   const t = i18n.global.t
   expect(wrapper.findAll('.tabs > *').map((e) => e.text())).toEqual([...['home', 'song', 'chat', 'interact'].map((g) => t(`nav.groups.${g}`)), t('nav.more')])
   // 觀眾, the open page's group, is in 更多.
