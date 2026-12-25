@@ -27,9 +27,9 @@
             </span>
           </template>
         </AutoComplete>
-        <Button type="submit" :label="noScope ? t('shoutouts.clipOnly') : t('shoutouts.send')" :disabled="sending" />
+        <Button type="submit" :label="clipOnly ? t('shoutouts.clipOnly') : t('shoutouts.send')" :disabled="sending" />
       </form>
-      <p v-if="noScope" class="scope-hint" data-no-scope>
+      <p v-if="clipOnly" class="scope-hint" data-no-scope>
         {{ t('shoutouts.noScope') }}
         <Button :label="t('shoutouts.grant')" text size="small" @click="grant" />
       </p>
@@ -211,9 +211,9 @@ import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { keepFocus, nextRow, secondPress } from './page'
 import { errorToast, successToast } from './toasts'
-import { twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
 import { useSteadyRows } from './steadyRows'
+import { clipOnly, recommend } from './recommend'
 import { requestScopes } from './scopes'
 import { vFilled } from './validity'
 import { formatClock } from '../format'
@@ -316,7 +316,6 @@ const sending = ref(false)
 const history = ref<Schemas['ShoutoutInfo'][]>([])
 const { rows: past, on: onHistory } = useSteadyRows(() => history.value, (s) => s.id)
 const historyLoaded = ref(false)
-const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPES.shoutouts))
 const grant = () => requestScopes([SCOPES.shoutouts], router).catch((e) => toast.add(errorToast(message(e))))
 
 const suggestions = ref<Schemas['ShoutoutSuggestions']>()
@@ -367,13 +366,11 @@ async function sendShoutout() {
   if (sending.value) return
   sending.value = true
   await change(async () => {
-    const { shoutout, clipError, notRecorded } = await api(client.POST('/api/admin/shoutouts', { body: { channel: channel.value.trim() } }))
-    if (notRecorded) toast.add(errorToast(t('shoutouts.notRecorded')))
-    channel.value = ''
-    if (shoutout.shoutoutError) toast.add(errorToast(t('shoutouts.notSentReason', { reason: errorMessage(shoutout.shoutoutError) })))
-    if (clipError) toast.add(errorToast(t('shoutouts.noClipReason', { reason: errorMessage(clipError) })))
-    if (!shoutout.shoutoutError) toast.add(successToast(t(shoutout.clip ? 'shoutouts.sentClip' : 'shoutouts.sent')))
-    else if (shoutout.clip) toast.add(successToast(t('shoutouts.clipQueued')))
+    const sent = channel.value
+    const said = await recommend(sent, t)
+    // Twitch takes a moment: what was typed meanwhile is the next channel.
+    if (channel.value === sent) channel.value = ''
+    for (const { text, error } of said) toast.add(error ? errorToast(text) : successToast(text))
   })
   await loadHistory()
   // A raider shouted out moves down.

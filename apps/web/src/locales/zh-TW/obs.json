@@ -411,6 +411,8 @@
       "surprised": "驚訝",
       "neutral": "預設"
     },
+    "faceSent": "已送出表情「{face}」。",
+    "faceReset": "已改回預設表情。",
     "interactions": "VTuber Plus 互動",
     "noInteractions": "還沒有互動。",
     "add": "新增互動",

@@ -11,8 +11,5 @@
   "ChatDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
   "CheckinDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
   "CheckinDrawer.vue TS2353 Object literal may only specify known properties, and 'required' does not exist",
-  "PollsDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
-  "PollsDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
-  "ShoutoutDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
   "ViewersDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'."
 ]
