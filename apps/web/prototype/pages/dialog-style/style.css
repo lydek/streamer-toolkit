@@ -216,11 +216,16 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
 
 /* The bar over ticked rows (BulkBar.vue, BulkRows.vue) floats at the foot of the window, over the page rather than in it:
    ticking a row moves nothing on the page, and the bar stays in reach however far down the ticked rows are. Centred on
-   the page (FullPage.vue's 72rem from the left), clear of a docked chat panel. */
+   the page, whichever side a chat panel is docked on. */
+.app-main > main {
+  anchor-name: --page;
+}
+
 .bulk-float {
   position: fixed;
-  bottom: 1.5rem;
-  left: calc(min(100vw - var(--dock-right, 0px), 72rem) / 2);
+  bottom: calc(1.5rem + var(--bottom-tabs-h, 0px));
+  left: calc((100% - var(--dock-right, 0px)) / 2);
+  left: anchor(--page center, 50%);
   z-index: 5;
   anchor-name: --bulk-float;
   display: flex;
@@ -228,7 +233,8 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   align-items: center;
   gap: 0.5rem 0.75rem;
   width: max-content;
-  max-width: calc(100vw - var(--dock-right, 0px) - 2.5rem);
+  max-width: calc(100% - var(--dock-right, 0px) - 2.5rem);
+  max-width: calc(anchor-size(--page width, 100%) - 2.5rem);
   padding: 0.375rem 0.5rem 0.375rem 1rem;
   border: 1px solid var(--p-content-border-color);
   border-radius: 0.75rem;
@@ -242,13 +248,18 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   margin-right: auto;
 }
 
-body:has(.tabs.bottom) .bulk-float {
-  bottom: 6.5rem;
+/* Over the cards after its own. */
+.tbl-wrap:has(.bulk-float) {
+  z-index: 1;
 }
 
-/* The page gets that much more to scroll, so its last row clears the bar. */
+/* The page gets that much more to scroll, so its last row clears the bar, and so does a row Tab stops at. */
 .app-main:has(.bulk-float) > main {
   padding-bottom: 6rem;
+}
+
+:root:has(.bulk-float) {
+  scroll-padding-bottom: calc(5.5rem + var(--bottom-tabs-h, 0px));
 }
 
 /* Below 600px the group tabs are a fixed bottom bar (AppBar.vue); keep the page end clear of it, and show
@@ -270,14 +281,17 @@ body:has(.tabs.bottom) .bulk-float {
   }
 
   /* Above the tab bar, and the sub-tabs on it when the tabs were put at the bottom. */
-  .bulk-float,
-  body:has(.tabs.bottom) .bulk-float {
+  .bulk-float {
     bottom: calc(4.75rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px));
   }
 
   /* The bar takes two or three lines. */
   .app-main:has(.bulk-float) > main {
     padding-bottom: 9rem;
+  }
+
+  :root:has(.bulk-float) {
+    scroll-padding-bottom: calc(12.5rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px));
   }
 }
 

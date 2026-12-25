@@ -90,9 +90,24 @@ it('stops before the next row when cancelled, and leaves the rest ticked', async
   expect(reload).toHaveBeenCalledTimes(1)
 })
 
+it('leaves the ticks of a page turned to while the requests run', async () => {
+  const { w, selected, remove } = open(['a', 'other'])
+  let answer = () => {}
+  remove.mockImplementationOnce(() => new Promise<void>((done) => (answer = done)))
+  await w.get('[data-bulk-delete]').trigger('click')
+  await flushPromises()
+  await w.get('[data-bulk-confirm]').trigger('click')
+  await flushPromises()
+  await w.setProps({ items: [row('other'), row('more')] })
+  answer()
+  await flushPromises()
+  expect(remove.mock.calls).toEqual([[row('a')]])
+  expect([...selected]).toEqual(['other'])
+})
+
 it('shows nothing until a row on screen is ticked', () => {
-  expect(open([]).w.find('.bulk').exists()).toBe(false)
-  expect(open(['hidden']).w.find('.bulk').exists()).toBe(false)
+  expect(open([]).w.find('.bulk-float').exists()).toBe(false)
+  expect(open(['hidden']).w.find('.bulk-float').exists()).toBe(false)
   expect(open(['a', 'hidden']).w.get('[role="status"]').text()).toBe(i18n.global.t('bulkRows.picked', { n: 1 }))
 })
 

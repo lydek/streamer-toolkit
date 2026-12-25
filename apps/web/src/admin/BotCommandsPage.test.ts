@@ -178,11 +178,11 @@ it('keeps the focus in the bulk bar when every command is ticked from it', async
   list = [command, { ...command, id: 'c2', name: 'lurk' }]
   const w = await open()
   await w.get('[data-command="c1"] input[type="checkbox"]').setValue(true)
-  const all = w.findAll('.bulk button').find((b) => b.text() === t('bulkRows.all'))!
+  const all = w.findAll('.bulk-float button').find((b) => b.text() === t('bulkRows.all'))!
   ;(all.element as HTMLElement).focus()
   await all.trigger('click')
   await flushPromises()
-  expect(w.findAll('.bulk button').some((b) => b.text() === t('bulkRows.all'))).toBe(false)
+  expect(w.findAll('.bulk-float button').some((b) => b.text() === t('bulkRows.all'))).toBe(false)
   expect(document.activeElement).toBe(w.get('[data-bulk-clear]').element)
 })
 
