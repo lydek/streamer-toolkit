@@ -5,7 +5,6 @@
     "tabs.ts": "apps/web/src/admin/tabs.ts",
     "FullPage.vue": "apps/web/src/admin/FullPage.vue",
     "TabBarEditor.vue": "apps/web/src/admin/TabBarEditor.vue",
-    "ToastLayer.vue": "apps/web/src/admin/ToastLayer.vue",
     "StageCard.vue": "apps/web/src/admin/StageCard.vue",
     "stage.ts": "apps/web/src/admin/stage.ts",
     "preStream.ts": "apps/web/src/admin/preStream.ts",

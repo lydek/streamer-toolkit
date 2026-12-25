@@ -83,7 +83,7 @@ test('toasts stay above an open dialog, whether they come before or after it', a
   fail()
   await expect(toast).toBeVisible()
   // An error can be copied.
-  await expect(toast.locator('.p-toast-summary')).toHaveCSS('user-select', 'text')
+  await expect(toast.locator('.p-toast-detail')).toHaveCSS('user-select', 'text')
   await expect.poll(() => topmost(page)).toContain('p-toast')
   // Bottom right, where OpenVue put it before it was a popover (polled: the toast slides in).
   const gap = async () => {
@@ -100,6 +100,33 @@ test('toasts stay above an open dialog, whether they come before or after it', a
   await add.click()
   await expect(dialog).toBeVisible()
   await expect.poll(() => topmost(page)).toContain('p-toast')
+})
+
+test('on a phone only the newest notification shows, but a failure stays', async ({ page }) => {
+  await page.addInitScript(() => {
+    let calls = 0
+    // The first copy is refused.
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { if (!calls++) throw new Error('refused') } } })
+  })
+  await openAdmin(page, {
+    overview: {
+      client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' },
+      bot_account: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: Date.now() + 600_000 },
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/settings/connections')
+  const copyUrl = page.getByRole('button', { name: zh.settings.bot.copyUrl })
+  await copyUrl.click()
+  await copyUrl.click()
+  await page.getByRole('button', { name: zh.settings.bot.copyCode }).click()
+  const shown = page.locator('.p-toast-message:visible')
+  await expect(shown).toHaveText([new RegExp(`${zh.toast.error}\\s*${zh.chat.copyFailed}`), new RegExp(`${zh.toast.success}\\s*${zh.settings.bot.codeCopied}`)])
+  // One line each: the kind beside the words.
+  for (const box of await shown.all()) expect((await box.boundingBox())!.height).toBeLessThan(60)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(shown).toHaveCount(3)
 })
 
 test('Esc in a dialog opened from a drawer closes only the dialog, the next one the drawer', async ({ page }) => {

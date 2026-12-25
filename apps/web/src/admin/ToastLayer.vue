@@ -7,7 +7,16 @@
     :breakpoints="{ '600px': { width: 'calc(100vw - 2.5rem)' } }"
     :close-button-props="{ autofocus: false }"
     :pt="{ root: { popover: 'manual' } }"
-  />
+  >
+    <!-- A title says what kind of message it is, so the colour is not the only cue. -->
+    <template #message="{ message }">
+      <i :class="['p-toast-message-icon', ICONS[message.severity as keyof typeof ICONS]]" aria-hidden="true"></i>
+      <div class="p-toast-message-text">
+        <span class="p-toast-summary">{{ t(`toast.${message.severity}`) }}</span>
+        <div class="p-toast-detail">{{ message.summary }}</div>
+      </div>
+    </template>
+  </Toast>
 </template>
 
 <script setup lang="ts">
@@ -17,6 +26,12 @@ import { useI18n } from 'vue-i18n'
 import { cappedToasts, type ShownToast } from './toasts'
 
 const { t } = useI18n()
+const ICONS = {
+  success: 'pi pi-check-circle',
+  info: 'pi pi-info-circle',
+  warn: 'pi pi-exclamation-triangle',
+  error: 'pi pi-times-circle',
+}
 // OpenVue's Toast keeps what it draws in `messages` and has no limit of its own.
 // shortcut: this rewrites OpenVue's internal `messages`, which an upgrade may rename; ToastLayer.test.ts fails then,
 // and the merge and cap move to a wrapper around `toast.add`.

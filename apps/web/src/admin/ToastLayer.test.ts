@@ -20,6 +20,20 @@ it('draws at most four toasts, and the same message once with its count', async 
   w.unmount()
 })
 
+it('says what kind of message each is before its words', async () => {
+  const w = mount(ToastLayer, { global, attachTo: document.body })
+  await flushPromises()
+  const kinds = { success: '完成', info: '提示', warn: '注意', error: '失敗' }
+  for (const severity of Object.keys(kinds)) ToastEventBus.emit('add', { severity, summary: '已儲存。', life: 9000 })
+  await flushPromises()
+  const drawn = [...document.querySelectorAll('.p-toast-message[role="alert"]')]
+  expect(drawn.map((m) => [m.querySelector('.p-toast-summary')!.textContent, m.querySelector('.p-toast-detail')!.textContent])).toEqual(
+    Object.values(kinds).map((kind) => [kind, '已儲存。']),
+  )
+  expect(drawn.every((m) => m.querySelector('.p-toast-message-icon.pi')?.getAttribute('aria-hidden') === 'true')).toBe(true)
+  w.unmount()
+})
+
 afterEach(() => {
   vi.restoreAllMocks()
   for (const k of ['showPopover', 'hidePopover']) Reflect.deleteProperty(HTMLElement.prototype, k)

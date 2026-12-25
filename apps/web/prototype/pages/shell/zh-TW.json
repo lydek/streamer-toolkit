@@ -1,12 +1,6 @@
 {
   "appBar": {
     "home": "回首頁",
-    "toast": {
-      "success": "完成",
-      "info": "提示",
-      "warn": "注意",
-      "error": "失敗"
-    },
     "moreActions": "更多動作",
     "tabsCount": "已選 {n} 個分頁，其他放在「更多」",
     "tabsPhone": "手機一律用下方分頁列，只放前 4 個，其他收進「更多」。",
