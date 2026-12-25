@@ -6,7 +6,6 @@
     "FullPage.vue": "apps/web/src/admin/FullPage.vue",
     "StageCard.vue": "apps/web/src/admin/StageCard.vue",
     "stage.ts": "apps/web/src/admin/stage.ts",
-    "preStream.ts": "apps/web/src/admin/preStream.ts",
     "homeLines.ts": "apps/web/src/admin/homeLines.ts",
     "homeData.ts": "apps/web/src/admin/homeData.ts",
     "tiles.ts": "apps/web/src/admin/tiles.ts",

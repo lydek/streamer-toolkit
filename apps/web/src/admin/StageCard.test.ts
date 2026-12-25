@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { i18n } from '../i18n'
 import { client } from './api'
+import { shareModules } from './features'
 import type { LiveState } from './liveState'
 import StageCard from './StageCard.vue'
 import { useStage } from './stage'
@@ -204,6 +205,33 @@ describe('StageCard checks', () => {
       expect(warn).toHaveLength(3)
       expect(warn.every((li) => li.get('a').attributes('href') === '/obs-sources')).toBe(true)
     })
+  })
+
+  it('opens a paused song reward in place: the line goes and the focus stays in the block', async () => {
+    let paused = true
+    const reward = () => ({ id: 'r1', title: '點歌', manageable: true, is_enabled: true, is_paused: paused })
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data: path === '/api/admin/song-rules' ? { rules: { reward_id: 'r1' } } : path === '/api/admin/rewards' ? [reward()] : path === '/api/admin/modules' ? [] : null,
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    vi.spyOn(client, 'PATCH').mockImplementation((() => {
+      paused = false
+      return Promise.resolve({ data: undefined, response: new Response(null, { status: 204 }) })
+    }) as never)
+    shareModules([])
+    const wrapper = mount(Blocks, { props: { live: { status: 'open', lastSeq: 1 } }, global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+    await flushPromises()
+    const line = t('stage.checks.songReward', { title: '點歌' })
+    const row = () => wrapper.findAll('.checks li').find((li) => li.text().includes(line))
+    expect(row()!.classes()).toContain('warn')
+    const button = row()!.get('button')
+    expect(button.attributes('aria-label')).toBe(t('app.labelled', { label: t('stage.checks.open'), value: line }))
+    button.element.focus()
+    await button.trigger('click')
+    await flushPromises()
+    expect(row()).toBeUndefined()
+    expect(document.activeElement?.textContent).toBe(t('stage.checks.fold'))
   })
 
   it('starts with every check, folds to none even with checks not ready, keeps the count, and unfolds again', async () => {

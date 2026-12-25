@@ -142,14 +142,16 @@ test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a
     // OBS on another PC: overlays cannot be added from here.
     sources: { connected: true, local: false, live_scene: 'Game', scenes: ['Game'], sources: [] },
   })
-  await expect(stage(page).getByText('3 / 4 好了')).toBeVisible()
+  // Twitch and EventSub are both fine, which makes one line.
+  await expect(check(page, zh.stage.checks.twitchAndEventsub.ok)).toBeVisible()
+  await expect(stage(page).getByText('2 / 3 好了')).toBeVisible()
   // A missing overlay links to the OBS sources page, which shows where it is.
   const chat = check(page, zh.stage.checks.overlay.chat.bad)
   await expect(chat.getByRole('link')).toHaveAttribute('href', /\/obs-sources$/)
 
   // The overlay is added to OBS: the Host pushes the new count.
   overlaysNow({ ...overlays, chat: 1 })
-  await expect(stage(page).getByText('4 / 4 好了')).toBeVisible()
+  await expect(stage(page).getByText('3 / 3 好了')).toBeVisible()
   await expect(stage(page).locator('a.fix')).toHaveCount(0)
 })
 
@@ -211,6 +213,34 @@ test('on a phone each check keeps its name at least a line wide, its OBS tag dro
       }),
     )
   expect(squeezed).toEqual([])
+})
+
+test('on a phone the mode, the songs and a paused song reward keep their button or link on their line', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const modules = ['scene', 'songs', 'rewards', 'singing-booth'].map((id) => ({ id, enabled: true, closed: false }))
+  const title = '點一首歌給台主唱（下播前最後三首，請先看歌單）'
+  let paused = true
+  const reward = () => ({ id: 'r1', title, cost: 1, prompt: '', background_color: '#000000', is_enabled: true, is_paused: paused, is_user_input_required: true, manageable: true, skip_queue: false })
+  const mode = { id: 'a', name: '唱歌', icon: 'microphone', scene: 'Game', sources: [], audio: [], music: null, chat: null, break_card: null, clips: null, rewards: null }
+  // Registered after the shared mocks, so these win.
+  const answers = () =>
+    ({ modes: { modes: [mode], active: 'a' }, 'song-rules': { rules: { reward_id: 'r1' }, replies: {} }, rewards: [reward()], 'song-list': { songs: [{}, {}], categories: [] }, 'singing-booth': { connected: true, address: '', requests: [{ id: '1', state: 'missing' }] } }) as Record<string, unknown>
+  await open(page, { state: 'offline' }, null, { modules, obs: { state: 'connected', reason: null } })
+  await page.route(/\/api\/admin\/(modes|song-rules|rewards|song-list|singing-booth)$/, (r) => r.fulfill({ json: answers()[r.request().url().split('/').pop()!] }))
+  await page.route('**/api/admin/rewards/r1', (r) => ((paused = false), r.fulfill({ json: reward() })))
+  await page.reload()
+
+  await expect(check(page, zh.stage.checks.mode.replace('{name}', '唱歌').replace('{scene}', 'Game'))).toBeVisible()
+  const row = check(page, zh.stage.checks.songReward.replace('{title}', title))
+  const songs = check(page, zh.stage.checks.songBooth.replace('{n}', '2').replace('{ready}', '0').replace('{queued}', '1'))
+  await expect(songs.getByRole('link', { name: zh.stage.checks.toBooth })).toHaveAttribute('href', /\/singing-booth$/)
+  for (const line of [row, songs]) {
+    const [text, fix] = await Promise.all([line.locator(':scope > span').boundingBox(), line.locator('.fix').boundingBox()])
+    expect(fix!.x).toBeGreaterThanOrEqual(text!.x + text!.width - 1)
+    expect(fix!.y).toBeLessThan(text!.y + text!.height)
+  }
+  await row.getByRole('button').click()
+  await expect(row).toHaveCount(0)
 })
 
 test('signed out and OBS away, the checks say so and fixing leads to the connection settings', async ({ page }) => {

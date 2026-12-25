@@ -2,12 +2,9 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { errorMessage, i18n } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { type LiveState } from '../../../src/admin/liveState'
-import { type Check, type Stage, preStreamChecks, sessionRange, streamStage } from './preStream'
-import { errorToast, successToast } from '../../../src/admin/toasts'
-import { modes } from './modes'
+import { type Check, type Stage, preStreamChecks, sessionRange, streamStage } from '../../../src/admin/preStream'
 import { botAccount } from './botAccount'
-import { DEMO_ENDED, LAST_TITLE, SONGS_SUNG, SONG_LIST, STANDBY_UNTIL } from './demo'
-import { useToast } from 'openvue/usetoast'
+import { DEMO_ENDED, LAST_TITLE, SONGS_SUNG } from './demo'
 import { clockText } from '../../../src/clock'
 import { twitchOverview } from '../../../src/admin/status'
 import { useServices } from '../../../src/admin/services'
@@ -58,45 +55,25 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
 
   // The app bar keeps the Twitch status current; OBS and the open overlays come with the live events.
   const services = useServices()
-  // What the extra checklist lines and counts are read from; a failed read leaves its line out.
-  const toast = useToast()
+  // What the lines and counts no Host operation answers yet are read from; a failed read leaves its line out.
   const info = shallowRef<Schemas['StreamInfo']>()
-  const rewards = shallowRef<Schemas['ChannelReward'][]>()
   const today = shallowRef<Schemas['CheckinToday']>()
-  const songRewardId = shallowRef<string | null>()
   const keep = <V>(into: { value: V | undefined }, from: Promise<V>) => void from.then((v) => (into.value = v), () => {})
-  const loadRewards = () => keep(rewards, api(client.GET('/api/admin/rewards')))
   keep(info, api(client.GET('/api/admin/stream-info')))
   keep(today, api(client.GET('/api/admin/checkin/today')))
-  void api(client.GET('/api/admin/song-rules')).then((r) => (songRewardId.value = r.rules.reward_id), () => {})
-  loadRewards()
-  async function openReward(r: Schemas['ChannelReward']) {
-    try {
-      await api(client.PATCH('/api/admin/rewards/{id}', { params: { path: { id: r.id } }, body: { is_paused: false } }))
-      toast.add(successToast(t('stage.checks.opened', { title: r.title })))
-    } catch (e) {
-      toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
-    }
-    loadRewards()
-  }
-  function extraChecks(): Check[] {
-    const mode = modes.list.find((m) => m.name === modes.active)
-    // The reward 點歌 asks for is the one the song rules name.
-    const paused = rewards.value?.find((r) => r.id === songRewardId.value && r.manageable && r.is_enabled && r.is_paused)
+  // The app's own checks (extraChecks.ts) come after these, in StageCard.vue.
+  function demoChecks(): Check[] {
     const lines: (Check | false)[] = [
-      !!mode && { id: 'mode', ok: true, fix: '/modes', text: t('stage.checks.mode', { name: mode.name, scene: mode.scene }) },
       botAccount.value === 'expired' && { id: 'bot', ok: false, warn: true, fix: '/settings/connections', fixLabel: t('settings.bot.relogin'), text: t('appBar.pending.botExpired') },
       // The old file's last stream had another title than the one now set (it keeps its own `info` for the form).
-      !!info.value?.title && { id: 'title', ok: false, warn: true, fix: '/stream-info', fixLabel: t('stage.checks.titleFix'), text: t('stage.checks.title', { title: LAST_TITLE }) },
-      { id: 'songList', ok: true, fix: '/songs', text: t('stage.checks.songList', SONG_LIST) },
-      !!paused && { id: 'songReward', ok: false, warn: true, fix: '/rewards', text: t('stage.checks.songReward', { title: paused.title }), action: { label: t('stage.checks.open'), run: () => void openReward(paused) } },
-      { id: 'standby', ok: true, fix: '/screen-tools', text: t('stage.checks.standby', { until: STANDBY_UNTIL }) },
+      !!info.value?.title && { id: 'title' as Check['id'], ok: false, warn: true, fix: '/stream-info', fixLabel: t('stage.checks.titleFix'), text: t('stage.checks.title', { title: LAST_TITLE }) },
     ]
     return lines.filter((c): c is Check => !!c)
   }
-  const checks = computed(() =>
-    preStreamChecks(twitchOverview.value, source.live(), source.modules(), source.live().overlays, services.unused, extraChecks()),
-  )
+  const checks = computed(() => [
+    ...preStreamChecks(twitchOverview.value, source.live(), source.modules(), source.live().overlays, services.unused),
+    ...demoChecks(),
+  ])
 
   onScopeDispose(() => {
     window.clearInterval(clock)

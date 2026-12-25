@@ -28,9 +28,17 @@ export function sessionRange(startedAt: string, endedAt: string): string {
 
 /** One pre-stream check: whether it is fine, and where to fix it (a page or a settings section). */
 export interface Check {
-  id: 'twitch' | 'eventsub' | 'bot' | 'obs' | `overlay.${OverlayKind}`
+  id: 'twitch' | 'eventsub' | 'twitchAndEventsub' | 'bot' | 'obs' | 'mode' | 'songReward' | 'songList' | 'break' | `overlay.${OverlayKind}`
   ok: boolean
   fix: string
+  /** The line itself, when it names something (extraChecks.ts). */
+  text?: string
+  /** Not ready only warns: the stream works without it. */
+  warn?: boolean
+  /** The fix link's name instead of 修正. */
+  fixLabel?: string
+  /** Fixed in place by a button with this name instead of a link. */
+  action?: { label: string; run: () => Promise<void> }
 }
 
 type OverlayKind = 'chat' | 'alerts' | 'checkin' | 'sound' | 'bgm' | 'polls' | 'clip' | 'songs'
@@ -52,8 +60,8 @@ const OVERLAYS: { kind: OverlayKind; module: string; page: string }[] = [
 
 /**
  * The pre-stream checklist: Twitch signed in, EventSub connected, OBS connected, and an OBS source open for each
- * enabled feature's overlay. A bot account that needs signing in again is listed too. Later features add their own
- * checks here.
+ * enabled feature's overlay (one that is not only warns). A bot account that needs signing in again is listed too.
+ * `useExtraChecks` has the ones that need more than the live state.
  */
 export function preStreamChecks(
   overview: Schemas['Overview'] | undefined,
@@ -67,18 +75,22 @@ export function preStreamChecks(
   // A service not used is not checked, nor are overlays in OBS while OBS is not used.
   const usesTwitch = !unused.includes('twitch')
   const usesObs = !unused.includes('obs')
+  const signedIn = overview?.status.state === 'signed_in'
+  const connected = overview?.eventsub_connected === true
   return [
     ...(usesTwitch
       ? [
-          { id: 'twitch', ok: overview?.status.state === 'signed_in', fix: twitch },
-          { id: 'eventsub', ok: overview?.eventsub_connected === true, fix: twitch },
+          // Both fine: one line. Otherwise each says what is wrong.
+          ...(signedIn && connected
+            ? [{ id: 'twitchAndEventsub', ok: true, fix: twitch } as const]
+            : [{ id: 'twitch', ok: signedIn, fix: twitch } as const, { id: 'eventsub', ok: connected, fix: twitch } as const]),
           // Only when it is set up and lost its sign-in; no bot account is a fine choice.
           ...(overview?.bot_account?.state === 'expired' ? [{ id: 'bot', ok: false, fix: '/settings/connections#bot-account' } as const] : []),
         ] satisfies Check[]
       : []),
     ...(usesObs ? [{ id: 'obs', ok: live.obs?.state === 'connected', fix: '/settings/connections#obs' } satisfies Check] : []),
     ...OVERLAYS.filter((o) => usesObs && enabled.has(o.module)).map(
-      (o): Check => ({ id: `overlay.${o.kind}`, ok: (overlays?.[o.kind] ?? 0) > 0, fix: o.page }),
+      (o): Check => ({ id: `overlay.${o.kind}`, ok: (overlays?.[o.kind] ?? 0) > 0, warn: true, fix: o.page }),
     ),
   ]
 }
