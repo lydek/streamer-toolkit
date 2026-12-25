@@ -26,10 +26,10 @@
       <NavCrumb v-if="!isPhone" :groups="groups" :hidden="hidden" :group-to="target" :category-to="(c) => categoryTarget(c, hidden, lastInCategory[c.id])" :count-of="countOf" />
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
-      <div class="bar-status">
+      <div class="bar-status" :class="{ brief: lightsBrief }">
         <!-- 模式, one button each; those that would add a line to the bar wait behind "More". A narrower bar names only
              the one in use; a phone shows icons only. -->
-        <div v-if="modes.length && !hidden.has('/modes')" class="modes" role="group" :aria-label="t('pages.modes.name')">
+        <div v-if="modes.length && !hidden.has('/modes')" class="modes" :class="{ icons: iconsOnly }" role="group" :aria-label="t('pages.modes.name')">
           <button
             v-for="m in shownModes"
             :key="m.id"
@@ -268,8 +268,8 @@ import { useTabBar } from '../../../src/admin/tabbar'
 import TabBarEditor from '../../../src/admin/TabBarEditor.vue'
 import SimulateDialog from '../../../src/admin/SimulateDialog.vue'
 import { keepFocus, navOpened } from '../../../src/admin/page'
+import { useSideScroll } from '../../../src/admin/sideScroll'
 import { useApplyMode, useModes } from '../../../src/admin/useModes'
-import { useSideScroll } from './sideScroll'
 import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from '../../../src/admin/tabs'
 import { formatList } from '../../../src/format'
 
@@ -296,6 +296,10 @@ const metaShown = ref(true)
 const split = ref(false)
 // Whether the other modes show their names (the container query on .modes below).
 const namesShown = ref(true)
+// The last things to give way before a second line: the name of the mode in use, then what is wrong with a light (its
+// label still says it, and at these widths only a light with a problem shows).
+const iconsOnly = ref(false)
+const lightsBrief = ref(false)
 // Without names a mode is its icon, so one whose icon another mode has too waits behind "More": a row of the same moon
 // says nothing.
 const tellable = computed(() =>
@@ -415,20 +419,27 @@ async function measureModes(row: HTMLElement, run: number) {
     }
     return low || -1
   }
+  const names = namesShown.value
   split.value = false
   metaShown.value = true
+  iconsOnly.value = lightsBrief.value = false
   if (!isPhone.value && row.clientWidth > 832) {
     // One line: the tools, last in the row, still start beside the name.
     const tools = row.querySelector('.bar-tools')
     const oneLine = () =>
       row.scrollWidth <= row.clientWidth && (!tools || tools.getBoundingClientRect().top < brandEl.value!.getBoundingClientRect().bottom)
-    for (const meta of [true, false]) {
-      metaShown.value = meta
+    for (const gone of [0, 1, 2, 3]) {
+      metaShown.value = gone < 1
+      iconsOnly.value = gone > 1
+      lightsBrief.value = gone > 2
+      if (iconsOnly.value) namesShown.value = false
       const n = await most(oneLine)
       if (run !== modesRun) return
       if (n >= 0) return void (modesShown.value = n)
     }
     metaShown.value = true
+    iconsOnly.value = lightsBrief.value = false
+    namesShown.value = names
     split.value = true
   }
   const height = () => (row.scrollWidth > row.clientWidth ? Infinity : row.offsetHeight)
@@ -615,12 +626,11 @@ const morePt = {
 // Sub-tabs scroll sideways in one row (a mouse drags it); a fade at either edge says there is more that way.
 const subTabsEl = ref<HTMLElement>()
 const subSide = useSideScroll(subTabsEl)
-const checkSubEnd = subSide.check
-watch(group, () => void nextTick(checkSubEnd), { flush: 'post' })
+watch(group, () => void nextTick(subSide.check), { flush: 'post' })
 // The current sub-tab may sit past the row's right edge on a narrow window: scroll the row (not the page) to it.
 const revealSubTab = () => {
   revealCurrentTab(subTabsEl.value)
-  checkSubEnd()
+  subSide.check()
 }
 watch(() => route.path, () => void nextTick(revealSubTab), { flush: 'post' })
 
@@ -804,6 +814,11 @@ onBeforeUnmount(() => {
   .modes button[aria-pressed='false'] > span {
     display: none;
   }
+}
+
+.modes.icons button > span,
+.brief :deep(.light-text) {
+  display: none;
 }
 
 @media (max-width: 599.98px) {

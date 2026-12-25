@@ -335,7 +335,7 @@ test('on a phone the header keeps to one line: 隱藏畫面卡片 stays, the res
   await page.route('**/api/admin/checkin/deductions*', (r) => r.fulfill({ json: [] }))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/admin/checkin')
-  const header = page.locator('.page-header .page-end')
+  const header = page.locator('.page-top .page-end')
   const hide = header.getByRole('button', { name: zh.checkin.push.hide })
   // Opening the page focuses the first button shown, not one hidden away.
   await expect(hide).toBeFocused()

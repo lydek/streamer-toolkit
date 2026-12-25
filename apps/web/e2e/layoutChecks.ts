@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test'
 
 export const E2E_VIEWPORTS = [
+  [1920, 1080],
   [1280, 720],
   [768, 1024],
   [390, 844],

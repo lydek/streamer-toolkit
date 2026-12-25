@@ -345,7 +345,7 @@ void load()
 
 .preview-col {
   position: sticky;
-  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + 0.75rem);
+  top: calc(var(--appbar-h, 0px) + 0.75rem);
 }
 
 .per-row {

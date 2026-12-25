@@ -315,7 +315,7 @@ function toggle(f: Feature) {
   align-items: center;
   gap: 0.25rem 0.75rem;
   margin: 1rem 0 0.25rem;
-  scroll-margin-top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + 0.5rem);
+  scroll-margin-top: calc(var(--appbar-h, 0px) + 0.5rem);
 }
 
 .bulk {

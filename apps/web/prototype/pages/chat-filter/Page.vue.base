@@ -463,7 +463,6 @@ api(client.GET('/api/admin/viewers/groups'))
 .chat-filter {
   display: grid;
   gap: 1rem;
-  max-width: 90rem;
 }
 
 .chat-filter small,
@@ -518,12 +517,13 @@ td.end {
 
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
   gap: 1rem;
   align-items: start;
 }
 
-@container view (max-width: 64rem) {
+/* Side by side only where a rule's hint, number boxes and all, keeps to one line. */
+@container view (max-width: 70rem) {
   .split {
     grid-template-columns: minmax(0, 1fr);
   }

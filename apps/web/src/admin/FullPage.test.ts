@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { computed, defineComponent, ref } from 'vue'
 import { i18n } from '../i18n'
 import FullPage from './FullPage.vue'
 import { client } from './api'
@@ -131,6 +131,59 @@ describe('FullPage page tabs', () => {
     expect((await at('/leaderboard')).find('nav.page-tabs').exists()).toBe(false)
     hiddenPages.set = new Set(['/card-style', '/checkin-rules'])
     expect((await at('/checkin')).find('nav.page-tabs').exists()).toBe(false)
+  })
+
+  it('hands on the focus of a button the window hid, but never takes it from where the user went since', async () => {
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(800)
+    const hidden = new Set<Element>()
+    vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
+      return (this.isConnected && !hidden.has(this) ? [{}] : []) as unknown as DOMRectList
+    })
+    const router = testRouter()
+    await router.push('/card-style')
+    const actions = ref(['儲存', '同步'])
+    const Page = defineComponent({
+      setup: () => ({ actions, overlay: ref<string>() }),
+      components: { FullPage },
+      template: `<FullPage title="x" :overlay="overlay"><template #actions><button v-for="a in actions" :key="a" class="p-button">{{ a }}</button></template><input></FullPage>`,
+    })
+    const wrapper = mount(Page, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
+    // The page's width is read again.
+    const measure = async () => {
+      ;(wrapper.vm as unknown as { overlay?: string }).overlay = 'a' + Math.random()
+      await flushPromises()
+    }
+    const button = (name: string) => wrapper.findAll<HTMLButtonElement>('.actions button').find((b) => b.text() === name)!.element
+    const [sync, input] = [button('同步'), wrapper.get('input').element]
+    const more = wrapper.get<HTMLButtonElement>('.act-toggle').element
+    /** The browser drops the focus of a button that is hidden. */
+    const hide = (el: HTMLElement) => {
+      hidden.add(el)
+      el.blur()
+    }
+
+    sync.focus()
+    hide(sync)
+    await measure()
+    expect(document.activeElement).toBe(more)
+
+    // The user went on to a field before the page was measured again.
+    hidden.clear()
+    sync.focus()
+    hide(sync)
+    input.focus()
+    await measure()
+    expect(document.activeElement).toBe(input)
+
+    // The page itself took the button away.
+    hidden.clear()
+    sync.focus()
+    actions.value = ['儲存']
+    await flushPromises()
+    await measure()
+    expect(document.activeElement).toBe(document.body)
+    wrapper.unmount()
+    vi.restoreAllMocks()
   })
 
   it('keeps the keyboard on the category or page tab that opened the page, else focuses the title', async () => {

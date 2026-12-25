@@ -87,7 +87,7 @@ test('at 150% the docked chat keeps its header buttons in the window', async ({ 
   }
 })
 
-/** The height stuck to the window's top: the app bar, plus the page's title block (home: the stage row) while it is pinned. */
+/** The height stuck to the window's top: the app bar, plus home's stage row while it is pinned. */
 const pinnedTop = (page: Page) =>
   page.evaluate(() => {
     const bar = document.querySelector<HTMLElement>('.app-bar')!
@@ -110,11 +110,11 @@ for (const [width, height, size] of [[1280, 800, 150], [800, 600, 100]]) {
   })
 }
 
-test('at 100% in 1280×800 the page title stays pinned under the app bar', async ({ page }) => {
+test('at 100% in 1280×800 home\'s stage row stays pinned under the app bar, a page\'s title does not', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await mockAdmin(page)
   await page.goto('/admin/commands')
-  await expect(page.locator('.page-top')).toHaveCSS('position', 'sticky')
+  await expect(page.locator('.page-top')).toHaveCSS('position', 'static')
   await page.goto('/admin/')
   await expect(page.locator('header.top')).toHaveCSS('position', 'sticky')
 })
