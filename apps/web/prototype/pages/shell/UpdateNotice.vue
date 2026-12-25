@@ -1,5 +1,5 @@
 <template>
-  <!-- The prototype's banner: a tinted bar with an icon, the text and the buttons in one row (wrapping when narrow). -->
+  <!-- A notice bar with an icon, the text and the buttons in one row (wrapping when narrow). -->
   <section v-if="available" class="update" aria-labelledby="update-heading">
     <i class="pi pi-download" aria-hidden="true"></i>
     <div class="text">
@@ -80,7 +80,8 @@ onBeforeUnmount(() => window.clearInterval(timer))
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--p-primary-400) 14%, var(--p-surface-900));
+  background: var(--p-surface-900);
+  box-shadow: inset 3px 0 0 var(--p-primary-400);
 }
 
 .update > .pi {

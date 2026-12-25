@@ -44,7 +44,7 @@
       <section v-if="clips" class="tbl-wrap now" aria-labelledby="so-player">
         <h3 id="so-player" class="sr-only">{{ t('shoutouts.player') }}</h3>
         <div class="player">
-          <span class="cover tint-blue" aria-hidden="true"><i class="pi pi-video"></i></span>
+          <span class="cover kind-icon" aria-hidden="true"><i class="pi pi-video"></i></span>
           <!-- Clip titles and channel names are Twitch text: text interpolation only. -->
           <div class="playing">
             <b v-if="clips.current">{{ clips.current.title }}</b>

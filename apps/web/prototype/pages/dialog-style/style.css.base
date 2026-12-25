@@ -729,38 +729,14 @@ code {
   font-size: 0.875rem;
 }
 
-/* Solid tints for a tile or page icon: 14% of the hue over a tile, as in the prototype. */
-.tint-primary {
-  background: color-mix(in srgb, var(--p-primary-400) 14%, var(--p-surface-900));
-  color: var(--p-primary-400);
-}
-
-.tint-green {
-  background: color-mix(in srgb, var(--p-green-400) 14%, var(--p-surface-900));
-  color: var(--p-green-400);
-}
-
-.tint-yellow {
-  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
-  color: var(--p-yellow-400);
-}
-
-.tint-red {
-  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
-  color: var(--p-red-400);
-}
-
-.tint-muted {
-  background: var(--p-surface-800);
+/* A tile, feature or page icon is a category mark, not a state: a quiet grey line icon. Colour is left to real states
+   (warnings, failures, the stop). */
+.kind-icon {
   color: var(--p-text-muted-color);
 }
 
-.tint-blue {
-  background: color-mix(in srgb, var(--p-blue-400) 14%, var(--p-surface-900));
-  color: var(--p-blue-400);
-}
-
-/* One notice style (prototype .banner): the state only swaps the tint and the icon colour; actions sit at the end. */
+/* One notice style: the card's own colour, the state in a 3px stripe and the icon (a hue mixed into the dark grey reads
+   muddy next to the plain tiles); actions sit at the end. */
 .banner {
   display: flex;
   flex-wrap: wrap;
@@ -770,6 +746,8 @@ code {
   margin: 0;
   padding: 0.625rem 0.875rem;
   border-radius: 6px;
+  background: var(--p-surface-900);
+  box-shadow: inset 3px 0 0 var(--stripe);
   color: var(--p-text-color);
   font-size: 0.875rem;
 }
@@ -778,37 +756,25 @@ code {
   flex: 1 1 14rem;
 }
 
-.banner.error {
-  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
+.banner > .pi {
+  color: var(--stripe);
 }
 
-.banner.error > .pi {
-  color: var(--p-red-400);
+.banner.error {
+  --stripe: var(--p-red-400);
 }
 
 .banner.warn {
-  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
-}
-
-.banner.warn > .pi {
-  color: var(--p-yellow-400);
+  --stripe: var(--p-yellow-400);
 }
 
 .banner.ok {
-  background: color-mix(in srgb, var(--p-green-400) 14%, var(--p-surface-900));
-}
-
-.banner.ok > .pi {
-  color: var(--p-green-400);
+  --stripe: var(--p-green-400);
 }
 
 /* Missing Twitch permissions (prototype `.notice.need-scope`). */
 .banner.perm {
-  background: color-mix(in srgb, var(--p-primary-400) 14%, var(--p-surface-900));
-}
-
-.banner.perm > .pi {
-  color: var(--p-primary-400);
+  --stripe: var(--p-primary-400);
 }
 
 /* A page-level notice under the header. */

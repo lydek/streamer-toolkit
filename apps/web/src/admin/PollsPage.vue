@@ -8,7 +8,7 @@
         <section class="tbl-wrap" aria-labelledby="polls-poll">
           <div class="tbl-top">
             <div class="title">
-              <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-chart-bar"></i></span>
+              <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-chart-bar"></i></span>
               <div>
                 <h3 id="polls-poll" class="tbl-head">{{ t('polls.kinds.poll') }}</h3>
                 <span v-if="poll" class="sub" data-poll-state>
@@ -32,7 +32,7 @@
         <section class="tbl-wrap" aria-labelledby="polls-prediction">
           <div class="tbl-top">
             <div class="title">
-              <span class="badge-icon tint-yellow" aria-hidden="true"><i class="pi pi-flag"></i></span>
+              <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-flag"></i></span>
               <div>
                 <h3 id="polls-prediction" class="tbl-head">{{ t('polls.kinds.prediction') }}</h3>
                 <span v-if="prediction" class="sub" data-prediction-state>

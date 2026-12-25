@@ -5,7 +5,7 @@
     </p>
 
     <div class="player">
-      <div class="cover tint-yellow" aria-hidden="true">
+      <div class="cover kind-icon" aria-hidden="true">
         <i class="pi pi-headphones"></i>
       </div>
 

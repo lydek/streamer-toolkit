@@ -7,7 +7,6 @@ import { i18n } from '../i18n'
 import FeatureList from './FeatureList.vue'
 import { FEATURES } from './features'
 import { setTwitchOverview, twitchOverview } from './status'
-import { TILES } from './tiles'
 import { setServices } from './services'
 import { testRouter } from './testRouter'
 
@@ -60,16 +59,14 @@ describe('FeatureList', () => {
     wrapper.unmount()
   })
 
-  it('gives each feature the tinted square of its home tile, primary without one', () => {
+  it('draws each feature with its own icon', () => {
     const icon = (feature: string) =>
       list()
         .findAll('li.feat')
         .find((li) => li.get('.name').text() === name(feature))!
-        .get('.feat-icon')
+        .get('.feat-icon i')
         .classes()
-    expect(icon('alerts')).toContain('tint-yellow')
-    expect(icon('imageSizes')).toContain(`tint-${TILES.find((tile) => tile.id === 'image-sizes')!.tint}`)
-    expect(icon('warnings')).toContain('tint-primary')
+    for (const id of ['alerts', 'imageSizes', 'warnings']) expect(icon(id).join(' ')).toBe(FEATURES.find((f) => f.id === id)!.icon)
   })
 
   it("links a feature not built yet to its page in dev mode only", () => {

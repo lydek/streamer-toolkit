@@ -1,7 +1,7 @@
 <template>
   <section v-show="shown" class="card conn-card" aria-labelledby="twitch">
     <div class="card-head">
-      <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-twitch"></i></span>
+      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-twitch"></i></span>
       <div class="card-title">
         <h2 id="twitch" tabindex="-1">Twitch</h2>
         <span v-if="overview" class="sub">
@@ -36,7 +36,7 @@
     aria-labelledby="twitch-perm"
   >
     <div class="card-head">
-      <span class="badge-icon tint-yellow" aria-hidden="true"><i class="pi pi-key"></i></span>
+      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-key"></i></span>
       <div class="card-title">
         <h2 id="twitch-perm">{{ t('settings.permissions.heading') }}</h2>
         <span class="sub">
@@ -66,7 +66,7 @@
 
   <section v-show="shown" class="card conn-card" aria-labelledby="obs">
     <div class="card-head">
-      <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-desktop"></i></span>
+      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-desktop"></i></span>
       <div class="card-title">
         <h2 id="obs" tabindex="-1">OBS Studio</h2>
         <span id="obs-status" class="sub">
@@ -135,7 +135,7 @@
   <!-- 練唱台, while it is on: where the 雷虎練唱台 program listens on this machine. -->
   <section v-if="boothOn" v-show="shown" class="card conn-card" aria-labelledby="singing-booth">
     <div class="card-head">
-      <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-headphones"></i></span>
+      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-headphones"></i></span>
       <div class="card-title">
         <h2 id="singing-booth" tabindex="-1">{{ t('settings.singingBooth.name') }}</h2>
         <span class="sub">
@@ -160,7 +160,7 @@
   <!-- 虛擬形象, while it is on: where VTuber Plus's WebSocket server listens on this machine. -->
   <section v-if="avatarOn" v-show="shown" class="card conn-card" aria-labelledby="vtuber-plus">
     <div class="card-head">
-      <span class="badge-icon tint-green" aria-hidden="true"><i class="pi pi-face-smile"></i></span>
+      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-face-smile"></i></span>
       <div class="card-title">
         <h2 id="vtuber-plus" tabindex="-1">{{ t('settings.vtuberPlus.name') }}</h2>
         <span class="sub">

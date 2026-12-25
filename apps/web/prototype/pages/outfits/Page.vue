@@ -5,7 +5,7 @@
       <FormPanel>
         <template #head>
           <div class="veado">
-            <span class="badge tint-yellow" aria-hidden="true"><i class="pi pi-user"></i></span>
+            <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-user"></i></span>
             <div>
               <h3 id="av-veado">veadotube mini</h3>
               <span class="muted"><span class="dot" aria-hidden="true"></span>{{ t('avatar.outfits.connected') }}</span>

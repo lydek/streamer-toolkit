@@ -29,9 +29,11 @@ it('reads again while OBS is up but the last read is not, until one shows it, so
   await vi.advanceTimersByTimeAsync(4000)
   expect(reads).toHaveLength(0)
   expect(wrapper.get('a').text()).toContain(t('obsStatus.in', { n: 1, live: t('obsStatus.withLive') }))
+  expect(wrapper.get('a').classes()).toContain('green')
   // OBS goes away: the link says so at once, whatever the last read saw.
   setObsConnected(false)
   await flushPromises()
   expect(wrapper.get('a').text()).toBe(t('obsStatus.offline'))
+  expect(wrapper.get('a').classes()).toContain('muted')
   wrapper.unmount()
 })

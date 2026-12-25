@@ -10,7 +10,7 @@
     <!-- Not using Twitch or OBS at all: what needs it goes off and is locked, its tabs and tiles fold away. -->
     <div class="svc-use" role="group" :aria-label="t('settings.features')">
       <div v-for="s in SERVICES" :key="s" class="svc">
-        <span class="svc-icon" :class="s === 'twitch' ? 'tint-primary' : 'tint-blue'" aria-hidden="true">
+        <span class="svc-icon kind-icon" aria-hidden="true">
           <i :class="s === 'twitch' ? 'pi pi-twitch' : 'pi pi-desktop'"></i>
         </span>
         <span class="svc-text">
@@ -60,7 +60,7 @@
         <h4 v-if="s.id" class="feat-cat">{{ t(`nav.categories.${s.id}`) }}</h4>
         <ul class="feat-list">
           <li v-for="f in s.features" :id="`feat-${f.id}`" :key="f.id" class="feat" :class="{ off: !on(f) }" tabindex="-1">
-            <span class="feat-icon" :class="`tint-${tintOf(f)}`" aria-hidden="true"><i :class="f.icon"></i></span>
+            <span class="feat-icon kind-icon" aria-hidden="true"><i :class="f.icon"></i></span>
             <span class="feat-text">
               <span class="name">{{ name(f) }}</span>
               <span :id="`fd-${f.id}`" class="desc">{{ t(`features.${f.id}.desc`) }}</span>
@@ -117,7 +117,6 @@ import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
 import { FEATURES, type Feature, type Service, hiddenPages, isOn, servicesOf, turnOffPlan, turnOnPlan, unusedBy } from './features'
-import { TILES } from './tiles'
 import { servicesDown } from './status'
 import { useServices } from './services'
 import { scopesFor, turnOnSteps } from './turnOn'
@@ -299,10 +298,6 @@ function toggle(f: Feature) {
     then: () => flip([...dependents, f]),
   })
 }
-
-/** A feature's colour: its home tile's (by module, or a tile named after its page), primary for one without a tile. */
-const tintOf = (f: Feature) =>
-  TILES.find((tile) => (f.module && (tile.module ?? tile.id) === f.module) || `/${tile.id}` === f.pages[0])?.tint ?? 'primary'
 </script>
 
 <style scoped>

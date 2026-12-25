@@ -1,5 +1,5 @@
 <template>
-  <span class="badge" :class="`tint-${tint}`" aria-hidden="true"><i :class="icon"></i></span>
+  <span class="badge kind-icon" aria-hidden="true"><i :class="icon"></i></span>
   <span class="name">{{ name }}</span>
   <!-- Masked (下播後 numbers the streamer chose not to see yet): 「––」 in the number's place. One button for both, so
        focus stays on it. -->
@@ -23,14 +23,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { COUNT, type Line, type Tile } from '../../../src/admin/tiles'
+import { COUNT, type Line } from '../../../src/admin/tiles'
 import { EMPTY, MASKED } from '../../../src/admin/units'
 
 // What a home tile shows, for the tile button and for the same tile while home is edited. The parent is a two-column
 // grid (`auto minmax(0, 1fr)`).
 // `rows`: a small tile, which always shows the name, number and line rows at fixed heights.
 // `maskable`: the number is a button that shows it, or masks it again (HomeTile's layer over the tile button).
-const props = defineProps<{ name: string; icon: string; tint: Tile['tint']; line: Line; rows?: boolean; masked?: boolean; maskable?: boolean }>()
+const props = defineProps<{ name: string; icon: string; line: Line; rows?: boolean; masked?: boolean; maskable?: boolean }>()
 const emit = defineEmits<{ toggleNumber: [] }>()
 const { t } = useI18n()
 
@@ -42,24 +42,24 @@ const unit = computed(() => (props.line.state === 'ready' ? props.line.unit : un
 </script>
 
 <style scoped>
+/* The icon sits on the name's row; the number and the line run from the tile's left edge. */
 .badge {
-  grid-row: span 3;
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 6px;
-  font-size: 1.25rem;
+  align-self: center;
+  font-size: 0.9375rem;
 }
 
+/* A step down from the number, so the eye lands on the number or state first. */
 .name {
   grid-column: 2;
-  font-weight: 600;
+  color: var(--p-surface-300);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .num {
-  grid-column: 2;
+  grid-column: 1 / -1;
   overflow: hidden;
   font-size: 1.625rem;
   font-weight: 700;
@@ -127,7 +127,7 @@ const unit = computed(() => (props.line.state === 'ready' ? props.line.unit : un
 
 /* One line; long values end in an ellipsis on purpose. */
 .line {
-  grid-column: 2;
+  grid-column: 1 / -1;
   overflow: hidden;
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
@@ -135,16 +135,10 @@ const unit = computed(() => (props.line.state === 'ready' ? props.line.unit : un
   white-space: nowrap;
 }
 
-/* A phone's two tiles a row: a smaller badge and number leave the name its line (prototype's phone tile). The media
+/* A phone's two tiles a row: a smaller number (prototype's phone tile). The media
    query leaves out a desktop window narrowed by the chat dock and a drawer: from 1101px its tiles still fit the number. */
 @media (max-width: 600px) {
   @container view (max-width: 40rem) {
-    .badge {
-      width: 2.25rem;
-      height: 2.25rem;
-      font-size: 1rem;
-    }
-
     .num {
       font-size: 1.375rem;
     }

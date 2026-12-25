@@ -26,7 +26,7 @@ describe('unbuilt tiles', () => {
 
   it('stay on home whatever modules are on, and list after the built ones when hidden', () => {
     // Every tile page is built at present, so the behaviour is shown with one made up here.
-    const grey: Tile = { id: 'grey-example', icon: 'pi pi-flag', tint: 'muted', unbuilt: { label: 'pages.goals.name' } }
+    const grey: Tile = { id: 'grey-example', icon: 'pi pi-flag', unbuilt: { label: 'pages.goals.name' } }
     const all = [...TILES, grey]
     expect(homeTiles([], [grey])).toEqual([grey])
     const hidden = availableTiles(arrangedTiles(['chat'], all), all)
@@ -60,9 +60,9 @@ describe('stageDefaults', () => {
 describe('homeTiles', () => {
   it('keeps the order and drops tiles of disabled modules, but not the ones shown always', () => {
     const tiles = [
-      { id: 'checkin', icon: '', tint: 'blue' as const },
-      { id: 'chat', icon: '', tint: 'blue' as const },
-      { id: 'feed', icon: '', tint: 'blue' as const, always: true },
+      { id: 'checkin', icon: '' },
+      { id: 'chat', icon: '' },
+      { id: 'feed', icon: '', always: true },
     ]
     const modules = [
       { id: 'chat', enabled: true, closed: false },
@@ -74,9 +74,9 @@ describe('homeTiles', () => {
 
 describe('tile arrangement', () => {
   const tiles = [
-    { id: 'chat', icon: '', tint: 'blue' as const },
-    { id: 'checkin', icon: '', tint: 'blue' as const },
-    { id: 'alerts', icon: '', tint: 'blue' as const },
+    { id: 'chat', icon: '' },
+    { id: 'checkin', icon: '' },
+    { id: 'alerts', icon: '' },
   ]
   const ids = (list: { id: string }[]) => list.map((t) => t.id)
 
@@ -107,7 +107,7 @@ describe('tile arrangement', () => {
 describe('HomeTile', () => {
   const tile = (line: Line, attention = false) =>
     mount(HomeTile, {
-      props: { id: 'chat', name: '聊天室', icon: 'pi pi-comments', tint: 'blue', line, attention, expanded: false },
+      props: { id: 'chat', name: '聊天室', icon: 'pi pi-comments', line, attention, expanded: false },
       global: { plugins: [i18n, testRouter()] },
     })
 
@@ -131,7 +131,7 @@ describe('HomeTile', () => {
 
   it('shows a feature not built yet as a grey block that does nothing', () => {
     const wrapper = mount(HomeTile, {
-      props: { id: 'songs', name: '點歌', icon: 'pi pi-microphone', tint: 'muted', line: { state: 'loading' }, expanded: false, unbuilt: true },
+      props: { id: 'songs', name: '點歌', icon: 'pi pi-microphone', line: { state: 'loading' }, expanded: false, unbuilt: true },
       global: { plugins: [i18n, testRouter()] },
     })
     expect(wrapper.find('button').exists()).toBe(false)

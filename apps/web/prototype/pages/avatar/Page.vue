@@ -6,7 +6,7 @@
         <section class="tbl-wrap" aria-labelledby="av-vtuberPlus">
           <div class="tbl-top">
             <div class="app-head">
-              <span class="badge tint-green" aria-hidden="true"><i class="pi pi-box"></i></span>
+              <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-box"></i></span>
               <div>
                 <h3 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h3>
                 <span class="sub copyable">
@@ -33,7 +33,7 @@
         <section class="tbl-wrap soon" aria-labelledby="av-vseeface">
           <div class="tbl-top">
             <div class="app-head">
-              <span class="badge tint-blue" aria-hidden="true"><i class="pi pi-video"></i></span>
+              <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-video"></i></span>
               <h3 id="av-vseeface" class="tbl-head">{{ t('avatar.apps.vseeface') }}</h3>
             </div>
             <Button :label="t('avatar.setup')" severity="secondary" size="small" disabled />

@@ -93,9 +93,9 @@ test.describe('on a phone', () => {
     expect(await scrollsSideways(page)).toBe(false)
     const tops = await page.locator('.tiles > li').evaluateAll((els) => els.slice(0, 2).map((el) => el.getBoundingClientRect().top))
     expect(tops[0]).toBe(tops[1])
-    // Wider than a phone, two a row keeps the full-size badge.
+    // Wider than a phone, two a row keeps the full padding.
     await page.setViewportSize({ width: 700, height: 800 })
-    await expect(page.locator('.tiles .badge').first()).toHaveCSS('width', '44px')
+    await expect(page.locator('.tiles .tile').first()).toHaveCSS('padding-left', '18px')
   })
 
   test('at 150% text size home tile names keep two characters or more a line, with no sideways scroll', async ({ page }) => {

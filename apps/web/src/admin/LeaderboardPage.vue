@@ -19,7 +19,7 @@
       <section v-for="k in KINDS" :key="k" class="board" :aria-labelledby="`lb-${k}`">
         <div class="board-head">
           <h2 :id="`lb-${k}`">{{ t(`overlay.leaderboard.${k}`) }}</h2>
-          <RouterLink to="/obs-sources#leaderboard-other" class="in-obs" :class="inObs(k).length ? 'tint-green' : 'tint-muted'">
+          <RouterLink to="/obs-sources#leaderboard-other" class="in-obs" :class="{ yes: inObs(k).length }">
             {{ inObs(k).length ? t('leaderboard.inObs', { periods: formatList(inObs(k)) }) : t('obsStatus.missing') }}
           </RouterLink>
         </div>
@@ -142,10 +142,15 @@ useLiveEvents(
   align-items: center;
   padding: 0.1875rem 0.625rem;
   border-radius: 999px;
+  color: var(--p-text-muted-color);
   font-size: 0.75rem;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.in-obs.yes {
+  color: var(--p-green-400);
 }
 
 .in-obs:hover {
