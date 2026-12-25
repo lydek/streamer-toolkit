@@ -6,26 +6,28 @@
       <Button :label="t('viewers.history')" icon="pi pi-history" severity="secondary" @click="openHistory" />
       <Button :label="t('viewers.sync')" icon="pi pi-refresh" severity="secondary" :loading="syncing" @click="sync" />
     </template>
-    <form class="filters" :aria-label="t('viewers.search')" @submit.prevent="search">
-      <div class="field grow">
-        <label for="vw-name">{{ t('viewers.viewer') }}</label>
-        <InputText id="vw-name" v-model="name" :placeholder="t('viewers.viewerHint')" autocomplete="off" />
-      </div>
-      <div class="field">
-        <label for="vw-role">{{ t('viewers.role') }}</label>
-        <Select v-model="role" input-id="vw-role" :aria-label="t('viewers.role')" :options="roles" option-label="label" option-value="value" :filter="roles.length > 15" />
-      </div>
-      <div class="buttons">
-        <Button type="submit" :label="t('viewers.searchButton')" icon="pi pi-search" />
-      </div>
-    </form>
     <p v-if="note" role="status" class="banner perm page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ note.text }}</span>
       <RouterLink v-if="note.kind === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('viewers.connect') }}</RouterLink>
       <Button v-else-if="note.kind === 'scopes'" :label="t('features.scopes.choose')" size="small" @click="grant" />
     </p>
-    <TablePager v-if="!failed && list" :page="page" :size="size" :total="list.matching" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+    <ListBar>
+      <form class="filters" :aria-label="t('viewers.search')" @submit.prevent="search">
+        <div class="field grow">
+          <label for="vw-name">{{ t('viewers.viewer') }}</label>
+          <InputText id="vw-name" v-model="name" :placeholder="t('viewers.viewerHint')" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="vw-role">{{ t('viewers.role') }}</label>
+          <Select v-model="role" input-id="vw-role" :aria-label="t('viewers.role')" :options="roles" option-label="label" option-value="value" :filter="roles.length > 15" />
+        </div>
+        <div class="buttons">
+          <Button type="submit" :label="t('viewers.searchButton')" icon="pi pi-search" />
+        </div>
+      </form>
+      <TablePager v-if="!failed && list" :page="page" :size="size" :total="list.matching" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+    </ListBar>
     <div ref="box" class="tbl-wrap" tabindex="-1">
       <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <template v-else-if="list?.matching">
@@ -82,6 +84,7 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
+import ListBar from './ListBar.vue'
 import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'

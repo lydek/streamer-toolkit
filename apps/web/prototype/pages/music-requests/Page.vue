@@ -84,7 +84,7 @@ import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { keepFocus, nextRow, secondPress } from '../../../src/admin/page'
-import ShownList from '../shell/ShownList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { infoToast } from '../../../src/admin/toasts'
 import { grow, person, song } from '../../many'
 

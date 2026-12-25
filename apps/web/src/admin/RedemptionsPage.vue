@@ -1,65 +1,67 @@
 <template>
   <FullPage tile="redemption" :status="status">
-    <!-- A narrow page folds the filters behind this button (rules below). -->
-    <Button
-      class="filters-toggle"
-      :label="filtered ? t('redemption.filtersActive') : t('redemption.filtersToggle')"
-      icon="pi pi-filter"
-      severity="secondary"
-      :aria-expanded="filtersOpen"
-      aria-controls="redemption-filters"
-      @click="filtersOpen = !filtersOpen"
-    />
-    <form
-      id="redemption-filters"
-      class="filters"
-      :class="{ open: filtersOpen }"
-      :aria-label="t('redemption.filters')"
-      @submit.prevent="apply"
-    >
-      <div class="field">
-        <label for="rf-from">{{ t('redemption.from') }}</label>
-        <InputText id="rf-from" v-model="form.from" type="date" />
-      </div>
-      <div class="field">
-        <label for="rf-to">{{ t('redemption.to') }}</label>
-        <InputText id="rf-to" v-model="form.to" type="date" />
-      </div>
-      <div class="field grow">
-        <label for="rf-viewer">{{ t('redemption.viewer') }}</label>
-        <InputText id="rf-viewer" v-model="form.viewer" autocomplete="off" />
-      </div>
-      <div class="field grow">
-        <label for="rf-reward">{{ t('redemption.reward') }}</label>
-        <InputText id="rf-reward" v-model="form.reward" autocomplete="off" />
-      </div>
-      <div class="field">
-        <label id="rf-status-label">{{ t('redemption.statusLabel') }}</label>
-        <Select
-          v-model="statusPick"
-          input-id="rf-status"
-          :options="statusOptions"
-          option-label="label"
-          option-value="value"
-          aria-labelledby="rf-status-label"
-        />
-      </div>
-      <div class="buttons">
-        <Button type="submit" :label="t('redemption.apply')" icon="pi pi-filter" />
-        <Button type="button" :label="t('redemption.clear')" severity="secondary" text @click="clear" />
-      </div>
-    </form>
-
-    <!-- Always in the DOM, so screen readers announce changes to the count. -->
-    <p ref="total" role="status" tabindex="-1">{{ page ? t('redemption.total', { n: page.total }) : '' }}</p>
     <p v-if="page?.failed_writes" role="alert" class="banner error page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('redemption.writeFailed', { n: page.failed_writes }) }}</span>
     </p>
+    <!-- The filters fold behind this button; it stays in the bar with the pager, pinned on a wide window. -->
+    <ListBar>
+      <Button
+        class="filters-toggle"
+        :label="filtered ? t('redemption.filtersActive') : t('redemption.filtersToggle')"
+        icon="pi pi-filter"
+        severity="secondary"
+        :aria-expanded="filtersOpen"
+        aria-controls="redemption-filters"
+        @click="filtersOpen = !filtersOpen"
+      />
+      <TablePager v-if="!failed && page" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+      <form
+        id="redemption-filters"
+        class="filters"
+        :class="{ open: filtersOpen }"
+        :aria-label="t('redemption.filters')"
+        @submit.prevent="apply"
+      >
+        <div class="field">
+          <label for="rf-from">{{ t('redemption.from') }}</label>
+          <InputText id="rf-from" v-model="form.from" type="date" />
+        </div>
+        <div class="field">
+          <label for="rf-to">{{ t('redemption.to') }}</label>
+          <InputText id="rf-to" v-model="form.to" type="date" />
+        </div>
+        <div class="field grow">
+          <label for="rf-viewer">{{ t('redemption.viewer') }}</label>
+          <InputText id="rf-viewer" v-model="form.viewer" autocomplete="off" />
+        </div>
+        <div class="field grow">
+          <label for="rf-reward">{{ t('redemption.reward') }}</label>
+          <InputText id="rf-reward" v-model="form.reward" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label id="rf-status-label">{{ t('redemption.statusLabel') }}</label>
+          <Select
+            v-model="statusPick"
+            input-id="rf-status"
+            :options="statusOptions"
+            option-label="label"
+            option-value="value"
+            aria-labelledby="rf-status-label"
+          />
+        </div>
+        <div class="buttons">
+          <Button type="submit" :label="t('redemption.apply')" icon="pi pi-filter" />
+          <Button type="button" :label="t('redemption.clear')" severity="secondary" text @click="clear" />
+        </div>
+      </form>
+    </ListBar>
+
+    <!-- Always in the DOM, so screen readers announce changes to the count. -->
+    <p ref="total" role="status" tabindex="-1" :class="{ quiet: !filtered }">{{ page ? t('redemption.total', { n: page.total }) : '' }}</p>
     <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <template v-else>
-      <TablePager :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
       <RedemptionList
         layout="table"
         :sort="sort"
@@ -87,6 +89,7 @@ import Select from 'openvue/select'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import ListBar from './ListBar.vue'
 import LoadFailed from './LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { useAppEventsState } from './appEvents'
@@ -210,21 +213,30 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   max-width: 100%;
 }
 
-.filters-toggle {
+.filters:not(.open) {
   display: none;
 }
 
-/* A narrow page: five fields would fill the screen, so they fold behind the toggle and stack full width. */
+/* Open: the form takes the lines under the toggle and the pager. */
+.filters.open {
+  flex: 1 1 100%;
+}
+
+/* Without a filter the header's line shows the same count, so here it is only read out; a short window drops that line
+   (FullPage.vue). */
+@media (min-height: 760.02px) {
+  .quiet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* A narrow page: five fields would fill the screen, so they stack full width. */
 @container view (max-width: 45rem) {
-  .filters-toggle {
-    display: inline-flex;
-    margin-top: 0.75rem;
-  }
-
-  .filters:not(.open) {
-    display: none;
-  }
-
   .filters {
     flex-direction: column;
     align-items: stretch;

@@ -23,7 +23,7 @@
           :aria-label="t('screenTools.media.type')"
         />
         <!-- A narrow page has no column headings to sort by. -->
-        <TablePager compact class="media-sort" :page="0" :size="listed.length" :total="listed.length" :sizes="[listed.length]" :sort="sort" :columns="sortColumns" @sort="resort" />
+        <TablePager class="media-sort" :page="0" :size="listed.length" :total="listed.length" :sizes="[listed.length]" :sort="sort" :columns="sortColumns" @sort="resort" />
         <FilePick
           ref="pick"
           input-id="media-file"
@@ -120,7 +120,7 @@ import Select from 'openvue/select'
 import Tag from 'openvue/tag'
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import SortTh from '../../../src/admin/SortTh.vue'
-import TablePager from '../shell/TablePager.vue'
+import TablePager from '../../../src/admin/TablePager.vue'
 import type { SortColumn, TableSort } from '../../../src/admin/tableSort'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import { useRowRefs } from '../../../src/admin/rowRefs'
@@ -301,7 +301,7 @@ void refresh()
 
 <style scoped>
 /* On a narrow page the sort shares its line with the type menu. */
-.media-lib .media-sort.pager.compact {
+.media-lib .media-sort.pager {
   width: auto;
 }
 

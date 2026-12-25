@@ -7,7 +7,8 @@ export const TEXT_SIZE = limits.textSize
 
 // The saved text size (settings.json); 100 until loaded or when never changed.
 const size = ref(100)
-const shown = computed(() => size.value)
+/** The size as last loaded or saved; watching it asks the Host for nothing. */
+export const textSizeNow = computed(() => size.value)
 let loading: Promise<void> | undefined
 
 export function useTextSize() {
@@ -18,7 +19,7 @@ export function useTextSize() {
     .catch(() => {
       loading = undefined
     })
-  return shown
+  return textSizeNow
 }
 
 /** Scales every rem-sized thing in the admin window. */

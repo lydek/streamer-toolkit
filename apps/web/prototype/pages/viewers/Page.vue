@@ -25,7 +25,7 @@
         <Button type="submit" :label="t('viewers.searchButton')" icon="pi pi-search" />
       </div>
     </form>
-    <TablePager compact :page="page" :size="size" :total="total" :sort="sort" :columns="sortColumns" @page="(n) => (page = n)" @size="resize" @sort="resort" />
+    <TablePager :page="page" :size="size" :total="total" :sort="sort" :columns="sortColumns" @page="(n) => (page = n)" @size="resize" @sort="resort" />
     </ListBar>
     <div class="tbl-wrap">
       <template v-if="shown.length">
@@ -84,10 +84,9 @@ import { useRouter } from 'vue-router'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { FEATURES } from '../../../src/admin/features'
 import SortTh from '../../../src/admin/SortTh.vue'
-import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
-import TablePager from '../shell/TablePager.vue'
-import ListBar from '../shell/ListBar.vue'
-import { type SortColumn, type TableSort } from '../../../src/admin/tableSort'
+import { DEFAULT_PAGE_SIZE, type SortColumn, type TableSort } from '../../../src/admin/tableSort'
+import TablePager from '../../../src/admin/TablePager.vue'
+import ListBar from '../../../src/admin/ListBar.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { missingScopes, requestScopes } from '../../../src/admin/scopes'
 import { servicesDown } from '../../../src/admin/status'
@@ -117,7 +116,7 @@ const applied = ref({ name: '', role: all.value })
 // The demo list holds a few rows; the pages only count the 312 viewers. A search narrows it to the demo rows that match.
 const total = computed(() => (applied.value.name || applied.value.role !== all.value ? shown.value.length : TOTAL_VIEWERS))
 const page = ref(0)
-const size = ref(PROTO_PAGE_SIZE)
+const size = ref(DEFAULT_PAGE_SIZE)
 type ViewerSort = TableSort<'last_seen' | 'viewer' | 'checkins'>
 const sort = shallowRef<ViewerSort>({ by: 'last_seen', order: 'desc' })
 const sortColumns = computed((): SortColumn<ViewerSort['by']>[] => [

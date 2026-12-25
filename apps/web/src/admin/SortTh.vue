@@ -1,7 +1,7 @@
 <!-- A column heading that sorts its table. The icon and `aria-sort` say how; no extra text. -->
 <template>
   <th scope="col" :aria-sort="active ? (sort.order === 'asc' ? 'ascending' : 'descending') : undefined">
-    <button type="button" class="sort-th" :class="{ active }" @click="emit('sort', nextSort(sort, column, first))">
+    <button type="button" class="sort-th" :class="{ active }" @click="press">
       <slot /><i :class="['pi', icon]" aria-hidden="true"></i>
     </button>
   </th>
@@ -9,10 +9,18 @@
 
 <script setup lang="ts" generic="C extends string">
 import { computed } from 'vue'
+import { showRowsUnderBar } from './stickyBar'
 import { type SortOrder, type TableSort, nextSort } from './tableSort'
 
 const props = withDefaults(defineProps<{ column: C; sort: TableSort<C>; first?: SortOrder }>(), { first: 'asc' })
 const emit = defineEmits<{ sort: [TableSort<C>] }>()
+
+function press() {
+  emit('sort', nextSort(props.sort, props.column, props.first))
+  // As the pager does: the first rows of the new order are not left above the pinned bar.
+  const bar = document.querySelector<HTMLElement>('main .list-bar')
+  if (bar) showRowsUnderBar(bar)
+}
 
 const active = computed(() => props.sort.by === props.column)
 const icon = computed(() => (!active.value ? 'pi-sort-alt' : props.sort.order === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down'))

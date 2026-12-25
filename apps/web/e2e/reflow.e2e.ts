@@ -46,7 +46,7 @@ test('a queued clip with long names stays inside a 360px page', async ({ page })
   expect(box.x + box.width).toBeLessThanOrEqual(360)
 })
 
-test('a narrow redemption page folds its filters behind a toggle, and long names wrap', async ({ page }) => {
+test('the redemption page folds its filters behind a toggle, and long names wrap on a narrow one', async ({ page }) => {
   await mockAdmin(page)
   const long = 'Averyveryverylongviewername_without_any_break_at_all'
   await page.route('**/api/admin/redemptions*', (r) =>
@@ -73,8 +73,8 @@ test('a narrow redemption page folds its filters behind a toggle, and long names
   await page.goto('/admin/redemptions')
   const toggle = page.getByRole('button', { name: zh.redemption.filtersToggle })
   const form = page.getByRole('form', { name: zh.redemption.filters })
-  await expect(toggle).toBeHidden()
-  await expect(form).toBeVisible()
+  await expect(toggle).toBeVisible()
+  await expect(form).toBeHidden()
 
   await page.setViewportSize({ width: 360, height: 700 })
   await expect(page.getByText(long)).toBeVisible()

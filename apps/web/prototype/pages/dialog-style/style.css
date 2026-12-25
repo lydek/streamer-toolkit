@@ -433,7 +433,7 @@ input[type='range'] {
   z-index: 4;
 }
 
-.tbl-wrap:has(> .tbl-top .p-select-open) {
+.tbl-wrap:has(> :is(.tbl-top, .list-bar) .p-select-open) {
   z-index: 1;
 }
 

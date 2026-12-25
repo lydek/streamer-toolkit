@@ -34,7 +34,7 @@
         <Button type="submit" :label="t('checkin.page.apply')" icon="pi pi-search" />
       </div>
     </form>
-    <TablePager v-if="page" compact :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+    <TablePager v-if="page" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     </ListBar>
     <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
@@ -181,6 +181,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
+import ListBar from '../../../src/admin/ListBar.vue'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -190,10 +191,8 @@ import { type CheckinSort, DEFAULT_SORT, SORT_COLUMNS, businessDay, changesCheck
 import { keepFocusWhile } from '../../../src/admin/page'
 import SortTh from '../../../src/admin/SortTh.vue'
 import SkipList from '../../../src/admin/SkipList.vue'
-import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
-import TablePager from '../shell/TablePager.vue'
-import ListBar from '../shell/ListBar.vue'
-import { sortQuery } from '../../../src/admin/tableSort'
+import { DEFAULT_PAGE_SIZE, sortQuery } from '../../../src/admin/tableSort'
+import TablePager from '../../../src/admin/TablePager.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import { TOAST_MS, errorToast, infoToast, successToast } from '../../../src/admin/toasts'
@@ -223,7 +222,7 @@ const search = ref('')
 const applied = ref('')
 const today = ref(localDate())
 const pageIndex = ref(0)
-const size = ref(PROTO_PAGE_SIZE)
+const size = ref(DEFAULT_PAGE_SIZE)
 const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`checkin.page.cols.${c.value}`) })))
 const page = shallowRef<Schemas['CheckinViewerPage']>()

@@ -133,7 +133,7 @@
           <!-- One element around both, so going from a review down to the queue lets nothing in on the way. -->
           <div v-on="on">
           <!-- 待審核: requests from chat no song matched for sure. -->
-          <ShownList v-slot="{ items: reviewRows }" :items="reviews" :label="t('songs.searchReviews')" :text="(r) => `${r.viewer ?? ''} ${r.words}`">
+          <ShownList v-slot="{ items: reviewRows }" unpin :items="reviews" :label="t('songs.searchReviews')" :text="(r) => `${r.viewer ?? ''} ${r.words}`">
           <ul v-if="reviews.length" class="timeline reviews" :aria-label="t('songs.review')">
             <li v-for="r in reviewRows" :key="r.id" :data-review="r.id" data-fields tabindex="-1">
               <i class="pi pi-inbox q-mark" aria-hidden="true"></i>
@@ -344,7 +344,7 @@ import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import type { Board, Library, Request, Song } from './extra'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { keepFocus, keepFocusWhile, nextRow, secondPress } from '../../../src/admin/page'
-import ShownList from '../shell/ShownList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { preparable, useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { lastSungText } from '../../../src/admin/lastSung'

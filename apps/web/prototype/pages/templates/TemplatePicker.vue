@@ -1,11 +1,11 @@
 <template>
   <section class="preview-section" aria-labelledby="preview-heading">
-    <div ref="headEl" class="head" :class="{ pin: pinTop }">
+    <div ref="headEl" class="head" :class="{ pin: pinned }">
       <h2 id="preview-heading">{{ t('preview.heading') }}</h2>
       <!-- Search and pager together, so turning the page never moves what is under the heading. -->
       <div class="tools">
         <InputText v-if="searchable" :model-value="query" class="search" type="search" :placeholder="t('tpl.search')" :aria-label="t('tpl.search')" @update:model-value="query = $event ?? ''" />
-        <TablePager compact :page="current" :size="size" :total="matches.length" @page="(n: number) => (page = n)" @size="resize" />
+        <TablePager :page="current" :size="size" :total="matches.length" :sizes="LIST_PAGE_SIZES" @page="(n: number) => (page = n)" @size="resize" />
       </div>
       <Button :label="t('tpl.new')" icon="pi pi-plus" severity="secondary" @click="openNew" />
       <Button :label="t('tpl.import')" icon="pi pi-upload" severity="secondary" @click="openImport" />
@@ -140,9 +140,9 @@ import type { PreviewBadges } from '../../../src/overlay/chat/badges'
 import type { Incoming } from '../../../src/overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import AppDialog from '../../../src/admin/AppDialog.vue'
-import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
-import TablePager from '../shell/TablePager.vue'
-import { holdBar, usePinTop } from '../shell/stickyBar'
+import { LIST_PAGE_SIZES } from '../../../src/admin/tableSort'
+import TablePager from '../../../src/admin/TablePager.vue'
+import { useBarPin } from '../../../src/admin/stickyBar'
 import PreviewReplay from '../../../src/admin/PreviewReplay.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { latestOnly } from '../../../src/admin/latest'
@@ -167,8 +167,7 @@ const { t } = useI18n()
 // The heading with its search and pager stays under the app bar while the templates scroll, so a template can be searched or the
 // page turned from anywhere in the list.
 const headEl = ref<HTMLElement>()
-const pinTop = usePinTop()
-holdBar(headEl, pinTop)
+const pinned = useBarPin(headEl)
 const toast = useToast()
 const router = useRouter()
 const list = ref<HTMLElement>()
@@ -190,7 +189,7 @@ const look = computed(() => ({ ...lookOf(viewing.value), sample: SAMPLE[props.ov
 
 // One page of rows, so the list is as tall however many there are. A search box once long.
 const page = ref(0)
-const size = ref(PROTO_PAGE_SIZE)
+const size = ref(LIST_PAGE_SIZES[0]!)
 function resize(n: number) {
   size.value = n
   page.value = 0
