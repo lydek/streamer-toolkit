@@ -20,29 +20,17 @@
       "unreachable": "連不到 127.0.0.1:4455",
       "editConnections": "到設定修改",
       "shoutouts": "推薦頻道",
-      "expressions": "表情",
-      "interactions": "VTuber Plus 互動",
-      "expressed": "已送出表情「{name}」。",
-      "sent": "已送出「{name}」。",
       "searchViewers": "搜尋觀眾…",
       "newViewers": "今天新來的觀眾",
       "noViewers": "找不到符合的觀眾",
       "firstChat": "第一次聊天",
-      "nowPlaying": "正在播放",
-      "channel": "頻道帳號",
-      "recommend": "推薦",
-      "recommended": "已推薦並播放 Clip。",
       "played": "在 OBS 播放「{name}」。",
-      "expressionReset": "已恢復預設表情。",
-      "sentTimed": "已送出「{name}」，持續 {seconds} 秒。",
-      "stop": "停止",
       "songDone": "已移到已唱歌單。",
       "practicingKey": "正在雷虎練唱台開啟「{title}」（KEY {key}）",
       "micMuted": "麥克風靜音了，觀眾聽不到你。",
       "countdown": "休息中卡片倒數 {n} 分鐘。",
       "covered": "休息卡片蓋上畫面了。",
-      "uncovered": "休息卡片收起來了。",
-      "channelLabel": "要推薦的頻道帳號"
+      "uncovered": "休息卡片收起來了。"
     },
     "tile": {
       "seconds": "約 {n} 秒",
@@ -56,14 +44,6 @@
       "subAlert": "{viewer}訂閱特效",
       "subscribed": "{name} 訂閱了 Tier {tier}",
       "bgmOffAir": "背景音樂 Overlay 不在直播中的場景"
-    },
-    "expressions": {
-      "joy": "開心",
-      "angry": "生氣",
-      "sorrow": "難過",
-      "fun": "好玩",
-      "surprised": "驚訝",
-      "neutral": "預設"
     },
     "feed": {
       "review": "進入待審核",

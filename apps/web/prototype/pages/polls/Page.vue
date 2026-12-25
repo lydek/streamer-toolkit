@@ -179,11 +179,11 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
-import type { Incoming } from '../../../src/overlay/chat/chat'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import DeleteButton from '../../../src/admin/DeleteButton.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import { useContest } from '../../../src/admin/contest'
 import limits from '../../../src/api/limits.json'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
@@ -193,11 +193,9 @@ import { revealFocus } from '../../../src/admin/revealFocus'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { shortClockText } from '../../../src/clock'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
-import { useLiveEvents } from '../../../src/admin/liveState'
 import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
 import { filled, vFilled } from '../../../src/admin/validity'
-import { WS_RETRY_MS } from '../../../src/overlay/socket'
-import { startPoll } from './startPoll'
+import { startPoll } from '../../../src/admin/startPoll'
 
 type Template = Schemas['PollTemplate']
 type Kind = 'poll' | 'prediction'
@@ -208,7 +206,8 @@ const WINDOWS = [30, 60, 120, 300, 600]
 
 const { t, n } = useI18n()
 const toast = useToast()
-const contest = ref<Schemas['ContestPayload']>({ poll: null, prediction: null })
+const { contest: known, failed: loadFailed, set: setContest, reload: reloadContest } = useContest()
+const contest = computed(() => known.value ?? { poll: null, prediction: null })
 const poll = computed(() => contest.value.poll)
 const prediction = computed(() => contest.value.prediction)
 const predictionOn = computed(() => prediction.value?.status === 'active' || prediction.value?.status === 'locked')
@@ -259,33 +258,15 @@ const predictionState = computed(() => {
 })
 const enoughChoices = computed(() => choices.value.filter((c) => c.trim()).length >= minChoices.value)
 
-const { failed: loadFailed, invalidate: contestWritten, reload: reloadContest } = useReloadOnTwitchReady(
-  () => api(client.GET('/api/admin/polls')),
-  (c) => (contest.value = c),
-)
 const { failed: templatesFailed, invalidate: templatesWritten, reload: reloadTemplates } = useReloadOnTwitchReady(
   () => api(client.GET('/api/admin/polls/templates')),
   (list) => (templates.value = list),
 )
 // What the page writes itself is newer than any read still on its way.
-function setContest(c: typeof contest.value) {
-  contestWritten()
-  contest.value = c
-}
 function setTemplates(list: typeof templates.value) {
   templatesWritten()
   templates.value = list
 }
-
-// The live result: the latest `twitch.contest`, in the snapshot after every (re)connect too.
-useLiveEvents(WS_RETRY_MS, (msg: Incoming) => {
-  if (msg.type === 'snapshot') {
-    const last = msg.payload['twitch.contest'].at(-1)
-    if (last) setContest(last.payload)
-  } else if (msg.type === 'twitch.contest') {
-    setContest(msg.payload)
-  }
-})
 
 // Twitch runs one poll at a time: starting one ends the one still running, and the button says so.
 const startLabel = computed(() => t(poll.value?.status === 'active' ? 'polls.replace' : 'polls.start'))

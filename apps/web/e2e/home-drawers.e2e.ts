@@ -260,3 +260,75 @@ test('the 音訊混音 tile is the button and its state, as the prototype: no ex
   const extra = await tile.locator('.tile-actions').evaluate((row) => row.getBoundingClientRect().height - row.querySelector('button')!.getBoundingClientRect().height)
   expect(extra).toBeLessThanOrEqual(13)
 })
+
+test('the polls drawer ends the running poll and starts a saved one, and says so when only the first half worked', async ({ page }) => {
+  const poll = (id: string, title: string, status: string) => ({ id, title, status, endsAt: new Date(Date.now() + 60_000).toISOString(), choices: [] })
+  let on = poll('p1', '下一首？', 'active')
+  const contest = () => ({ poll: on, prediction: null })
+  await openHome(page, ['polls'], { 'twitch.contest': contest() }, ['polls'])
+  await page.route('**/api/admin/polls/templates', (r) => r.fulfill({ json: [{ title: '晚餐？', choices: ['拉麵', '咖哩'], seconds: 60 }] }))
+  let refuse = false
+  const sent: string[] = []
+  await page.route('**/api/admin/polls', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: contest() })
+    sent.push('start')
+    if (refuse) return r.fulfill({ status: 400, json: { code: 'polls.refused' } })
+    on = poll('p2', '晚餐？', 'active')
+    return r.fulfill({ json: contest() })
+  })
+  await page.route('**/api/admin/polls/*/end', (r) => {
+    sent.push(`end ${on.id}`)
+    on = { ...on, status: 'terminated' }
+    return r.fulfill({ json: contest() })
+  })
+  await page.locator('[data-drawer-tile="polls"]').click()
+  const drawer = page.locator('#drawer-polls')
+  const now = drawer.locator('[data-poll]')
+  await expect(now).toContainText('下一首？')
+  await expect(drawer.getByRole('button', { name: zh.polls.replace, exact: true })).toBeVisible()
+  const saved = drawer.locator('li').getByRole('button')
+  await saved.focus()
+  await page.keyboard.press('Enter')
+  await expect(now).toContainText('晚餐？')
+  expect(sent).toEqual(['end p1', 'start'])
+  // Off the button, which would now end the poll just started.
+  await expect(now).toBeFocused()
+
+  refuse = true
+  await saved.click()
+  await expect(page.getByText(zh.polls.replaceFailed.split('{reason}')[0].replace('{title}', '晚餐？'))).toBeVisible()
+  await expect(now).toContainText(zh.polls.status.terminated)
+  await expect(saved).toHaveText(zh.polls.start)
+})
+
+test('the shoutout drawer says what Twitch refused, and the avatar drawer sends a face and stops what runs', async ({ page }) => {
+  const avatar = { address: '127.0.0.1:4430', connected: true, expression: 'neutral' }
+  const home = await openHome(page, ['clips', 'avatar'], { 'clip.state': { state: 'idle', clip: null, sessionId: null }, 'avatar.status': avatar }, ['shoutouts', 'avatar'])
+  await page.route('**/api/admin/shoutouts', (r) =>
+    r.request().method() === 'GET'
+      ? r.fulfill({ json: [] })
+      : r.fulfill({ json: { shoutout: { shoutoutError: 'shoutout.cooldown', clip: { id: 'c' } }, clipError: null, notRecorded: false } }),
+  )
+  await page.locator('[data-drawer-tile="shoutouts"]').click()
+  await page.locator('#drawer-shoutouts').getByRole('textbox').fill('nightowl')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(zh.shoutouts.clipQueued)).toBeVisible()
+  await expect(page.getByText(zh.shoutouts.sentClip)).toHaveCount(0)
+
+  const sent: unknown[] = []
+  await page.route('**/api/admin/avatar/interactions', (r) => r.fulfill({ json: [{ id: 'i1', name: '餅乾雨', steps: [{ act: 'throw', item: 'cookie', amount: { mode: 'for_seconds', seconds: 5, per_second: 2 } }], triggers: [] }] }))
+  await page.route('**/api/admin/vtuber-plus/expression', (r) => (sent.push(r.request().postDataJSON()), r.fulfill({ status: 204 })))
+  await page.route('**/api/admin/avatar/interactions/stop', (r) => (sent.push(r.request().postDataJSON()), r.fulfill({ status: 204 })))
+  await page.locator('[data-drawer-tile="avatar"]').click()
+  const drawer = page.locator('#drawer-avatar')
+  await drawer.getByRole('button', { name: zh.avatar.face.joy }).click()
+  const status = (seq: number, over: object) => home.send({ id: `a${seq}`, type: 'avatar.status', version: 1, seq, occurredAt: '', source: 'system', payload: { ...avatar, expression: 'joy', ...over } })
+  status(2, { running: 'i1' })
+  await expect(drawer.getByRole('button', { name: zh.avatar.face.joy })).toHaveAttribute('aria-pressed', 'true')
+  const stop = drawer.getByRole('button', { name: zh.avatar.stopLabel.replace('{name}', '餅乾雨') })
+  await stop.click()
+  await expect.poll(() => sent).toEqual([{ expression: 'joy' }, { key: 'i1' }])
+  status(3, {})
+  await expect(stop).toHaveCount(0)
+  await expect(drawer.getByRole('heading', { name: zh.avatar.interactions })).toBeFocused()
+})

@@ -43,7 +43,7 @@ describe('stageDefaults', () => {
     // The prototype's default tiles, only the built ones.
     expect(STAGE_DEFAULTS).toEqual({
       before: ['checklist', 'scene', 'mixer', 'songs', 'rewards', 'commands', 'screen-tools', 'bgm', 'sound', 'alerts', 'chat'],
-      live: ['pending', 'chat', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts', 'avatar'],
+      live: ['pending', 'chat', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts', 'avatar', 'polls'],
       after: ['fulfill', 'summary', 'credits', 'counter', 'redemption', 'checkin', 'songs', 'chat'],
     })
     expect(arrangedTiles(null, TILES, stageDefaults('after')).map((t) => t.id)).toEqual(STAGE_DEFAULTS.after)

@@ -238,18 +238,10 @@
       </template>
     </AppDrawer>
     <RewardsDrawer v-if="seen.has('rewards')" :title="moduleName('rewards')" @changed="loadRewards" />
-    <AppDrawer id="polls" :title="moduleName('polls')" full-page="/polls">
-      <template #now>
-        <p>{{ t('polls.tile') }}</p>
-      </template>
-    </AppDrawer>
+    <PollsDrawer v-if="seen.has('polls')" :title="moduleName('polls')" />
     <CommandsDrawer v-if="seen.has('commands')" :title="moduleName('commands')" @changed="loadTimers" />
     <SongsDrawer v-if="seen.has('songs')" :title="moduleName('songs')" :changed="songsChanged" />
-    <AppDrawer id="shoutouts" :title="moduleName('shoutouts')" full-page="/shoutouts">
-      <template #now>
-        <p v-if="lines.shoutouts.state === 'ready'">{{ lines.shoutouts.text }}</p>
-      </template>
-    </AppDrawer>
+    <ShoutoutDrawer v-if="seen.has('shoutouts')" :title="moduleName('shoutouts')" :live="live" />
     <AppDrawer id="viewers" :title="moduleName('viewers')" full-page="/viewers">
       <template #now>
         <p>{{ t('viewers.tile') }}</p>
@@ -260,11 +252,7 @@
         <p>{{ t('chatFilter.tile') }}</p>
       </template>
     </AppDrawer>
-    <AppDrawer id="avatar" :title="moduleName('avatar')" full-page="/avatar">
-      <template #now>
-        <p v-if="lines.avatar.state === 'ready'">{{ lines.avatar.text }}</p>
-      </template>
-    </AppDrawer>
+    <AvatarDrawer v-if="seen.has('avatar')" :title="moduleName('avatar')" :live="live" />
     <AppDrawer id="raids" :title="moduleName('raids')" full-page="/raids">
       <template #now>
         <p>{{ t('raids.tile') }}</p>
@@ -349,6 +337,7 @@ onBeforeUnmount(() => {
   if (preload !== undefined) window.cancelIdleCallback(preload)
 })
 const AlertsDrawer = lazy(() => import('./AlertsDrawer.vue'))
+const AvatarDrawer = lazy(() => import('./AvatarDrawer.vue'))
 const BgmDrawer = lazy(() => import('./BgmDrawer.vue'))
 const ChatDrawer = lazy(() => import('./ChatDrawer.vue'))
 const CheckinDrawer = lazy(() => import('./CheckinDrawer.vue'))
@@ -358,11 +347,13 @@ const CounterDrawer = lazy(() => import('./CounterDrawer.vue'))
 const CreditsDrawer = lazy(() => import('./CreditsDrawer.vue'))
 const ImageSizesDrawer = lazy(() => import('./ImageSizesDrawer.vue'))
 const MixerDrawer = lazy(() => import('./MixerDrawer.vue'))
+const PollsDrawer = lazy(() => import('./PollsDrawer.vue'))
 const RedemptionDrawer = lazy(() => import('./RedemptionDrawer.vue'))
 const RehearsalDrawer = lazy(() => import('./RehearsalDrawer.vue'))
 const RewardsDrawer = lazy(() => import('./RewardsDrawer.vue'))
 const SceneDrawer = lazy(() => import('./SceneDrawer.vue'))
 const ScreenToolsDrawer = lazy(() => import('./ScreenToolsDrawer.vue'))
+const ShoutoutDrawer = lazy(() => import('./ShoutoutDrawer.vue'))
 const SongsDrawer = lazy(() => import('./SongsDrawer.vue'))
 const SoundDrawer = lazy(() => import('./SoundDrawer.vue'))
 

@@ -422,6 +422,8 @@
     "seconds": "{n} 秒",
     "saveHint": "也可以存成常用題目，直播中一鍵開",
     "start": "開始",
+    "replace": "結束並開始",
+    "replaceFailed": "「{title}」已結束，但新的投票沒有開始：{reason}",
     "end": "結束",
     "save": "存成常用題目",
     "saved": "常用題目",

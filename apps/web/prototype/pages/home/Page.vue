@@ -312,12 +312,9 @@ import { changesCredits, changesFeed, feedResult, feedText } from '../../../src/
 import { changesRecords } from '../../../src/admin/redemptions'
 import { modes } from '../shell/modes'
 import { TOTAL_VIEWERS } from '../viewers/store'
-import AvatarDrawer from '../shell/AvatarDrawer.vue'
 import { botAccount } from '../shell/botAccount'
 import { NEW_VIEWERS_TODAY } from '../shell/demo'
-import ShoutoutDrawer from '../shell/ShoutoutDrawer.vue'
 import ViewersDrawer from '../shell/ViewersDrawer.vue'
-import PollsDrawer from '../shell/PollsDrawer.vue'
 import ProfileDone from '../shell/ProfileDone.vue'
 import { useHomeLists } from '../../../src/admin/homeLists'
 import { maskWaiting } from '../../../src/admin/pendingCounts'
@@ -346,6 +343,7 @@ onBeforeUnmount(() => {
   if (preload !== undefined) window.cancelIdleCallback(preload)
 })
 const AlertsDrawer = lazy(() => import('../../../src/admin/AlertsDrawer.vue'))
+const AvatarDrawer = lazy(() => import('../../../src/admin/AvatarDrawer.vue'))
 const BgmDrawer = lazy(() => import('../../../src/admin/BgmDrawer.vue'))
 const ChatDrawer = lazy(() => import('../../../src/admin/ChatDrawer.vue'))
 const CheckinDrawer = lazy(() => import('../../../src/admin/CheckinDrawer.vue'))
@@ -355,11 +353,13 @@ const CounterDrawer = lazy(() => import('../../../src/admin/CounterDrawer.vue'))
 const CreditsDrawer = lazy(() => import('../../../src/admin/CreditsDrawer.vue'))
 const ImageSizesDrawer = lazy(() => import('../../../src/admin/ImageSizesDrawer.vue'))
 const MixerDrawer = lazy(() => import('../../../src/admin/MixerDrawer.vue'))
+const PollsDrawer = lazy(() => import('../../../src/admin/PollsDrawer.vue'))
 const RedemptionDrawer = lazy(() => import('../../../src/admin/RedemptionDrawer.vue'))
 const RehearsalDrawer = lazy(() => import('../../../src/admin/RehearsalDrawer.vue'))
 const RewardsDrawer = lazy(() => import('../../../src/admin/RewardsDrawer.vue'))
 const SceneDrawer = lazy(() => import('../../../src/admin/SceneDrawer.vue'))
 const ScreenToolsDrawer = lazy(() => import('../../../src/admin/ScreenToolsDrawer.vue'))
+const ShoutoutDrawer = lazy(() => import('../../../src/admin/ShoutoutDrawer.vue'))
 const SongsDrawer = lazy(() => import('../../../src/admin/SongsDrawer.vue'))
 const SoundDrawer = lazy(() => import('../../../src/admin/SoundDrawer.vue'))
 
