@@ -108,14 +108,19 @@ describe('AvatarPage', () => {
     expect(client.POST).toHaveBeenCalledWith('/api/admin/avatar/interactions/stop', { body: { key: 'r1' } })
   })
 
-  it('draws the first ten interactions of a long list, with a way to the rest', async () => {
+  it('draws a long list ten interactions a page', async () => {
     const many = Array.from({ length: 25 }, (_, i) => ({ ...anvil, id: `a${i + 1}` }))
     client.GET.mockImplementation(async () => ({ data: many, response: new Response(null, { status: 200 }) }) as never)
     const w = await page()
     await flushPromises()
     expect(w.findAll('tbody tr')).toHaveLength(10)
-    await w.findAll('button').find((b) => b.text() === t('shownList.all', { n: 25 }))!.trigger('click')
-    expect(w.findAll('tbody tr')).toHaveLength(25)
+    const drawn = new Set(w.findAll('tbody tr').map((r) => r.html()))
+    for (const rows of [10, 5]) {
+      await w.get('[data-page="1"]').trigger('click')
+      expect(w.findAll('tbody tr')).toHaveLength(rows)
+      for (const r of w.findAll('tbody tr')) drawn.add(r.html())
+    }
+    expect(drawn.size).toBe(25)
   })
 
   it('adds an interaction from the dialog, and tests it before it is saved', async () => {

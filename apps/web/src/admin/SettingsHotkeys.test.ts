@@ -111,7 +111,7 @@ describe('設定 › 快速鍵', () => {
     const w = await page()
     expect(w.findAll('.keys li')).toHaveLength(10)
     expect(w.get('input[type="search"]').attributes('aria-label')).toBe(t('shownList.search.hotkeys'))
-    expect(button(w, t('shownList.all', { n: 26 }))).toBeTruthy()
+    expect(w.get('[data-page="1"]').attributes('disabled')).toBeUndefined()
 
     await button(w, t('hotkeys.add')).trigger('click')
     await press(w, { code: 'Digit9', key: '9', ctrlKey: true, shiftKey: true })

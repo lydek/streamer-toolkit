@@ -223,8 +223,11 @@ function edit(r?: Reward) {
 function reload() {
   const before = new Set((rewards.value ?? []).map((r) => r.id))
   load()
-    // A reward just made may be on another page.
-    .then(() => found.value?.reveal((r) => !before.has(r.id)))
+    .then(() => {
+      // A reward just made may be on another page.
+      const made = rewards.value?.find((r) => !before.has(r.id))
+      if (made) found.value?.reveal((r) => r.id === made.id)
+    })
     .catch((e: unknown) => toast.add(errorToast(message(e))))
 }
 

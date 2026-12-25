@@ -5,7 +5,7 @@
     <div class="rewards">
       <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="reloadRewards" />
       <section class="tbl-wrap" aria-labelledby="rw-heading">
-        <ShownList whole ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
+        <ShownList ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
         <template #head>
           <div>
             <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
@@ -116,7 +116,7 @@ import { useSwitchValues } from './switchValues'
 type Reward = Schemas['ChannelReward']
 
 const { t, n } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (r: Reward) => boolean) => void }>('found')
 const toast = useToast()
 const rewards = shallowRef<Reward[]>()
 const busy = ref<string>()
@@ -187,7 +187,14 @@ function edit(r?: Reward) {
 }
 
 function reload() {
-  load().catch((e: unknown) => toast.add(errorToast(message(e))))
+  const before = new Set((rewards.value ?? []).map((r) => r.id))
+  load()
+    .then(() => {
+      // A reward just made may be on another page.
+      const made = rewards.value?.find((r) => !before.has(r.id))
+      if (made) found.value?.reveal((r) => r.id === made.id)
+    })
+    .catch((e: unknown) => toast.add(errorToast(message(e))))
 }
 
 async function change(r: Reward, body: { is_enabled?: boolean; is_paused?: boolean }) {

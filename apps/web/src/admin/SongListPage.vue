@@ -16,7 +16,7 @@
           </div>
         </div>
         <input ref="fileInput" type="file" accept=".xlsx,.csv" hidden data-import @change="pick" />
-        <ShownList v-if="categories.length" :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
+        <ShownList v-if="categories.length" whole :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
           <template #head><span class="muted">{{ t('songList.openCategories') }}</span></template>
           <template #default="{ items: shownCategories }">
             <div class="chips" role="group" :aria-label="t('songList.openCategories')">

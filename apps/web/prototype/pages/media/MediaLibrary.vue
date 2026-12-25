@@ -196,7 +196,8 @@ async function askDelete(id: string) {
 async function cancelDelete(id: string) {
   confirming.value = undefined
   await nextTick()
-  deleteButtons.get(id)?.$el.focus()
+  // After a page turn the row was there only for its question, and is gone with it.
+  ;(deleteButtons.get(id)?.$el ?? root.value?.querySelector<HTMLElement>('.shown-search') ?? pick.value?.element())?.focus()
 }
 
 const root = ref<HTMLElement>()

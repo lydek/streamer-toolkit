@@ -7,7 +7,7 @@
     <p v-else-if="recent && !shown.length" class="muted">{{ t('alerts.recent.empty') }}</p>
     <!-- A table in a card, as the prototype; one outcome per alert, as the Host records it. -->
     <div v-else-if="recent" class="tbl-wrap">
-      <ShownList whole v-slot="{ items }" :items="shown" head-class="tbl-top" :label="t('shownList.search.alerts')" :text="(r) => alertTitle(r.payload)">
+      <ShownList v-slot="{ items }" :items="shown" head-class="tbl-top" :label="t('shownList.search.alerts')" :text="(r) => alertTitle(r.payload)">
       <table class="table recent">
         <thead>
           <tr>
