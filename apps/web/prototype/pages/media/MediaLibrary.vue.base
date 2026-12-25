@@ -52,13 +52,13 @@
             </th>
             <td :data-label="t('screenTools.media.length')">
               <span v-if="item.format === 'gif'" class="seconds">
-                <InputNumber
+                <NumberBox
                   :model-value="(item.duration_ms ?? limits.media.gifMs) / 1000"
                   :min="1"
                   :max="limits.media.durationMaxMs / 1000"
                   :max-fraction-digits="1"
                   :aria-label="t('screenTools.media.seconds', { title: item.title })"
-                  @update:model-value="(v: number | null) => setSeconds(item, v)"
+                  :save="(v: number) => setSeconds(item, v)"
                 />
                 {{ t('screenTools.media.secondsUnit') }}
               </span>
@@ -101,7 +101,6 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
-import InputNumber from 'openvue/inputnumber'
 import Tag from 'openvue/tag'
 import { nextTick, reactive, ref, shallowRef } from 'vue'
 import LoadFailed from './LoadFailed.vue'
@@ -111,6 +110,7 @@ import FilePick from './FilePick.vue'
 import BulkBar from './BulkBar.vue'
 import { useRowSelection } from './rowSelection'
 import ShownList from './ShownList.vue'
+import NumberBox from './NumberBox.vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from './media'
@@ -205,8 +205,7 @@ async function choose(files: File[]) {
   if (added) void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-media]')].find((r) => r.dataset.media === added))
 }
 
-async function setSeconds(item: Schemas['MediaItem'], seconds: number | null) {
-  if (!seconds) return
+async function setSeconds(item: Schemas['MediaItem'], seconds: number) {
   try {
     await saveMedia(item, { duration_ms: Math.round(seconds * 1000) })
     await load()

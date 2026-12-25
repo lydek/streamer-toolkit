@@ -48,15 +48,14 @@
             <legend class="sr-only">{{ t('imageSizes.cropFields') }}</legend>
             <span v-for="f in FIELDS" :key="f" class="crop-field">
               <label :for="`crop-${f}`">{{ f === 'w' ? t('imageSizes.cropW') : f === 'h' ? t('imageSizes.cropH') : f.toUpperCase() }}</label>
-              <InputNumber
-                :key="keys[`crop-${f}`] ?? 0"
+              <NumberBox
                 :input-id="`crop-${f}`"
                 :model-value="crop[f]"
                 :min="0"
                 :max-fraction-digits="0"
                 :use-grouping="false"
                 input-class="crop-input"
-                @update:model-value="(v: number | null) => setField(f, v)"
+                @update:model-value="(v: number) => setField(f, v)"
               />
             </span>
             <Button
@@ -141,7 +140,6 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import InputNumber from 'openvue/inputnumber'
 import SelectButton from 'openvue/selectbutton'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -156,6 +154,7 @@ import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import ImageCropper from '../../../src/admin/ImageCropper.vue'
+import NumberBox from '../../../src/admin/NumberBox.vue'
 import {
   type Crop,
   type Fit,
@@ -170,7 +169,6 @@ import {
 } from '../../../src/admin/imageSizes'
 import { saveFile } from '../../../src/admin/save'
 import { zipOf } from './zip'
-import { useRedraw } from '../shell/redraw'
 
 const pngBytes = (dataUrl: string) => Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0))
 
@@ -184,7 +182,6 @@ const BACKGROUNDS = ['dark', 'light']
 const SIZES: Record<ImageKind, number[]> = { badge: [72, 36, 18], points: [112, 56, 28] }
 
 const { t } = useI18n()
-const { keys, redraw } = useRedraw()
 const route = useRoute()
 /** `?kind=badge|points` (the home drawer's two entries) opens that kind; anything else opens the badge. */
 const kindAsked = () => (KINDS.find((k) => k === route.query.kind) ?? 'badge')
@@ -214,10 +211,9 @@ const background = () => (bgMode.value === 'color' ? bgColor.value : null)
 const ratio = ref<number>()
 const FIELDS = ['x', 'y', 'w', 'h'] as const
 
-function setField(field: keyof Crop, value: number | null) {
-  if (value === null || !source.value) return
+function setField(field: keyof Crop, value: number) {
+  if (!source.value) return
   crop.value = setCropField(crop.value, field, value, source.value.width, source.value.height, ratio.value)
-  if (crop.value[field] !== value) void redraw(`crop-${field}`)
   void run()
 }
 

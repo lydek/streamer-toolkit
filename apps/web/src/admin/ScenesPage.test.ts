@@ -83,6 +83,7 @@ beforeEach(() => {
 
 enableAutoUnmount(afterEach)
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -296,6 +297,8 @@ describe('ScenesPage', () => {
     await index.trigger('blur')
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 10, position: 2 } })
+    // It stays shown until OBS reports the new order, not the old place for a moment.
+    expect((index.element as HTMLInputElement).value).toBe('3')
     // Dragging D onto the top half of B lands it right above B.
     const rows = () => wrapper.findAll('tbody tr[data-item]')
     const b = rows().find((r) => r.attributes('data-item') === '11')!
@@ -305,6 +308,25 @@ describe('ScenesPage', () => {
     await b.trigger('drop')
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 13, position: 1 } })
+  })
+
+  it('gives the order box back to OBS when it never reports the place asked for', async () => {
+    vi.useFakeTimers()
+    const wrapper = await page()
+    const order = (...names: string[]) => snapshot(connected('Game', names.map((n) => item(n.charCodeAt(0), n, 'browser_source'))))
+    order('A', 'B', 'C')
+    await flushPromises()
+    await wrapper.findAll('.item-name').find((b) => b.text() === 'A')!.trigger('click')
+    const index = wrapper.get<HTMLInputElement>('input#index-65')
+    await index.setValue('3')
+    await index.trigger('blur')
+    await flushPromises()
+    expect(index.element.value).toBe('3')
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(index.element.value).toBe('1')
+    order('B', 'A', 'C')
+    await flushPromises()
+    expect(index.element.value).toBe('2')
   })
 
   it('resizes an item keeping its ratio unless 等比例 is turned off, and shows the size in its row', async () => {
@@ -359,6 +381,44 @@ describe('ScenesPage', () => {
       await flushPromises()
       await leave()
     }
+    expect(put.mock.calls).toEqual([])
+  })
+
+  it('puts the number back in every number field that is cleared, and sends nothing', async () => {
+    vi.spyOn(client, 'GET').mockImplementation(((path: string, init?: { params?: { query?: { input?: string } } }) =>
+      Promise.resolve({
+        data:
+          path === '/api/admin/obs/transform'
+            ? { rotation: 15, flip_h: false, flip_v: false, crop: { top: 1, right: 2, bottom: 3, left: 4 }, bounds: 'none' }
+            : path === '/api/admin/obs/source'
+              ? init?.params?.query?.input === 'Capture'
+                ? { family: 'text', fields: { text: 'hi', font: { face: 'Arial', size: 48 } }, url_hidden: false }
+                : { family: 'browser', fields: { width: 400, height: 600 }, url_hidden: false }
+              : { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 640, height: 360 }] },
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    const wrapper = await page()
+    snapshot(connected())
+    await flushPromises()
+    const fields = () => wrapper.findAll<HTMLInputElement>('tr.editor input.p-inputnumber-input')
+    const values = () => fields().map((f) => f.element.value)
+    const clearAll = async (name: string, tab: string, shown: string[]) => {
+      const item = wrapper.findAll('.item-name').find((b) => b.text() === name)!
+      if (item.attributes('aria-expanded') !== 'true') await item.trigger('click')
+      await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t(`scene.tabs.${tab}`))!.trigger('click')
+      await flushPromises()
+      expect(values()).toEqual(shown)
+      for (const i of shown.keys()) {
+        await fields()[i]!.setValue('')
+        await fields()[i]!.trigger('blur')
+        await flushPromises()
+      }
+      expect(values(), `${name} ${tab}`).toEqual(shown)
+    }
+    await clearAll('Chat overlay', 'layout', ['40', '30', '640', '360', '0', '0', '1'])
+    await clearAll('Chat overlay', 'transform', ['15', '1', '2', '3', '4'])
+    await clearAll('Chat overlay', 'source', ['400', '600'])
+    await clearAll('Capture', 'source', ['48'])
     expect(put.mock.calls).toEqual([])
   })
 

@@ -195,8 +195,8 @@
                     :busy="busy.has(item.id)"
                     :siblings="siblings(item)"
                     :local="obsSources?.local"
+                    :move="(to: number) => move(item, to)"
                     @change="(what: ItemChange) => change(item, what)"
-                    @move="(to: number) => move(item, to)"
                     @move-below="(other: ItemRow) => moveBelow(item, other)"
                   />
                 </td>
@@ -350,6 +350,15 @@ async function move(item: ItemRow, to: number) {
   moved.value = item.id
   clearTimeout(movedTimer)
   movedTimer = setTimeout(() => (moved.value = null), 1600)
+  // OBS reports the new order after its answer: until then the number typed stays shown, as a switch does.
+  const settled = () => sib(item).at === target || moved.value !== item.id
+  if (settled()) return
+  await new Promise<void>((done) => {
+    const stop = watch(settled, () => {
+      stop()
+      done()
+    })
+  })
 }
 const nameButtons = useRowRefs<HTMLElement>()
 const editors = useRowRefs<{ focusBelow: () => void }>()

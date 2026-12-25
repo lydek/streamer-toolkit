@@ -76,10 +76,27 @@ it('imports files, sets a GIF length and deletes after a second press', async ()
   expect(wrapper.emitted('imported')).toEqual([[1]])
   expect(wrapper.text()).toContain('dance.gif')
 
-  const seconds = wrapper.get('[data-media="g1"] .seconds input')
-  await seconds.setValue('8')
-  await seconds.trigger('blur')
+  const seconds = () => wrapper.get<HTMLInputElement>('[data-media="g1"] .seconds input')
+  // Cleared, it goes back to the number saved.
+  await seconds().setValue('')
+  await seconds().trigger('blur')
   await flushPromises()
+  expect(seconds().element.value).toBe('5')
+  expect(put).not.toHaveBeenCalled()
+  // Refused, too.
+  put.mockImplementationOnce(() => Promise.resolve({ error: { code: 'media.not_found' }, response: new Response(null, { status: 404 }) }))
+  await seconds().setValue('9')
+  await seconds().trigger('blur')
+  await flushPromises()
+  expect(wrapper.emitted('error')).toHaveLength(1)
+  expect(seconds().element.value).toBe('5')
+  put.mockClear()
+  // Enter says the number, and leaving says it again: one save.
+  await seconds().setValue('8')
+  await seconds().trigger('keydown', { code: 'Enter' })
+  await seconds().trigger('blur')
+  await flushPromises()
+  expect(put).toHaveBeenCalledTimes(1)
   expect(put).toHaveBeenCalledWith('/api/admin/screen-tools/media/{id}', {
     params: { path: { id: 'g1' } },
     body: { title: '貓咪跳舞', duration_ms: 8000 },

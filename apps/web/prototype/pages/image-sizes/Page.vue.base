@@ -44,14 +44,14 @@
             <legend class="sr-only">{{ t('imageSizes.cropFields') }}</legend>
             <span v-for="f in FIELDS" :key="f" class="crop-field">
               <label :for="`crop-${f}`">{{ f === 'w' ? t('imageSizes.cropW') : f === 'h' ? t('imageSizes.cropH') : f.toUpperCase() }}</label>
-              <InputNumber
+              <NumberBox
                 :input-id="`crop-${f}`"
                 :model-value="crop[f]"
                 :min="0"
                 :max-fraction-digits="0"
                 :use-grouping="false"
                 input-class="crop-input"
-                @update:model-value="(v: number | null) => setField(f, v)"
+                @update:model-value="(v: number) => setField(f, v)"
               />
             </span>
             <Button
@@ -135,7 +135,6 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import InputNumber from 'openvue/inputnumber'
 import SelectButton from 'openvue/selectbutton'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -147,6 +146,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import ImageCropper from './ImageCropper.vue'
+import NumberBox from './NumberBox.vue'
 import {
   type Crop,
   type Fit,
@@ -201,8 +201,8 @@ const background = () => (bgMode.value === 'color' ? bgColor.value : null)
 const ratio = ref<number>()
 const FIELDS = ['x', 'y', 'w', 'h'] as const
 
-function setField(field: keyof Crop, value: number | null) {
-  if (value === null || !source.value) return
+function setField(field: keyof Crop, value: number) {
+  if (!source.value) return
   crop.value = setCropField(crop.value, field, value, source.value.width, source.value.height, ratio.value)
   void run()
 }

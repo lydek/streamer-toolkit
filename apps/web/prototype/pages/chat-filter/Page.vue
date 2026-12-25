@@ -15,8 +15,7 @@
               <i18n-t :keypath="r === 'terms' ? 'chatFilter.termsCount' : `chatFilter.rule.${r}.hint`" tag="small" scope="global" class="limits">
                 <template #n>{{ terms.length }}</template>
                 <template v-for="(_, k) in rules[r].limits" :key="k" #[k]>
-                  <InputNumber
-                    :key="keys[`cf-${r}-${String(k)}`] ?? 0"
+                  <NumberBox
                     v-model="rules[r].limits[k]"
                     :input-id="`cf-${r}-${String(k)}`"
                     :max-fraction-digits="0"
@@ -32,8 +31,7 @@
             <span class="action">
               <Select v-model="rules[r].action" :input-id="`cf-${r}`" :aria-label="t('chatFilter.actionFor', { name: t(`chatFilter.rule.${r}.name`) })" :options="ACTIONS" :option-label="(a: string) => t(`chatFilter.actions.${a}`)" />
               <span v-if="rules[r].action === 'timeout'" class="dur">
-                <InputNumber
-                  :key="keys[`cf-${r}-length`] ?? 0"
+                <NumberBox
                   v-model="rules[r].duration"
                   :input-id="`cf-${r}-length`"
                   :min="1"
@@ -87,7 +85,7 @@
                   <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
                 </form>
                 <!-- A narrow list has no column heading to sort by. -->
-                <TablePager compact class="list-sort" :page="0" :size="rows.length" :total="rows.length" :sizes="[rows.length]" :sort="sortOf(list)" :columns="sortColumns(list)" @sort="(s) => (sorts[list.id] = s)" />
+                <TablePager class="list-sort" :page="0" :size="rows.length" :total="rows.length" :sizes="[rows.length]" :sort="sortOf(list)" :columns="sortColumns(list)" @sort="(s) => (sorts[list.id] = s)" />
                 <!-- One row each, the remove button always at the row's end; every row, in a box of its own height that scrolls. -->
                 <div v-if="list.items.length" class="list-box" :data-list="list.id">
                   <table class="fixed-cols table">
@@ -187,7 +185,6 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
-import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import Tab from 'openvue/tab'
@@ -201,7 +198,7 @@ import { computed, reactive, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from '../shell/ShownList.vue'
 import TablePager from '../shell/TablePager.vue'
-import { useRedraw } from '../shell/redraw'
+import NumberBox from '../../../src/admin/NumberBox.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
@@ -224,20 +221,17 @@ withDefaults(defineProps<{ part?: 'rules' | 'log' }>(), { part: 'rules' })
 const { t } = useI18n()
 const toast = useToast()
 const info = (summary: string) => toast.add({ severity: 'info', summary, life: 3000 })
-const { keys, redraw } = useRedraw()
 
 function atLeast(r: Rule, limit: string) {
   const { limits, least } = rules[r]
   if (limits[limit]! >= least[limit]!) return
   limits[limit] = least[limit]!
-  void redraw(`cf-${r}-${limit}`)
   info(t('chatFilter.least', { n: least[limit] }))
 }
 function cap(r: Rule) {
   const max = (MAX_TIMEOUT_DAYS * SECONDS.d!) / SECONDS[rules[r].unit]!
   if (rules[r].duration <= max) return
   rules[r].duration = max
-  void redraw(`cf-${r}-length`)
   info(t('chatFilter.longest', { n: MAX_TIMEOUT_DAYS }))
 }
 
@@ -585,7 +579,7 @@ const vFocusIfClipped = {
 }
 
 /* In line with the box to add from, above it. */
-.lists .list-sort.pager.compact {
+.lists .list-sort.pager {
   width: auto;
   margin: 0.75rem 1.25rem 0;
 }

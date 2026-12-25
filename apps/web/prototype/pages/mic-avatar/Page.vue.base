@@ -48,7 +48,7 @@
           </FormRow>
           <FormRow :label="t('avatar.mic.afk')" input-id="av-afk">
             <span class="unit-field">
-              <InputNumber :model-value="form.afkMinutes" input-id="av-afk" :min="0" :max="limits.micAvatar.afkMinutesMax" :max-fraction-digits="0" :use-grouping="false" @update:model-value="(v: number | null) => save({ afkMinutes: v ?? 0 })" />
+              <InputNumber :model-value="form.afkMinutes" input-id="av-afk" :min="0" :max="limits.micAvatar.afkMinutesMax" :max-fraction-digits="0" :use-grouping="false" :allow-empty="false" @update:model-value="(v: number | null) => (v ?? 0) !== form?.afkMinutes && save({ afkMinutes: v ?? 0 })" />
               <span>{{ t('avatar.mic.afkUnit') }}</span>
             </span>
           </FormRow>
