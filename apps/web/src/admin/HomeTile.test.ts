@@ -9,7 +9,7 @@ import { testRouter } from './testRouter'
 
 const tile = () =>
   mount(HomeTile, {
-    props: { id: 'stream-info', name: '直播資訊', icon: 'pi pi-pencil', tint: 'muted', line: { state: 'loading' }, expanded: false, unbuilt: true },
+    props: { id: 'stream-info', name: '直播資訊', icon: 'pi pi-pencil', line: { state: 'loading' }, expanded: false, unbuilt: true },
     global: { plugins: [testRouter(), i18n] },
   })
 
@@ -36,7 +36,7 @@ it('a throttled line rebuilt with the same fields does not hold back the next re
   vi.useFakeTimers()
   const line = (text: string) => ({ state: 'ready' as const, text })
   const w = mount(HomeTile, {
-    props: { id: 'chat', name: '聊天室', icon: 'pi pi-comments', tint: 'primary', line: line('a'), expanded: false },
+    props: { id: 'chat', name: '聊天室', icon: 'pi pi-comments', line: line('a'), expanded: false },
     global: { plugins: [testRouter(), i18n] },
   })
   await w.setProps({ line: line('b') }) // t0: shown at once
@@ -53,7 +53,7 @@ it('a line that changes only its number or unit is a real change', async () => {
   const line = (num: string, unit: string) => ({ state: 'ready' as const, text: 'x', num, unit })
   const w = mount(HomeTile, {
     // `immediate` like the scene tile, whose scene name is the line's `num`.
-    props: { id: 'scene', name: '場景與模式', icon: 'pi pi-images', tint: 'blue', line: line('Game', '個'), expanded: false, immediate: true },
+    props: { id: 'scene', name: '場景與模式', icon: 'pi pi-images', line: line('Game', '個'), expanded: false, immediate: true },
     global: { plugins: [testRouter(), i18n] },
   })
   await w.setProps({ line: line('BRB', '個') })

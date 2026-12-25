@@ -24,7 +24,7 @@
         @drop.prevent="onDrop(tile.id)"
         @dragend="dragged = over = null"
       >
-        <TileFace :name="name(tile.id)" :icon="tile.icon" :tint="tile.tint" :line="lineOf(tile.id)" :rows="!tile.size" :masked="masked?.(tile.id)" />
+        <TileFace :name="name(tile.id)" :icon="tile.icon" :line="lineOf(tile.id)" :rows="!tile.size" :masked="masked?.(tile.id)" />
         <div class="edit" role="group" :aria-label="name(tile.id)">
           <Button
             data-action="earlier"
@@ -287,7 +287,7 @@ function onDrop(target: string) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-content: start;
-  gap: 0.25rem 0.875rem;
+  gap: 0.25rem 0.4rem;
   min-width: 0;
   /* Room for the edit pill. */
   padding: 1rem 1.125rem 2.75rem;

@@ -289,7 +289,7 @@ test('a grey tile for a feature not built yet is no link or button, and the skip
   // Every tile of the design is built by now, so a made-up unbuilt one is added as the app loads its tile list.
   await page.route('**/src/admin/tiles.ts*', async (r) => {
     const res = await r.fetch()
-    const tile = "\nTILES.push({ id: 'made-up', icon: 'pi pi-flag', tint: 'muted', unbuilt: { label: 'pages.goals.name' } })"
+    const tile = "\nTILES.push({ id: 'made-up', icon: 'pi pi-flag', unbuilt: { label: 'pages.goals.name' } })"
     await r.fulfill({ response: res, body: (await res.text()) + tile })
   })
   await openAdmin(page, { homeTiles: ['made-up', 'feed'] })

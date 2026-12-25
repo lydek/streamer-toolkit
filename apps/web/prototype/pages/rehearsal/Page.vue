@@ -5,7 +5,7 @@
       <span>{{ t('rehearsal.banner') }}</span>
     </div>
 
-    <div v-if="running" class="rh-running tint-red" role="status">
+    <div v-if="running" class="rh-running" role="status">
       <span class="dot" aria-hidden="true"></span>
       <span>{{ running.name ? t('app.labelled', { label: t('rehearsal.running'), value: running.name }) : t('rehearsal.running') }}</span>
       <Button id="rh-stop" class="push" :label="t('rehearsal.stop')" icon="pi pi-stop" severity="danger" @click="stop" />
@@ -145,6 +145,8 @@ async function stop() {
   padding: 0.625rem 0.875rem;
   border-radius: 6px;
   margin-bottom: 1rem;
+  background: var(--p-surface-900);
+  box-shadow: inset 3px 0 0 var(--p-red-400);
   color: var(--p-text-color);
 }
 

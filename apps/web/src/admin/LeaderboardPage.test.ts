@@ -91,6 +91,7 @@ it('says which periods of each board are in OBS', async () => {
   await flushPromises()
   expect(wrapper.get('section[aria-labelledby="lb-bits"] .in-obs').text()).toBe(t('leaderboard.inObs', { periods: t('leaderboard.periods.stream') }))
   expect(wrapper.get('section[aria-labelledby="lb-chat"] .in-obs').text()).toBe(t('obsStatus.missing'))
+  expect(wrapper.findAll('.in-obs.yes')).toHaveLength(1)
 })
 
 it('counts chat in messages and check-ins in times, leaves bits and gifts plain, and says what is left out', async () => {

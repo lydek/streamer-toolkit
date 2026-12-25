@@ -771,7 +771,7 @@ describe('HomeView skip link', () => {
 
   it('leaves the open drawer alone when a grey tile is clicked', async () => {
     // Every tile page is built at present, so a grey one is added for this test.
-    const grey: Tile = { id: 'grey-example', icon: 'pi pi-flag', tint: 'muted', unbuilt: { label: 'pages.goals.name' } }
+    const grey: Tile = { id: 'grey-example', icon: 'pi pi-flag', unbuilt: { label: 'pages.goals.name' } }
     TILES.push(grey)
     onTestFinished(() => void TILES.splice(TILES.indexOf(grey), 1))
     vi.mocked(client.GET).mockImplementation(((path: string) =>

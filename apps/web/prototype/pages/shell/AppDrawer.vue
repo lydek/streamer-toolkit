@@ -14,7 +14,7 @@
   <Teleport v-if="isOpen && mounted" :to="(modal ? dialog : aside)!">
     <div :id="drawerId(id)" ref="content" class="drawer-content">
       <header class="drawer-header">
-        <span class="drawer-icon" :class="`tint-${look.tint}`" aria-hidden="true"><i :class="look.icon"></i></span>
+        <span class="drawer-icon kind-icon" aria-hidden="true"><i :class="look.icon"></i></span>
         <h2 :id="titleId">{{ title }}</h2>
         <Button data-drawer-close icon="pi pi-times" text :aria-label="t('drawer.close')" autofocus @click="close" />
       </header>
@@ -49,8 +49,8 @@ import { TILES } from '../../../src/admin/tiles'
 
 const props = defineProps<{ id: string; title: string; fullPage?: RouteLocationRaw }>()
 
-// The tile's icon and tint; the connections drawer has no tile.
-const look = computed(() => TILES.find((tile) => tile.id === props.id) ?? { icon: 'pi pi-link', tint: 'blue' })
+// The tile's icon; the connections drawer has no tile.
+const look = computed(() => TILES.find((tile) => tile.id === props.id) ?? { icon: 'pi pi-link' })
 // The drawers of features with an overlay link to the OBS sources page.
 const OVERLAY_DRAWERS = ['alerts', 'bgm', 'chat', 'checkin', 'counter', 'credits', 'mixer', 'polls', 'screen-tools', 'shoutouts', 'songs', 'sound']
 const hasOverlay = computed(() => OVERLAY_DRAWERS.includes(props.id))

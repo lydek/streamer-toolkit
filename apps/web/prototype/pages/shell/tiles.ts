@@ -12,8 +12,6 @@ export const COUNT = /^[\d,+:.]+$/
 export interface Tile {
   id: string
   icon: string
-  /** The icon's color (prototype tints); `muted` for a feature not built yet. */
-  tint: 'primary' | 'green' | 'yellow' | 'red' | 'blue' | 'muted'
   /** Not a module's: shown whatever modules are on. */
   always?: boolean
   /** The module that shows it, when the ID is not that module's (a tile keeps the ID it had while unbuilt). */
@@ -30,35 +28,35 @@ export const EXPANDS: Record<string, 'm' | 'l' | 'w'> = { stats: 'w', summary: '
 /** Default home order: the stage blocks, then one tile per module (and the event feed); a disabled module shows no tile. */
 const BUILT_TILES: Tile[] = [
   // The stage blocks, shown on home itself (no drawer); the Host puts them first in lists saved before they joined.
-  { id: 'pending', icon: 'pi pi-exclamation-circle', tint: 'primary', always: true, size: 'w' },
-  { id: 'checklist', icon: 'pi pi-verified', tint: 'green', always: true, size: 'w' },
-  { id: 'stats', icon: 'pi pi-chart-bar', tint: 'blue', always: true },
-  { id: 'summary', icon: 'pi pi-flag', tint: 'yellow', always: true },
-  { id: 'fulfill', module: 'redemption', icon: 'pi pi-inbox', tint: 'red' },
-  { id: 'queue', icon: 'pi pi-list', tint: 'red', always: true },
-  { id: 'chat', icon: 'pi pi-comments', tint: 'blue' },
-  { id: 'alerts', icon: 'pi pi-bell', tint: 'yellow' },
-  { id: 'feed', icon: 'pi pi-bolt', tint: 'yellow', always: true },
-  { id: 'redemption', icon: 'pi pi-gift', tint: 'red' },
-  { id: 'checkin', icon: 'pi pi-check-square', tint: 'green' },
-  { id: 'sound', icon: 'pi pi-volume-up', tint: 'primary' },
-  { id: 'scene', icon: 'pi pi-images', tint: 'blue' },
-  { id: 'mixer', icon: 'pi pi-sliders-v', tint: 'blue' },
-  { id: 'bgm', icon: 'pi pi-headphones', tint: 'yellow' },
-  { id: 'counter', icon: 'pi pi-hashtag', tint: 'red' },
-  { id: 'screen-tools', icon: 'pi pi-moon', tint: 'yellow' },
-  { id: 'rehearsal', icon: 'pi pi-play-circle', tint: 'blue', always: true },
-  { id: 'image-sizes', icon: 'pi pi-image', tint: 'green', always: true },
-  { id: 'stream-info', icon: 'pi pi-pencil', tint: 'red' },
-  { id: 'rewards', icon: 'pi pi-star', tint: 'yellow' },
-  { id: 'polls', icon: 'pi pi-chart-bar', tint: 'blue' },
-  { id: 'commands', module: 'bot', icon: 'pi pi-reply', tint: 'green' },
-  { id: 'songs', icon: 'pi pi-microphone', tint: 'primary' },
-  { id: 'credits', icon: 'pi pi-list', tint: 'primary', always: true },
-  { id: 'shoutouts', module: 'clips', icon: 'pi pi-video', tint: 'blue' },
-  { id: 'raids', icon: 'pi pi-send', tint: 'blue' },
-  { id: 'avatar', icon: 'pi pi-face-smile', tint: 'green' },
-  { id: 'viewers', icon: 'pi pi-users', tint: 'blue', always: true },
+  { id: 'pending', icon: 'pi pi-exclamation-circle', always: true, size: 'w' },
+  { id: 'checklist', icon: 'pi pi-verified', always: true, size: 'w' },
+  { id: 'stats', icon: 'pi pi-chart-bar', always: true },
+  { id: 'summary', icon: 'pi pi-flag', always: true },
+  { id: 'fulfill', module: 'redemption', icon: 'pi pi-inbox' },
+  { id: 'queue', icon: 'pi pi-list', always: true },
+  { id: 'chat', icon: 'pi pi-comments' },
+  { id: 'alerts', icon: 'pi pi-bell' },
+  { id: 'feed', icon: 'pi pi-bolt', always: true },
+  { id: 'redemption', icon: 'pi pi-gift' },
+  { id: 'checkin', icon: 'pi pi-check-square' },
+  { id: 'sound', icon: 'pi pi-volume-up' },
+  { id: 'scene', icon: 'pi pi-images' },
+  { id: 'mixer', icon: 'pi pi-sliders-v' },
+  { id: 'bgm', icon: 'pi pi-headphones' },
+  { id: 'counter', icon: 'pi pi-hashtag' },
+  { id: 'screen-tools', icon: 'pi pi-moon' },
+  { id: 'rehearsal', icon: 'pi pi-play-circle', always: true },
+  { id: 'image-sizes', icon: 'pi pi-image', always: true },
+  { id: 'stream-info', icon: 'pi pi-pencil' },
+  { id: 'rewards', icon: 'pi pi-star' },
+  { id: 'polls', icon: 'pi pi-chart-bar' },
+  { id: 'commands', module: 'bot', icon: 'pi pi-reply' },
+  { id: 'songs', icon: 'pi pi-microphone' },
+  { id: 'credits', icon: 'pi pi-list', always: true },
+  { id: 'shoutouts', module: 'clips', icon: 'pi pi-video' },
+  { id: 'raids', icon: 'pi pi-send' },
+  { id: 'avatar', icon: 'pi pi-face-smile' },
+  { id: 'viewers', icon: 'pi pi-users', always: true },
 ]
 
 /**
@@ -68,7 +66,6 @@ const BUILT_TILES: Tile[] = [
 export const UNBUILT_TILES: Tile[] = SOON_PAGES.filter((p) => p.soon!.tile && !BUILT_TILES.some((t) => `/${t.id}` === p.path)).map((p) => ({
   id: p.path.slice(1),
   icon: p.soon!.icon,
-  tint: 'muted',
   unbuilt: { label: p.label },
 }))
 

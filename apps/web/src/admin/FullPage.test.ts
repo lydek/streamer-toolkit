@@ -34,7 +34,7 @@ describe('FullPage header', () => {
   it('shows the tile icon, the status and where the overlay is in OBS, linking to the OBS sources page', async () => {
     const wrapper = page({ tile: 'bgm', status: '播放中：Lo-fi', overlay: 'bgm' })
     await flushPromises()
-    expect(wrapper.get('.badge').classes()).toContain('tint-yellow')
+    expect(wrapper.get('.badge i').classes()).toContain('pi-headphones')
     expect(wrapper.get('.status').text()).toBe('播放中：Lo-fi')
     // No Host answers here, so OBS counts as not connected.
     const link = wrapper.get('.page-end a')
@@ -61,16 +61,15 @@ describe('FullPage header', () => {
     const tab = mount(FullPage, { props: { title: '特效', tile: 'alerts' }, global: { plugins: [router, i18n, OpenVue] } })
     expect(tab.get('h1').text()).toBe(t('pages.alertEvents.name'))
     expect(tab.get('.badge i').classes()).toContain('pi-list')
-    expect(tab.get('.badge').classes()).toContain('tint-yellow')
     expect(tab.find('button').exists()).toBe(false)
-    // A page without a home tile takes its own color.
+    // A page without a home tile takes its own icon.
     await router.push('/leaderboard')
     const board = mount(FullPage, { global: { plugins: [router, i18n, OpenVue] } })
-    expect(board.get('.badge').classes()).toContain('tint-yellow')
-    // The page's own color wins over its home tile's (the counter tile is red, the marathon page primary).
+    expect(board.get('.badge i').classes()).toContain('pi-trophy')
+    // The page's own icon wins over its home tile's.
     await router.push('/marathon')
     const marathon = mount(FullPage, { props: { tile: 'counter' }, global: { plugins: [router, i18n, OpenVue] } })
-    expect(marathon.get('.badge').classes()).toContain('tint-primary')
+    expect(marathon.get('.badge i').classes()).toContain('pi-stopwatch')
     await router.push('/settings')
     const other = mount(FullPage, { props: { title: '設定' }, global: { plugins: [router, i18n, OpenVue] } })
     expect(other.get('h1').text()).toBe('設定')

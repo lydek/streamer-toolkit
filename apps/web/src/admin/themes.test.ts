@@ -95,7 +95,7 @@ describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
   })
 
   it('banner text on its tint: at least 4.5:1', () => {
-    // Missing Twitch permissions use the primary tint (.banner.perm).
+    // The notice after switching profiles uses the primary tint.
     for (const hue of [c.green, c.yellow, c.red, c.primary]) expect(ratioOf(rgb(c.s0), mixed(hue, 14, c.s900))).toBeGreaterThanOrEqual(4.5)
   })
 })

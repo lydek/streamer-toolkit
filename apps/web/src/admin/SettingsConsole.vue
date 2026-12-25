@@ -3,7 +3,7 @@
        console.devices, never by asking again. -->
   <section v-show="shown" class="card conn-card" aria-labelledby="console">
     <div class="card-head">
-      <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-mobile"></i></span>
+      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-mobile"></i></span>
       <div class="card-title">
         <h2 id="console" tabindex="-1">{{ t('settings.console.title') }}</h2>
         <span v-if="con.view.value" class="sub">

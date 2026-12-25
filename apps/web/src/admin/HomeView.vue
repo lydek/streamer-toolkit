@@ -90,7 +90,7 @@
                   <button v-if="p.drawer" type="button" class="pending-item" @click="toggle(p.drawer, $event.currentTarget)">
                     <i :class="p.icon" aria-hidden="true"></i><span>{{ p.text }}</span><i class="pi pi-angle-right" aria-hidden="true"></i>
                   </button>
-                  <RouterLink v-else :to="p.to!" class="pending-item">
+                  <RouterLink v-else :to="p.to!" class="pending-item" :class="{ info: p.id === 'songs:review' }">
                     <i :class="p.icon" aria-hidden="true"></i><span>{{ p.text }}</span><i class="pi pi-angle-right" aria-hidden="true"></i>
                   </RouterLink>
                 </li>
@@ -113,7 +113,6 @@
               :id="tile.id"
               :name="moduleName(tile.id)"
               :icon="tile.icon"
-              :tint="tile.tint"
               :line="lines[tile.id] ?? { state: 'loading' }"
               :expanded="false"
               :controls="`block-${tile.id}`"
@@ -150,7 +149,6 @@
               :id="tile.id"
               :name="moduleName(tile.id)"
               :icon="tile.icon"
-              :tint="tile.tint"
               :line="lines[tile.id] ?? { state: 'loading' }"
               :attention="attention[tile.id]"
               :alarm="tile.id === 'mixer' && !!micState.input?.muted"
@@ -935,7 +933,7 @@ onBeforeUnmount(() => {
   padding: 0;
 }
 
-/* Things to fix (prototype `.wg-attn`): a tinted button each, as many a row as fit. */
+/* Things to fix (prototype `.wg-attn`): a button each, as many a row as fit. */
 .pending-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
@@ -954,7 +952,8 @@ onBeforeUnmount(() => {
   padding: 0.75rem 1rem;
   border: 0;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
+  background: var(--p-surface-900);
+  box-shadow: inset 3px 0 0 var(--stripe, var(--p-yellow-400));
   color: inherit;
   font: inherit;
   text-align: start;
@@ -963,11 +962,16 @@ onBeforeUnmount(() => {
 }
 
 .pending-item:hover {
-  background: color-mix(in srgb, var(--p-yellow-400) 22%, var(--p-surface-900));
+  background: var(--p-surface-800);
+}
+
+/* Waiting for review is no problem. */
+.pending-item.info {
+  --stripe: var(--p-primary-400);
 }
 
 .pending-item > .pi:first-child {
-  color: var(--p-yellow-400);
+  color: var(--stripe, var(--p-yellow-400));
 }
 
 .pending-item > span {

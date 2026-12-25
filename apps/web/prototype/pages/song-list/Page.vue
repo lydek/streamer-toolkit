@@ -84,7 +84,7 @@
       <!-- YouTube 連結: 練唱台 prepares accompaniments from them; it can also search YouTube for the songs without one. -->
       <section class="tbl-wrap" aria-labelledby="links-head" data-links>
         <div class="links-top">
-          <span class="links-icon tint-red" aria-hidden="true"><i class="pi pi-youtube"></i></span>
+          <span class="links-icon kind-icon" aria-hidden="true"><i class="pi pi-youtube"></i></span>
           <div class="links-title">
             <h3 id="links-head">{{ t('songList.youtube') }}</h3>
             <p class="note" role="status">{{ t('songList.links', { n: total, linked }) }}<template v-if="findNote"> · {{ findNote }}</template></p>

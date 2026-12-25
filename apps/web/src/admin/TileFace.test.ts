@@ -5,7 +5,7 @@ import { i18n } from '../i18n'
 import TileFace from './TileFace.vue'
 
 const face = (num: string) =>
-  mount(TileFace, { props: { name: 'x', icon: '', tint: 'blue', line: { state: 'ready', num, text: '' }, rows: true }, global: { plugins: [i18n] } })
+  mount(TileFace, { props: { name: 'x', icon: '', line: { state: 'ready', num, text: '' }, rows: true }, global: { plugins: [i18n] } })
 
 describe('TileFace', () => {
   it('shows counts and times at the count size, and words smaller', () => {

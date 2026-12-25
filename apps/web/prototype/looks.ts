@@ -1,5 +1,5 @@
 // Looks to compare for eyes that tire of the screen (prototype only): the type and a roomier spacing. Colours are the
-// app's own themes (設定 › 外觀); the tiles' plain icons and the striped notices (many-switch.css) go with all of them.
+// app's own themes (設定 › 外觀).
 // Each choice applies at once and is kept in localStorage.
 import { ref, watch } from 'vue'
 
@@ -44,7 +44,6 @@ function loadTrial(id: string) {
 
 export function startLooks() {
   const root = document.documentElement
-  root.classList.add('proto-plain-icons')
   watch(
     roomy,
     (v) => {

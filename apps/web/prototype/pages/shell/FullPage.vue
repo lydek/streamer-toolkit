@@ -7,7 +7,7 @@
     <header class="page-header" @focusin="onHeadFocus" @focusout="headFocus = false">
       <!-- Icon and title stay side by side; a long status line stays one line under the title (cut short). -->
       <div class="title">
-        <span v-if="icon" class="badge" :class="`tint-${tint}`" aria-hidden="true"><i :class="icon"></i></span>
+        <span v-if="icon" class="badge kind-icon" aria-hidden="true"><i :class="icon"></i></span>
         <div class="heading">
           <h1 ref="titleEl" tabindex="-1">{{ heading }}</h1>
           <!-- One line on what the page holds now (e.g. the scene on air); no line on pages without one. -->
@@ -129,8 +129,6 @@ const page = computed(() => tabPage(route.path))
 const SECTION_TITLES: Record<string, string> = { '/chat-log': 'modules.names.chat', '/commands': 'modules.names.bot', '/commands-other': 'modules.names.bot' }
 const heading = computed(() => (SECTION_TITLES[route.path] ? t(SECTION_TITLES[route.path]!) : page.value ? t(page.value.label) : props.title))
 const icon = computed(() => page.value?.icon ?? page.value?.soon?.icon ?? look.value?.icon)
-// The page's own color first (the prototype's page header can differ from its home tile); grey while not built.
-const tint = computed(() => (page.value && isGrey(page.value) ? 'muted' : (page.value?.tint ?? look.value?.tint ?? 'muted')))
 // Each page has its own document title (WCAG 2.4.2); leaving gives the app's name back.
 watchEffect(() => (document.title = heading.value ? `${heading.value} – ${t('app.name')}` : t('app.name')))
 onBeforeUnmount(() => (document.title = t('app.name')))

@@ -112,3 +112,26 @@ test("the leaderboard page's OBS chip lands on 「排行榜：其他」", async 
   await expect(page.locator('#leaderboard-other')).toBeFocused()
   await expect(page.locator('#leaderboard-other')).toBeInViewport()
 })
+
+test('a page says where its overlay is in OBS in the colour of that state', async ({ page }) => {
+  let live = 'Game'
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/obs/sources', (r) =>
+    r.fulfill({ json: { connected: true, local: true, live_scene: live, scenes: ['Game', 'Break'], sources: [{ name: 'Alerts', overlay: '/overlay/alerts/', scenes: ['Game'] }] } }),
+  )
+  const colours: string[] = []
+  for (live of ['Game', 'Break']) {
+    await page.goto('/admin/alert-events')
+    const status = page.locator('.obs-status').first()
+    await expect(status).toBeVisible()
+    colours.push(await status.evaluate((el) => getComputedStyle(el).color))
+  }
+  const token = (name: string) => page.evaluate((v) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = `var(${v})`
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  }, name)
+  expect(colours).toEqual([await token('--p-green-400'), await token('--p-yellow-400')])
+})

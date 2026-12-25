@@ -2,10 +2,10 @@
   <!-- A feature not built yet: the same tile, grey, as a plain block that does nothing (no drawer, not focusable);
        in dev mode it opens its page (tabs.ts showUnbuilt), whose path is the tile ID. -->
   <RouterLink v-if="unbuilt && showUnbuilt()" :to="`/${id}`" class="tile off dev" :data-page-opener="id">
-    <TileFace :name="name" :icon="icon" :tint="tint" :line="{ state: 'ready', text: t('home.unbuilt') }" rows />
+    <TileFace :name="name" :icon="icon" :line="{ state: 'ready', text: t('home.unbuilt') }" rows />
   </RouterLink>
   <div v-else-if="unbuilt" class="tile off" :title="t('home.unbuilt')">
-    <TileFace :name="name" :icon="icon" :tint="tint" :line="{ state: 'ready', text: t('home.unbuilt') }" rows />
+    <TileFace :name="name" :icon="icon" :line="{ state: 'ready', text: t('home.unbuilt') }" rows />
   </div>
   <!-- Actions a tile does in place sit beside its button (never inside it), over the line they replace. Clicks and
        attributes given to the tile go to the button. -->
@@ -20,7 +20,7 @@
       :aria-controls="controls ?? drawerId(id)"
       :data-drawer-tile="controls ? undefined : id"
     >
-      <TileFace :name="name" :icon="icon" :tint="tint" :line="shown" rows :masked="masked" />
+      <TileFace :name="name" :icon="icon" :line="shown" rows :masked="masked" />
       <template v-if="attention || shown.state === 'failed'">
         <span class="dot" aria-hidden="true"></span>
         <span class="sr-only">{{ t('home.attention') }}</span>
@@ -29,7 +29,7 @@
     <!-- The button that shows a masked number and masks it again, laid over the number's place: the tile button cannot nest one. The layer is the
          same face with everything but that button invisible, so it lines up whatever the name's length. -->
     <div v-if="maskable" ref="layerEl" class="tile number-layer">
-      <TileFace :name="name" :icon="icon" :tint="tint" :line="shown" rows :masked="masked" maskable @toggle-number="emit('toggleNumber')" />
+      <TileFace :name="name" :icon="icon" :line="shown" rows :masked="masked" maskable @toggle-number="emit('toggleNumber')" />
     </div>
     <div v-if="$slots.actions" class="tile-actions" role="group" :aria-label="name"><slot name="actions" /></div>
   </div>
@@ -39,7 +39,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { drawerId } from '../../../src/admin/drawer'
-import { type Line, type Tile } from '../../../src/admin/tiles'
+import { type Line } from '../../../src/admin/tiles'
 import { useThrottled } from '../../../src/admin/viewHelpers'
 import { showUnbuilt } from '../../../src/admin/tabs'
 import TileFace from './TileFace.vue'
@@ -49,7 +49,6 @@ const props = defineProps<{
   id: string
   name: string
   icon: string
-  tint: Tile['tint']
   line: Line
   attention?: boolean
   /** Its value shows in red (the chosen mic is muted). */
@@ -117,13 +116,13 @@ watch(
   border-color: var(--p-primary-color);
 }
 
-/* Normal flow below the number row, lined up with the text column, so wrapped buttons never cover the number. */
+/* Normal flow below the number row, so wrapped buttons never cover the number. */
 .tile-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
-  padding: 0 1.125rem 0.75rem calc(1.125rem + 2.75rem + 0.875rem);
+  padding: 0 1.125rem 0.75rem;
 }
 
 .tile-actions :deep(.p-button) {
@@ -137,13 +136,6 @@ watch(
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-/* Two tiles a row: the buttons use the tile's full width instead of lining up with the text column. */
-@container view (max-width: 40rem) {
-  .tile-actions {
-    padding-left: 1.125rem;
-  }
 }
 
 .tile.acts {
@@ -160,7 +152,7 @@ watch(
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-content: start;
-  gap: 0.25rem 0.875rem;
+  gap: 0.25rem 0.4rem;
   width: 100%;
   min-width: 0;
   padding: 1rem 1.125rem;
@@ -177,7 +169,7 @@ watch(
 @media (max-width: 600px) {
   @container view (max-width: 40rem) {
     .tile {
-      gap: 0.125rem 0.625rem;
+      gap: 0.125rem 0.4rem;
       padding: 0.75rem;
     }
 
@@ -217,6 +209,10 @@ watch(
   background: var(--p-surface-900);
   color: var(--p-text-muted-color);
   cursor: default;
+}
+
+.tile.off :deep(.name) {
+  color: inherit;
 }
 
 .tile.off.dev {

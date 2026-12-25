@@ -3,7 +3,7 @@
   <main>
     <header class="head">
       <Button :label="t('templateEditor.toolbar.back')" icon="pi pi-arrow-left" severity="secondary" @click="router.push(KINDS[st.kind].from)" />
-      <span class="badge tint-blue" aria-hidden="true"><i class="pi pi-palette"></i></span>
+      <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-palette"></i></span>
       <div class="title">
         <h1 class="sr-only">{{ st.name }}</h1>
         <Select :model-value="st.key" :options="keysOf(st.kind).map((value) => ({ value, label: nameOfTemplate(value) }))" option-label="label" option-value="value" :aria-label="t('templateEditor.toolbar.template')" @update:model-value="open" />

@@ -2,7 +2,7 @@
   <FormPanel class="marathon-panel">
     <template #head>
       <div class="panel-header remaining">
-        <span class="badge tint-primary" aria-hidden="true"><i class="pi pi-stopwatch"></i></span>
+        <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-stopwatch"></i></span>
         <div class="title">
           <h2>{{ t('counter.marathon.heading') }}</h2>
           <span v-if="status" class="state">{{ t(stateKey) }}</span>
