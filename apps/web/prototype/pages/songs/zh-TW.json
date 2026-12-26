@@ -1,8 +1,5 @@
 {
   "songs": {
-    "elapsed": "唱了 {time}",
-    "pointsCost": "頻道點數 {n}",
-    "lastWas": "上次唱是 {when}",
     "countAbout": "{n} 首 · 大約 {minutes} 分鐘",
     "eta": "約 {n} 分鐘後",
     "find": "找",

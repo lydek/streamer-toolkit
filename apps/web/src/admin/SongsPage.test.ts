@@ -35,8 +35,10 @@ const request = (id: string, title: string, more: object = {}) => ({
   viewer: null,
   by_hand: false,
   points: false,
+  cost: null,
   random: false,
   requested_at: '2026-11-28T12:00:00.000000Z',
+  started_at: null,
   finished_at: null,
   key_shift: 0,
   ...more,
@@ -386,6 +388,31 @@ it('shows each way a song was asked for on the stage, channel points and a rando
   board.singing = request('r1', '晴天')
   const plain = await open()
   expect(plain.get('[data-singing] .st-meta').text()).toBe('')
+})
+
+it('tells how long the song has been sung, what it cost and when it was last sung', async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-11-28T12:10:00Z'), toFake: ['Date', 'setInterval', 'clearInterval'] })
+  try {
+    const get = vi.mocked(client.GET).getMockImplementation() as unknown as (path: string) => unknown
+    const s9 = { id: 's9', title: '倒數', artist: '鄧紫棋', category_id: null, youtube_url: null, last_sung_at: '2026-11-25T12:00:00Z', request_count: 3 }
+    vi.mocked(client.GET).mockImplementation(((path: string) => (path === '/api/admin/song-list' ? ok({ songs: [s9], categories: [] }) : get(path))) as never)
+    board.singing = request('r1', '倒數', { song_id: 's9', points: true, cost: 1500, started_at: '2026-11-28T12:08:55Z' })
+    const w = await open()
+    expect(w.get('[data-elapsed]').text()).toBe(t('songs.elapsed', { time: '1:05' }))
+    const meta = w.get('[data-singing] .st-meta').text()
+    expect(meta).toContain(t('songs.pointsCost', { n: '1,500' }))
+    expect(meta).toContain(t('songs.lastWas', { when: t('songList.daysAgo', { n: 3 }) }))
+    vi.advanceTimersByTime(2000)
+    await flushPromises()
+    expect(w.get('[data-elapsed]').text()).toBe(t('songs.elapsed', { time: '1:07' }))
+    w.unmount()
+
+    // Started before the time was kept: nothing to count from.
+    board.singing = request('r1', '晴天')
+    expect((await open()).find('[data-elapsed]').exists()).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('stops singing a song without finishing it', async () => {

@@ -79,7 +79,7 @@ const request = (id: string, title: string, more: object = {}) => ({
 })
 const long = '一首名字非常非常長的歌，長到在手機上一定要換行才放得下的那種歌名'
 const fullBoard = {
-  singing: request('r1', long, { artist: '周杰倫', viewer: '小魚', points: true, random: true }),
+  singing: request('r1', long, { artist: '周杰倫', viewer: '小魚', points: true, cost: 1_000_000, random: true, started_at: '2026-11-28T10:00:00.000000Z' }),
   queued: [request('r2', long, { artist: '田馥甄', viewer: '橘子' }), request('r3', '告白氣球', { random: true })],
   sung: [request('r0', '稻香', { finished_at: '2026-11-28T13:18:00.000000Z' })],
   reviews: [{ id: 'v1', words: long, viewer: '路人甲', song: null, score: 0, points: false, requested_at: '2026-11-28T12:00:00.000000Z' }],
@@ -110,11 +110,17 @@ test('the columns follow the content width: chat docked wide at 1280px stacks th
 test('at 390px long titles, a review, every row button and the 今天 tiles fit without scrolling sideways; 已唱 starts folded', async ({ page }) => {
   await mockAdmin(page, { modules })
   await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: fullBoard }))
-  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  const songs = [{ id: 's-r1', title: long, artist: '周杰倫', category_id: null, youtube_url: null, last_sung_at: '2026-01-02T12:00:00Z', request_count: 9 }]
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs, categories: [] } }))
   await page.route('**/api/admin/song-rules', (r) => r.fulfill({ json: { rules: { random_days: 7 }, replies: {} } }))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/admin/songs')
   await expect(page.locator('[data-review]')).toBeVisible()
+  // The stage at its fullest: how long it has been sung, what it cost and when it was last sung.
+  const stage = page.getByRole('region', { name: zh.songs.now })
+  await expect(stage.locator('[data-elapsed]')).toHaveText(new RegExp(zh.songs.elapsed.replace('{time}', '\\d+:\\d\\d:\\d\\d')))
+  await expect(stage).toContainText(zh.songs.pointsCost.replace('{n}', '1,000,000'))
+  await expect(stage).toContainText(zh.songs.lastWas.split('{')[0]!)
   await expect(page.locator('[data-today]')).toContainText(zh.songs.days.replace('{n}', '7'))
   expect(await scrollsSideways(page)).toBe(false)
   const sung = page.locator('details[data-sung]')

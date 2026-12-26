@@ -8106,6 +8106,11 @@ export interface components {
             artist: string;
             /** @description Requested by the streamer on the page. */
             by_hand: boolean;
+            /**
+             * Format: int32
+             * @description How many points; `None` without `points`, and for requests from before this was kept.
+             */
+            cost: number | null;
             /** @description RFC 3339: when it was sung; `None` until then. */
             finished_at: string | null;
             id: string;
@@ -8122,6 +8127,8 @@ export interface components {
             requested_at: string;
             /** @description `None` once the song was deleted from the list. */
             song_id: string | null;
+            /** @description RFC 3339: when it began to be sung; `None` until then, and for songs started before this was kept. */
+            started_at: string | null;
             title: string;
             /** @description Who it is for (a display name); `None`: nobody. */
             viewer: string | null;

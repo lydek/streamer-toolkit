@@ -98,10 +98,16 @@ pub struct RequestView {
     by_hand: bool,
     /// Requested with channel points.
     points: bool,
+    /// How many points; `None` without `points`, and for requests from before this was kept.
+    #[schema(required)]
+    cost: Option<u32>,
     /// Picked at random (隨機點歌).
     random: bool,
     /// RFC 3339.
     requested_at: String,
+    /// RFC 3339: when it began to be sung; `None` until then, and for songs started before this was kept.
+    #[schema(required)]
+    started_at: Option<String>,
     /// RFC 3339: when it was sung; `None` until then.
     #[schema(required)]
     finished_at: Option<String>,
@@ -120,8 +126,10 @@ impl From<Request> for RequestView {
             viewer: r.viewer_name,
             by_hand: r.by_hand,
             points: r.redemption.is_some(),
+            cost: r.redemption.and_then(|x| x.cost),
             random: r.random,
             requested_at: db::time(r.requested_at),
+            started_at: r.started_at.map(db::time),
             finished_at: r.finished_at.map(db::time),
             key_shift: r.key_shift,
         }

@@ -42,14 +42,14 @@ const candidates: Record<string, Omit<Found, 'id'>> = {
 const found = (sid: string): Found => ({ id: sid, ...(candidates[sid] ?? { sure: false, video: null }) })
 
 const request = (rid: string, title: string, artist: string, viewer: string | null, at: string, extra: Partial<Request> = {}): Request => ({
-  id: rid, title, artist, viewer, requested_at: today(at), by_hand: false, points: false, random: false, key_shift: 0, finished_at: null, song_id: null, ...extra,
+  id: rid, title, artist, viewer, requested_at: today(at), by_hand: false, points: false, cost: null, random: false, key_shift: 0, started_at: null, finished_at: null, song_id: null, ...extra,
 })
 /** Minutes each queued song takes, and what is left of the one being sung. */
 const length: Record<string, number> = { q1: 4, q2: 5, q3: 5, q4: 4, q5: 4 }
 const REMAINING = 4
 
 let singing: Request | null = request('r0', '晴天', '周杰倫', '小魚', '21:00', {
-  song_id: 's1', points: true, cost: 500, key_shift: 2, started_at: new Date(Date.now() - 151_000).toISOString(), viewer_initial: '魚', last_sung_at: ago(3), viewer_color: '#3a3f6b',
+  song_id: 's1', points: true, cost: 500, key_shift: 2, started_at: new Date(Date.now() - 151_000).toISOString(), viewer_initial: '魚', viewer_color: '#3a3f6b',
 })
 let queued: Request[] = [
   request('q1', '小幸運', '田馥甄', '橘子', '21:10'),

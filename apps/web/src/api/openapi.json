@@ -25360,8 +25360,10 @@
           "viewer",
           "by_hand",
           "points",
+          "cost",
           "random",
           "requested_at",
+          "started_at",
           "finished_at",
           "key_shift"
         ],
@@ -25372,6 +25374,15 @@
           "by_hand": {
             "type": "boolean",
             "description": "Requested by the streamer on the page."
+          },
+          "cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many points; `None` without `points`, and for requests from before this was kept.",
+            "minimum": 0
           },
           "finished_at": {
             "type": [
@@ -25408,6 +25419,13 @@
               "null"
             ],
             "description": "`None` once the song was deleted from the list."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RFC 3339: when it began to be sung; `None` until then, and for songs started before this was kept."
           },
           "title": {
             "type": "string"

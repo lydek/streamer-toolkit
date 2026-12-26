@@ -206,6 +206,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 state: RequestState::Queued,
                 position: active.iter().map(|r| r.position).max().unwrap_or(0) + 1,
                 requested_at: Timestamp::now(),
+                started_at: None,
                 finished_at: None,
                 random: false,
                 redemption: None,
@@ -328,6 +329,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 redemption: Redemption {
                     id: r.id.clone(),
                     reward_id: r.reward_id.clone(),
+                    cost: None,
                 },
                 fulfil: r.status == RedemptionStatus::Fulfilled,
                 viewer: Some(r.user_name.clone()),
@@ -366,6 +368,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             redemption: Redemption {
                 id: r.id.clone(),
                 reward_id: r.reward_id.clone(),
+                cost: Some(r.reward_cost),
             },
             fulfilled: r.status == RedemptionStatus::Fulfilled,
         };
