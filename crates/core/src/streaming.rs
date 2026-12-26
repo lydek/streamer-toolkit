@@ -365,10 +365,4 @@ pub trait StreamingSoftware: Send + Sync {
         &self,
         transition: Option<&str>,
     ) -> impl Future<Output = Result<(), StreamingError>> + Send;
-    /// Removes item `item` from `scene`; the source stays in the program's other scenes.
-    fn remove_item(
-        &self,
-        scene: &str,
-        item: i64,
-    ) -> impl Future<Output = Result<(), StreamingError>> + Send;
 }

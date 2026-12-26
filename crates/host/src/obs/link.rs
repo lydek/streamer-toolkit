@@ -403,12 +403,6 @@ impl StreamingSoftware for ObsLink {
         // and OBS itself refuses a name it does not have.
         self.control.transition(transition).await
     }
-
-    async fn remove_item(&self, scene: &str, item: i64) -> Result<(), StreamingError> {
-        self.check(scene, Some(item))?;
-        let connection = self.control.connection()?;
-        self.control.remove_item(&connection, scene, item).await
-    }
 }
 
 impl ObsLink {

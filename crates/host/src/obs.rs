@@ -324,7 +324,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_clean_up_says_so_when_new_settings_come_while_it_reads_obs() {
+    async fn a_removal_says_so_when_new_settings_come_while_it_reads_obs() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
         let sources = [("One", "/overlay/wheel/"), ("Two", "/overlay/wheel/")];
@@ -336,12 +336,20 @@ mod tests {
             State(link.clone()),
             Query::try_from_uri(&uri).unwrap(),
         ));
+        let uri = "/?scene=Break&overlay=/overlay/wheel/".parse().unwrap();
+        let mut removing = std::pin::pin!(overlay_sources::remove_overlay(
+            State(link.clone()),
+            Query::try_from_uri(&uri).unwrap(),
+        ));
         // Up to asking OBS for its browser sources.
         run_to_first_wait(cleaning.as_mut()).await;
+        run_to_first_wait(removing.as_mut()).await;
         settings::update(&dir, |s| s.obs.host = "obs-pc.invalid".into()).unwrap();
         link.restart();
-        // Not "done": the state it plans from is empty by now.
-        assert_eq!(code_of(cleaning.await).await, "obs.not_connected");
+        // Not "done": the state they plan from is empty by now.
+        let (cleaned, removed) = tokio::join!(cleaning, removing);
+        assert_eq!(code_of(cleaned).await, "obs.not_connected");
+        assert_eq!(code_of(removed).await, "obs.not_connected");
         assert_eq!(fake.snapshot().scenes, doubled);
     }
 

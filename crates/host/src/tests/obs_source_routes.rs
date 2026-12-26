@@ -189,11 +189,14 @@ async fn extra_sources_of_an_overlay_leave_one_in_every_scene() {
         assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
     };
     set_host("obs-pc.invalid").await;
-    let (status, body) = send(Method::DELETE, extra, Value::Null).await;
-    assert_eq!(
-        (status, &body["code"]),
-        (StatusCode::CONFLICT, &json!("obs.not_local"))
-    );
+    let from_break = "/api/admin/obs/sources?scene=Break&overlay=/overlay/wheel/";
+    for removal in [extra, from_break] {
+        let (status, body) = send(Method::DELETE, removal, Value::Null).await;
+        assert_eq!(
+            (status, &body["code"]),
+            (StatusCode::CONFLICT, &json!("obs.not_local"))
+        );
+    }
     assert_eq!(fake.snapshot().scenes, doubled);
     set_host("127.0.0.1").await;
     placed(4).await;
