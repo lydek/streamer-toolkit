@@ -344,6 +344,7 @@ impl Subscriber for RedemptionCheckins {
         http::set_checkin_settings,
         http::list_viewers,
         http::today,
+        http::checkin_days,
         http::manual_check_in,
         http::deduct_stamps,
         http::list_deductions,

@@ -5,8 +5,11 @@ use uuid::Uuid;
 
 use crate::{
     application::{CheckinRepository, CheckinService, Deducted, Outcome, RepositoryError},
-    domain::{CheckIn, Deduction, ImportedViewer, Trigger, TwitchUserId, Viewer, available},
+    domain::{
+        BusinessDay, CheckIn, Deduction, ImportedViewer, Trigger, TwitchUserId, Viewer, available,
+    },
 };
+use std::collections::BTreeSet;
 use toolkit_core::time::{self, Timestamp};
 
 /// This module's migrations; the host merges them with the other modules'.
@@ -252,6 +255,34 @@ pub struct Standing {
     pub card_slots: u32,
     /// The business day in force now, `YYYY-MM-DD`.
     pub business_day: String,
+}
+
+/// The business days (`YYYY-MM-DD`) that take no more check-in of this viewer, oldest first: as in
+/// [`check_in_tx`], the day each one was recorded for, and the day its time falls in under `rule` (another one once the
+/// reset hour or time zone changed). An imported total has none. `None` for an unknown viewer.
+pub(crate) async fn checkin_days(
+    pool: &SqlitePool,
+    rule: &BusinessDay,
+    viewer_id: &str,
+) -> Result<Option<BTreeSet<String>>, sqlx::Error> {
+    let known: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM checkin_viewers WHERE id = ?)")
+            .bind(viewer_id)
+            .fetch_one(pool)
+            .await?;
+    if !known {
+        return Ok(None);
+    }
+    let records: Vec<(String, String)> =
+        sqlx::query_as("SELECT business_day, occurred_at FROM checkin_records WHERE viewer_id = ?")
+            .bind(viewer_id)
+            .fetch_all(pool)
+            .await?;
+    let days = records.into_iter().flat_map(|(day, at)| {
+        let now_in = at.parse().ok().map(|at| rule.day_of(at).to_string());
+        std::iter::once(day).chain(now_in)
+    });
+    Ok(Some(days.collect()))
 }
 
 /// This Twitch user's check-ins under the rules in force.
@@ -615,6 +646,20 @@ impl CheckinRepository for SqliteCheckins {
         let outcome = check_in_tx(&mut tx, viewer, c).await?;
         tx.commit().await.map_err(storage)?;
         Ok(outcome)
+    }
+
+    async fn check_in_days(
+        &self,
+        viewer: &Viewer,
+        days: &[CheckIn],
+    ) -> Result<Vec<Outcome>, RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        let mut outcomes = Vec::with_capacity(days.len());
+        for c in days {
+            outcomes.push(check_in_tx(&mut tx, viewer, c).await?);
+        }
+        tx.commit().await.map_err(storage)?;
+        Ok(outcomes)
     }
 
     async fn check_in_once(

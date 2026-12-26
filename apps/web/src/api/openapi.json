@@ -3150,6 +3150,54 @@
       }
     },
     "/api/admin/checkin/viewers/{id}/check-ins": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "checkin_days",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The viewer's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckinDays"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`checkin.viewer_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`checkin.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "admin"
@@ -3178,7 +3226,7 @@
         },
         "responses": {
           "200": {
-            "description": "Recorded, or already checked in that day",
+            "description": "Recorded, except the days already checked in",
             "content": {
               "application/json": {
                 "schema": {
@@ -3188,7 +3236,7 @@
             }
           },
           "400": {
-            "description": "`checkin.invalid_date`: not a date, a future business day, or one before 2011",
+            "description": "`checkin.invalid_date`: one is not a date, a future business day, or before 2011; nothing is recorded",
             "content": {
               "application/json": {
                 "schema": {
@@ -18408,6 +18456,22 @@
           "checkin.changed"
         ]
       },
+      "CheckinDays": {
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The business days that take no more check-in (`YYYY-MM-DD`), oldest first: those with one, and those a\ncheck-in's time falls in since the reset hour or time zone changed. An imported total has no days.",
+            "uniqueItems": true
+          }
+        }
+      },
       "CheckinDeadLetter": {
         "type": "object",
         "description": "A redemption the check-in module failed to take five times in a row. `user_name` and `reward_title` are raw\nTwitch text.",
@@ -21662,32 +21726,30 @@
       "ManualCheckIn": {
         "type": "object",
         "required": [
-          "result"
+          "added"
         ],
         "properties": {
-          "result": {
-            "$ref": "#/components/schemas/ManualCheckInResult"
+          "added": {
+            "type": "integer",
+            "description": "How many of the days were new; the viewer already had a check-in on the others, and those did not change.",
+            "minimum": 0
           }
         }
       },
       "ManualCheckInBody": {
         "type": "object",
+        "required": [
+          "dates"
+        ],
         "properties": {
-          "date": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "A past business day to back-fill (`YYYY-MM-DD`); omitted or `null` registers today."
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The business days to register (`YYYY-MM-DD`), all or none; empty registers today."
           }
         }
-      },
-      "ManualCheckInResult": {
-        "type": "string",
-        "enum": [
-          "checked_in",
-          "already_checked_in"
-        ]
       },
       "ManualRequest": {
         "type": "object",

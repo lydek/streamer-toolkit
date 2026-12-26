@@ -13,6 +13,9 @@ describe('openVueLocale', () => {
     expect(locale.emptyFilterMessage).toBe('沒有符合的結果')
     expect(locale.searchMessage).toBe('有 {0} 個結果')
     expect(locale.selectionMessage).toBe('已選 {0} 項')
+    // The calendar: the week starts on Sunday.
+    expect([locale.monthNames[10], locale.dayNames[0], locale.dayNamesMin[6]]).toEqual(['11月', '星期日', '六'])
+    expect(locale).toMatchObject({ prevMonth: '上個月', chooseYear: '選年份' })
   })
 
   it('shows the Chinese text in a select with nothing to pick', async () => {

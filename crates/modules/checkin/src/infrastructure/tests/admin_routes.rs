@@ -345,6 +345,29 @@ async fn viewers_are_listed_with_totals_cards_and_search() {
     );
 }
 
+/// A later reset hour moves an old check-in's time into the day before: both days are taken, and both are listed.
+#[tokio::test]
+async fn listed_days_are_the_ones_a_back_fill_skips_after_the_reset_hour_changed() {
+    let a = api().await;
+    seed(&a.pool, "1", "Ann", "2026-11-05T01:00:00Z").await;
+    let (_, page) = call(&a.app, "GET", "/api/admin/checkin/viewers", None).await;
+    let id = page["items"][0]["id"].as_str().unwrap().to_owned();
+    let uri = format!("/api/admin/checkin/viewers/{id}/check-ins");
+    let (_, days) = call(&a.app, "GET", &uri, None).await;
+    assert_eq!(days["days"], serde_json::json!(["2026-11-05"]));
+
+    let settings = serde_json::json!({ "command": "打卡", "allowed": "everyone", "time_zone": "Asia/Taipei", "reset_hour": 10, "card_slots": 10, "reward_id": null });
+    let saved = call(&a.app, "PUT", "/api/admin/checkin/settings", Some(settings)).await;
+    assert_eq!(saved.0, 200);
+    let (_, days) = call(&a.app, "GET", &uri, None).await;
+    assert_eq!(
+        days["days"],
+        serde_json::json!(["2026-11-04", "2026-11-05"])
+    );
+    let both = serde_json::json!({ "dates": days["days"] });
+    assert_eq!(call(&a.app, "POST", &uri, Some(both)).await.1["added"], 0);
+}
+
 #[tokio::test]
 async fn manual_check_ins_follow_the_one_per_day_rule() {
     let a = api().await;
@@ -354,26 +377,24 @@ async fn manual_check_ins_follow_the_one_per_day_rule() {
     let id = page["items"][0]["id"].as_str().unwrap().to_owned();
     let uri = format!("/api/admin/checkin/viewers/{id}/check-ins");
 
-    let today = serde_json::json!({});
+    let today = serde_json::json!({ "dates": [] });
     assert_eq!(
         call(&a.app, "POST", &uri, Some(today.clone())).await,
-        (200, serde_json::json!({ "result": "checked_in" }))
+        (200, serde_json::json!({ "added": 1 }))
     );
-    assert_eq!(
-        call(&a.app, "POST", &uri, Some(today)).await.1["result"],
-        "already_checked_in"
-    );
+    assert_eq!(call(&a.app, "POST", &uri, Some(today)).await.1["added"], 0);
     // Back-fill a past day, then the same day again.
-    let past = serde_json::json!({ "date": "2026-11-05" });
+    let past = serde_json::json!({ "dates": ["2026-11-05"] });
     assert_eq!(
-        call(&a.app, "POST", &uri, Some(past.clone())).await.1["result"],
-        "checked_in"
+        call(&a.app, "POST", &uri, Some(past.clone())).await.1["added"],
+        1
     );
-    assert_eq!(
-        call(&a.app, "POST", &uri, Some(past)).await.1["result"],
-        "already_checked_in"
-    );
+    assert_eq!(call(&a.app, "POST", &uri, Some(past)).await.1["added"], 0);
     assert_eq!(count(&a.pool).await, 3);
+    let (status, days) = call(&a.app, "GET", &uri, None).await;
+    let days = days["days"].as_array().unwrap().clone();
+    assert_eq!((status, days.len()), (200, 3));
+    assert_eq!(days[..2], ["2026-11-01", "2026-11-05"]);
     let kinds: Vec<String> =
         sqlx::query_scalar("SELECT trigger_kind FROM checkin_records ORDER BY business_day")
             .fetch_all(&a.pool)
@@ -389,22 +410,23 @@ async fn manual_check_ins_follow_the_one_per_day_rule() {
             &a.app,
             "POST",
             &uri,
-            Some(serde_json::json!({ "date": date })),
+            Some(serde_json::json!({ "dates": ["2026-11-06", date] })),
         )
         .await;
         assert_eq!((status, &body["code"]), (400, &code.into()), "{date}");
     }
-    let (status, body) = call(
-        &a.app,
-        "POST",
-        "/api/admin/checkin/viewers/nobody/check-ins",
-        Some(serde_json::json!({})),
-    )
-    .await;
-    assert_eq!(
-        (status, &body["code"]),
-        (404, &"checkin.viewer_not_found".into())
-    );
+    assert_eq!(count(&a.pool).await, 3, "a refused day stores none of them");
+    let nobody = "/api/admin/checkin/viewers/nobody/check-ins";
+    for (method, body) in [
+        ("POST", Some(serde_json::json!({ "dates": [] }))),
+        ("GET", None),
+    ] {
+        let (status, body) = call(&a.app, method, nobody, body).await;
+        assert_eq!(
+            (status, &body["code"]),
+            (404, &"checkin.viewer_not_found".into())
+        );
+    }
 
     // Each recorded one is announced with the viewer ID only; repeats are not.
     let mut changes = Vec::new();
@@ -636,10 +658,10 @@ async fn import_previews_then_sets_baselines_once() {
         &a.app,
         "POST",
         &format!("/api/admin/checkin/viewers/{id}/check-ins"),
-        Some(serde_json::json!({})),
+        Some(serde_json::json!({ "dates": [] })),
     )
     .await;
-    assert_eq!(result["result"], "checked_in");
+    assert_eq!(result["added"], 1);
     let (_, page) = call(&a.app, "GET", "/api/admin/checkin/viewers?search=Ann", None).await;
     assert_eq!(page["items"][0]["total"], 13);
 }

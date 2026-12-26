@@ -78,6 +78,7 @@ test('the tile shows today’s count; its drawer lists recent check-ins as text 
 })
 
 test('the full page searches, pages, registers and back-fills, and reloads on changes', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-20T04:00:00Z'))
   await mockAdmin(page, { modules })
   let total = 120
   const queries: URLSearchParams[] = []
@@ -86,10 +87,11 @@ test('the full page searches, pages, registers and back-fills, and reloads on ch
     return r.fulfill({ json: { items: [viewer(1, { user_name: HTML })], total } })
   })
   const posts: unknown[] = []
-  let answer: Schemas['ManualCheckInResult'] = 'checked_in'
+  let added = 1
   await page.route('**/api/admin/checkin/viewers/v1/check-ins', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: { days: ['2026-11-15'] } satisfies Schemas['CheckinDays'] })
     posts.push(r.request().postDataJSON())
-    return r.fulfill({ json: { result: answer } })
+    return r.fulfill({ json: { added } satisfies Schemas['ManualCheckIn'] })
   })
   const changed = await liveSocket(page)
   await page.goto('/admin/checkin')
@@ -110,16 +112,30 @@ test('the full page searches, pages, registers and back-fills, and reloads on ch
 
   // Today, then a repeat the Host refuses without an error.
   await row.getByRole('button', { name: zh.checkin.page.registerToday }).click()
-  await expect.poll(() => posts).toEqual([{ date: null }])
-  answer = 'already_checked_in'
+  await expect.poll(() => posts).toEqual([{ dates: [] }])
+  added = 0
   await row.getByRole('button', { name: zh.checkin.page.registerToday }).click()
   await expect(page.getByText(HTML + ' 在', { exact: false }).first()).toBeVisible()
 
-  // Back-fill a past day.
-  answer = 'checked_in'
-  await page.getByLabel(zh.checkin.page.date).fill('2026-11-01')
-  await row.getByRole('button', { name: fill(zh.checkin.page.registerDay, { date: '2026-11-01' }) }).click()
-  await expect.poll(() => posts.at(-1)).toEqual({ date: '2026-11-01' })
+  // Back-fill past days: the one with a check-in is ringed and not offered, nor is a day to come.
+  added = 2
+  const backfill = row.getByRole('button', { name: fill(zh.checkin.backfill.for, { name: HTML }) })
+  await backfill.click()
+  const calendar = page.getByRole('dialog', { name: fill(zh.checkin.backfill.for, { name: HTML }) })
+  const day = (n: number) => calendar.getByText(String(n), { exact: true })
+  await expect(day(15)).toHaveAttribute('title', zh.checkin.backfill.checked)
+  for (const n of [15, 21]) await expect(calendar.locator('.p-datepicker-day[aria-disabled=true]').filter({ hasText: String(n) })).toBeVisible()
+  // Esc closes it from a day too.
+  await day(12).click()
+  await page.keyboard.press('Escape')
+  await expect(calendar).toBeHidden()
+  await expect(backfill).toBeFocused()
+  await backfill.click()
+  for (const n of [12, 10]) await day(n).click()
+  await calendar.getByRole('button', { name: fill(zh.checkin.backfill.register, { n: 2 }) }).click()
+  await expect.poll(() => posts.at(-1)).toEqual({ dates: ['2026-11-10', '2026-11-12'] })
+  await expect(calendar).toBeHidden()
+  await expect(backfill).toBeFocused()
 
   const before = queries.length
   total = 121
