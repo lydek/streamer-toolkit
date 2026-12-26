@@ -16,6 +16,7 @@
               :options="micOptions"
               :placeholder="t('avatar.mic.noDevice')"
               show-clear
+              :disabled="obsDown"
               @update:model-value="(v: string | null) => save({ input: v ?? null })"
             />
             <template v-if="form.input && up && !names.includes(form.input)" #hint><span role="status">{{ t('mixer.micMissing', { input: form.input }) }}</span></template>
@@ -29,7 +30,7 @@
               <output :class="{ talking: mood === 'talking' }" aria-live="off">{{ mood ? t(`avatar.mic.state.${LOOKS[mood]}`) : '' }}</output>
             </span>
           </FormRow>
-          <p v-if="!up && live.status === 'open'" role="status" class="banner error">
+          <p v-if="obsDown" role="status" class="banner error">
             <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
             <span>{{ t('avatar.mic.obsDown') }}</span>
             <RouterLink to="/settings/connections#obs" class="p-button p-button-sm p-button-secondary">{{ t('avatar.mic.connect') }}</RouterLink>
@@ -138,6 +139,7 @@ const LOOKS = { idle: 'idle', talking: 'talk', afk: 'afk' } as const
 const live = useLiveEvents(WS_RETRY_MS, undefined, (send) => send(JSON.stringify({ action: 'subscribe', topic: 'mic-avatar' })))
 const obs = computed(() => live.value.obsState)
 const up = computed(() => obsReady(obs.value))
+const obsDown = computed(() => live.value.status === 'open' && !up.value)
 const mood = computed(() => live.value.micAvatar?.state)
 const meters = useMeters(up)
 const names = computed(() => obs.value?.inputs.map((i) => i.name) ?? [])
