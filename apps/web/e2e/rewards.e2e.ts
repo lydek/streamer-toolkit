@@ -2,28 +2,23 @@
 import { type Page, expect, test } from '@playwright/test'
 import { mockAdmin, zh } from './fixtures'
 
-/** Where an element's text starts on screen, padding left out. */
-const textLeft = (el: Element) => {
-  const range = document.createRange()
-  range.selectNodeContents(el)
-  return range.getBoundingClientRect().left
-}
-
-test('the rewards count under the heading lines up with it, not with the card edge', async ({ page }) => {
+test('the heading says nothing of how many rewards there are until Twitch takes no more', async ({ page }) => {
   await mockAdmin(page)
-  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+  let count = 40
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: Array.from({ length: count }, (_, i) => ({ ...manyRewards[0], id: `r${i}`, title: `獎勵 ${i}` })) }))
   await page.goto('/admin/rewards')
   const card = page.getByRole('region', { name: zh.rewards.heading })
-  const sub = card.locator('.tbl-top .sub').first()
-  await expect(sub).toBeVisible()
-  for (const [width, height] of [
-    [1440, 900],
-    [800, 900],
-    [390, 844],
-  ] as const) {
-    await page.setViewportSize({ width, height })
-    const [head, count] = await Promise.all([card.getByRole('heading', { name: zh.rewards.heading }).evaluate(textLeft), sub.evaluate(textLeft)])
-    expect(Math.abs(count - head), `${width}px`).toBeLessThan(1)
+  const sub = card.locator('.tbl-top .sub')
+  await expect(card.locator('tbody tr[data-reward]').first()).toBeVisible()
+  await expect(sub).toHaveCount(0)
+  count = 50
+  await page.reload()
+  await expect(sub).toHaveText(zh.rewards.full.replace('{max}', '50'))
+  for (const width of [1440, 800, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const [box, own] = await Promise.all([card.boundingBox(), sub.boundingBox()])
+    expect(own!.x, `${width}px`).toBeGreaterThanOrEqual(box!.x)
+    expect(own!.x + own!.width, `${width}px`).toBeLessThanOrEqual(box!.x + box!.width)
   }
 })
 
@@ -97,7 +92,7 @@ test('a long table scrolls with the page, its search row and column names pinned
   await page.goto('/admin/rewards')
   const wrap = page.locator('.tbl-wrap').first()
   await showAll(page)
-  await expect(wrap.locator('thead th')).toHaveCount(7)
+  await expect(wrap.locator('thead th')).toHaveCount(6)
   await expect(wrap).toHaveCSS('overflow-x', 'clip')
   await page.evaluate(() => scrollTo(0, 900))
   const at = await wrap.evaluate((el) => {
@@ -170,7 +165,7 @@ test('the 設定檔 comparison is not given the scroll box: its names are not pi
 
 const mixedRewards = [manyRewards[0], { ...manyRewards[1], manageable: false }, { ...manyRewards[2], is_enabled: false }]
 
-test('the 啟用 and 暫停 columns are one width with their names and switches centred; the pencil stays right', async ({ page }) => {
+test('the 狀態 pickers and the read-only note start under their column name; the pencil stays right', async ({ page }) => {
   await mockAdmin(page)
   await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: mixedRewards }))
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -178,31 +173,23 @@ test('the 啟用 and 暫停 columns are one width with their names and switches 
   await expect(page.locator('tbody tr[data-reward]')).toHaveCount(3)
   const m = await page.evaluate(() => {
     const box = (el: Element) => el.getBoundingClientRect()
-    const mid = (el: Element) => box(el).left + box(el).width / 2
-    const ths = [...document.querySelectorAll('thead th')]
-    const [on, paused, actions] = ths.slice(4)
+    const textLeft = (el: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().left
+    }
+    const [state, actions] = [...document.querySelectorAll('thead th')].slice(4)
     const rows = [...document.querySelectorAll('tbody tr[data-reward]')]
-    const switchOf = (tr: Element, i: number) => tr.querySelectorAll('td')[i].querySelector('.p-toggleswitch')!
-    const readOnly = rows[1].querySelector('td[colspan="2"]')!
-    const note = document.createRange()
-    note.selectNodeContents(readOnly)
     const pencil = rows[0].querySelector('td:last-child button')!
     return {
-      widths: [box(on).width, box(paused).width],
-      onOffset: mid(switchOf(rows[0], 3)) - mid(on),
-      pausedOffset: mid(switchOf(rows[2], 4)) - mid(paused),
-      headings: [on, paused].map((th) => {
-        const r = document.createRange()
-        r.selectNodeContents(th)
-        return (r.getBoundingClientRect().left + r.getBoundingClientRect().right) / 2 - mid(th)
-      }),
-      note: (note.getBoundingClientRect().left + note.getBoundingClientRect().right) / 2 - mid(readOnly),
+      pickers: [rows[0], rows[2]].map((tr) => box(tr.querySelector('.p-select')!)).map((b) => ({ left: b.left - textLeft(state), width: b.width })),
+      note: textLeft(rows[1].querySelector('td.muted')!) - textLeft(state),
       pencilGap: box(actions).right - parseFloat(getComputedStyle(actions).paddingRight) - box(pencil).right,
     }
   })
-  expect(Math.abs(m.widths[0] - m.widths[1])).toBeLessThan(1)
-  for (const off of [m.onOffset, m.pausedOffset, ...m.headings, m.note]) expect(Math.abs(off)).toBeLessThan(1.5)
-  expect(Math.abs(m.pencilGap)).toBeLessThan(1.5)
+  for (const off of [...m.pickers.map((p) => p.left), m.note, m.pencilGap]) expect(Math.abs(off)).toBeLessThan(1.5)
+  // 啟用 and 停用 are as wide as each other.
+  expect(Math.abs(m.pickers[0].width - m.pickers[1].width)).toBeLessThan(1)
 })
 
 for (const width of [640, 320]) {
@@ -241,13 +228,16 @@ test('on a phone each reward is a card: its lines start at the card’s edge, an
       const cells = [...tr.querySelectorAll('td')]
       const action = cells.pop()!
       const takeover = action.querySelector('button')!.getBoundingClientRect()
-      // The cells that open a line: cost, 用在 and 要在 Twitch 後台改 on a card this narrow.
+      // The cells that open a line under the reward's own: 冷卻 and 要在 Twitch 後台改 on a card this narrow.
       const first = Math.min(...cells.map((td) => td.getBoundingClientRect().left))
       const opening = cells.filter((td) => td.getBoundingClientRect().left - first <= 1)
       const row = tr.getBoundingClientRect()
+      const note = cells.at(-1)!.getBoundingClientRect()
+      const beside = note.top + note.height / 2
       return {
-        aligned: opening.length === 3 && opening.every((td) => Math.abs(left(td) - edge) <= 1),
-        last: cells.every((td) => td.getBoundingClientRect().bottom <= takeover.top + 1),
+        aligned: opening.length === 2 && opening.every((td) => Math.abs(left(td) - edge) <= 1),
+        // The read-only note shares its line; every value ends above it.
+        last: cells.slice(0, -1).every((td) => td.getBoundingClientRect().bottom <= takeover.top + 1) && beside > takeover.top && beside < takeover.bottom,
         right: Math.abs(row.right - parseFloat(getComputedStyle(tr).paddingRight) - takeover.right) <= 1,
       }
     }),

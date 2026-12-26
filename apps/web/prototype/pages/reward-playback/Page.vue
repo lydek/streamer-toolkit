@@ -103,7 +103,7 @@
                       type="range"
                       min="0"
                       max="100"
-                      :value="ruleOf(row.id)!.volume!"
+                      :value="dragged[row.id] ?? ruleOf(row.id)!.volume!"
                       :aria-label="t('rewardPlayback.volumeFor', { reward: row.title })"
                       @input="dragged[row.id] = Number(($event.target as HTMLInputElement).value)"
                       @change="saveVolume(row.id)"
@@ -212,8 +212,10 @@ const canTest = (rewardId: string) =>
 // The slider shows where it is while dragged and saves once when let go.
 const dragged = reactive<Record<string, number>>({})
 async function saveVolume(rewardId: string) {
-  await saveRule(rewardId, { volume: dragged[rewardId]! })
-  delete dragged[rewardId]
+  const volume = dragged[rewardId]!
+  await saveRule(rewardId, { volume })
+  // Moved again meanwhile: that move has its own save. Else it shows what is saved, also when this was refused.
+  if (dragged[rewardId] === volume) delete dragged[rewardId]
 }
 
 // Settling redemptions by what they played: on unless turned off; Twitch lets only the toolkit's own rewards, and

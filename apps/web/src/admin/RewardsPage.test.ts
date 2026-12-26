@@ -74,7 +74,6 @@ const row = (w: Awaited<ReturnType<typeof open>>, id: string) => w.get(`[data-re
 
 it('lists the rewards, what uses each, and leaves those made in the Twitch dashboard read-only', async () => {
   const w = await open()
-  expect(w.text()).toContain(t('rewards.count', { count: 2, max: 50, own: 1 }))
   const own = row(w, 'r-own')
   expect(own.text()).toContain(t('rewards.minutes', { n: 10 }))
   expect(own.text()).toContain(t('rewards.perUser', { n: 3 }))
@@ -85,38 +84,67 @@ it('lists the rewards, what uses each, and leaves those made in the Twitch dashb
     t('rewards.used.sound', { name: '喝水' }),
     t('rewards.used.media', { name: '驚嚇' }),
   ])
-  expect(own.findAll('[role="switch"]')).toHaveLength(2)
+  expect(own.get('[role="combobox"]').text()).toBe(t('rewards.state.paused'))
   const dash = row(w, 'r-dash')
   expect(dash.text()).toContain(t('rewards.readOnly'))
   expect(dash.text()).toContain(t('rewards.dashboardOnly'))
   expect(dash.text()).toContain(t('rewards.unused'))
-  expect(dash.find('[role="switch"]').exists()).toBe(false)
+  expect(dash.find('[role="combobox"]').exists()).toBe(false)
 })
 
-it('pauses or resumes one of its own rewards on Twitch, and says why Twitch refused', async () => {
-  const w = await open()
-  await w.get(`[aria-label="${t('rewards.pauseLabel', { name: '喝水提醒' })}"]`).trigger('change')
+const pick = async (w: Awaited<ReturnType<typeof open>>, state: 'on' | 'paused' | 'off') => {
+  row(w, 'r-own').findComponent({ name: 'Select' }).vm.$emit('update:modelValue', state)
   await flushPromises()
-  expect(patch).toHaveBeenCalledWith('/api/admin/rewards/{id}', { params: { path: { id: 'r-own' } }, body: { is_paused: false } })
+}
+
+it('turns one of its own rewards on, pauses it or turns it off on Twitch, and says why Twitch refused', async () => {
+  const w = await open()
+  const body = () => patch.mock.lastCall![1].body
+  await pick(w, 'on')
+  expect(patch).toHaveBeenCalledWith('/api/admin/rewards/{id}', { params: { path: { id: 'r-own' } }, body: { is_enabled: true, is_paused: false } })
+  await pick(w, 'paused')
+  expect(body()).toEqual({ is_enabled: true, is_paused: true })
 
   patch.mockImplementation(() => refused('twitch.scope_required'))
-  await w.get(`[aria-label="${t('rewards.enableLabel', { name: '喝水提醒' })}"]`).trigger('change')
-  await flushPromises()
+  await pick(w, 'off')
   expect(patch).toHaveBeenLastCalledWith('/api/admin/rewards/{id}', { params: { path: { id: 'r-own' } }, body: { is_enabled: false } })
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: t('errors.twitch.scope_required') }))
 })
 
-it('puts a switch back when Twitch refuses the change', async () => {
-  patch.mockImplementation(() => refused('twitch.scope_required'))
+it('puts the state back when Twitch refuses the change', async () => {
+  let answer!: (r: unknown) => void
+  patch.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
   const w = await open()
-  for (const [label, on] of [['rewards.enableLabel', true], ['rewards.pauseLabel', true]] as const) {
-    const input = w.get<HTMLInputElement>(`[aria-label="${t(label, { name: '喝水提醒' })}"]`)
-    expect(input.element.checked).toBe(on)
-    await input.setValue(!on)
-    await flushPromises()
-    expect(input.element.checked).toBe(on)
-    expect(input.attributes('aria-checked')).toBe(String(on))
-  }
+  const shown = () => row(w, 'r-own').get('[role="combobox"]').text()
+  await pick(w, 'off')
+  // Shown at once; a second pick waits for the answer to the first.
+  expect(shown()).toBe(t('rewards.state.off'))
+  await pick(w, 'on')
+  expect(patch).toHaveBeenCalledTimes(1)
+  answer(await refused('twitch.scope_required'))
+  await flushPromises()
+  expect(shown()).toBe(t('rewards.state.paused'))
+})
+
+it('locks each reward on its own while its change is saved', async () => {
+  const answers: ((r: unknown) => void)[] = []
+  patch.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+  const was = GETS['/api/admin/rewards']
+  GETS['/api/admin/rewards'] = [reward('r-own', '喝水提醒', true), reward('r-two', '伸展', true)]
+  const w = await open()
+  const select = (id: string) => row(w, id).findComponent({ name: 'Select' })
+  const locked = () => ['r-own', 'r-two'].map((id) => select(id).props('disabled'))
+  for (const id of ['r-own', 'r-two']) select(id).vm.$emit('update:modelValue', 'off')
+  await flushPromises()
+  expect(patch).toHaveBeenCalledTimes(2)
+  expect(locked()).toEqual([true, true])
+  answers[0]!(await ok())
+  await flushPromises()
+  expect(locked()).toEqual([false, true])
+  answers[1]!(await ok())
+  await flushPromises()
+  expect(locked()).toEqual([false, false])
+  GETS['/api/admin/rewards'] = was
 })
 
 describe('adding, editing and deleting', () => {
@@ -217,10 +245,12 @@ describe('taking over a reward made in the Twitch dashboard', () => {
     expect(w.get('#tk-title').text()).toBe(t('rewards.takeover.title', { name: 'Hydrate!' }))
     // Prefilled with the original's name, which Twitch would refuse.
     expect((w.get('#tk-name').element as HTMLInputElement).value).toBe('Hydrate!')
-    expect(w.get('#tk-help').text()).toBe(t('rewards.takeover.sameName'))
+    expect(w.get('#tk-help').text()).toBe(t('rewards.takeover.help'))
     const refused = () => (w.get('#tk-name').element as HTMLInputElement).validationMessage
     expect(refused()).toBe(t('rewards.takeover.sameName'))
     await w.get('#tk-name').setValue('喝水提醒')
+    // Another reward's name, typed: now the line says why it is refused.
+    expect(w.get('#tk-help').text()).toBe(t('rewards.takeover.sameName'))
     expect(refused()).toBe(t('rewards.takeover.sameName'))
 
     await w.get('#tk-name').setValue('Hydrate! 2')

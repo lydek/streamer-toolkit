@@ -65,6 +65,7 @@
                     :options="STATES"
                     :option-label="(s: State) => t(`rewards.state.${s}`)"
                     :aria-label="t('rewards.state.label', { name: r.title })"
+                    :disabled="busy.has(r.id)"
                     @update:model-value="setState(r, $event)"
                   />
                 </td>
@@ -122,8 +123,9 @@ const { t, n } = useI18n()
 const found = useTemplateRef<{ reveal: (match?: (r: Reward) => boolean) => void }>('found')
 const toast = useToast()
 const rewards = shallowRef<Reward[]>()
-const busy = ref<string>()
-keepFocusWhile(() => busy.value)
+// The rewards whose change is on its way: each row saves on its own.
+const busy = ref(new Set<string>())
+keepFocusWhile(() => [...busy.value].join())
 // What uses each reward: check-in, 點歌, 隨機點歌, a reward sound, a reward video or GIF, an avatar interaction.
 const checkinReward = ref<string | null>(null)
 const songRewards = shallowRef<{ reward_id?: string | null; random_reward_id?: string | null }>({})
@@ -246,16 +248,15 @@ async function setState(r: Reward, s: State) {
 }
 
 async function change(r: Reward, body: { is_enabled?: boolean; is_paused?: boolean }) {
-  // A second pick on the row that is saving is ignored; another row saves on its own.
-  if (busy.value === r.id) return
-  busy.value = r.id
+  if (busy.value.has(r.id)) return
+  busy.value.add(r.id)
   try {
     await api(client.PATCH('/api/admin/rewards/{id}', { params: { path: { id: r.id } }, body }))
     await load()
   } catch (e) {
     toast.add(errorToast(message(e)))
   } finally {
-    busy.value = undefined
+    busy.value.delete(r.id)
   }
 }
 
@@ -386,6 +387,8 @@ small {
   /* The read-only note shares its line with 接管. */
   .table.table tbody td.muted:not([data-label]) {
     grid-column: 1 / -2;
+    justify-self: start;
+    text-align: start;
   }
 
   .table th[data-label]::before {

@@ -259,7 +259,7 @@ describe('handling a waiting redemption', () => {
       await w.setProps({ records: [n, a, b] })
       expect(shown()).toEqual(['r1', 'r2'])
       // The one handled here goes with the next read; the new one still waits.
-      await w.findAll('button').find((x) => x.text() === t('redemption.fulfil'))!.trigger('click')
+      await w.findAll('button').find((x) => x.text() === t(layout === 'table' ? 'redemption.fulfilShort' : 'redemption.fulfil'))!.trigger('click')
       await flushPromises()
       await w.setProps({ records: [n, b] })
       expect(shown()).toEqual(['r2'])

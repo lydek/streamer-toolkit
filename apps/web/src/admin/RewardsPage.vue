@@ -7,10 +7,7 @@
       <section class="tbl-wrap" aria-labelledby="rw-heading">
         <ShownList ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
         <template #head>
-          <div>
-            <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
-            <span v-if="rewards" class="sub">{{ t('rewards.count', { count: rewards.length, max: limits.rewards.maxRewards, own: own.length }) }}</span>
-          </div>
+          <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
           <span v-if="full" class="sub">{{ t('rewards.full', { max: limits.rewards.maxRewards }) }}</span>
         </template>
         <template #action>
@@ -19,21 +16,20 @@
         <template #default="{ items }">
         <p v-if="!rewards && !loadFailed" class="empty-cell">{{ t('app.loading') }}</p>
         <div v-else-if="rewards && !rewards.length" class="empty"><i class="pi pi-star" aria-hidden="true"></i><b>{{ t('rewards.empty') }}</b></div>
-        <table v-else-if="rewards" class="table">
+        <table v-else-if="rewards" class="fixed-cols table">
           <thead>
             <tr>
               <th scope="col">{{ t('rewards.reward') }}</th>
               <th scope="col" class="num">{{ t('rewards.cost') }}</th>
               <th scope="col">{{ t('rewards.cooldown') }}</th>
               <th scope="col">{{ t('rewards.usedBy') }}</th>
-              <th scope="col" class="sw">{{ t('rewards.enabled') }}</th>
-              <th scope="col" class="sw">{{ t('rewards.paused') }}</th>
+              <th scope="col">{{ t('rewards.state.heading') }}</th>
               <th scope="col"><span class="sr-only">{{ t('rewards.actions') }}</span></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="r in items" :key="r.id" :data-reward="r.id" :class="{ ro: !r.manageable }">
-              <th scope="row">
+              <th scope="row" :data-label="t('rewards.reward')">
                 <span class="name">
                   <span class="swatch" :style="{ background: r.background_color }" aria-hidden="true"></span>
                   <span>
@@ -51,20 +47,14 @@
                 <span v-else class="muted">{{ t('rewards.unused') }}</span>
               </td>
               <template v-if="r.manageable">
-                <td :data-label="t('rewards.enabled')" class="sw">
-                  <ToggleSwitch
-                    :model-value="switches.of(`${r.id}:enabled`, r.is_enabled)"
-                    :disabled="busy === r.id"
-                    :aria-label="t('rewards.enableLabel', { name: r.title })"
-                    @update:model-value="(on: boolean) => switches.click(`${r.id}:enabled`, on, () => change(r, { is_enabled: on }))"
-                  />
-                </td>
-                <td :data-label="t('rewards.paused')" class="sw">
-                  <ToggleSwitch
-                    :model-value="switches.of(`${r.id}:paused`, r.is_paused)"
-                    :disabled="busy === r.id || !r.is_enabled"
-                    :aria-label="t('rewards.pauseLabel', { name: r.title })"
-                    @update:model-value="(on: boolean) => switches.click(`${r.id}:paused`, on, () => change(r, { is_paused: on }))"
+                <td :data-label="t('rewards.state.heading')">
+                  <Select
+                    :model-value="picked?.id === r.id ? picked.state : stateOf(r)"
+                    :options="STATES"
+                    :option-label="(s: State) => t(`rewards.state.${s}`)"
+                    :aria-label="t('rewards.state.label', { name: r.title })"
+                    :disabled="busy.has(r.id)"
+                    @update:model-value="setState(r, $event)"
                   />
                 </td>
                 <td class="num">
@@ -72,7 +62,7 @@
                 </td>
               </template>
               <template v-else>
-                <td class="sw muted" colspan="2">{{ t('rewards.dashboardOnly') }}</td>
+                <td class="muted">{{ t('rewards.dashboardOnly') }}</td>
                 <td class="num">
                   <Button :label="t('rewards.takeover.button')" text :disabled="full" @click="takeover?.open(r, titles)" />
                 </td>
@@ -80,10 +70,10 @@
             </tr>
           </tbody>
         </table>
+        <p class="note">{{ t('rewards.note') }}</p>
         </template>
         </ShownList>
       </section>
-      <p class="note">{{ t('rewards.note') }}</p>
     </div>
     <RewardDialog ref="dialog" @saved="reload" />
     <TakeoverDialog ref="takeover" @done="reloadAll" />
@@ -92,7 +82,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import ToggleSwitch from 'openvue/toggleswitch'
+import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -111,7 +101,6 @@ import { EMPTY } from './units'
 import { keepFocusWhile } from './page'
 import { latestOnly } from './latest'
 import { slotSounds } from './sounds'
-import { useSwitchValues } from './switchValues'
 
 type Reward = Schemas['ChannelReward']
 
@@ -119,9 +108,9 @@ const { t, n } = useI18n()
 const found = useTemplateRef<{ reveal: (match?: (r: Reward) => boolean) => void }>('found')
 const toast = useToast()
 const rewards = shallowRef<Reward[]>()
-const busy = ref<string>()
-keepFocusWhile(() => busy.value)
-const switches = useSwitchValues()
+// The rewards whose change is on its way: each row saves on its own.
+const busy = ref(new Set<string>())
+keepFocusWhile(() => [...busy.value].join())
 // What uses each reward: check-in, 點歌, 隨機點歌, VTuber Plus interactions, a reward sound, a reward video or GIF.
 const checkinReward = ref<string | null>(null)
 const songRewards = shallowRef<{ reward_id?: string | null; random_reward_id?: string | null }>({})
@@ -130,7 +119,6 @@ const library = shallowRef<Schemas['SoundLibrary']>()
 const media = shallowRef<Schemas['MediaItem'][]>([])
 const rules = shallowRef<Schemas['MediaRuleBody'][]>([])
 
-const own = computed(() => rewards.value?.filter((r) => r.manageable) ?? [])
 const full = computed(() => (rewards.value?.length ?? 0) >= limits.rewards.maxRewards)
 const dialog = ref<InstanceType<typeof RewardDialog>>()
 const takeover = ref<InstanceType<typeof TakeoverDialog>>()
@@ -197,15 +185,30 @@ function reload() {
     .catch((e: unknown) => toast.add(errorToast(message(e))))
 }
 
+// One choice for the two switches Twitch has: paused only means something while it is enabled.
+type State = 'on' | 'paused' | 'off'
+const STATES: State[] = ['on', 'paused', 'off']
+const stateOf = (r: Reward): State => (!r.is_enabled ? 'off' : r.is_paused ? 'paused' : 'on')
+// The select keeps what was picked until its value changes: it is given the pick for a moment, so that a refused one goes back.
+const picked = ref<{ id: string; state: State }>()
+async function setState(r: Reward, s: State) {
+  const mine = { id: r.id, state: s }
+  picked.value = mine
+  await change(r, s === 'off' ? { is_enabled: false } : { is_enabled: true, is_paused: s === 'paused' })
+  await nextTick()
+  if (picked.value?.id === mine.id && picked.value.state === s) picked.value = undefined
+}
+
 async function change(r: Reward, body: { is_enabled?: boolean; is_paused?: boolean }) {
-  busy.value = r.id
+  if (busy.value.has(r.id)) return
+  busy.value.add(r.id)
   try {
     await api(client.PATCH('/api/admin/rewards/{id}', { params: { path: { id: r.id } }, body }))
     await load()
   } catch (e) {
     toast.add(errorToast(message(e)))
   } finally {
-    busy.value = undefined
+    busy.value.delete(r.id)
   }
 }
 
@@ -270,8 +273,8 @@ small {
 
 .swatch {
   flex: none;
-  width: 0.875rem;
-  height: 0.875rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 0.25rem;
 }
 
@@ -292,18 +295,53 @@ small {
   text-align: end;
 }
 
-/* The two switch columns: one width, the name and the switch (or the read-only note over both) centred. The pencil
-   column stays at the right edge. On a narrow page each value sits under its own name, as in the other cards. */
-@container view not (max-width: 45rem) {
-  .sw {
-    width: 5.5rem;
-    text-align: center;
+.note {
+  margin: 0;
+  padding: 0.75rem 1.25rem 1rem;
+}
+
+.table td:nth-child(3) {
+  white-space: nowrap;
+}
+
+/* Narrow: the reward is one value among the others, under its column's name. */
+@container view (max-width: 45rem) {
+  .table:has(th[data-label]) tbody tr > th[data-label] {
+    grid-column: auto;
+  }
+
+  /* The read-only note shares its line with 接管. */
+  .table.table tbody td.muted:not([data-label]) {
+    grid-column: 1 / -2;
+    justify-self: start;
+    text-align: start;
+  }
+
+  .table th[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
   }
 }
 
-.note {
-  margin: 0.75rem 0 0;
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
+.fixed-cols thead th:nth-child(2) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 12.5rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 8rem;
 }
 </style>
