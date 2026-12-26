@@ -620,6 +620,96 @@ async fn a_new_size_keeps_flips_leaves_out_the_crop_or_sets_the_bounding_box() {
 }
 
 #[tokio::test]
+async fn a_replaced_item_hands_on_its_place_and_goes_last() {
+    let fake = FakeObs::default();
+    let (mut status, _, control) = run_with_state(start(fake.clone()).await, None);
+    reaches(&mut status, ObsStatus::CONNECTED).await;
+    let sent = || std::mem::take(&mut *fake.commands.lock().unwrap());
+    sent();
+    *fake.transform.lock().unwrap() = json!({"rotation": 15.0, "scaleX": -0.5, "cropTop": 20});
+    let connection = control.connection().unwrap();
+    control
+        .replace_item(&connection, "Live", 1, "Chat")
+        .await
+        .unwrap();
+    let transform = json!({"positionX": 40.0, "positionY": 30.0, "rotation": 15.0, "scaleX": -0.5, "scaleY": 1.0,
+        "alignment": 5, "boundsType": "OBS_BOUNDS_NONE",
+        "cropLeft": 0, "cropRight": 0, "cropTop": 20, "cropBottom": 0});
+    let on = |item: i64, more: Value| {
+        let mut data = json!({"sceneName": "Live", "sceneItemId": item});
+        data.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        data
+    };
+    assert_eq!(
+        sent(),
+        [
+            (
+                "CreateSceneItem".to_owned(),
+                json!({"sceneName": "Live", "sourceName": "Chat", "sceneItemEnabled": false})
+            ),
+            (
+                "SetSceneItemTransform".to_owned(),
+                on(10, json!({ "sceneItemTransform": transform }))
+            ),
+            (
+                "SetSceneItemIndex".to_owned(),
+                on(10, json!({"sceneItemIndex": 0}))
+            ),
+            (
+                "SetSceneItemLocked".to_owned(),
+                on(10, json!({"sceneItemLocked": false}))
+            ),
+            (
+                "SetSceneItemEnabled".to_owned(),
+                on(10, json!({"sceneItemEnabled": true}))
+            ),
+            ("RemoveSceneItem".to_owned(), on(1, json!({}))),
+        ]
+    );
+
+    // An item that is gone cannot be copied: the new one is taken back, and nothing else is removed.
+    let gone = control.replace_item(&connection, "Live", 99, "Chat").await;
+    assert!(gone.is_err());
+    let removed: Vec<_> = sent()
+        .into_iter()
+        .filter(|(kind, _)| kind == "RemoveSceneItem")
+        .collect();
+    assert_eq!(removed, [("RemoveSceneItem".to_owned(), on(10, json!({})))]);
+}
+
+#[tokio::test]
+async fn commands_on_a_held_connection_never_reach_the_obs_that_replaced_it() {
+    let (first, second) = (FakeObs::default(), FakeObs::default());
+    let (mut status, _, control) = run_with_state(start(first.clone()).await, None);
+    let (mut other_status, _, other) = run_with_state(start(second.clone()).await, None);
+    reaches(&mut status, ObsStatus::CONNECTED).await;
+    reaches(&mut other_status, ObsStatus::CONNECTED).await;
+    let held = control.connection().unwrap();
+    assert!(control.is_current(&held));
+    // New settings: the connection to the second OBS takes the place of the held one.
+    let replacement = other.connection().unwrap();
+    *control.0.lock().unwrap() = Some(replacement);
+    assert!(!control.is_current(&held));
+    let sent = |fake: &FakeObs| std::mem::take(&mut *fake.commands.lock().unwrap()).len();
+    sent(&first);
+    sent(&second);
+    control.remove_item(&held, "Live", 1).await.unwrap();
+    assert_eq!((sent(&first), sent(&second)), (1, 0));
+    let replaced = control.replace_item(&held, "Live", 1, "Chat").await;
+    // Every command of it: created, placed, ordered, locked, shown and the old one removed.
+    assert_eq!((replaced, sent(&first), sent(&second)), (Ok(()), 6, 0));
+    // One that fails is taken back where it was made: created, placed and removed.
+    let gone = control.replace_item(&held, "Live", 99, "Chat").await;
+    assert!(gone.is_err());
+    assert_eq!((sent(&first), sent(&second)), (3, 0));
+    // A command that holds no connection goes to the new one.
+    control.switch_scene("BRB").await.unwrap();
+    assert_eq!((sent(&first), sent(&second)), (0, 1));
+}
+
+#[tokio::test]
 async fn a_group_lists_its_items_through_the_group_request() {
     let fake = FakeObs::default();
     let (mut status, _, control) = run_with_state(start(fake.clone()).await, None);
@@ -662,7 +752,8 @@ async fn commands_go_through_the_current_connection() {
         .await
         .unwrap();
     control.add_source("BRB", "Chat").await.unwrap();
-    control.remove_item("Live", 9).await.unwrap();
+    let connection = control.connection().unwrap();
+    control.remove_item(&connection, "Live", 9).await.unwrap();
     // Front to back, position 0 of the two items is OBS's index 1.
     control.set_item_position("Live", 2, 0).await.unwrap();
     let (canvas, placements) = control.placements("Live").await.unwrap();
@@ -882,7 +973,10 @@ async fn recent_browser_sources_reuse_one_read_until_something_may_have_changed(
                 .set_input_settings("Chat", serde_json::Map::new())
                 .await
                 .unwrap(),
-            _ => control.remove_item("Live", 1).await.unwrap(),
+            _ => {
+                let connection = control.connection().unwrap();
+                control.remove_item(&connection, "Live", 1).await.unwrap();
+            }
         }
         control.recent_browser_sources().await.unwrap();
         control.recent_browser_sources().await.unwrap();

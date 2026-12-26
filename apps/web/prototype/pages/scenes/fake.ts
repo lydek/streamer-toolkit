@@ -345,6 +345,17 @@ export default {
       for (const s of holders) s.scenes = s.scenes.filter((n) => n !== scene)
     },
   },
+  // As the Host: one source stays (the one in the most scenes), and takes the others' place where it was not.
+  '/api/admin/obs/sources/extra': {
+    delete: (_id, _body, query) => {
+      const shown = placed.filter((s) => s.overlay === query.get('overlay') && s.scenes.length)
+      const kept = [...shown].sort((a, b) => b.scenes.length - a.scenes.length)[0]
+      if (!kept) return new Fail('obs.not_found', 404)
+      kept.scenes = SCENES.filter((name) => shown.some((s) => s.scenes.includes(name)))
+      for (const s of shown) if (s !== kept) s.scenes = []
+      return { kept: kept.name }
+    },
+  },
   '/api/admin/mixer/mic': {
     get: () => ({ input: mic }),
     put: (_, body) => {

@@ -42,7 +42,7 @@ const SOURCES_FRESH: Duration = Duration::from_secs(2);
 
 /// A live connection: its client, and what ends it when a command gets no answer.
 #[derive(Clone)]
-pub(super) struct Connection {
+pub struct Connection {
     pub(super) client: Arc<Client>,
     pub(super) stalled: Arc<tokio::sync::Notify>,
 }
@@ -76,12 +76,22 @@ impl ObsControl {
         self.1.lock().unwrap().clone()
     }
 
-    fn client(&self) -> Result<Connection, StreamingError> {
+    /// The connection commands go through now, for a caller whose commands must all reach the same OBS.
+    pub fn connection(&self) -> Result<Connection, StreamingError> {
         self.0
             .lock()
             .unwrap()
             .clone()
             .ok_or(StreamingError::NotConnected)
+    }
+
+    /// Whether commands still go through `connection`: not once it ended or new settings replaced it.
+    pub fn is_current(&self, connection: &Connection) -> bool {
+        self.0
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|c| Arc::ptr_eq(&c.client, &connection.client))
     }
 
     /// Runs a command on the current connection. A command that gets no answer within [`COMMAND_TIMEOUT`] fails and
@@ -93,7 +103,18 @@ impl ObsControl {
     where
         Fut: Future<Output = Result<T, StreamingError>>,
     {
-        let connection = self.client()?;
+        self.run_on(&self.connection()?, command).await
+    }
+
+    /// [`Self::run`] on `connection`, also when another one has replaced it: for commands that belong together.
+    async fn run_on<T, Fut>(
+        &self,
+        connection: &Connection,
+        command: impl FnOnce(Arc<Client>) -> Fut,
+    ) -> Result<T, StreamingError>
+    where
+        Fut: Future<Output = Result<T, StreamingError>>,
+    {
         match tokio::time::timeout(COMMAND_TIMEOUT, command(connection.client.clone())).await {
             Ok(result) => result,
             Err(_) => {
@@ -691,9 +712,55 @@ impl ObsControl {
         .await
     }
 
-    /// `RemoveSceneItem` (OBS drops the source with its last item).
-    pub async fn remove_item(&self, scene: &str, item: i64) -> Result<(), StreamingError> {
-        self.run(|client| async move {
+    /// Puts the existing source `source` where item `item` of `scene` is, and removes that item: same place among the
+    /// scene's items, same transform, shown and locked as it was. All of it on `connection`, since the item numbers
+    /// mean nothing in another OBS.
+    ///
+    /// `CreateSceneItem` hidden, then `SetSceneItemTransform`, `SetSceneItemIndex` and `SetSceneItemLocked` as item
+    /// `item` has them, shown when it is, and `RemoveSceneItem` for `item` last. When the new item cannot be put in
+    /// place it is taken back, and `item` stays.
+    /// shortcut: the blending mode and the show and hide transitions of `item` are not carried over; copy them too if
+    /// overlays are ever given their own.
+    pub async fn replace_item(
+        &self,
+        connection: &Connection,
+        scene: &str,
+        item: i64,
+        source: &str,
+    ) -> Result<(), StreamingError> {
+        let new = self
+            .run_on(connection, |client| async move {
+                client
+                    .scene_items()
+                    .create(CreateSceneItem {
+                        scene: SceneId::Name(scene),
+                        source: SourceId::Name(source),
+                        enabled: Some(false),
+                    })
+                    .await
+                    .map_err(command_error)
+            })
+            .await?;
+        let placed = self
+            .run_on(connection, |client| async move {
+                place_like(&client, scene, item, new).await
+            })
+            .await;
+        if let Err(e) = placed {
+            let _ = self.remove_item(connection, scene, new).await;
+            return Err(e);
+        }
+        self.remove_item(connection, scene, item).await
+    }
+
+    /// `RemoveSceneItem` (OBS drops the source with its last item), on `connection` as in [`Self::replace_item`].
+    pub async fn remove_item(
+        &self,
+        connection: &Connection,
+        scene: &str,
+        item: i64,
+    ) -> Result<(), StreamingError> {
+        self.run_on(connection, |client| async move {
             let removed = client
                 .scene_items()
                 .remove(SceneId::Name(scene), item)
@@ -812,6 +879,85 @@ fn command_error(error: ObwsError) -> StreamingError {
             StreamingError::Failed
         }
     }
+}
+
+/// Gives item `to` of `scene` everything item `from` has: transform, place, lock, and whether it is shown (last, so it
+/// never shows in the wrong place).
+async fn place_like(
+    client: &Client,
+    scene: &str,
+    from: i64,
+    to: i64,
+) -> Result<(), StreamingError> {
+    let id = || SceneId::Name(scene);
+    let items = client.scene_items();
+    let t = items.transform(id(), from).await.map_err(command_error)?;
+    let boxed = t.bounds_type != BoundsType::None;
+    let transform = SceneItemTransform {
+        position: Some(Position {
+            x: Some(t.position_x),
+            y: Some(t.position_y),
+        }),
+        rotation: Some(t.rotation),
+        scale: Some(Scale {
+            x: Some(t.scale_x),
+            y: Some(t.scale_y),
+        }),
+        alignment: Some(t.alignment),
+        // OBS refuses a box side under 1, which is what an item without a box reports.
+        bounds: Some(ObsBounds {
+            r#type: Some(t.bounds_type),
+            alignment: boxed.then_some(t.bounds_alignment),
+            width: boxed.then_some(t.bounds_width),
+            height: boxed.then_some(t.bounds_height),
+        }),
+        crop: Some(ObsCrop {
+            left: Some(t.crop_left),
+            right: Some(t.crop_right),
+            top: Some(t.crop_top),
+            bottom: Some(t.crop_bottom),
+        }),
+    };
+    items
+        .set_transform(SetTransform {
+            scene: id(),
+            item_id: to,
+            transform,
+        })
+        .await
+        .map_err(command_error)?;
+    let index = items_of(client, scene)
+        .await?
+        .iter()
+        .find(|i| i.id == from)
+        .map(|i| i.index)
+        .ok_or(StreamingError::NotFound)?;
+    items
+        .set_index(SetIndex {
+            scene: id(),
+            item_id: to,
+            index,
+        })
+        .await
+        .map_err(command_error)?;
+    let locked = items.locked(id(), from).await.map_err(command_error)?;
+    items
+        .set_locked(SetLocked {
+            scene: id(),
+            item_id: to,
+            locked,
+        })
+        .await
+        .map_err(command_error)?;
+    let enabled = items.enabled(id(), from).await.map_err(command_error)?;
+    items
+        .set_enabled(SetEnabled {
+            scene: id(),
+            item_id: to,
+            enabled,
+        })
+        .await
+        .map_err(command_error)
 }
 
 /// The items of `scene`, or of the group named `scene`: `SceneItemList` takes scenes only, its group request groups.

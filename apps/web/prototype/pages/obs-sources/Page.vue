@@ -21,7 +21,15 @@
       >
         <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
         {{ t('obsSources.duplicate', { name: rowName(d), n: d.sources.length, effect: t(`obsSources.twice.${d.entry.id}`) }) }}
-        <Button v-if="data?.local" :label="t('obsSources.removeExtra')" text size="small" :disabled="!!saving" @click="removeExtra(d)" />
+        <Button
+          v-if="data?.local"
+          :label="t('obsSources.removeExtra')"
+          :aria-label="t('obsSources.removeExtraFor', { name: rowName(d) })"
+          text
+          size="small"
+          :disabled="!!saving"
+          @click="removeExtra(d)"
+        />
       </span>
     </div>
     <ShownList whole skip no-search :items="shown" :label="t('obsSources.overlay')" :text="rowName">
@@ -210,23 +218,23 @@ const shows = (r: OverlayRow) =>
     ? t('obsSources.boardShows', { board: t(`overlay.leaderboard.${r.board.board}`), period: t(`leaderboard.periods.${r.board.period}`) })
     : t(`obsSources.desc.${r.entry.id}`)
 
-// The Host only takes an overlay out of a whole scene or puts it in (through the source already showing it): in each
-// scene the extra sources are in, take the overlay out, then put it back. Scenes that hold it only through a group
-// or a nested scene are OBS's to edit.
-// shortcut: taking the overlay out of a scene drops every item showing it there, the placed first one too, and putting it
-// back adds a default-placed item; a real move to the app needs a Host operation that deletes only the extra sources' items.
+/** Leaves one source for the overlay; the scenes that showed it only through another get the one left. */
 async function removeExtra(r: OverlayRow) {
-  const scenes = [...new Set(r.sources.slice(1).flatMap((s) => s.scenes))].filter((s) => !indirectIn(r, s))
+  if (!r.url) return
+  saving.value = { key: r.key, scene: '', on: false }
+  let done = false
   try {
-    for (const scene of scenes) {
-      await setOverlayInScene(scene, r, false, t)
-      await setOverlayInScene(scene, r, true, t)
-    }
-    toast.add(successToast(t('obsSources.removedExtra')))
+    const { kept } = await api(client.DELETE('/api/admin/obs/sources/extra', { params: { query: { overlay: r.url } } }))
+    done = true
+    toast.add(successToast(t('obsSources.removedExtra', { name: kept })))
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+  } finally {
+    await load()
+    saving.value = undefined
   }
-  await load()
+  // The pressed button leaves with its warning.
+  if (done) document.getElementById('obs-scene')?.focus()
 }
 
 async function copy(path: string) {

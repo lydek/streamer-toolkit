@@ -102,6 +102,33 @@ test('「排行榜：其他」 adds a picked board to the scene, or copies its a
   expect((await added).postDataJSON()).toMatchObject({ scene: 'Game', overlay: url, width: 400, height: 500 })
 })
 
+test('an overlay with two sources offers 「移除多的」, which names the one left', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const source = (name: string, scenes: string[]) => ({ name, overlay: '/overlay/chat/', scenes, indirect: [] })
+  let sources = [source('Chat', ['Game']), source('Chat 2', ['Game', 'Opening'])]
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/obs/sources', (r) =>
+    r.fulfill({ json: { connected: true, local: true, live_scene: 'Game', scenes: ['Opening', 'Game'], sources } }),
+  )
+  const asked: string[] = []
+  await page.route('**/api/admin/obs/sources/extra**', (r) => {
+    asked.push(`${r.request().method()} ${new URL(r.request().url()).searchParams.get('overlay')}`)
+    sources = [source('Chat 2', ['Game', 'Opening'])]
+    return r.fulfill({ json: { kept: 'Chat 2' } })
+  })
+  await page.goto('/admin/obs-sources')
+  const button = page.getByRole('button', { name: zh.obsSources.removeExtraFor.replace('{name}', zh.obsSources.names.chat) })
+  // The button stays inside its warning on a phone, on one line.
+  const [tag, box] = [await page.locator('.dup-tag').boundingBox(), await button.boundingBox()]
+  expect(box!.x + box!.width).toBeLessThanOrEqual(tag!.x + tag!.width)
+  expect(box!.height).toBeLessThan(48)
+  await button.click()
+  await expect(page.getByText(zh.obsSources.removedExtra.replace('{name}', 'Chat 2'))).toBeVisible()
+  expect(asked).toEqual(['DELETE /overlay/chat/'])
+  await expect(button).toHaveCount(0)
+  await expect(page.locator('#obs-scene')).toBeFocused()
+})
+
 test("the leaderboard page's OBS chip lands on 「排行榜：其他」", async ({ page }) => {
   await mockAdmin(page, { modules })
   await page.route('**/api/admin/obs/sources', (r) => r.fulfill({ json: { connected: true, local: true, live_scene: 'Game', scenes: ['Game'], sources: [] } }))

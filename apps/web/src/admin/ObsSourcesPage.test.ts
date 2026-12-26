@@ -45,6 +45,36 @@ describe('OBS 來源', () => {
     expect((alerts().element as HTMLInputElement).checked).toBe(false)
   })
 
+  it('leaves one source of an overlay that has two, and moves the focus on from the button that goes', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+    const source = (name: string, scene: string) => ({ name, overlay: '/overlay/chat/', scenes: [scene], indirect: [] })
+    let now = [source('Chat', 'Game'), source('Chat 2', 'Chatting')]
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data: path === '/api/admin/obs/sources' ? { ...structuredClone(sources), sources: now } : [],
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    let refuse = true
+    const remove = vi.spyOn(client, 'DELETE').mockImplementation((() => {
+      if (refuse) return Promise.resolve({ error: { code: 'obs.extra_in_group' }, response: new Response(null, { status: 409 }) })
+      now = [{ ...source('Chat', 'Game'), scenes: ['Game', 'Chatting'] }]
+      return Promise.resolve({ data: { kept: 'Chat' }, response: new Response(null, { status: 200 }) })
+    }) as never)
+    const w = mount(ObsSourcesPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+    await flushPromises()
+    const button = () => w.find<HTMLButtonElement>(`button[aria-label="${t('obsSources.removeExtraFor', { name: t('obsSources.names.chat') })}"]`)
+    await button().trigger('click')
+    await flushPromises()
+    // Refused: the warning and its button stay.
+    expect(button().element.disabled).toBe(false)
+    refuse = false
+    await button().trigger('click')
+    await flushPromises()
+    expect(remove).toHaveBeenLastCalledWith('/api/admin/obs/sources/extra', { params: { query: { overlay: '/overlay/chat/' } } })
+    expect(button().exists()).toBe(false)
+    expect(document.activeElement?.id).toBe('obs-scene')
+  })
+
   it('shows a switch on but disabled, with how, where the overlay is only in a group or a nested scene', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     const only = (name: string, overlay: string, via: 'group' | 'nested') => ({ name, overlay, scenes: ['Game'], indirect: [{ scene: 'Game', via }] })

@@ -135,7 +135,11 @@ async fn switching_scenes_and_editing_sources_come_back_as_events() {
     })
     .await;
 
-    c.control.remove_item("Break", camera).await.unwrap();
+    let connection = c.control.connection().unwrap();
+    c.control
+        .remove_item(&connection, "Break", camera)
+        .await
+        .unwrap();
     until(&mut c.state, "the removed item", |s| {
         items(s, "Break") == ["Logo"]
     })

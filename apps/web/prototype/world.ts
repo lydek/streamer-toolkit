@@ -156,7 +156,7 @@ export async function handle(method: string, path: string, request: Request): Pr
   const key = path in spec.paths ? path : [...handlers.keys()].find((p) => pattern(p).test(path))
   const handler = key ? handlers.get(key)?.[method.toLowerCase()] : undefined
   if (!key || !handler) return
-  const body = ['POST', 'PUT', 'PATCH'].includes(method) ? await request.clone().json().catch(() => ({})) : undefined
+  const body = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) ? await request.clone().json().catch(() => ({})) : undefined
   // The client encodes a path parameter (a file name with non-ASCII letters), the handlers compare plain text.
   const answer = handler(decodeURIComponent(pattern(key).exec(path)?.[1] ?? ''), body, new URL(request.url).searchParams)
   if (answer instanceof Fail) return json({ code: answer.code }, answer.status)

@@ -56,6 +56,14 @@ describe('page fakes', () => {
     expect(seen).toEqual(['計數 1/2'])
   })
 
+  it('hands a handler the body of a DELETE too', async () => {
+    const seen: unknown[] = []
+    register({ a: { default: { '/api/admin/obs/sources/extra': { delete: (_id, body) => (seen.push(body), { kept: 'Wheel' }) } } } })
+    const body = { overlay: '/overlay/wheel/', keep: 'Wheel', remove: ['Wheel 2'] }
+    expect((await ask('DELETE', '/api/admin/obs/sources/extra', body))?.status).toBe(200)
+    expect(seen).toEqual([body])
+  })
+
   it('refuses two pages seeding one list of the first message', () => {
     const seed = { snapshot: () => ({ 'counter.values': [] }) }
     expect(() => register({ a: seed, b: seed })).toThrow('b and a both seed counter.values')

@@ -14,6 +14,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+pub use commands::Connection;
 pub use follow::Obs;
 
 /// Covers the whole connect: TCP, upgrade, handshake and version check (obws times out only the first two).
@@ -71,7 +72,7 @@ impl ObsStatus {
 /// the browser source list last read (see [`ObsControl::recent_browser_sources`]).
 #[derive(Default)]
 pub struct ObsControl(
-    Mutex<Option<commands::Connection>>,
+    Mutex<Option<Connection>>,
     Mutex<Vec<InputMeter>>,
     commands::SourceCache,
 );
