@@ -13,7 +13,7 @@ const PAGES = [
   '/mixer', '/obs-sources', '/music', '/music-playlists', '/music-library', '/counters', '/marathon', '/rehearsal',
   '/leaderboard', '/viewers', '/roles', '/shoutouts', '/raids', '/credits', '/image-sizes', '/screen-tools',
   '/warnings', '/overlay-look', '/media', '/stream-info', '/rewards', '/polls', '/songs', '/song-list', '/song-rules',
-  '/singing-booth', '/avatar', '/mic-avatar', '/commands', '/timers', '/greetings',
+  '/singing-booth', '/avatar', '/mic-avatar', '/commands', '/commands-other', '/timers', '/greetings',
   '/settings/general', '/settings/connections', '/settings/console', '/settings/features', '/settings/profiles',
   '/settings/hotkeys', '/settings/debug', '/settings/backup', '/settings/about',
 ]

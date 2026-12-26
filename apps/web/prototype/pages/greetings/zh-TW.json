@@ -1,25 +1,7 @@
 {
   "bot": {
     "greetings": {
-      "field": "{name}的訊息",
-      "sub": {
-        "short": "訂閱"
-      },
-      "bits": {
-        "spoken": {
-          "small": "1 到 99 小奇點",
-          "mid": "100 到 999 小奇點",
-          "big": "1000 以上小奇點"
-        }
-      },
-      "returning": {
-        "after": "多久沒來算「回訪」：",
-        "daysLabel": "天數"
-      },
-      "reset": "還原預設",
-      "resetFor": "把{name}還原成預設",
-      "takeBack": "換回原本的訊息",
-      "takeBackFor": "把{name}換回原本的訊息"
+      "returning": { "daysLabel": "天數" }
     }
   }
 }

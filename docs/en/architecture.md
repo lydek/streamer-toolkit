@@ -1,4 +1,4 @@
-<!-- source: docs/architecture.md source-sha256: d6d6686bc79d414ea08ab13b37ab3dd10924069d87950a8b157b90c4552affcb -->
+<!-- source: docs/architecture.md source-sha256: d6fbc6042be649fb8549a608a3e753aa42fb82e9199d7baacd4645d2f0deb1d0 -->
 [繁體中文](../architecture.md) | **English**
 
 # Architecture
@@ -175,7 +175,7 @@ Binding to `127.0.0.1` does not stop malicious web pages in the browser (cross-s
   - Name clashes: saving a name another command in the table already has (saved ones, and declared ones never saved; ASCII letters ignoring case) is refused and nothing is saved; the admin API answers 409 `commands.taken` with `module` (the module that has it) and `label` (what it is called, or `!<name>` when it has no label), and the admin UI says: 已被計數器的「死亡次數」使用.
   - Who may use: everyone, subscribers, VIPs or moderators, judged the same way for every feature (by the roles the Twitch chat badges show). Each level also includes the ones above it (subscriber < VIP < moderator), and the broadcaster may always use every command.
   - The fixed commands are check-in (key `checkin`), song requests (`songs.request`), random song requests (`songs.random`) and the shoutouts' two (`clips.so`, `clips.replay`; their names are fixed, and only the broadcaster and moderators may use them, as their declarations say, see shoutouts).
-  - Listing: the chat bot's commands page lists the other features' commands read-only through `GET /api/admin/bot/other-commands` (`module`, `label`, name, who may use it, `fixed`): first the declared ones (one never saved has its defaults; a fixed one has the declared permission), then the other saved ones (e.g. counters').
+  - Listing: the chat bot's page for other features' commands (`/admin/commands-other`) lists them read-only through `GET /api/admin/bot/other-commands` (`module`, `label`, name, who may use it, `fixed`): first the declared ones (one never saved has its defaults; a fixed one has the declared permission), then the other saved ones (e.g. counters').
 - **Sound library** (sound module): admin API `GET`/`POST /api/admin/sounds`, `PUT`/`DELETE /api/admin/sounds/{id}`.
   - Import: the body is the file itself, with the original file name in `?name=`; at most 10 MB (`DefaultBodyLimit`; larger gets 413 `sound.too_large`). The extension and the magic bytes at the start of the file must name the same format: MP3 (`ID3` or an MPEG frame sync), WAV (`RIFF`…`WAVE`) or OGG (`OggS`); otherwise 400 `sound.unsupported_type`.
   - The file is copied into the data folder's `sounds/`, named by a UUID v7; the original file name is only a label (shown as text), never a path. Label, volume (0–100%) and format are kept in `settings.json` under `sound.library`. Deleting removes the entry from `settings.json` first, then the file.

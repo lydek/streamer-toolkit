@@ -1,9 +1,22 @@
 <template>
-  <!-- One thank-you or welcome message: ▶ shows it filled in as a toast, and what would not be replaced is listed. -->
+  <!-- One thank-you or welcome message: ▶ shows it filled in as a toast, and what would not be replaced is listed; ↺ puts
+       back the default (its placeholder), then turns into ↻ to take that back, as the default is saved at once. Hidden,
+       it keeps its place so every row's ▶ lines up. -->
   <div class="greet-field">
     <div class="line">
-      <InputText :id="id" v-model="model" :maxlength="limits.chat.messageMax" :placeholder="placeholder" @focus="emit('focus')" @change="emit('change')" />
+      <InputText :id="id" v-model="model" :aria-label="t('bot.greetings.field', { name: label })" :maxlength="limits.chat.messageMax" :placeholder="placeholder" @focus="emit('focus')" @input="replaced = undefined" @change="emit('change')" />
       <Button type="button" icon="pi pi-play" text :data-try="id" :aria-label="t('bot.try.row', { name: label })" :title="t('bot.try.run')" @click="run" />
+      <Button
+        type="button"
+        :icon="canTakeBack ? 'pi pi-refresh' : 'pi pi-undo'"
+        text
+        :class="{ unchanged }"
+        :aria-hidden="unchanged || undefined"
+        :tabindex="unchanged ? -1 : undefined"
+        :aria-label="t(canTakeBack ? 'bot.greetings.takeBackFor' : 'bot.greetings.resetFor', { name: label })"
+        :title="t(canTakeBack ? 'bot.greetings.takeBack' : 'bot.greetings.reset')"
+        @click="secondPress($event) || reset()"
+      />
     </div>
     <BotReplyCheck :message="sample" />
   </div>
@@ -13,10 +26,11 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BotReplyCheck from './BotReplyCheck.vue'
 import { tryError, tryMessage } from './botVars'
+import { secondPress } from './page'
 import { errorToast, infoToast, warnToast } from './toasts'
 import limits from '../api/limits.json'
 
@@ -33,6 +47,18 @@ const emit = defineEmits<{ focus: []; change: [] }>()
 const { t } = useI18n()
 const toast = useToast()
 const sample = computed(() => ({ template: model.value, viewer: t('bot.try.sampleViewer'), amount: props.amount }))
+
+/** The words the default replaced last; typing lets go of them, so ↻ never brings back older ones. */
+const replaced = ref<string>()
+const isDefault = computed(() => model.value === props.placeholder)
+const canTakeBack = computed(() => isDefault.value && replaced.value !== undefined)
+const unchanged = computed(() => isDefault.value && !canTakeBack.value)
+
+function reset() {
+  if (!canTakeBack.value) replaced.value = model.value
+  model.value = isDefault.value ? replaced.value! : props.placeholder
+  emit('change')
+}
 
 async function run() {
   try {
@@ -57,8 +83,13 @@ async function run() {
   gap: 0.25rem;
 }
 
+.unchanged {
+  visibility: hidden;
+}
+
 .line .p-inputtext {
   flex: 1;
   min-width: 0;
+  max-width: 20rem;
 }
 </style>

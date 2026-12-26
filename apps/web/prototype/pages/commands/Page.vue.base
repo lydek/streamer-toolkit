@@ -1,6 +1,7 @@
 <template>
-  <!-- 聊天機器人 › 指令: commands the bot answers as the streamer (docs/modules/chat-bot.md). -->
-  <FullPage :status="commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
+  <!-- 聊天機器人, two pages of one component: the commands the bot answers as the streamer, and the other features' commands
+       (docs/modules/chat-bot.md). -->
+  <FullPage :status="part === 'mine' && commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
     <div class="bot">
       <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
       <p v-if="account?.state === 'expired'" class="banner warn" role="status" data-bot-expired>
@@ -9,8 +10,8 @@
         <RouterLink to="/settings/connections#bot-account">{{ t('bot.account.connect') }}</RouterLink>
       </p>
       <BotRefusal v-else-if="account?.state === 'signed_in' && account.refusal" :refusal="account.refusal" :login="account.login" />
-      <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
-      <section class="tbl-wrap" aria-labelledby="bot-commands">
+      <p v-if="dropped && part === 'mine'" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
+      <section v-if="part === 'mine'" class="tbl-wrap" aria-labelledby="bot-commands">
         <ShownList ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${c.reply}`">
         <template #head>
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
@@ -29,10 +30,10 @@
         />
         <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
         <div v-else-if="loaded && !commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
-        <table v-if="commands.length" class="table">
+        <table v-if="commands.length" class="fixed-cols table cmd">
           <thead>
             <tr>
-              <th scope="col">
+              <th scope="col" class="w-name">
                 <span class="pick">
                   <Checkbox
                     :model-value="items.length > 0 && items.every((x) => picked.has(x.id))"
@@ -45,10 +46,10 @@
                 </span>
               </th>
               <th scope="col">{{ t('bot.commands.reply') }}</th>
-              <th scope="col">{{ t('bot.commands.allowed') }}</th>
-              <th scope="col">{{ t('bot.commands.cooldown') }}</th>
-              <th scope="col" class="num">{{ t('bot.commands.enabled') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
+              <th scope="col" class="w-who">{{ t('bot.commands.allowed') }}</th>
+              <th scope="col" class="w-cool">{{ t('bot.commands.cooldown') }}</th>
+              <th scope="col" class="num w-on">{{ t('bot.commands.enabled') }}</th>
+              <th scope="col" class="w-act"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -66,7 +67,7 @@
               </th>
               <td :data-label="t('bot.commands.reply')" class="reply">{{ c.reply }}</td>
               <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${c.allowed}`) }}</td>
-              <td :data-label="t('bot.commands.cooldown')">{{ cooldowns(c) }}</td>
+              <td :data-label="t('bot.commands.cooldown')" class="quiet">{{ cooldowns(c) }}</td>
               <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
                   :model-value="switches.of(c.id, c.enabled)"
@@ -81,26 +82,26 @@
             </tr>
           </tbody>
         </table>
-        </template>
-        </ShownList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.commands.note') }}</span>
         </div>
+        </template>
+        </ShownList>
       </section>
       <!-- 其他功能的指令: read-only here; each is changed on its own feature's page. -->
-      <section v-if="others.length" class="tbl-wrap others" aria-labelledby="bot-others" data-others>
-        <ShownList :items="others" head-class="tbl-top" :label="t('bot.commands.searchOthers')" :text="(o) => `!${o.name} ${owner(o.module).name}`">
-          <template #head>
-            <h3 id="bot-others" class="tbl-head">{{ t('bot.commands.others') }}</h3>
-          </template>
+      <section v-if="part === 'others' && others" class="tbl-wrap" aria-labelledby="bot-others" data-others>
+        <!-- The page's title says it already. -->
+        <h2 id="bot-others" class="sr-only">{{ t('bot.commands.others') }}</h2>
+        <div v-if="!others.length" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('bot.commands.noOthers') }}</b></div>
+        <ShownList v-else :items="others" head-class="tbl-top" :label="t('bot.commands.searchOthers')" :text="(o) => `!${o.name} ${owner(o.module).name}`">
           <template #default="{ items }">
-            <table class="table">
+            <table class="fixed-cols table other">
               <thead>
                 <tr>
-                  <th scope="col">{{ t('bot.commands.name') }}</th>
+                  <th scope="col" class="w-name">{{ t('bot.commands.name') }}</th>
                   <th scope="col">{{ t('bot.commands.feature') }}</th>
-                  <th scope="col">{{ t('bot.commands.allowed') }}</th>
-                  <th scope="col"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
+                  <th scope="col" class="w-who">{{ t('bot.commands.allowed') }}</th>
+                  <th scope="col" class="w-there"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -223,8 +224,10 @@ const ALLOWED: Schemas['Allowed'][] = ['everyone', 'subscriber', 'vip', 'moderat
 const { t } = useI18n()
 const found = useTemplateRef<{ reveal: (match?: (c: Command) => boolean) => void }>('found')
 const toast = useToast()
+// The commands made here (/commands) or the other features' (/commands-other). One instance serves both, so both read everything.
+withDefaults(defineProps<{ part?: 'mine' | 'others' }>(), { part: 'mine' })
 const commands = ref<Command[]>([])
-const others = ref<Schemas['OtherCommandView'][]>([])
+const others = ref<Schemas['OtherCommandView'][]>()
 const dropped = ref(0)
 const loadFailed = ref('')
 const account = computed(() => twitchOverview.value?.bot_account)
@@ -281,7 +284,7 @@ const clash = computed(() => {
   const name = bare(form.name)
   const same = (other: string) => other.toLowerCase() === name.toLowerCase()
   if (!name) return undefined
-  const taken = others.value.find((o) => same(o.name))
+  const taken = others.value?.find((o) => same(o.name))
   if (taken) {
     const feature = owner(taken.module)
     const text = t(taken.fixed ? 'bot.commands.takenFixed' : 'bot.commands.takenBy', { name: `!${name}`, feature: feature.name })
@@ -312,7 +315,8 @@ const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e))
 
 function edit(c?: Command) {
   editing.value = c
-  Object.assign(form, c ? body(c) : blank)
+  // The box shows the command as it is typed in chat; the Host strips the "!".
+  Object.assign(form, c ? { ...body(c), name: `!${c.name}` } : blank)
   deleting.value = false
   failed.value = ''
   opened.value++
@@ -391,6 +395,34 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
   min-width: 0;
 }
 
+.table.cmd code {
+  overflow-wrap: anywhere;
+}
+
+.w-name {
+  width: 11rem;
+}
+
+.w-who {
+  width: 6.5rem;
+}
+
+.w-cool {
+  width: 10rem;
+}
+
+.w-on {
+  width: 5rem;
+}
+
+.w-act {
+  width: 3.5rem;
+}
+
+.w-there {
+  width: 12rem;
+}
+
 .reply {
   min-width: 8rem;
   overflow-wrap: anywhere;
@@ -406,12 +438,67 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
   font-size: 0.875rem;
 }
 
+/* A narrow row: command, reply, switch over who, cooldown, edit; no column names. Narrower still
+   (a phone at large text) the reply would be left a letter or two, so the rows are the shared cards. */
+@container view (max-width: 45rem) and (min-width: 20rem) {
+  .table.cmd tbody tr[data-command] {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .table.cmd tbody tr[data-command] > * {
+    display: block;
+    grid-column: auto;
+  }
+
+  .table.cmd tbody tr > ::before {
+    content: none;
+  }
+
+  .table.cmd tbody tr > :nth-child(1) {
+    grid-area: 1 / 1;
+  }
+
+  .table.cmd tbody tr > :nth-child(2) {
+    grid-area: 1 / 2;
+    text-align: start;
+  }
+
+  .table.cmd tbody tr > :nth-child(3) {
+    grid-area: 2 / 1;
+    color: var(--p-text-muted-color);
+  }
+
+  .table.cmd tbody tr > :nth-child(4) {
+    grid-area: 2 / 2;
+  }
+
+  .table.cmd tbody tr > :nth-child(5) {
+    grid-area: 1 / 3;
+  }
+
+  .table.cmd tbody tr > :nth-child(6) {
+    grid-area: 2 / 3;
+  }
+}
+
 .command-dialog {
   width: min(38rem, calc(100vw - 2rem));
 }
 
-.others {
-  margin-top: 1rem;
+.quiet {
+  color: var(--p-text-muted-color);
+}
+
+.tbl-foot .note {
+  font-size: 1rem;
+}
+
+.table td.num a {
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .clash {

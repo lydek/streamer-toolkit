@@ -29,38 +29,23 @@
       "subscribed": "{name} 訂閱了 Tier {tier}",
       "bgmOffAir": "背景音樂 Overlay 不在直播中的場景"
     },
-    "feed": {
-      "review": "進入待審核",
-      "replay": "重播",
-      "replayed": "已重播。"
-    },
-    "pending": {
-      "botExpired": "機器人帳號需重新登入",
-      "botRefused": "機器人帳號發言被拒"
-    },
+    "feed": { "review": "進入待審核", "replay": "重播", "replayed": "已重播。" },
+    "pending": { "botExpired": "機器人帳號需重新登入", "botRefused": "機器人帳號發言被拒" },
     "undo": "復原",
     "pickProfile": "今天播哪一組設定檔",
     "today": "今天播",
     "manage": "管理"
   },
   "stage": {
-    "stats": {
-      "checkins": "今天打卡",
-      "songsSung": "唱了幾首"
-    },
+    "stats": { "checkins": "今天打卡", "songsSung": "唱了幾首" },
     "checks": {
-      "obs": {
-        "bad": "OBS 連不到 127.0.0.1:4455"
-      },
+      "obs": { "bad": "OBS 連不到 127.0.0.1:4455" },
       "title": "直播標題還是上次的「{title}」",
       "titleFix": "改標題"
     }
   },
   "home": {
-    "blocks": {
-      "viewers": "觀眾清單",
-      "rewards": "頻道點數"
-    }
+    "blocks": { "viewers": "觀眾清單", "rewards": "頻道點數" }
   },
   "services": {
     "banner": "{service} 沒有連上，這頁的功能暫時不能用。",
@@ -75,11 +60,6 @@
       "card": "打卡卡片「{viewer} {stamps}/{slots}」",
       "sound": "音效「{sound}」",
       "media": "影片「{media}」"
-    }
-  },
-  "pages": {
-    "commandsOther": {
-      "name": "其他功能的指令"
     }
   }
 }

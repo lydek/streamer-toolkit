@@ -77,6 +77,32 @@ it('keeps what is typed while a change is still being saved', async () => {
   expect((w.get('#greet-sub').element as HTMLInputElement).value).toBe('感謝，歡迎你')
 })
 
+it('puts one message back to the default and takes that back, saving both; typing lets go of the old words', async () => {
+  const put = vi.fn((_: string, init: { body: unknown }) => ok(init.body))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  const field = () => w.get<HTMLInputElement>('#greet-follow')
+  const name = { name: t('bot.greetings.follow.name') }
+  const press = async (key: string) => {
+    await w.get(`[aria-label="${t(`bot.greetings.${key}`, name)}"]`).trigger('click')
+    await flushPromises()
+  }
+  const sent = () => (put.mock.lastCall![1] as { body: { follow: { message: string } } }).body.follow.message
+  const standard = t('bot.greetings.follow.example')
+
+  await press('resetFor')
+  expect([field().element.value, sent()]).toEqual([standard, standard])
+  await press('takeBackFor')
+  expect([field().element.value, sent()]).toEqual(['謝謝 {觀眾} 的追隨', '謝謝 {觀眾} 的追隨'])
+
+  // Typed by hand to the default: nothing to reset or take back, and the button leaves the Tab order.
+  await press('resetFor')
+  await field().setValue('別的')
+  await field().setValue(standard)
+  const idle = w.get(`[aria-label="${t('bot.greetings.resetFor', name)}"]`)
+  expect([idle.attributes('aria-hidden'), idle.attributes('tabindex')]).toEqual(['true', '-1'])
+})
+
 it('says why a change was refused and shows what is saved again', async () => {
   vi.spyOn(client, 'PUT').mockImplementation((() =>
     Promise.resolve({ error: { code: 'bot.invalid_greetings' }, response: new Response(null, { status: 400 }) })) as never)
@@ -132,7 +158,7 @@ it('saves a number of days typed and left with the mouse', async () => {
     return ok(sent)
   }) as never)
   const w = await open()
-  const days = () => w.get<HTMLInputElement>(`input[aria-label="${t('bot.greetings.returning.after')}"]`)
+  const days = () => w.get<HTMLInputElement>(`input[aria-label="${t('bot.greetings.returning.daysLabel')}"]`)
   // Typed and then left: the field settles its value only after it says it was left.
   days().element.value = '30'
   await days().trigger('blur')

@@ -87,6 +87,7 @@ export const GROUPS: TabGroup[] = [
       icon: 'pi pi-reply',
       pages: [
         { path: '/commands', label: 'pages.commands.name', icon: 'pi pi-reply' },
+        { path: '/commands-other', label: 'pages.commandsOther.name', icon: 'pi pi-list' },
         { path: '/timers', label: 'pages.timers.name', icon: 'pi pi-clock' },
         { path: '/greetings', label: 'pages.greetings.name', icon: 'pi pi-heart' },
       ],

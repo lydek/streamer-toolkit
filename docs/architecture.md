@@ -174,7 +174,7 @@ apps/
   - 撞名：存檔時名稱和表裡其他指令（存過的，以及宣告了但沒存過的）相同（英文不分大小寫）就拒絕，不存任何東西；管理 API 回 409 `commands.taken`，並帶 `module`（用到它的模組）與 `label`（它的稱呼，沒有稱呼時是 `!<名稱>`），管理 UI 寫成：已被計數器的「死亡次數」使用。
   - 誰能用：所有人、訂閱者、VIP、管理員，所有功能用同一個判斷（看 Twitch 聊天徽章顯示的身分）。每一級也包含上面的級別（訂閱者 < VIP < 管理員），實況主本人永遠可以用所有指令。
   - 固定的指令有打卡（key `checkin`）、點歌（`songs.request`）、隨機點歌（`songs.random`）與推薦頻道的兩個（`clips.so`、`clips.replay`；名稱固定，只開放給實況主與管理員，宣告上標明，見推薦頻道）。
-  - 列表：聊天機器人的「指令」頁用 `GET /api/admin/bot/other-commands` 唯讀列出表裡其他功能的指令（`module`、`label`、名稱、誰能用、`fixed`），先列宣告的指令（沒存過的，用預設值；固定的，照宣告的「誰能用」），再列其他存過的指令，例如計數器的指令。
+  - 列表：聊天機器人的「其他功能的指令」頁（`/admin/commands-other`）用 `GET /api/admin/bot/other-commands` 唯讀列出表裡其他功能的指令（`module`、`label`、名稱、誰能用、`fixed`），先列宣告的指令（沒存過的，用預設值；固定的，照宣告的「誰能用」），再列其他存過的指令，例如計數器的指令。
 - **音效庫**（sound 模組）：管理 API `GET`／`POST /api/admin/sounds`、`PUT`／`DELETE /api/admin/sounds/{id}`。
   - 匯入：body 就是檔案本身，`?name=` 帶原始檔名；上限 10 MB（`DefaultBodyLimit`，超過回 413 `sound.too_large`）。副檔名與檔案開頭的 magic bytes 必須是同一種格式：MP3（`ID3` 或 MPEG frame sync）、WAV（`RIFF`…`WAVE`）或 OGG（`OggS`），否則回 400 `sound.unsupported_type`。
   - 檔案複製到資料夾的 `sounds/`，以 UUID v7 命名；原始檔名只當名稱（以文字顯示），不當路徑。名稱、音量（0–100%）與格式記在 `settings.json` 的 `sound.library`。刪除時先從 `settings.json` 移除，再刪檔案。
