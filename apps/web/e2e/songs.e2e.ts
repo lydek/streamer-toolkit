@@ -206,7 +206,8 @@ test('more categories than a page: the dialog’s search and pages stay above th
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: longList.songs, categories } }))
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/admin/song-list')
-  await page.getByRole('button', { name: zh.songList.manageCategories, exact: true }).click()
+  // The list's own 分類 heading sorts by it.
+  await page.locator('.list-head').getByRole('button', { name: zh.songList.manageCategories, exact: true }).click()
   const dialog = page.locator('.category-dialog')
   const rows = dialog.locator('[data-category]')
   await expect(rows).toHaveCount(10)
