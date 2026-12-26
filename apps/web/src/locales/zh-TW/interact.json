@@ -101,6 +101,9 @@
       "total": "共 {n} 位觀眾",
       "todayCount": "今天 {n} 人",
       "searchHint": "名稱或帳號",
+      "apply": "搜尋",
+      "matched": "符合 {n} 位",
+      "today": "今天",
       "empty": "還沒有人打卡。",
       "writeFailed": "有 {n} 筆聊天打卡重試後仍無法寫入紀錄，不在清單裡。",
       "loadFailed": "無法讀取打卡紀錄。",
@@ -118,7 +121,8 @@
       "show": "把集點卡推到畫面",
       "showFor": "把 {name} 的集點卡推到畫面",
       "hide": "隱藏畫面卡片",
-      "queued": "{name} 的集點卡已排進呈現佇列。"
+      "queued": "{name} 的集點卡已推到畫面。",
+      "hidden": "已隱藏畫面上的集點卡。"
     },
     "deduct": {
       "available": "可用印章 {n} · 累計打卡次數不變",
@@ -165,8 +169,23 @@
       "deadLetters": "一直無法處理的兌換",
       "search": "搜尋一直無法處理的兌換",
       "retry": "重試",
-      "skip": "略過"
+      "skip": "略過",
+      "skipTitle": "略過這筆兌換？",
+      "skipBody": "這筆兌換不會再處理，打卡紀錄不會補上。這個動作不能復原。",
+      "skipped": "已略過這筆兌換。"
     }
+  },
+  "checkinRules": {
+    "preview": "直播上的樣子",
+    "chat": "聊天室",
+    "chatter": "小魚",
+    "redeemer": "阿凱",
+    "redeemed": "{name} 兌換了「{reward}」"
+  },
+  "varInput": {
+    "insert": "插入變數",
+    "insertOne": "插入 {name}",
+    "unknown": "{names} 不是這個欄位的變數，會照原樣顯示。"
   },
   "counter": {
     "summary": "直播中加減，Overlay 和聊天指令都能顯示",
@@ -254,9 +273,9 @@
     "imageHint": "PNG、JPG、GIF、WebP，最多 {mb} MB",
     "removeImage": "移除圖片",
     "perRow": "每排幾格",
+    "perRowOption": "{n} 格（{rows} 排）",
     "title": "標題文字",
     "description": "說明文字",
-    "variables": "可用 #觀眾# #章數# #次數# #格數#",
     "animation": "進場動畫",
     "animations": {
       "slide": "滑入",

@@ -149,12 +149,12 @@ test.describe('on a phone', () => {
     await page.route('**/api/admin/checkin/packs', (r) => r.fulfill({ json: [] }))
     await page.goto('/admin/card-style')
     const input = page.locator('#cs-per-row')
-    await expect(input).toHaveValue('10')
+    await expect(input).toHaveText(zh.cardStyle.perRowOption.replace('{n}', '10').replace('{rows}', '1'))
     // How far below the input each of its buttons reaches.
     const below = await input.evaluate((el) =>
-      [...el.parentElement!.querySelectorAll('button')].map((b) => Math.max(0, Math.round(b.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom))),
+      [...el.parentElement!.querySelectorAll('button, .p-select-dropdown')].map((b) => Math.max(0, Math.round(b.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom))),
     )
-    expect(below).toEqual(below.map(() => 0))
+    expect(below).toEqual([0])
   })
 })
 

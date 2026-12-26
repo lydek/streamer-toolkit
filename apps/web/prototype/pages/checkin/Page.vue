@@ -411,7 +411,7 @@ async function registerPicked() {
 async function pushCard(v: Schemas['CheckinViewer']) {
   try {
     await api(client.POST('/api/admin/checkin/viewers/{id}/card', { params: { path: { id: v.id } } }))
-    toast.add(infoToast(t('checkin.push.shown')))
+    toast.add(successToast(t('checkin.push.queued', { name: v.user_name })))
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   }
@@ -663,6 +663,14 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   overflow: hidden;
   border-radius: 999px;
   background: var(--p-surface-600);
+}
+
+@container view (max-width: 45rem) {
+  .bar {
+    flex: 0 1 8rem;
+    width: auto;
+    min-width: 2rem;
+  }
 }
 
 .bar i {

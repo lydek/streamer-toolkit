@@ -1,6 +1,6 @@
 <template>
   <p v-if="!loaded">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
-  <FormPanel v-else class="rules-panel" fit>
+  <FormPanel v-else class="rules-panel">
     <FormRow :label="t('settings.checkin.command')" input-id="checkin-command">
       <div class="command">
         <span aria-hidden="true">!</span>
@@ -44,7 +44,6 @@
       <InputText
         id="checkin-slots"
         v-model="slots.value.value"
-        class="slots-input"
         inputmode="numeric"
         autocomplete="off"
         @keydown.enter="slots.commit()"
@@ -157,6 +156,18 @@ const slots = useDrawerSetting(slotsSaved, (text) => {
     : Promise.reject(new ApiError('checkin.invalid_settings'))
 })
 
+// What the page's preview shows, as typed: not only what was saved.
+defineExpose({
+  preview: computed(() => ({
+    loaded: loaded.value,
+    command: command.value.value.trim().replace(/^!/, ''),
+    allowed: allowed.value.value,
+    // One whose title is not known is left out, not shown by its ID.
+    reward: rewards.value.find((r) => r.id === reward.value.value)?.title,
+    slots: Number(slots.value.value),
+  })),
+})
+
 const hours = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))
 // The browser's IANA list; the saved zone stays selectable even if this engine does not list it.
 const zones = computed(() => {
@@ -192,14 +203,35 @@ onMounted(async () => {
   margin-top: 0.75rem;
 }
 
+/* The "!" joined to its field in one box. */
 .command {
   display: flex;
-  align-items: center;
-  gap: 0.25rem;
+  max-width: min(20rem, 100%);
 }
 
-.slots-input {
-  max-width: 8rem;
+.command > span {
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border: 1px solid var(--p-inputtext-border-color);
+  border-right: 0;
+  border-radius: var(--p-inputtext-border-radius) 0 0 var(--p-inputtext-border-radius);
+  color: var(--p-text-muted-color);
+}
+
+.command :deep(.p-inputtext) {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0 var(--p-inputtext-border-radius) var(--p-inputtext-border-radius) 0;
+}
+
+/* The sound menus end where the other fields do. */
+.rules-panel :deep(.field .row) {
+  max-width: min(20rem, 100%);
+}
+
+.rules-panel :deep(.field .row > .p-select) {
+  flex: 1;
 }
 
 .more {

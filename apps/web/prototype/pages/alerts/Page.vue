@@ -55,7 +55,7 @@ import { successToast } from '../../../src/admin/toasts'
 import TemplatePicker from '../../../src/admin/TemplatePicker.vue'
 import { WORDS, fieldLabel } from '../template-editor/model'
 import { words } from '../template-editor/store'
-import VarInput from '../template-editor/VarInput.vue'
+import VarInput from '../../../src/admin/VarInput.vue'
 
 // Keys of a full record, so a template added to the Host's list fails the typecheck until it is listed here.
 const BUILT_IN = Object.keys({ default: 0, banner: 0, text: 0 } satisfies Record<Schemas['AlertTemplate'], 0>)

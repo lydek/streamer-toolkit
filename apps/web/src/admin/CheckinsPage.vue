@@ -2,8 +2,8 @@
   <FullPage tile="checkin" overlay="checkin" :status="counts || undefined">
     <!-- Narrow: 隱藏畫面卡片 stays, the other two go in the ⋮ menu, so the header keeps to one line. -->
     <template #actions>
-      <Button class="wide-only" :label="t('checkin.deduct.log')" icon="pi pi-history" severity="secondary" @click="historyEl?.open()" />
       <Button :label="t('checkin.push.hide')" icon="pi pi-eye-slash" severity="secondary" @click="hideCard" />
+      <Button class="wide-only" :label="t('checkin.deduct.log')" icon="pi pi-history" severity="secondary" @click="historyEl?.open()" />
       <Button class="wide-only" :label="t('checkin.import.heading')" icon="pi pi-upload" severity="secondary" @click="openImport" />
       <Button
         ref="moreButton"
@@ -18,12 +18,12 @@
       />
       <Menu id="checkin-more" ref="moreMenu" :model="moreItems" popup />
     </template>
-    <!-- Always in the DOM, so screen readers announce changes to the counts the header shows. -->
-    <p role="status" class="counts">{{ counts }}</p>
     <p v-if="page?.failed_writes" role="alert" class="banner error page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('checkin.page.writeFailed', { n: page.failed_writes }) }}</span>
     </p>
+    <!-- Always in the DOM, so screen readers announce changes to the counts the header shows. -->
+    <p role="status" class="counts">{{ counts }}</p>
     <ListBar>
       <form class="filters" :aria-label="t('checkin.page.filters')" @submit.prevent="apply">
         <div class="field grow">
@@ -31,7 +31,7 @@
           <InputText id="cf-search" v-model="search" :placeholder="t('checkin.page.searchHint')" autocomplete="off" />
         </div>
         <div class="buttons">
-          <Button type="submit" :label="t('redemption.apply')" icon="pi pi-search" />
+          <Button type="submit" :label="t('checkin.page.apply')" icon="pi pi-search" />
         </div>
         <span class="sep" aria-hidden="true"></span>
         <div class="field">
@@ -46,7 +46,7 @@
     <p v-else-if="!shown.length">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
     <SkipList v-else :rows="shown.length">
     <div class="tbl-wrap card">
-    <table class="table viewers">
+    <table class="fixed-cols table viewers">
       <thead>
         <tr>
           <SortTh column="viewer" :sort="sort" @sort="resort">{{ t('checkin.page.cols.viewer') }}</SortTh>
@@ -59,10 +59,12 @@
       </thead>
       <tbody v-on="on">
       <tr v-for="v in shown" :key="v.id">
-        <th scope="row" class="who">
-          <ViewerAvatar class="avatar" :name="v.user_name" />
-          <span class="name">
-            {{ v.user_name }} <span v-if="v.user_name.toLowerCase() !== v.user_login.toLowerCase()" class="login">{{ v.user_login }}</span>
+        <th scope="row" class="who" :data-label="t('checkin.page.cols.viewer')">
+          <span class="viewer">
+            <ViewerAvatar class="avatar" :name="v.user_name" />
+            <span class="name">
+              {{ v.user_name }} <span v-if="v.user_name.toLowerCase() !== v.user_login.toLowerCase()" class="login">{{ v.user_login }}</span>
+            </span>
           </span>
         </th>
         <td class="num" :data-label="t('checkin.page.cols.total')">{{ t('checkin.page.times', { n: v.total }) }}</td>
@@ -77,7 +79,7 @@
             {{ v.stamps }}/{{ v.card_slots }}
           </span>
         </td>
-        <td :data-label="t('checkin.page.cols.last')">{{ v.last_check_in ?? t('checkin.page.never') }}</td>
+        <td :data-label="t('checkin.page.cols.last')">{{ v.last_check_in === today ? t('checkin.page.today') : (v.last_check_in ?? t('checkin.page.never')) }}</td>
         <td class="end">
         <!-- Always open: the last check-in date may be an imported one, which never blocks the day (docs/modules/checkin.md);
              the Host answers a repeat with 已經打過卡. -->
@@ -250,7 +252,8 @@ async function loadToday() {
 }
 const counts = computed(() => {
   if (!page.value) return ''
-  const viewers = t('checkin.page.total', { n: page.value.total })
+  // A search narrows the list, not "today": its count says so.
+  const viewers = t(applied.value ? 'checkin.page.matched' : 'checkin.page.total', { n: page.value.total })
   return todayCount.value === undefined ? viewers : `${viewers} · ${t('checkin.page.todayCount', { n: todayCount.value })}`
 })
 
@@ -355,6 +358,7 @@ async function pushCard(v: Schemas['CheckinViewer']) {
 async function hideCard() {
   try {
     await api(client.POST('/api/admin/checkin/card/hide'))
+    toast.add(infoToast(t('checkin.push.hidden')))
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   }
@@ -449,9 +453,28 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   max-width: 100%;
 }
 
-@container view (max-width: 40rem) {
+/* Stacked below the search box. */
+@container view (max-width: 45rem) {
   .sep {
     display: none;
+  }
+
+  form.filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  form.filters .grow {
+    flex: none;
+    max-width: none;
+  }
+
+  form.filters :deep(.p-inputtext) {
+    width: 100%;
+  }
+
+  form.filters .buttons :deep(.p-button) {
+    align-self: flex-start;
   }
 }
 
@@ -525,10 +548,13 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 }
 
 .who {
+  font-weight: 400;
+}
+
+.viewer {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  font-weight: 400;
 }
 
 .avatar {
@@ -551,6 +577,16 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   width: calc(var(--per-row) * 0.8125rem - 0.1875rem);
 }
 
+/* A card cell has less room: the dots wrap inside it, and the count stays on the row. */
+@container view (max-width: 45rem) {
+  .dots {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 4.5rem;
+    max-width: calc(var(--per-row) * 0.8125rem - 0.1875rem);
+  }
+}
+
 .dots i {
   width: 0.625rem;
   height: 0.625rem;
@@ -571,6 +607,14 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   background: var(--p-surface-600);
 }
 
+@container view (max-width: 45rem) {
+  .bar {
+    flex: 0 1 8rem;
+    width: auto;
+    min-width: 2rem;
+  }
+}
+
 .bar i {
   display: block;
   height: 100%;
@@ -585,20 +629,23 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 .login {
   font-weight: 400;
   color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
 }
 
-/* A narrow page: the global card layout (style.css); the viewer and a card of up to 100 slots take the row. */
+/* A narrow page: the global card layout (style.css), the viewer one value among the others, under its column's name. */
 @container view (max-width: 45rem) {
   .card {
     overflow-x: visible;
   }
 
-  .viewers .who {
-    display: flex;
+  .table.viewers tbody .who {
+    grid-column: auto;
   }
 
-  .viewers .stamps {
-    grid-column: 1 / -1;
+  .viewers .who::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
   }
 }
 
@@ -612,5 +659,26 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 
 .deduct {
   max-width: 28rem;
+}
+
+.fixed-cols thead th:nth-child(2) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 14rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 8rem;
+}
+
+/* 補登 with its date, and the two icons. */
+.fixed-cols thead th:nth-child(6) {
+  width: 15rem;
 }
 </style>

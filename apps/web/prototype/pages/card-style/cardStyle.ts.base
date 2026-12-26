@@ -56,6 +56,8 @@ type Stamped = Schemas['CheckinStampedPayload']
 
 /** The variables a card's title and description may hold; the Host fills the same ones. */
 const CARD_VARS = { stamps: '#章數#', total: '#次數#', slots: '#格數#', viewer: '#觀眾#' } as const
+/** Their names, without the marks around them. */
+export const CARD_FIELDS = Object.values(CARD_VARS).map((v) => v.slice(1, -1))
 
 /** The Host's variable filling (crates/modules/checkin), for the preview: the viewer name last. */
 export function fillCard(text: string, viewer: string, stamps: number, total: number, slots: number): string {

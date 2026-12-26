@@ -63,20 +63,24 @@
           <input id="cs-stamp-color" v-model="form.stamp_color" class="color-pick" type="color" />
         </FormRow>
 
-        <FormRow :label="t('cardStyle.perRow')" input-id="cs-per-row">
-          <span class="per-row">
-            <input id="cs-per-row" v-model.number="form.per_row" type="range" min="1" :max="limits.checkin.cardPerRowMax" />
-            <output for="cs-per-row">{{ form.per_row }}</output>
-          </span>
+        <!-- The per-rows that fill every row of the card's slots (打卡規則), and the one saved. -->
+        <FormRow :label="t('cardStyle.perRow')" label-id="cs-per-row-label">
+          <Select
+            v-model="form.per_row"
+            input-id="cs-per-row"
+            :options="rowOptions"
+            option-label="label"
+            option-value="value"
+            aria-labelledby="cs-per-row-label"
+          />
         </FormRow>
 
-        <FormRow :label="t('cardStyle.title')" input-id="cs-title">
-          <InputText id="cs-title" v-model="form.title" :maxlength="limits.checkin.cardTextMax" aria-describedby="cs-vars" />
+        <FormRow :label="t('cardStyle.title')" input-id="cs-title" top>
+          <VarInput id="cs-title" v-model="form.title" :chips="CARD_FIELDS" hash :maxlength="limits.checkin.cardTextMax" />
         </FormRow>
 
-        <FormRow :label="t('cardStyle.description')" input-id="cs-description">
-          <InputText id="cs-description" v-model="form.description" :maxlength="limits.checkin.cardTextMax" aria-describedby="cs-vars" />
-          <template #hint><span id="cs-vars">{{ t('cardStyle.variables') }}</span></template>
+        <FormRow :label="t('cardStyle.description')" input-id="cs-description" top>
+          <VarInput id="cs-description" v-model="form.description" :chips="CARD_FIELDS" hash :maxlength="limits.checkin.cardTextMax" />
         </FormRow>
 
         <FormRow :label="t('cardStyle.animation')" input-id="cs-animation">
@@ -143,7 +147,6 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
@@ -154,15 +157,17 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import CardPreview from './CardPreview.vue'
 import CardPackHelp from './CardPackHelp.vue'
-import { downloadSamplePack, importCardImage, IMAGE_ACCEPT, PRESET_COLORS, uploadCardPack } from './cardStyle'
+import { CARD_FIELDS, downloadSamplePack, importCardImage, IMAGE_ACCEPT, PRESET_COLORS, uploadCardPack } from './cardStyle'
 import DeleteButton from './DeleteButton.vue'
 import { onDrawerSubmit } from './drawer'
+import { perRowChoices } from './perRow'
 import FilePick from './FilePick.vue'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { keepFocus } from './page'
 import { errorToast, successToast } from './toasts'
+import VarInput from './VarInput.vue'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
 
@@ -191,6 +196,13 @@ const repeatOptions = computed(() => [
 ])
 // The style as saved, to know whether the form has changes.
 const saved = ref('')
+const savedPerRow = computed(() => (saved.value ? (JSON.parse(saved.value) as Style).per_row : undefined))
+const rowOptions = computed(() =>
+  perRowChoices(slots.value, limits.checkin.cardPerRowMax, savedPerRow.value).map((n) => ({
+    value: n,
+    label: t('cardStyle.perRowOption', { n, rows: Math.ceil(slots.value / n) }),
+  })),
+)
 const dirty = computed(() => !!form.value && JSON.stringify(form.value) !== saved.value)
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
@@ -346,23 +358,6 @@ void load()
 .preview-col {
   position: sticky;
   top: calc(var(--appbar-h, 0px) + 0.75rem);
-}
-
-.per-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.per-row input {
-  flex: 1;
-  min-width: 0;
-  max-width: 20rem;
-}
-
-.per-row output {
-  min-width: 2ch;
-  font-variant-numeric: tabular-nums;
 }
 
 @container view (max-width: 60rem) {

@@ -45,7 +45,7 @@ import { useI18n } from 'vue-i18n'
 // The event lines have no contract yet. The template editor keeps them, so the two screens stay in step.
 import { WORDS, fieldLabel } from '../template-editor/model'
 import { chatEvents, words } from '../template-editor/store'
-import VarInput from '../template-editor/VarInput.vue'
+import VarInput from '../../../src/admin/VarInput.vue'
 
 const { t } = useI18n()
 const toast = useToast()
