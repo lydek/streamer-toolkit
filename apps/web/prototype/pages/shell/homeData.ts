@@ -2,12 +2,15 @@ import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import type { useDrawer } from '../../../src/admin/drawer'
 import type { FeedItem } from '../../../src/admin/feed'
+import { latestOnly } from '../../../src/admin/latest'
 import { managedKey } from '../../../src/admin/pendingCounts'
 import { RECENT, type RedemptionRecord, noFilters, redemptionQuery } from '../../../src/admin/redemptions'
 
+const NEW_VIEWERS_MS = 60_000
+
 /**
  * What the home page reads for its tiles and drawers: the latest and the waiting redemptions, today's check-ins, the sound
- * library, the music playlists, this stream's feed and who it has to thank. The page reloads them from its live messages; a drawer
+ * library, the music playlists, this stream's feed, who it has to thank and today's new viewers. The page reloads them from its live messages; a drawer
  * opening reloads its own. `onError` reports a failed playlist read in the open drawer.
  */
 export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: unknown) => void) {
@@ -126,6 +129,23 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
     }
   }
   watch(drawer.current, (id) => id === 'credits' && void loadCredits())
+  // Viewers first seen today (this computer's date), for the viewers tile and drawer. Nothing tells of a new viewer:
+  // read when the drawer opens and every minute, which also starts a new day.
+  // shortcut: the day's latest 200 (the API's largest page); page through them if a raid ever brings more.
+  const newViewers = shallowRef<{ state: 'loading' | 'failed' } | { state: 'ready'; items: Schemas['ViewerListItem'][]; today: number; total: number }>({
+    state: 'loading',
+  })
+  const loadNewViewers = latestOnly(
+    () => {
+      const midnight = new Date()
+      midnight.setHours(0, 0, 0, 0)
+      return api(client.GET('/api/admin/viewers', { params: { query: { sort: 'first_seen', new_since: midnight.toISOString(), limit: 200 } } }))
+    },
+    ({ items, matching, total }) => (newViewers.value = { state: 'ready', items, today: matching, total }),
+    () => (newViewers.value = { state: 'failed' }),
+  )
+  watch(drawer.current, (id) => id === 'viewers' && void loadNewViewers())
+  const viewersTimer = setInterval(() => document.hidden || void loadNewViewers(), NEW_VIEWERS_MS)
   let creditsTimer: ReturnType<typeof setTimeout> | undefined
   const reloadCreditsSoon = () =>
     (creditsTimer ??= setTimeout(() => {
@@ -136,8 +156,9 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
   onBeforeUnmount(() => {
     clearTimeout(feedTimer)
     clearTimeout(creditsTimer)
+    clearInterval(viewersTimer)
   })
   return {
     songRules,
-    loadExtras, recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon }
+    loadExtras, recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon, newViewers, loadNewViewers }
 }

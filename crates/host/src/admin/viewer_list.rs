@@ -7,7 +7,7 @@ use super::*;
 use axum::extract::{Query, rejection::QueryRejection};
 use utoipa::IntoParams;
 
-use toolkit_core::twitch::scopes;
+use toolkit_core::{time::Timestamp, twitch::scopes};
 const MODERATORS_SCOPE: &str = scopes::MODERATION_READ;
 const VIPS_SCOPE: &str = scopes::CHANNEL_READ_VIPS;
 const SUBSCRIBERS_SCOPE: &str = scopes::CHANNEL_READ_SUBSCRIPTIONS;
@@ -51,6 +51,7 @@ pub(crate) enum ViewerRole {
 pub(crate) enum ViewerSort {
     #[default]
     LastSeen,
+    FirstSeen,
     Viewer,
     /// Lifetime check-ins; the default order while check-ins are off.
     Checkins,
@@ -79,6 +80,8 @@ pub(crate) struct ViewerListQuery {
     role: Option<ViewerRole>,
     /// A custom group's ID; ignored with custom groups off.
     group: Option<String>,
+    /// Only viewers first seen at this time (RFC 3339) or later, each with `first_chat`.
+    new_since: Option<String>,
     offset: Option<u32>,
     /// Page size, 1 to 200; 50 without one.
     limit: Option<u32>,
@@ -102,7 +105,11 @@ pub(crate) struct ViewerListItem {
     group_ids: Vec<String>,
     /// Lifetime check-ins; 0 while check-ins are off.
     checkins: u64,
+    /// RFC 3339.
+    first_seen_at: String,
     last_seen_at: String,
+    /// With `new_since`: they wrote their first message in the channel (第一次聊天) since then.
+    first_chat: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -132,7 +139,7 @@ pub(super) fn storage_error(e: impl std::fmt::Display) -> Response {
     params(ViewerListQuery),
     responses(
         (status = 200, body = ViewerList),
-        (status = 400, description = "`viewers.invalid_query`: a bad role, sort, order or page size", body = ErrorBody),
+        (status = 400, description = "`viewers.invalid_query`: a bad role, sort, order, time or page size", body = ErrorBody),
         (status = 500, description = "`viewers.storage_failed`", body = ErrorBody),
     )
 )]
@@ -148,6 +155,14 @@ pub(super) async fn list_viewer_directory(
     if !(1..=PAGE_MAX).contains(&limit) {
         return invalid();
     }
+    let Ok(new_since) = q
+        .new_since
+        .as_deref()
+        .map(str::parse::<Timestamp>)
+        .transpose()
+    else {
+        return invalid();
+    };
     let show_groups = s.modules.is_enabled(modules::ROLES);
     let show_checkins = s.modules.is_enabled(modules::CHECKIN);
     // Without check-ins there is nothing to order by: the default order.
@@ -159,6 +174,7 @@ pub(super) async fn list_viewer_directory(
     let listing = viewers::Listing {
         sort: match sort {
             ViewerSort::Viewer => viewers::SortBy::Name,
+            ViewerSort::FirstSeen => viewers::SortBy::FirstSeen,
             ViewerSort::LastSeen | ViewerSort::Checkins => viewers::SortBy::LastSeen,
         },
         ascending: ascending && sort != ViewerSort::Checkins,
@@ -171,6 +187,7 @@ pub(super) async fn list_viewer_directory(
             ViewerRole::Test => viewers::RoleFilter::Test,
         }),
         group: q.group.as_deref().filter(|_| show_groups),
+        new_since,
         offset: q.offset.unwrap_or(0),
         limit,
     };
@@ -204,12 +221,20 @@ pub(super) async fn list_viewer_directory(
         },
         false => Default::default(),
     };
+    let first_chatters = match new_since {
+        Some(since) => match chat::first_chatters(&s.db, &ids, since).await {
+            Ok(ids) => ids,
+            Err(e) => return storage_error(e),
+        },
+        None => Default::default(),
+    };
     let items = page
         .items
         .into_iter()
         .map(|v| ViewerListItem {
             group_ids: memberships.remove(&v.twitch_user_id).unwrap_or_default(),
             checkins: totals.get(&v.twitch_user_id).copied().unwrap_or(0),
+            first_chat: first_chatters.contains(&v.twitch_user_id),
             twitch_user_id: v.twitch_user_id,
             login: v.login,
             display_name: v.display_name,
@@ -219,6 +244,7 @@ pub(super) async fn list_viewer_directory(
             vip: v.vip,
             subscriber: v.subscriber,
             test: v.is_test,
+            first_seen_at: v.first_seen_at,
             last_seen_at: v.last_seen_at,
         })
         .collect();

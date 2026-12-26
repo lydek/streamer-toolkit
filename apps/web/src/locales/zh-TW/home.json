@@ -38,6 +38,8 @@
       "songList": "歌單 {n} 首",
       "songBooth": "歌單 {n} 首 · 待唱的伴奏 {ready} / {queued} 已就緒",
       "toBooth": "前往練唱台",
+      "title": "直播標題還是上次的「{title}」",
+      "titleFix": "改標題",
       "break": "休息卡片：倒數到 {until}",
       "bot": { "ok": "機器人帳號已登入", "bad": "機器人帳號需重新登入" },
       "obs": { "ok": "OBS 已連線", "bad": "OBS 沒有連上" },
@@ -60,6 +62,7 @@
       "redemptions": "兌換",
       "chatMessages": "聊天訊息",
       "firstChats": "第一次聊天",
+      "songsSung": "唱了幾首",
       "peak": "最高觀眾數"
     }
   },
@@ -156,7 +159,8 @@
       "songs": "首待唱",
       "commands": "個指令",
       "rewards": "個可兌換",
-      "shoutouts": "次推薦"
+      "shoutouts": "次推薦",
+      "viewers": "位觀眾"
     },
     "nextTimer": "定時訊息",
     "status": {
@@ -403,7 +407,10 @@
     "noGroups": "還沒有身分組",
     "joined": "加入身分組「{name}」",
     "left": "移出身分組「{name}」",
-    "tile": "觀眾的身分與紀錄",
+    "newToday": "今天新來的觀眾",
+    "newCount": "今天新來 {n} 位",
+    "noneNew": "今天還沒有新來的觀眾。",
+    "newFailed": "無法讀取今天新來的觀眾。",
     "today": "今天",
     "detailsLabel": "詳細：{name}",
     "firstSeen": "{login} · 第一次出現 {date}",

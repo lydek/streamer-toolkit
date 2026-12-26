@@ -16,6 +16,7 @@ describe('stream stage', () => {
     redemptions: 42,
     chatMessages: 1204,
     firstChats: 8,
+    songsSung: 0,
     alerts: 6,
   })
 

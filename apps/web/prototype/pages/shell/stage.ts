@@ -4,7 +4,7 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { type LiveState } from '../../../src/admin/liveState'
 import { type Check, type Stage, preStreamChecks, sessionRange, streamStage } from '../../../src/admin/preStream'
 import { botAccount } from './botAccount'
-import { DEMO_ENDED, LAST_TITLE, SONGS_SUNG } from './demo'
+import { DEMO_ENDED } from './demo'
 import { clockText } from '../../../src/clock'
 import { twitchOverview } from '../../../src/admin/status'
 import { useServices } from '../../../src/admin/services'
@@ -56,17 +56,13 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
   // The app bar keeps the Twitch status current; OBS and the open overlays come with the live events.
   const services = useServices()
   // What the lines and counts no Host operation answers yet are read from; a failed read leaves its line out.
-  const info = shallowRef<Schemas['StreamInfo']>()
   const today = shallowRef<Schemas['CheckinToday']>()
   const keep = <V>(into: { value: V | undefined }, from: Promise<V>) => void from.then((v) => (into.value = v), () => {})
-  keep(info, api(client.GET('/api/admin/stream-info')))
   keep(today, api(client.GET('/api/admin/checkin/today')))
   // The app's own checks (extraChecks.ts) come after these, in StageCard.vue.
   function demoChecks(): Check[] {
     const lines: (Check | false)[] = [
       botAccount.value === 'expired' && { id: 'bot', ok: false, warn: true, fix: '/settings/connections', fixLabel: t('settings.bot.relogin'), text: t('appBar.pending.botExpired') },
-      // The old file's last stream had another title than the one now set (it keeps its own `info` for the form).
-      !!info.value?.title && { id: 'title' as Check['id'], ok: false, warn: true, fix: '/stream-info', fixLabel: t('stage.checks.titleFix'), text: t('stage.checks.title', { title: LAST_TITLE }) },
     ]
     return lines.filter((c): c is Check => !!c)
   }
@@ -88,6 +84,8 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
     // The old summary counts the peak among its numbers, not in the time line.
     return shown.value === 'after' ? { ...DEMO_ENDED, peakViewers: undefined } : undefined
   })
+  // The last ended stream's title: the faked session is still live, so the demo's.
+  const lastTitle = computed(() => DEMO_ENDED.title)
   // How long a live session has run, or when an ended one ran.
   const when = computed(() => {
     const s = session.value
@@ -111,7 +109,7 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
         { key: 'subs', value: s.subs },
         { key: 'bits', value: s.bits },
         { key: 'chatMessages', value: s.chatMessages },
-        { key: 'songsSung', value: SONGS_SUNG },
+        { key: 'songsSung', value: s.songsSung },
       ]
     }
     return [
@@ -120,7 +118,8 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
       { key: 'bits', value: s.bits },
       { key: 'raids', value: s.raids },
       { key: 'redemptions', value: s.redemptions },
-      ...(s.endedAt ? [{ key: 'songsSung', value: SONGS_SUNG }] : today.value ? [{ key: 'checkins', value: today.value.count }] : []),
+      { key: 'songsSung', value: s.songsSung },
+      ...(today.value ? [{ key: 'checkins', value: today.value.count }] : []),
       { key: 'chatMessages', value: s.chatMessages },
       { key: 'firstChats', value: s.firstChats },
     ]
@@ -144,7 +143,7 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
   // 直播中 picked while Twitch says the stream is not live.
   const notLive = computed(() => shown.value === 'live' && source.live().stream?.state !== 'live')
 
-  return { shown, manual, backToAuto, failed, notLive, checks, session, when, line, stats, exporting, exportNotice, exportIt }
+  return { shown, manual, backToAuto, failed, notLive, checks, session, lastTitle, when, line, stats, exporting, exportNotice, exportIt }
 }
 
 export type StageState = ReturnType<typeof useStage>

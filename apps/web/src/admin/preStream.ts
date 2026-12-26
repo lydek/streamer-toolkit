@@ -28,7 +28,7 @@ export function sessionRange(startedAt: string, endedAt: string): string {
 
 /** One pre-stream check: whether it is fine, and where to fix it (a page or a settings section). */
 export interface Check {
-  id: 'twitch' | 'eventsub' | 'twitchAndEventsub' | 'bot' | 'obs' | 'mode' | 'songReward' | 'songList' | 'break' | `overlay.${OverlayKind}`
+  id: 'twitch' | 'eventsub' | 'twitchAndEventsub' | 'bot' | 'obs' | 'mode' | 'songReward' | 'songList' | 'break' | 'title' | `overlay.${OverlayKind}`
   ok: boolean
   fix: string
   /** The line itself, when it names something (extraChecks.ts). */

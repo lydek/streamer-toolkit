@@ -125,6 +125,8 @@ struct StreamRow {
     kind: String,
     started_at: String,
     viewer_count: u32,
+    #[serde(default)]
+    title: String,
 }
 
 /// The broadcaster's live stream, or `None` when not live.
@@ -150,6 +152,7 @@ fn live(body: serde_json::Value) -> Result<Option<LiveStream>, serde_json::Error
             id: s.id,
             started_at: s.started_at,
             viewers: s.viewer_count,
+            title: s.title,
         }))
 }
 
@@ -206,6 +209,7 @@ mod tests {
             id: "1".into(),
             started_at: "2026-11-29T10:00:00Z".into(),
             viewers: 5,
+            title: "hi".into(),
         }
     }
 
@@ -317,7 +321,8 @@ mod tests {
             Some(LiveStream {
                 id: "123".into(),
                 started_at: "2026-11-19T10:00:00Z".into(),
-                viewers: 78
+                viewers: 78,
+                title: "hi".into(),
             })
         );
         assert_eq!(live(json!({"data": [], "pagination": {}})).unwrap(), None);
@@ -343,7 +348,7 @@ mod tests {
                     }
                     Ok(axum::Json(
                         json!({"data": [{"id": "1", "type": "live", "viewer_count": 5,
-                                                   "started_at": "2026-11-29T10:00:00Z"}]}),
+                                                   "started_at": "2026-11-29T10:00:00Z", "title": "hi"}]}),
                     ))
                 }
             }),

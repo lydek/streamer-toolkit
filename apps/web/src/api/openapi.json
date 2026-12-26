@@ -13585,6 +13585,7 @@
               "type": "string",
               "enum": [
                 "last_seen",
+                "first_seen",
                 "viewer",
                 "checkins"
               ]
@@ -13637,6 +13638,15 @@
             }
           },
           {
+            "name": "new_since",
+            "in": "query",
+            "description": "Only viewers first seen at this time (RFC 3339) or later, each with `first_chat`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "offset",
             "in": "query",
             "required": false,
@@ -13669,7 +13679,7 @@
             }
           },
           "400": {
-            "description": "`viewers.invalid_query`: a bad role, sort, order or page size",
+            "description": "`viewers.invalid_query`: a bad role, sort, order, time or page size",
             "content": {
               "application/json": {
                 "schema": {
@@ -27782,7 +27792,8 @@
           "alerts",
           "redemptions",
           "chatMessages",
-          "firstChats"
+          "firstChats",
+          "songsSung"
         ],
         "properties": {
           "alerts": {
@@ -27843,6 +27854,12 @@
             "format": "int32",
             "minimum": 0
           },
+          "songsSung": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Songs finished (唱完了) during the session.",
+            "minimum": 0
+          },
           "startedAt": {
             "type": "string",
             "description": "Twitch's start time (RFC 3339)."
@@ -27852,6 +27869,13 @@
             "format": "int32",
             "description": "New subs and resubs, each gifted sub included.",
             "minimum": 0
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title the last check saw; `null` when none did."
           }
         }
       },
@@ -29127,7 +29151,9 @@
           "test",
           "group_ids",
           "checkins",
-          "last_seen_at"
+          "first_seen_at",
+          "last_seen_at",
+          "first_chat"
         ],
         "properties": {
           "avatar_url": {
@@ -29147,6 +29173,14 @@
           },
           "display_name": {
             "type": "string"
+          },
+          "first_chat": {
+            "type": "boolean",
+            "description": "With `new_since`: they wrote their first message in the channel (第一次聊天) since then."
+          },
+          "first_seen_at": {
+            "type": "string",
+            "description": "RFC 3339."
           },
           "group_ids": {
             "type": "array",

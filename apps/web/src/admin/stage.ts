@@ -68,6 +68,8 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
     if (!s) return undefined
     return (shown.value === 'live') === !s.endedAt ? s : undefined
   })
+  /** The title the last ended stream had, when known. */
+  const lastTitle = computed(() => (summary.value?.endedAt ? summary.value.title : null))
   // How long a live session has run, or when an ended one ran.
   const when = computed(() => {
     const s = session.value
@@ -91,6 +93,7 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
       { key: 'redemptions', value: s.redemptions },
       { key: 'chatMessages', value: s.chatMessages },
       { key: 'firstChats', value: s.firstChats },
+      ...(s.songsSung || source.modules()?.some((m) => m.id === 'songs' && m.enabled) ? [{ key: 'songsSung', value: s.songsSung }] : []),
     ]
   })
 
@@ -112,7 +115,7 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
   // 直播中 picked while Twitch says the stream is not live.
   const notLive = computed(() => shown.value === 'live' && source.live().stream?.state !== 'live')
 
-  return { shown, manual, backToAuto, failed, notLive, checks, session, when, line, stats, exporting, exportNotice, exportIt }
+  return { shown, manual, backToAuto, failed, notLive, checks, session, lastTitle, when, line, stats, exporting, exportNotice, exportIt }
 }
 
 export type StageState = ReturnType<typeof useStage>

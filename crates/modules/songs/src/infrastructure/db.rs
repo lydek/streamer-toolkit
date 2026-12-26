@@ -768,6 +768,22 @@ async fn insert_request(
     Ok(())
 }
 
+/// How many songs were finished (唱完了) from `from` until `until` (open end when `None`).
+pub async fn count_sung_between(
+    pool: &SqlitePool,
+    from: Timestamp,
+    until: Option<Timestamp>,
+) -> Result<u32, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM songs_requests WHERE state = 'sung' \
+         AND finished_at >= ?1 AND (?2 IS NULL OR finished_at < ?2)",
+    )
+    .bind(time(from))
+    .bind(until.map(time))
+    .fetch_one(pool)
+    .await
+}
+
 /// The viewers who requested songs from chat from `from` until `until` (open end when `None`), each once as Twitch user
 /// ID and the name of their first request, first request first. The streamer's own picks (`by_hand`) and removed requests are left out;
 /// simulated chat never queues.

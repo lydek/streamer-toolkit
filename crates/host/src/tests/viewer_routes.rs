@@ -288,6 +288,52 @@ async fn the_list_sorts_by_each_column_in_both_directions() {
 }
 
 #[tokio::test]
+async fn new_since_lists_the_viewers_first_seen_from_then_on_and_tells_who_chatted_first() {
+    let (app, db) = app_with_viewers_db(&Channel::default(), SCOPES).await;
+    // 3 wrote their first message before the time asked for, 4 after it, and 5 one only in a partner channel's Shared
+    // Chat. Now, not in November: the Host deletes messages past their retention.
+    let now = toolkit_core::time::micros(toolkit_core::time::Timestamp::now());
+    for (n, id, at, shared) in [
+        ("b", "3", "2026-11-03T09:00:00.000000Z", None),
+        ("c", "4", now.as_str(), None),
+        ("d", "5", now.as_str(), Some("9")),
+    ] {
+        sqlx::query(
+            "INSERT INTO chat_messages (id, twitch_message_id, user_id, payload, first_chat, sent_at) \
+             VALUES (?1, ?1, ?2, ?3, 1, ?4)",
+        )
+        .bind(n)
+        .bind(id)
+        .bind(serde_json::json!({ "sharedFrom": shared }).to_string())
+        .bind(at)
+        .execute(&db)
+        .await
+        .unwrap();
+    }
+    // Seen again later: still first seen on the 3rd.
+    sqlx::query("UPDATE viewers SET last_seen_at = '2026-11-09T00:00:00.000000Z' WHERE twitch_user_id = '3'")
+        .execute(&db)
+        .await
+        .unwrap();
+    // The time as a browser writes it, in the streamer's own offset.
+    let path = "/api/admin/viewers?sort=first_seen&new_since=2026-11-03T18:00:00.000%2B08:00";
+    let (status, body) = call(&app, Method::GET, path).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(ids(&body), ["5", "4", "3"]);
+    assert_eq!((&body["matching"], &body["total"]), (&3.into(), &5.into()));
+    assert_eq!(
+        body["items"][2]["first_seen_at"],
+        "2026-11-03T10:00:00.000Z"
+    );
+    let first = |i: usize| body["items"][i]["first_chat"].as_bool().unwrap();
+    assert_eq!([first(0), first(1), first(2)], [false, true, false]);
+
+    let (status, body) = call(&app, Method::GET, "/api/admin/viewers?new_since=today").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "viewers.invalid_query");
+}
+
+#[tokio::test]
 async fn with_check_ins_off_a_sort_by_them_falls_back_to_last_seen_and_keeps_the_direction() {
     let (app, _db) = app_with_viewers_db(&Channel::default(), SCOPES).await;
     let off = Some(serde_json::json!({ "enabled": false }));

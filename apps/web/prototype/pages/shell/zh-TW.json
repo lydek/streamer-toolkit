@@ -6,10 +6,6 @@
       "soundHint": "按一下就在 OBS 播放",
       "counterHint": "管理員也可以在聊天室打 !{command} +1",
       "shoutouts": "推薦頻道",
-      "searchViewers": "搜尋觀眾…",
-      "newViewers": "今天新來的觀眾",
-      "noViewers": "找不到符合的觀眾",
-      "firstChat": "第一次聊天",
       "played": "在 OBS 播放「{name}」。",
       "micMuted": "麥克風靜音了，觀眾聽不到你。",
       "countdown": "休息中卡片倒數 {n} 分鐘。",
@@ -20,8 +16,6 @@
       "seconds": "約 {n} 秒",
       "fullCards": "{n} 人集滿 {slots} 格",
       "mode": "模式：{name}",
-      "people": "位",
-      "newToday": "今天新來 {n} 位",
       "breakHidden": "沒有顯示",
       "warnings": "警語 {n} 條開著",
       "inputs": "{n} 個聲音來源",
@@ -37,11 +31,9 @@
     "manage": "管理"
   },
   "stage": {
-    "stats": { "checkins": "今天打卡", "songsSung": "唱了幾首" },
+    "stats": { "checkins": "今天打卡" },
     "checks": {
-      "obs": { "bad": "OBS 連不到 127.0.0.1:4455" },
-      "title": "直播標題還是上次的「{title}」",
-      "titleFix": "改標題"
+      "obs": { "bad": "OBS 連不到 127.0.0.1:4455" }
     }
   },
   "home": {

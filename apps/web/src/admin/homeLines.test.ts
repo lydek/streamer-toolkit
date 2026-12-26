@@ -18,6 +18,7 @@ describe('tileLines', () => {
       playlists: [],
       feed: loading,
       credits: loading,
+      newViewers: loading,
       lists: {},
       stats: loading,
       summary: loading,
@@ -32,7 +33,7 @@ describe('tileLines', () => {
     const loading = { state: 'loading' } as const
     const line = (unfulfilled: unknown) =>
       tileLines(
-        { live: { status: 'open' }, recent: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, lists: {}, stats: loading, summary: loading, mixer: loading, unfulfilled } as unknown as TileData,
+        { live: { status: 'open' }, recent: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, newViewers: loading, lists: {}, stats: loading, summary: loading, mixer: loading, unfulfilled } as unknown as TileData,
         i18n.global.t,
       ).fulfill
     const unit = i18n.global.t('home.units.fulfill')
@@ -48,18 +49,29 @@ describe('tileLines', () => {
     const recent = { state: 'ready', items: [{ user_name: 'Kai', reward_title: '喝水' }] }
     const lines = (total: number) =>
       tileLines(
-        { live: { status: 'open' }, recent, unfulfilled: { state: 'ready', total, items: [] }, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
+        { live: { status: 'open' }, recent, unfulfilled: { state: 'ready', total, items: [] }, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, newViewers: loading, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
         i18n.global.t,
       )
     expect(lines(3).redemption).toEqual(lines(3).fulfill)
     expect(lines(0).redemption).toEqual({ state: 'ready', num: '1', unit: i18n.global.t('home.units.redemption'), text: 'Kai：喝水' })
   })
 
+  it("masks today's new viewers with the tile's number", () => {
+    const loading = { state: 'loading' } as const
+    const line = (viewersMasked: boolean) =>
+      tileLines(
+        { live: { status: 'open' }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, newViewers: { state: 'ready', today: 12, total: 340 }, viewersMasked, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
+        i18n.global.t,
+      ).viewers
+    expect(line(false)).toMatchObject({ num: '340', text: i18n.global.t('viewers.newCount', { n: '12' }) })
+    expect(line(true)).toMatchObject({ num: '340', text: i18n.global.t('viewers.newCount', { n: '––' }) })
+  })
+
   it("counts this stream's shoutouts over the clip's state, which stands alone before the first", () => {
     const loading = { state: 'loading' } as const
     const line = (shoutouts?: unknown[]) =>
       tileLines(
-        { live: { status: 'open', clip: { state: 'idle' } }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, lists: { shoutouts }, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
+        { live: { status: 'open', clip: { state: 'idle' } }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, newViewers: loading, lists: { shoutouts }, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
         (key) => key,
       ).shoutouts
     expect(line([{}, {}])).toEqual({ state: 'ready', num: '2', unit: 'home.units.shoutouts', text: 'shoutouts.state.idle' })
@@ -69,7 +81,7 @@ describe('tileLines', () => {
 
   it("puts the session's alert and chat counts over the latest of each; none before the stream", () => {
     const loading = { state: 'loading' } as const
-    const data = { live: { status: 'open' }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData
+    const data = { live: { status: 'open' }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, newViewers: loading, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData
     const session = { alerts: 6, chatMessages: 1280 } as TileData['session']
     const lines = tileLines({ ...data, session }, (key) => key)
     expect(lines.alerts).toEqual({ state: 'ready', num: '6', unit: 'home.units.alerts', text: 'alerts.empty' })

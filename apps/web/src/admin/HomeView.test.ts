@@ -506,6 +506,25 @@ describe('HomeView blocks that open in place', () => {
 describe('HomeView numbers after the stream', () => {
   afterEach(() => setAfterNumbers({ mode: 'show', revealed: [] }))
 
+  it("masks today's new viewers in the viewers tile's line with its number", async () => {
+    const data: Record<string, unknown> = {
+      ...responses,
+      '/api/admin/home-tiles': ['viewers'],
+      '/api/admin/modules': [{ id: 'viewers', enabled: true, closed: false }],
+      '/api/admin/viewers': { items: [], matching: 12, total: 340 },
+    }
+    vi.mocked(client.GET).mockImplementation(((path: string) => ok(data[path])) as never)
+    vi.spyOn(client, 'POST').mockImplementation((() => ok(undefined)) as never)
+    await home()
+    setAfterNumbers({ mode: 'mask', revealed: [] })
+    await pickStage('after')
+    const text = () => document.querySelector('[data-drawer-tile="viewers"]')!.textContent
+    expect(text()).toContain(t('viewers.newCount', { n: '––' }))
+    setAfterNumbers({ mode: 'mask', revealed: ['viewers'] })
+    await flushPromises()
+    expect(text()).toContain(t('viewers.newCount', { n: '12' }))
+  })
+
   it('masks a tile number with a button that shows only that one, and folds the tiles away for 整頁不顯示', async () => {
     const data: Record<string, unknown> = {
       ...responses,

@@ -569,7 +569,7 @@ async fn the_stream_summary_adds_up_the_latest_session_and_needs_the_token() {
     let started = "2026-11-19T10:00:00.000000Z";
     let ended = time::micros(Timestamp::now() + SignedDuration::from_hours(1));
     sqlx::query(
-        "INSERT INTO stream_sessions (id, twitch_stream_id, started_at, ended_at, peak_viewers) VALUES              ('old', 'a', '2026-11-18T10:00:00.000000Z', '2026-11-18T12:00:00.000000Z', 9), ('s1', 'b', ?, ?, 58)",
+        "INSERT INTO stream_sessions (id, twitch_stream_id, started_at, ended_at, peak_viewers, title) VALUES              ('old', 'a', '2026-11-18T10:00:00.000000Z', '2026-11-18T12:00:00.000000Z', 9, '雜談'), ('s1', 'b', ?, ?, 58, '歌回')",
     )
     .bind(started)
     .bind(ended)
@@ -580,6 +580,13 @@ async fn the_stream_summary_adds_up_the_latest_session_and_needs_the_token() {
         "INSERT INTO activity_events (id, twitch_message_id, kind, session_id, occurred_at) VALUES              ('1', 'm1', 'follow', 's1', '2026-11-19T10:05:00.000000Z'),              ('2', 'm2', 'follow', 'old', '2026-11-18T10:05:00.000000Z')",
         "INSERT INTO redemption_records (id, twitch_redemption_id, user_id, user_login, user_name, reward_id,              reward_title, reward_cost, user_input, status, redeemed_at, updated_at) VALUES              ('1', 't1', 'u', 'u', 'u', 'r', 'r', 1, '', 'unfulfilled', '2026-11-19T10:30:00.000000Z', 'x'),              ('2', 't2', 'u', 'u', 'u', 'r', 'r', 1, '', 'unfulfilled', '2026-11-19T09:30:00.000000Z', 'x')",
         "INSERT INTO chat_messages (id, twitch_message_id, session_id, user_id, payload, first_chat, sent_at) VALUES              ('1', 'c1', 's1', 'u', '{}', 1, '2026-11-19T10:06:00.000000Z'),              ('2', 'c2', 'old', 'u', '{}', 1, '2026-11-18T10:06:00.000000Z')",
+        // Finished before the start, during the stream (two), and one still being sung.
+        "INSERT INTO songs_requests (id, title, state, position, requested_at, finished_at) VALUES \
+             ('1', 'A', 'sung', 1, 'x', '2026-11-19T09:59:59.000000Z'), \
+             ('2', 'B', 'sung', 2, 'x', '2026-11-19T10:00:00.000000Z'), \
+             ('3', 'C', 'sung', 3, 'x', '2026-11-19T10:40:00.000000Z'), \
+             ('4', 'D', 'removed', 4, 'x', '2026-11-19T10:41:00.000000Z'), \
+             ('5', 'E', 'singing', 5, 'x', NULL)",
     ] {
         sqlx::query(sql).execute(&pool).await.unwrap();
     }
@@ -593,6 +600,8 @@ async fn the_stream_summary_adds_up_the_latest_session_and_needs_the_token() {
     assert_eq!(summary["redemptions"], 1);
     assert_eq!(summary["chatMessages"], 1);
     assert_eq!(summary["firstChats"], 1);
+    assert_eq!(summary["songsSung"], 2);
+    assert_eq!(summary["title"], "歌回");
     assert_eq!(
         status(req(false)).await,
         StatusCode::UNAUTHORIZED,

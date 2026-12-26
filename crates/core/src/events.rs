@@ -194,6 +194,8 @@ pub struct LiveStream {
     pub id: String,
     pub started_at: String,
     pub viewers: u32,
+    /// The stream's title now.
+    pub title: String,
 }
 
 /// A channel points redemption as Twitch reports it; Twitch's status strings stop at the integration layer.

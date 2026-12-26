@@ -110,11 +110,13 @@ impl SessionRepository for SqliteSessions {
         Ok(())
     }
 
-    async fn raise_peak(&self, id: &str, viewers: u32) -> Result<(), RepositoryError> {
+    async fn keep_check(&self, id: &str, viewers: u32, title: &str) -> Result<(), RepositoryError> {
         sqlx::query(
-            "UPDATE stream_sessions SET peak_viewers = MAX(COALESCE(peak_viewers, 0), ?) WHERE id = ?",
+            "UPDATE stream_sessions SET peak_viewers = MAX(COALESCE(peak_viewers, 0), ?), \
+             title = COALESCE(NULLIF(?, ''), title) WHERE id = ?",
         )
         .bind(viewers)
+        .bind(title)
         .bind(id)
         .execute(&self.pool)
         .await
@@ -130,6 +132,8 @@ pub struct LatestSession {
     pub started_at: Timestamp,
     pub ended_at: Option<Timestamp>,
     pub peak_viewers: Option<u32>,
+    /// The title the last check saw.
+    pub title: Option<String>,
 }
 
 /// The session that started last; `None` before the first stream.
@@ -139,8 +143,9 @@ pub async fn latest_session(pool: &SqlitePool) -> Result<Option<LatestSession>, 
 
 /// The latest `limit` sessions, newest first.
 pub async fn sessions(pool: &SqlitePool, limit: u32) -> Result<Vec<LatestSession>, sqlx::Error> {
-    let rows: Vec<(String, String, Option<String>, Option<u32>)> = sqlx::query_as(
-        "SELECT id, started_at, ended_at, peak_viewers FROM stream_sessions \
+    type Row = (String, String, Option<String>, Option<u32>, Option<String>);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT id, started_at, ended_at, peak_viewers, title FROM stream_sessions \
          ORDER BY started_at DESC LIMIT ?",
     )
     .bind(limit)
@@ -151,12 +156,13 @@ pub async fn sessions(pool: &SqlitePool, limit: u32) -> Result<Vec<LatestSession
             .map_err(|e| sqlx::Error::Decode(e.into()))
     };
     rows.into_iter()
-        .map(|(id, started_at, ended_at, peak_viewers)| {
+        .map(|(id, started_at, ended_at, peak_viewers, title)| {
             Ok(LatestSession {
                 id,
                 started_at: parse(&started_at)?,
                 ended_at: ended_at.as_deref().map(parse).transpose()?,
                 peak_viewers,
+                title,
             })
         })
         .collect()
@@ -204,8 +210,9 @@ pub(crate) mod tests {
             latest_session(&pool).await.unwrap().unwrap().peak_viewers,
             None
         );
-        for viewers in [40, 58, 51] {
-            repo.raise_peak(&s.id, viewers).await.unwrap();
+        // The title is the last one seen: it can change during the stream.
+        for (viewers, title) in [(40, "雜談"), (58, "歌回"), (51, "")] {
+            repo.keep_check(&s.id, viewers, title).await.unwrap();
         }
         let end = start + SignedDuration::from_hours(2);
         repo.end(&s.id, end).await.unwrap();
@@ -216,6 +223,7 @@ pub(crate) mod tests {
                 started_at: start,
                 ended_at: Some(end),
                 peak_viewers: Some(58),
+                title: Some("歌回".into()),
             })
         );
     }
