@@ -42,7 +42,19 @@ const { t } = useI18n()
   white-space: nowrap;
 }
 
+/* The old prototype's note mark; a chip that carries its own icon has none. */
+.bt::before {
+  content: '\266B';
+}
+
+.bt:has(.pi)::before {
+  content: none;
+}
+
+/* The button chip is as tall as the app's small buttons; the status chips beside it are not controls. */
 button.bt {
+  min-height: 2rem;
+  padding-inline: 0.75rem;
   cursor: pointer;
 }
 

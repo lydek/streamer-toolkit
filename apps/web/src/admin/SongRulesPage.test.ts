@@ -59,6 +59,12 @@ beforeEach(() => {
     favor_old: true,
     hints: true,
   }
+  // jsdom has no layout, so the tabs have nothing to watch.
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  })
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     ok(
       path === '/api/admin/song-list'
@@ -80,6 +86,9 @@ async function open() {
   await flushPromises()
   return w
 }
+/** The names are behind their count. */
+const showBlocked = (w: Awaited<ReturnType<typeof open>>, n: number) =>
+  w.findAll('button').find((b) => b.text() === t('songRules.blockedCount', { n }))!.trigger('click')
 
 it('saves a switched rule and a changed reply with the whole form', async () => {
   const put = vi.spyOn(client, 'PUT').mockImplementation(((_: string, { body }: { body: unknown }) => ok(body)) as never)
@@ -104,6 +113,7 @@ it('adds and removes a blocked viewer, keeping the names the Host saved', async 
     return ok({ ...body, rules: { ...body.rules, blocked: body.rules.blocked.map((n) => n.replace(/^@/, '')) } })
   }) as never)
   const w = await open()
+  await showBlocked(w, 1)
   await w.get('#sr-blocked').setValue(' @小黑 ')
   await w.get('form.add-name').trigger('submit')
   await flushPromises()
@@ -183,6 +193,17 @@ it('saves the random cooldown and favouring old songs', async () => {
   })
 })
 
+it('closes the blocked viewers on Esc and gives the focus back to their count', async () => {
+  const w = await open()
+  await showBlocked(w, 1)
+  const box = w.get<HTMLInputElement>('#sr-blocked')
+  box.element.focus()
+  await box.trigger('keydown', { key: 'Escape' })
+  await flushPromises()
+  expect(w.find('#sr-blocked').exists()).toBe(false)
+  expect(document.activeElement!.textContent).toBe(t('songRules.blockedCount', { n: 1 }))
+})
+
 it('keeps a name added while the save before it is still on its way', async () => {
   const sent: string[][] = []
   const answers: (() => void)[] = []
@@ -192,6 +213,7 @@ it('keeps a name added while the save before it is still on its way', async () =
     return new Promise((resolve) => answers.push(() => resolve(ok(saved))))
   }) as never)
   const w = await open()
+  await showBlocked(w, 1)
   for (const n of ['Alice', 'Bob']) {
     await w.get('#sr-blocked').setValue(n)
     await w.get('form.add-name').trigger('submit')
@@ -234,6 +256,7 @@ it('keeps a change made while the save before it fails, and reads the rules agai
 it('adds a name already blocked only once', async () => {
   const put = vi.spyOn(client, 'PUT').mockImplementation(((_: string, { body }: { body: unknown }) => ok(body)) as never)
   const w = await open()
+  await showBlocked(w, 1)
   await w.get('#sr-blocked').setValue('@TROLL')
   await w.get('form.add-name').trigger('submit')
   await flushPromises()
