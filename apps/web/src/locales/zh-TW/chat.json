@@ -225,6 +225,7 @@
       "editThere": "到{feature}修改",
       "feature": "功能",
       "searchOthers": "搜尋其他功能的指令",
+      "noOthers": "其他功能目前沒有聊天指令。",
       "takenBy": "「{name}」已被{feature}使用",
       "takenFixed": "「{name}」已被 {feature} 使用，名稱固定",
       "takenHere": "「{name}」已被這裡的另一個指令使用",
@@ -269,11 +270,13 @@
           "mark": "只提示我（聊天室標「回訪」）",
           "say": "在聊天室發訊息"
         },
-        "after": "多久沒來算「回訪」",
+        "after": "多久沒來算「回訪」：",
+        "daysLabel": "多久沒來算「回訪」的天數",
         "days": "天"
       },
       "sub": {
         "name": "訂閱、續訂",
+        "short": "訂閱",
         "example": "感謝 {'{'}觀眾{'}'} 的訂閱！"
       },
       "bits": {
@@ -282,6 +285,11 @@
           "small": "1–99",
           "mid": "100–999",
           "big": "1000 以上"
+        },
+        "spoken": {
+          "small": "1 到 99 小奇點",
+          "mid": "100 到 999 小奇點",
+          "big": "1000 以上小奇點"
         },
         "examples": {
           "small": "謝謝 {'{'}觀眾{'}'} 的 {'{'}數量{'}'} 小奇點！",
@@ -293,7 +301,12 @@
         "name": "揪團",
         "example": "感謝 {'{'}觀眾{'}'} 帶著 {'{'}數量{'}'} 人揪團！"
       },
-      "enabled": "啟用：{name}"
+      "enabled": "啟用：{name}",
+      "field": "{name}的訊息",
+      "reset": "還原預設",
+      "resetFor": "把{name}還原成預設",
+      "takeBack": "換回原本的訊息",
+      "takeBackFor": "把{name}換回原本的訊息"
     }
   },
   "chatFilter": {

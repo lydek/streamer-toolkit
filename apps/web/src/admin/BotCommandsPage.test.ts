@@ -44,8 +44,8 @@ afterEach(() => {
   setTwitchOverview(undefined)
 })
 
-async function open() {
-  const w = mount(BotCommandsPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+async function open(part?: 'others') {
+  const w = mount(BotCommandsPage, { props: { part }, global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return w
 }
@@ -255,7 +255,8 @@ it('lists other features’ commands read-only, and will not save a name one of 
     { module: 'clips', label: null, name: 'so', allowed: 'moderator', fixed: true },
     { module: 'songs', label: null, name: '點歌', allowed: 'everyone', fixed: false },
   ]
-  const w = await open()
+  let w = await open('others')
+  expect(w.find('[data-command]').exists()).toBe(false)
   const checkin = w.get('[data-other="打卡"]')
   expect(checkin.text()).toContain(t('bot.owners.checkin'))
   expect(checkin.get('a').attributes('href')).toContain('/checkin-rules')
@@ -265,7 +266,10 @@ it('lists other features’ commands read-only, and will not save a name one of 
   expect(so.find('a').exists()).toBe(false)
   // Nowhere changes the song request command yet, so nothing links there.
   expect(w.get('[data-other="點歌"]').find('a').exists()).toBe(false)
+  w.unmount()
 
+  w = await open()
+  expect(w.find('[data-others]').exists()).toBe(false)
   await button(w, t('bot.commands.add')).trigger('click')
   await w.get('#cmd-reply').setValue('x')
   const refused = () => !(w.get('#cmd-name').element as HTMLInputElement).checkValidity()
@@ -282,6 +286,20 @@ it('lists other features’ commands read-only, and will not save a name one of 
   await w.get('#cmd-name').setValue('!new')
   expect(said()).toBe('')
   expect(refused()).toBe(false)
+})
+
+it('says so when no other feature has a command', async () => {
+  const w = await open('others')
+  expect(w.get('[data-others] .empty').text()).toBe(t('bot.commands.noOthers'))
+  expect(w.find('table').exists()).toBe(false)
+})
+
+it('opens a command under the name it is typed with in chat', async () => {
+  const w = await open()
+  await w.get(`[aria-label="${t('bot.commands.editLabel', { name: 'discord' })}"]`).trigger('click')
+  expect(w.get<HTMLInputElement>('#cmd-name').element.value).toBe('!discord')
+  // Its own name is not taken.
+  expect(w.find('#cmd-name-clash').exists()).toBe(false)
 })
 
 it('says the bot account needs signing in again, or why Twitch refused it', async () => {

@@ -1,13 +1,15 @@
 <template>
-  <!-- The variables a bot message can use there: the chips show the Chinese name and put that form at the caret, as
-       the messages the Host starts with are written (it takes the English one too, docs/modules/chat-bot.md). -->
+  <!-- The variables a bot message can use there: the chips show the Chinese name and put that form at the caret
+       (the Host takes it as well as the English one, docs/modules/chat-bot.md), as the defaults are written.
+       Outlined with a plus, so the row reads as "insert", not as tabs. -->
   <div class="var-bar" role="group" :aria-label="t('bot.vars.insert')">
     <Button
       v-for="v in vars"
       :key="v"
       type="button"
       size="small"
-      severity="secondary"
+      outlined
+      icon="pi pi-plus"
       :label="t(`bot.vars.${v}`)"
       :title="token(v)"
       :data-var="v"

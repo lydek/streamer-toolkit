@@ -1,11 +1,11 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 266fe11f6e62b21cf286dc1463a0d3512e126f9bb796ff4fc514452c45bb1639 -->
+<!-- source: docs/modules/chat-bot.md source-sha256: 5eb5c7d8eba5ae018b6ef55b1afd951cfa4ab6486ca8d41adbede86ca2e6e459 -->
 [繁體中文](../../modules/chat-bot.md) | **English**
 
 # Chat bot
 
 A complex module (see [architecture.md](../architecture.md) §3): the bot must never trigger itself, simulated events must never post, and posting past Twitch's limit makes Twitch ignore the streamer's account for 1 hour, so mistakes hurt viewers' trust directly. This file covers only rules and acceptance.
 
-Module `bot` (the feature list's chat bot: the commands, timed messages, and thanks and greetings pages), off by default; turning it on first asks for `user:write:chat`.
+Module `bot` (the feature list's chat bot: the commands, other features' commands, timed messages, and thanks and greetings pages), off by default; turning it on first asks for `user:write:chat`.
 
 ## Posting
 - Posts through Helix Send Chat Message (`user:write:chat`). With a bot account signed in, it speaks (`broadcaster_id` is the streamer, `sender_id` the bot, signed with the bot's token); with none set up, or while the bot needs signing in again, the streamer's own account does. Nothing is sent while the streamer is signed out. A mode's chat message takes the same path as the bot's own. Messages typed into the send box and the raid message always use the streamer's account. The Host implements the sending port; the module knows nothing of Helix.

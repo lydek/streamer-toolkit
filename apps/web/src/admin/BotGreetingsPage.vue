@@ -21,7 +21,7 @@
                 <BotGreetingField
                   :id="`greet-bits-${tier}`"
                   v-model="g.bits[TIER_KEYS[tier]]"
-                  :label="`${name(row)} ${t(`bot.greetings.bits.tiers.${tier}`)}`"
+                  :label="t(`bot.greetings.bits.spoken.${tier}`)"
                   :placeholder="t(`bot.greetings.bits.examples.${tier}`)"
                   :amount="SAMPLE_BITS[tier]"
                   @focus="lastField = `greet-bits-${tier}`"
@@ -33,7 +33,7 @@
               v-else
               :id="`greet-${row}`"
               v-model="message(row).message"
-              :label="name(row)"
+              :label="spoken(row)"
               :placeholder="t(`bot.greetings.${row}.example`)"
               :amount="row === 'raid' ? SAMPLE_RAIDERS : undefined"
               @focus="lastField = `greet-${row}`"
@@ -45,6 +45,7 @@
                 :options="RETURNING"
                 :option-label="(m: string) => t(`bot.greetings.returning.modes.${m}`)"
                 :allow-empty="false"
+                size="small"
                 :aria-label="t('bot.greetings.returning.how')"
                 aria-describedby="greet-returning-hint"
                 @update:model-value="(m: string) => { g!.returning.post = m === 'say'; save() }"
@@ -58,7 +59,7 @@
                     :max="limits.bot.returnDaysMax"
                     :max-fraction-digits="0"
                     :use-grouping="false"
-                    :aria-label="t('bot.greetings.returning.after')"
+                    :aria-label="t('bot.greetings.returning.daysLabel')"
                     @blur="save"
                   />
                   <span>{{ t('bot.greetings.returning.days') }}</span>
@@ -68,7 +69,7 @@
           </div>
           <ToggleSwitch
             :model-value="switchOf(row).enabled"
-            :aria-label="t('bot.greetings.enabled', { name: name(row) })"
+            :aria-label="t('bot.greetings.enabled', { name: row === 'sub' ? spoken(row) : name(row) })"
             @update:model-value="(on: boolean) => { switchOf(row).enabled = on; save() }"
           />
         </div>
@@ -116,6 +117,8 @@ const lastField = ref('greet-follow')
 const usable = computed<BotVar[]>(() => (/^greet-(bits-|raid$)/.test(lastField.value) ? ['user', 'amount'] : ['user']))
 
 const name = (row: string) => t(`bot.greetings.${row}.name`)
+// 訂閱、續訂 is just 訂閱 in its fields' names.
+const spoken = (row: string) => (row === 'sub' ? t('bot.greetings.sub.short') : name(row))
 const key = (row: Row) => (row === 'firstChat' ? 'first_chat' : row)
 /** The row's message and switch (bits has three messages, under the same switch). */
 const message = (row: Exclude<Row, 'bits'>) => g.value![key(row) as Exclude<keyof Greetings, 'bits'>]
@@ -157,10 +160,6 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
 </script>
 
 <style scoped>
-.greetings {
-  max-width: 56rem;
-}
-
 .bar {
   margin: 0;
   padding-block: 0.25rem 0.75rem;
@@ -179,8 +178,13 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
   gap: 0.5rem;
 }
 
-.fields :deep(.p-inputtext) {
+/* The days box keeps its own 5rem. */
+.fields :deep(.p-inputtext:not(.p-inputnumber-input)) {
   width: 100%;
+}
+
+.fields > .p-selectbutton {
+  justify-self: start;
 }
 
 .tiers {
@@ -195,8 +199,19 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
   gap: 0.5rem;
 }
 
+/* The tier's name and its field together as wide as the other rows' fields, so every ▶ lines up. */
+.tier :deep(.line .p-inputtext) {
+  max-width: calc(20rem - 6.5rem);
+}
+
+.tier label {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
 .days {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   color: var(--p-text-muted-color);
@@ -206,5 +221,57 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
 .note {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+/* The returning row's note sits under its name, and the rows stack at 900px. */
+/* The field spans both rows: the second takes the extra height, so the note stays under the name. */
+.greetings :deep(.form-row.top) {
+  grid-template-rows: auto 1fr;
+}
+
+.greetings :deep(.form-row.top .label) {
+  grid-area: 1 / 1;
+}
+
+.greetings :deep(.form-row.top .field) {
+  grid-area: 1 / 2 / span 2;
+}
+
+.greetings :deep(.form-row.top .hint) {
+  grid-area: 2 / 1;
+  align-self: start;
+}
+
+@media (max-width: 600px) {
+  .tier {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+/* Stacked, the switch stays beside its row's field instead of taking a line under it. */
+@media (max-width: 900px) {
+  .fields {
+    min-width: 0;
+  }
+
+  .greet > .p-toggleswitch {
+    position: absolute;
+    top: 1rem;
+    right: 0;
+  }
+
+  .greetings :deep(.form-row.top) {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .greetings :deep(.form-row.top .label) {
+    padding-right: 3.5rem;
+  }
+
+  .greetings :deep(.form-row.top .field) {
+    grid-area: 3 / 1;
+  }
 }
 </style>

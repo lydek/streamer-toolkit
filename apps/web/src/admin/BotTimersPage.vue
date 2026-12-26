@@ -22,7 +22,7 @@
         />
         <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
         <div v-else-if="loaded && !timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
-        <table v-if="timers.length" class="table">
+        <table v-if="timers.length" class="fixed-cols act-beside table">
           <thead>
             <tr>
               <th scope="col">
@@ -52,16 +52,16 @@
               v-memo="[tm.name, tm.message, tm.every_minutes, tm.min_chat_lines, switches.of(tm.id, tm.enabled), nextText(tm), picked.has(tm.id), saving === tm.id]"
               :data-timer="tm.id"
             >
-              <th scope="row">
+              <th scope="row" :data-label="t('bot.timers.name')">
                 <span class="pick">
                   <Checkbox :model-value="picked.has(tm.id)" binary :aria-label="t('bulkRows.pick', { name: tm.name })" @update:model-value="(on: boolean) => pick(tm.id, on)" />
                   {{ tm.name }}
                 </span>
               </th>
               <td :data-label="t('bot.timers.message')" class="message">{{ tm.message }}</td>
-              <td :data-label="t('bot.timers.every')">{{ t('bot.minutes', { n: tm.every_minutes }) }}</td>
-              <td :data-label="t('bot.timers.minLines')">{{ t('bot.timers.lines', { n: tm.min_chat_lines }) }}</td>
-              <td :data-label="t('bot.timers.next')" data-next>{{ nextText(tm) }}</td>
+              <td :data-label="t('bot.timers.every')" class="quiet">{{ t('bot.minutes', { n: tm.every_minutes }) }}</td>
+              <td :data-label="t('bot.timers.minLines')" class="quiet to-end">{{ t('bot.timers.lines', { n: tm.min_chat_lines }) }}</td>
+              <td :data-label="t('bot.timers.next')" class="quiet" data-next>{{ nextText(tm) }}</td>
               <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
                   :model-value="switches.of(tm.id, tm.enabled)"
@@ -76,11 +76,11 @@
             </tr>
           </tbody>
         </table>
-        </template>
-        </ShownList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.timers.note') }}</span>
         </div>
+        </template>
+        </ShownList>
       </section>
     </div>
 
@@ -95,12 +95,11 @@
           <div class="field span2">
             <label for="timer-message">{{ t('bot.timers.message') }}</label>
             <Textarea id="timer-message" v-model="form.message" v-filled :maxlength="limits.chat.messageMax" rows="3" />
-            <BotVarBar field="timer-message" :vars="TIMER_VARS" />
+            <div class="var-row">
+              <span>{{ t('bot.vars.insert') }}</span>
+              <BotVarBar field="timer-message" :vars="TIMER_VARS" />
+            </div>
             <BotReplyCheck :message="{ template: form.message }" />
-          </div>
-          <div class="field span2">
-            <span id="timer-try" class="sr-only">{{ t('bot.try.run') }}</span>
-            <BotTryIt :key="opened" :template="form.message" aria-labelledby="timer-try" role="group" />
           </div>
           <div class="field">
             <label for="timer-every">{{ t('bot.timers.every') }}</label>
@@ -109,6 +108,10 @@
           <div class="field">
             <label for="timer-lines">{{ t('bot.timers.minLines') }}</label>
             <Select v-model="form.min_chat_lines" input-id="timer-lines" :aria-label="t('bot.timers.minLines')" :options="lineOptions" option-label="label" option-value="value" append-to="self" />
+          </div>
+          <div class="field try-cell">
+            <span id="timer-try" class="sr-only">{{ t('bot.try.run') }}</span>
+            <BotTryIt :key="opened" :template="form.message" aria-labelledby="timer-try" role="group" />
           </div>
         </form>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -196,6 +199,11 @@ function reveal() {
   found.value?.reveal((tm) => tm.id === id)
   void revealFocus(() => document.querySelector<HTMLElement>(`[data-timer="${id}"] td:last-child button`))
 }
+// The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.
+function ask(on: boolean) {
+  deleting.value = on
+  void nextTick(() => document.querySelector<HTMLElement>(on ? '.timer-dialog [autofocus]' : '.timer-dialog .delete')?.focus())
+}
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)
 const blank = (): Body => ({ name: '', message: '', every_minutes: 15, min_chat_lines: 10, enabled: true })
@@ -217,12 +225,6 @@ const body = (tm: Timer): Body => ({
   min_chat_lines: tm.min_chat_lines,
   enabled: tm.enabled,
 })
-
-// The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.
-function ask(on: boolean) {
-  deleting.value = on
-  void nextTick(() => document.querySelector<HTMLElement>(on ? '.timer-dialog [autofocus]' : '.timer-dialog .delete')?.focus())
-}
 
 function nextText(tm: Timer) {
   if (!tm.enabled) return EMPTY
@@ -329,6 +331,10 @@ onBeforeUnmount(() => window.clearInterval(refresh))
   white-space: pre-wrap;
 }
 
+.quiet {
+  color: var(--p-text-muted-color);
+}
+
 .num {
   text-align: end;
 }
@@ -338,8 +344,61 @@ onBeforeUnmount(() => window.clearInterval(refresh))
   font-size: 0.875rem;
 }
 
+/* A narrow card: the name under its label and the message across the card. */
+@container view (max-width: 45rem) {
+  th[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  .table tbody .message {
+    grid-column: 1 / -1;
+  }
+}
+
+.tbl-foot .note {
+  font-size: 0.875rem;
+}
+
 .timer-dialog {
   width: min(38rem, calc(100vw - 2rem));
+}
+
+/* Room between 試試看 and the dialog's buttons below it. */
+.timer-dialog .sheet-actions {
+  margin-top: 1rem;
+}
+
+.var-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  margin-top: 0.375rem;
+}
+
+.var-row > span {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+.var-row :deep(.var-bar) {
+  margin-top: 0;
+}
+
+/* 試試看 sits on the selects' line. */
+.form-grid .try-cell {
+  align-self: end;
+}
+
+.try-cell :deep(.try) {
+  gap: 0;
+}
+
+.try-cell :deep(.out:not(:empty)) {
+  margin-top: 0.5rem;
 }
 
 .delete {
@@ -348,5 +407,29 @@ onBeforeUnmount(() => window.clearInterval(refresh))
 
 .failed {
   color: var(--p-red-400);
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 6.5rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 5rem;
+}
+
+.fixed-cols thead th:nth-child(7) {
+  width: 4rem;
 }
 </style>

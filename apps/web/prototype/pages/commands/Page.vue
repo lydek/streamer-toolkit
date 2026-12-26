@@ -97,10 +97,9 @@
       </section>
       <!-- 其他功能的指令: read-only here; each is changed on its own feature's page. -->
       <section v-if="onOthers && others.length" class="tbl-wrap others" aria-labelledby="bot-others" data-others>
+        <!-- The page's title says it already. -->
+        <h2 id="bot-others" class="sr-only">{{ t('bot.commands.others') }}</h2>
         <ShownList :items="others" head-class="tbl-top" :label="t('bot.commands.searchOthers')" :text="(o) => `!${o.name} ${owner(o.module).name}`">
-          <template #head>
-            <h3 id="bot-others" class="tbl-head">{{ t('bot.commands.others') }}</h3>
-          </template>
           <template #default="{ items }">
             <table class="fixed-cols table other">
               <thead>
@@ -473,14 +472,14 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
 /* The old prototype's narrow row: command, reply, switch over who, cooldown, edit; no column names. Narrower still
    (a phone at large text) the reply would be left a letter or two, so the rows are the shared cards. */
 @container view (max-width: 45rem) and (min-width: 20rem) {
-  .table.cmd tbody tr:has(code) {
+  .table.cmd tbody tr[data-command] {
     display: grid;
     grid-template-columns: 7rem minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.25rem 0.75rem;
   }
 
-  .table.cmd tbody tr:has(code) > * {
+  .table.cmd tbody tr[data-command] > * {
     display: block;
     grid-column: auto;
   }
