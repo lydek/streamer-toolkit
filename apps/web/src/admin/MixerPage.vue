@@ -14,12 +14,14 @@
         <Select :model-value="mixPick" input-id="mix-scene" :aria-label="t('mixer.scene')" :options="pickOptions" option-label="label" option-value="value" :filter="pickOptions.length > 15" @update:model-value="setMixPick" />
         <span v-if="scene === state.scene" class="tag">{{ t('scene.onAir') }}</span>
         <span v-else-if="state.studioMode && scene === state.preview" class="tag preview">{{ t('scene.preview') }}</span>
+        <span class="muted shared">{{ t('mixer.shared') }}</span>
       </div>
       <div class="mix-head">
         <label for="mix-mic">{{ t('mixer.mic') }}</label>
         <Select
           :model-value="mic ?? null"
-          input-id="mix-mic" :aria-label="t('mixer.mic')"
+          input-id="mix-mic"
+          :aria-label="t('mixer.mic')"
           :options="state.inputs.map((i) => i.name)"
           :placeholder="t('mixer.micNone')"
           :filter="state.inputs.length > 15"
@@ -36,13 +38,13 @@
         <template #default="{ items, matched, beside }">
           <p v-if="!sections.on.length" class="muted">{{ t('mixer.none') }}</p>
           <ul class="mix-list">
-            <MixerRow v-for="i in items" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
+            <MixerRow v-for="i in items" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" :scene-count="state.scenes.length" />
           </ul>
           <!-- All of them, whatever page the scene's are on. A search opens them, where its match may be, and so does a scene with none. -->
           <details v-if="beside.length" class="mix-off" :open="offForced(items.length, matched + beside.length) || offOpen || undefined" @toggle="toggleOff($event, !offForced(items.length, matched + beside.length))">
             <summary>{{ t('mixer.notInScene', { n: beside.length }) }}</summary>
             <ul class="mix-list">
-              <MixerRow v-for="i in beside" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
+              <MixerRow v-for="i in beside" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" :scene-count="state.scenes.length" />
             </ul>
           </details>
         </template>
@@ -102,9 +104,8 @@ const pickOptions = computed(() => {
 </script>
 
 <style scoped>
-/* On a wide window the names stay near their faders. */
+/* As wide as the page's notices and tabs above it. */
 .mix-page {
-  max-width: 64rem;
   padding: 1rem;
   border-radius: 6px;
   background: var(--p-surface-900);
@@ -125,15 +126,28 @@ const pickOptions = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
+  max-width: 100%;
+}
+
+.mix-head > * {
+  max-width: 100%;
+}
+
+/* Full width in the .stack column (it aligns to the start): the rows are size containers, which would shrink to nothing. */
+.mix-list {
+  align-self: stretch;
+}
+
+/* On its own line of the head row. */
+.shared {
+  flex-basis: 100%;
+  font-size: 0.8125rem;
 }
 
 /* A long scene or input name is cut short in its box instead of widening the page. */
 .mix-head :deep(.p-select) {
   min-width: 0;
 }
-
-/* Full width in the .stack column: the rows are size containers, which would shrink to nothing. */
-.mix-list,
 .mix-off {
   align-self: stretch;
 }

@@ -1,11 +1,12 @@
 <template>
-  <FullPage class="scenes-page" tile="scene" :status="state?.scene ? t('scene.current', { scene: state.scene }) : undefined">
+  <FullPage class="scenes-page" tile="scene" :status="state?.scene ? t('scene.headLine', { scene: state.scene, count: state.scenes.length }) : undefined">
     <template v-if="state && obsReady(state)" #actions>
       <span class="switch">
-        <ToggleSwitch
+        <Checkbox
           input-id="studio-mode"
+          binary
           :model-value="switches.of('studio', !!state.studioMode)"
-          :disabled="studioBusy"
+          :disabled="studioBusy || obsDown"
           @update:model-value="switchStudio"
         />
         <label for="studio-mode">{{ t('scene.studio') }}</label>
@@ -31,18 +32,17 @@
             class="pick"
             :options="state.transitions ?? []"
             :aria-label="t('scene.transitionKind')"
-            :disabled="studioBusy"
+            :disabled="studioBusy || obsDown"
           />
           <Button
             class="take"
             :label="t('scene.transition')"
             icon="pi pi-arrow-right"
-            :disabled="studioBusy || !state.preview"
-            @click="studio(() => transitionNow(transition ?? undefined))"
+            :disabled="studioBusy || obsDown || !state.preview"
+            @click="takeLive"
           />
           <div class="slot live"><small>{{ t('scene.onAir') }}</small><b>{{ state.scene ?? EMPTY }}</b></div>
         </div>
-        <p v-if="state.studioMode" class="muted">{{ t('scene.studioNote') }}</p>
         <ShownList whole skip no-search :items="state.scenes" :label="t('scene.scenes')" :text="(s) => s.name">
           <SceneList :state="state" list @error="report" />
         </ShownList>
@@ -53,13 +53,14 @@
         <div class="items-head">
           <h2 id="scene-items">{{ t('scene.items', { scene: current.name }) }}</h2>
           <span class="stag" :class="editingPreview ? 'preview' : 'live'">{{ t(editingPreview ? 'scene.preview' : 'scene.onAir') }}</span>
+          <span v-if="current.items.length" id="scene-order" class="muted order">{{ t('scene.order') }}</span>
           <div class="add">
             <Button
               :label="t('scene.addOverlay')"
               icon="pi pi-plus"
               size="small"
               text
-              :disabled="!obsSources?.local || !addable.length || adding"
+              :disabled="obsDown || !obsSources?.local || !addable.length || adding"
               aria-haspopup="true"
               aria-controls="add-overlay"
               @click="addMenu?.toggle($event)"
@@ -68,22 +69,23 @@
             <span v-if="obsSources && !obsSources.local" class="muted">{{ t('obsSources.notLocal') }}</span>
           </div>
         </div>
-        <div class="items-scroll">
+        <p v-if="state.studioMode" class="muted">{{ t('scene.studioNote') }}</p>
+        <div class="items-scroll tbl-wrap">
         <p v-if="!current.items.length">{{ t('scene.noItems') }}</p>
         <!-- One row per item; its name opens an editor row under it (one at a time), whose tabs group what can be
              changed. Field changes update in place, so the next click lands where it was aimed. -->
         <ShownList v-else whole skip no-search :items="rows" :label="t('scene.item')" :text="(i) => i.source">
-        <table class="table source-list">
-          <caption>{{ t('scene.order') }}</caption>
+        <table class="fixed-cols table source-list" aria-describedby="scene-order">
           <thead>
             <tr>
               <th scope="col" class="grip"><span class="sr-only">{{ t('scene.dragHint') }}</span></th>
+              <th scope="col" class="num-head">#</th>
               <th scope="col">{{ t('scene.item') }}</th>
-              <th scope="col">{{ t('scene.kind') }}</th>
-              <th scope="col" class="geo-head">{{ t('scene.position') }}</th>
-              <th scope="col">{{ t('scene.shown') }}</th>
-              <th scope="col">{{ t('scene.locked') }}</th>
-              <th scope="col">{{ t('scene.move') }}</th>
+              <th scope="col" class="w-kind">{{ t('scene.kind') }}</th>
+              <th scope="col" class="geo-head">{{ t('scene.geometry') }}</th>
+              <th scope="col" class="w-flag">{{ t('scene.shown') }}</th>
+              <th scope="col" class="w-flag">{{ t('scene.locked') }}</th>
+              <th scope="col" class="w-move"><span class="sr-only">{{ t('scene.move') }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -99,7 +101,8 @@
                   faded: item.groupHidden,
                 }"
                 :data-item="item.id"
-                draggable="true"
+                :title="item.groupHidden ? t('scene.underHidden', { group: item.group }) : undefined"
+                :draggable="!obsDown"
                 @dragstart="onDragstart($event, item)"
                 @dragover="onDragover($event, item)"
                 @dragleave="over = null"
@@ -108,9 +111,9 @@
               >
                 <!-- Mouse dragging only; the arrow buttons and the menu move it from the keyboard. -->
                 <td class="grip" aria-hidden="true"><i class="pi pi-bars"></i></td>
+                <!-- A group folds its items away; they are numbered under it (9.1) and fade while it is hidden. -->
+                <td class="num">{{ item.num }}</td>
                 <th scope="row">
-                  <!-- A group folds its items away; they are numbered under it (9.1) and fade while it is hidden. -->
-                  <span class="num">{{ item.num }}</span>
                   <Button
                     v-if="item.kind === 'group'"
                     :icon="folded.has(item.source) ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"
@@ -133,14 +136,15 @@
                   >
                     <i class="pi pi-angle-right" aria-hidden="true"></i><i :class="kindIcon(item.kind)" class="kind" aria-hidden="true"></i><span class="source">{{ item.source }}</span>
                   </button>
+                  <small v-if="item.kind === 'group'" class="muted">{{ t('scene.groupCount', { n: item.children?.length ?? 0 }) }}</small>
                   <RouterLink v-if="duplicates.has(item.source)" to="/obs-sources" class="dup">{{ t('scene.duplicate') }}</RouterLink>
                 </th>
                 <td class="kind-cell">{{ kindText(item.kind) }}</td>
-                <td class="geo">{{ geoText(item) }}</td>
+                <td class="geo">{{ geoText(item)[0] }}<span v-if="geoText(item)[1]">{{ geoText(item)[1] }}</span></td>
                 <td>
                   <ToggleSwitch
                     :model-value="item.enabled"
-                    :disabled="busy.has(item.id)"
+                    :disabled="busy.has(item.id) || obsDown"
                     :aria-label="t('scene.showItem', { item: item.source })"
                     @update:model-value="(v: boolean) => change(item, { enabled: v })"
                   />
@@ -151,7 +155,7 @@
                     text
                     rounded
                     :class="{ locked: item.locked }"
-                    :disabled="busy.has(item.id)"
+                    :disabled="busy.has(item.id) || obsDown"
                     :aria-pressed="item.locked"
                     :aria-label="t('scene.lockItem', { item: item.source })"
                     @click="change(item, { locked: !item.locked })"
@@ -162,7 +166,7 @@
                     icon="pi pi-arrow-up"
                     text
                     rounded
-                    :disabled="sib(item).at === 0 || busy.has(item.id)"
+                    :disabled="sib(item).at === 0 || busy.has(item.id) || obsDown"
                     :aria-label="t('scene.forward', { item: item.source })"
                     @click="move(item, sib(item).at - 1)"
                   />
@@ -170,7 +174,7 @@
                     icon="pi pi-arrow-down"
                     text
                     rounded
-                    :disabled="sib(item).at === sib(item).count - 1 || busy.has(item.id)"
+                    :disabled="sib(item).at === sib(item).count - 1 || busy.has(item.id) || obsDown"
                     :aria-label="t('scene.backward', { item: item.source })"
                     @click="move(item, sib(item).at + 1)"
                   />
@@ -178,7 +182,7 @@
                     icon="pi pi-ellipsis-v"
                     text
                     rounded
-                    :disabled="busy.has(item.id)"
+                    :disabled="busy.has(item.id) || obsDown"
                     :aria-label="t('scene.moreMoves', { item: item.source })"
                     aria-haspopup="true"
                     aria-controls="move-menu"
@@ -187,12 +191,12 @@
                 </td>
               </tr>
               <tr v-if="open === item.id" :id="`editor-${item.id}`" class="editor">
-                <td colspan="7">
+                <td colspan="8">
                   <SceneItemEditor
                     :ref="editors.keep(item.id)"
                     :item="item"
                     :editor="editor"
-                    :busy="busy.has(item.id)"
+                    :busy="busy.has(item.id) || obsDown"
                     :siblings="siblings(item)"
                     :local="obsSources?.local"
                     :move="(to: number) => move(item, to)"
@@ -217,6 +221,7 @@ import Button from 'openvue/button'
 import Menu from 'openvue/menu'
 import type { MenuItem } from 'openvue/menuitem'
 import Select from 'openvue/select'
+import Checkbox from 'openvue/checkbox'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -226,10 +231,10 @@ import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import FullPage from './FullPage.vue'
 import ShownList from './ShownList.vue'
-import { errorToast } from './toasts'
+import { errorToast, successToast } from './toasts'
 import { servicesDown } from './status'
 import { useLiveEvents } from './liveState'
-import { addOverlay, overlayName, overlayRows, useObsSources, sizeText } from './obsSources'
+import { addOverlay, overlayName, overlayRows, pickedBoard, sizeText, useObsSources } from './obsSources'
 import SceneItemEditor from './SceneItemEditor.vue'
 import { type ItemChange, useItemEditor } from './sceneItemEditor'
 import SceneList from './SceneList.vue'
@@ -242,6 +247,8 @@ const { t } = useI18n()
 const toast = useToast()
 const live = useLiveEvents()
 const state = computed(() => live.value.obsState)
+// OBS is down (the page's notice says so): nothing here can reach it, so every control that would is grey, scene buttons too.
+const obsDown = computed(() => servicesDown.obs)
 // The scene this page edits: the preview in studio mode, else the one on air.
 const editingPreview = computed(() => !!state.value?.studioMode && !!state.value.preview)
 const target = computed(() => (editingPreview.value ? state.value?.preview : state.value?.scene) ?? undefined)
@@ -278,8 +285,7 @@ const duplicates = computed(
   () =>
     new Set(
       overlayRows(obsSources.value?.sources ?? [])
-        .filter((r) => r.sources.length > 1)
-        .flatMap((r) => r.sources.map((s) => s.name)),
+        .flatMap((r) => r.sources.slice(1).map((s) => s.name)),
     ),
 )
 
@@ -320,14 +326,22 @@ const adding = ref(false)
 const addable = computed<MenuItem[]>(() => {
   const scene = target.value
   if (!scene) return []
-  return overlayRows(obsSources.value?.sources ?? [])
-    .filter((r) => r.url && !r.scenes.includes(scene))
-    .map((r) => ({
-      label: t('scene.overlayOption', { name: overlayName(r, t), size: sizeText(r.entry.size, t) }),
+  const rows = overlayRows(obsSources.value?.sources ?? [])
+  return rows
+    .map((r) => {
+      if (r.key !== 'leaderboard-other') return { r, name: overlayName(r, t) }
+      // 「排行榜」 is this month's check-ins until its source has a row of its own; the board is changed on its page.
+      const board = pickedBoard(rows, 'checkins', 'month')
+      return { r: board.sources.length ? r : board, name: t('scene.leaderboard') }
+    })
+    .filter(({ r }) => r.url && !r.scenes.includes(scene))
+    .map(({ r, name }) => ({
+      label: t('scene.overlayOption', { name, size: sizeText(r.entry.size, t) }),
       command: async () => {
         adding.value = true
         try {
           await addOverlay(scene, r, t)
+          toast.add(successToast(t('scene.added', { name, scene, size: sizeText(r.entry.size, t) })))
         } catch (e) {
           report(e)
         } finally {
@@ -360,6 +374,12 @@ async function move(item: ItemRow, to: number) {
     })
   })
 }
+const moveBelow = (item: ItemRow, other: ItemRow) => {
+  const items = siblings(item)
+  const from = items.findIndex((o) => o.id === item.id)
+  const at = items.findIndex((o) => o.id === other.id)
+  return move(item, from < at ? at : at + 1)
+}
 const nameButtons = useRowRefs<HTMLElement>()
 const editors = useRowRefs<{ focusBelow: () => void }>()
 watch(current, () => {
@@ -367,11 +387,12 @@ watch(current, () => {
   const id = moved.value
   void nextTick(() => nameButtons.get(id)?.focus())
 })
-const moveBelow = (item: ItemRow, other: ItemRow) => {
-  const items = siblings(item)
-  const from = items.findIndex((o) => o.id === item.id)
-  const at = items.findIndex((o) => o.id === other.id)
-  return move(item, from < at ? at : at + 1)
+async function takeLive() {
+  const next = state.value?.preview
+  await studio(async () => {
+    await transitionNow(transition.value ?? undefined)
+    toast.add(successToast(t('scene.wentLive', { scene: next })))
+  })
 }
 
 // The row menu: to the front or the back, or right below another item (opens the editor at that field).
@@ -381,6 +402,8 @@ function openMoveMenu(e: Event, item: ItemRow, i: number) {
   const last = siblings(item).length - 1
   moveItems.value = [
     { label: t('scene.toFront'), icon: 'pi pi-angle-double-up', disabled: i === 0, command: () => move(item, 0) },
+    { label: t('scene.oneUp'), icon: 'pi pi-angle-up', disabled: i === 0, command: () => move(item, i - 1) },
+    { label: t('scene.oneDown'), icon: 'pi pi-angle-down', disabled: i === last, command: () => move(item, i + 1) },
     { label: t('scene.toBack'), icon: 'pi pi-angle-double-down', disabled: i === last, command: () => move(item, last) },
     {
       label: t('scene.belowMenu'),
@@ -400,6 +423,7 @@ const dragged = ref<number | null>(null)
 const over = ref<number | null>(null)
 const dropSide = ref<'before' | 'after'>('before')
 function onDragstart(e: DragEvent, item: ItemRow) {
+  if (obsDown.value) return e.preventDefault()
   dragged.value = item.id
   e.dataTransfer?.setData('text/plain', String(item.id))
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
@@ -430,15 +454,22 @@ const editor = useItemEditor({ state, target, current, rows, siblings, change, r
 const { open, editorTab, placements, transforms, rel } = editor
 // The relative alignment's choice, which the page's tests set directly.
 defineExpose({ rel })
+// Another scene starts with every editor closed.
+watch(target, () => (open.value = null))
 
-const geoText = (item: ItemRow) => {
+// Position on one line, size (and turn) under it.
+const geoText = (item: ItemRow): [string, string?] => {
   const p = placements.value.get(item.id)
-  if (!p) return EMPTY
+  if (!p) return [EMPTY]
+  // Sound only is a matter of the input's kind; an empty text or a missing image has no size but still a position.
+  if (!p.width && item.kind === 'group') return [t('scene.emptyGroup')]
+  if (item.kind.startsWith('wasapi_')) return [t('obsSources.audioOnly')]
   const at = `${Math.round(p.x)}, ${Math.round(p.y)}`
+  if (!p.width) return [at]
   const tr = transforms.value.get(item.id)
   const turned = tr?.rotation ? ` · ${tr.rotation}°` : ''
   const flipped = tr && (tr.flip_h || tr.flip_v) ? ` · ${t('scene.flipped')}` : ''
-  return (p.width ? `${at} · ${Math.round(p.width)} × ${Math.round(p.height)}` : at) + turned + flipped
+  return [at, `${Math.round(p.width)} × ${Math.round(p.height)}${turned}${flipped}`]
 }
 
 async function change(item: ItemRow, what: ItemChange) {
@@ -461,9 +492,21 @@ async function change(item: ItemRow, what: ItemChange) {
 </script>
 
 <style scoped>
+.geo span {
+  display: block;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
 /* A large editor takes the window's whole width, not the 72rem of the other pages. */
 main.scenes-page {
   max-width: 120rem;
+}
+
+.scene-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
 }
 
 /* Wide and tall enough: the page fits the window and each pane scrolls; the table head stays. In a window too short for
@@ -519,12 +562,12 @@ main.scenes-page {
 }
 
 /* One column (narrow, or too short for the two panes above): the scenes go in a grid, as many across as fit, and keep
-   to exactly three rows (SceneList.vue's row size), so the items are near. While more rows are below, the last one
+   to exactly five rows (SceneList.vue's row size), so the items are near. While more rows are below, the last one
    fades out. The same rules twice: a container query and a media query cannot share one block. */
 @container view (max-width: 48rem) {
   .pane:first-child :deep(.scene-list) {
     grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
-    max-height: calc(3 * var(--sc-row) + 2 * var(--sc-gap));
+    max-height: calc(5 * var(--sc-row) + 4 * var(--sc-gap));
     overflow-y: auto;
   }
 
@@ -536,7 +579,7 @@ main.scenes-page {
 @media (max-height: 559.98px) {
   .pane:first-child :deep(.scene-list) {
     grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
-    max-height: calc(3 * var(--sc-row) + 2 * var(--sc-gap));
+    max-height: calc(5 * var(--sc-row) + 4 * var(--sc-gap));
     overflow-y: auto;
   }
 
@@ -545,20 +588,44 @@ main.scenes-page {
   }
 }
 
-/* Each side is a card, as the prototype. */
-.pane {
-  padding: 1rem 1.125rem;
-  border: 1px solid var(--p-surface-500);
-  border-radius: 6px;
-  background: var(--p-surface-900);
+/* A narrow page lists every scene. */
+@container view (max-width: 45rem) {
+  .pane:first-child :deep(.scene-list.scene-list) {
+    max-height: none;
+    mask-image: none;
+  }
 }
 
 .pane h2 {
   margin: 0;
 }
 
+/* Set widths fit the items pane down to its two-line rows, narrower than the page-wide limit for them (style.css). */
+@container view (min-width: 45.0625rem) {
+  .source-list.fixed-cols {
+    table-layout: fixed;
+  }
+}
+
+.num-head {
+  width: 3rem;
+}
+
+.w-kind,
+.geo-head {
+  width: 8rem;
+}
+
+.w-flag {
+  width: 4.5rem;
+}
+
+.w-move {
+  width: 9.5rem;
+}
+
 .grip {
-  width: 1.5rem;
+  width: 2.5rem;
   padding-inline: 0.25rem;
   color: var(--p-text-muted-color);
   cursor: grab;
@@ -584,6 +651,23 @@ main.scenes-page {
   margin: 0;
 }
 
+.items-head .order {
+  font-size: 0.8125rem;
+}
+
+.items-head .add {
+  margin-left: 0;
+}
+
+.items-scroll {
+  margin-top: 0;
+}
+
+/* No height limit of its own (style.css caps a .tbl-wrap): two panes size it, and one column scrolls with the page. */
+.scene-panes .items-scroll {
+  max-height: none;
+}
+
 .stag {
   padding: 0 0.5rem;
   border-radius: 999px;
@@ -602,7 +686,6 @@ main.scenes-page {
 
 .table {
   width: 100%;
-  max-width: 60rem;
 }
 
 .item-name {
@@ -714,7 +797,6 @@ tbody th {
 
 /* Numbers from the front; a group's items are indented under it and fade while it is hidden. */
 .num {
-  display: inline-block;
   min-width: 2rem;
   color: var(--p-text-muted-color);
   font-variant-numeric: tabular-nums;
@@ -727,6 +809,7 @@ tbody th {
 
 tr.child > th {
   padding-left: 2rem;
+  background: linear-gradient(var(--p-surface-600), var(--p-surface-600)) no-repeat 1rem 0 / 2px 100%;
 }
 
 tr.faded > * {
@@ -756,11 +839,31 @@ tr.faded > * {
   white-space: nowrap;
 }
 
-/* Too wide for every column, too wide for the two-line rows: the position goes (it is in the item's editor). */
+/* Too wide for the table's full set of columns, too wide for the two-line rows: the position, then the number, go. They are
+   in the item's editor, and the row's place shows the order. They keep a column of no width: the open editor's row spans
+   every column, and one taken out would come back as an empty column at the end. */
 @container view (min-width: 45.0625rem) and (max-width: 58rem) {
-  .geo,
-  .geo-head {
+  .geo.geo,
+  .geo-head.geo-head {
+    width: 0;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  .geo span {
     display: none;
+  }
+}
+
+@container view (min-width: 45.0625rem) and (max-width: 48rem) {
+  .num.num,
+  .num-head.num-head {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
   }
 }
 
@@ -778,13 +881,38 @@ tr.faded > * {
     order: 1;
   }
 
-  /* The name keeps to one line and ends in an ellipsis; the button still reads the whole name. */
+  /* The name keeps to one line and ends in an ellipsis; the button still reads the whole name. A group's count and
+     the duplicate mark go under it. */
   tbody tr[data-item] > th {
-    display: flex;
+    display: grid;
     flex: 1 1 0;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
+    justify-items: start;
     order: 2;
     min-width: 0;
+  }
+
+  th > .fold {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  th > .item-name {
+    grid-column: 2;
+    grid-row: 1;
+    max-width: 100%;
+  }
+
+  th > small,
+  th > .dup {
+    grid-column: 2;
+    margin-inline-start: 0.25rem;
+  }
+
+  .geo span {
+    display: inline;
+    margin-inline-start: 0.5rem;
   }
 
   .item-name {
@@ -856,6 +984,26 @@ tr.faded > * {
 
   tr.open[data-item] > * {
     background: none;
+  }
+}
+
+/* With room to spare the duplicate mark stays beside the name. */
+@container view (min-width: 30rem) and (max-width: 45rem) {
+  tbody tr[data-item] > th {
+    grid-template-columns: auto minmax(0, max-content) max-content;
+    justify-content: start;
+  }
+
+  th > .dup {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+/* A phone of 320px: the name takes the first line beside the grip, or nothing of it shows; the switches go under it. */
+@container view (max-width: 19rem) {
+  tbody tr[data-item] > th {
+    flex-basis: calc(100% - 4rem);
   }
 }
 
@@ -932,5 +1080,10 @@ tr.faded > * {
   display: inline-flex;
   gap: 0.5rem;
   align-items: center;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--p-surface-700);
+  border-radius: 999px;
+  background: var(--p-surface-900);
+  font-size: 0.875rem;
 }
 </style>

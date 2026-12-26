@@ -105,6 +105,7 @@ export function useItemEditor(page: {
       await write
       // A page size, file, font or text may change the source's size on the canvas, which OBS sends no event for.
       geometry.value++
+      toast.add(successToast(t('scene.src.changed', { source: item.source })))
     } catch (e) {
       report(e)
       // What OBS has now, rather than a guess (another change may have failed too).
@@ -166,21 +167,26 @@ export function useItemEditor(page: {
       // A change made or still on its way meanwhile is newer than this read: the form keeps it.
       if (writing || edits.get(item.source) !== changed) return
       sources.value = new Map(sources.value).set(item.source, got)
+      // With the lists at hand the pickers can name what is set now.
+      for (const key of listedFields(item)) void loadOptions(item, key)
     } catch (e) {
       report(e)
     }
   })
 
+  /** True when OBS took the change. */
   async function transform(item: ItemRow, what: Schemas['TransformChange']) {
     const now = transforms.value.get(item.id)
-    if (!now) return
+    if (!now) return false
     // A read started meanwhile (another scene, maybe with the same item ID) has the newer values: keep those.
     const read = transformRead
-    if (!(await change(item, { transform: what })) || read !== transformRead) return
+    const ok = await change(item, { transform: what })
+    if (!ok || read !== transformRead) return ok
     const next = { ...now, ...Object.fromEntries(Object.entries(what).filter(([, v]) => v !== undefined && v !== null)) }
     transforms.value = new Map(transforms.value).set(item.id, next as Schemas['ItemTransform'])
     // Crop and the bounding box change its size on the canvas, which OBS sends no event for.
     if (what.crop || what.bounds) geometry.value++
+    return true
   }
 
   const rel = ref<{ ref: string; side: Side; cross: Cross; ox: number; oy: number }>({ ref: 'canvas', side: 'top', cross: 'middle', ox: 0, oy: 0 })
@@ -231,7 +237,8 @@ export function useItemEditor(page: {
     const other = r.ref === 'canvas' ? undefined : placements.value.get(Number(r.ref))
     const refBox = other ? boxOf(other, other) : { left: 0, top: 0, width: canvas.value.width, height: canvas.value.height }
     const corner = alignedCorner(own, refBox, r.side, r.cross, { x: r.ox ?? 0, y: r.oy ?? 0 }, !other)
-    void place(item, pointOf(corner.left, corner.top, own.align, own))
+    const to = pointOf(corner.left, corner.top, own.align, own)
+    if (await place(item, to) && !stale()) toast.add(successToast(t('scene.aligned', { item: item.source, x: Math.round(to.x), y: Math.round(to.y) })))
   }
 
   // Size: with 等比例 (the default) the other side follows, at least 1; OBS gets the new scale.
@@ -253,6 +260,8 @@ export function useItemEditor(page: {
         : { width: Math.max(1, Math.round(v * ratio)), height: v }
     const read = placementRead
     if ((await change(item, { size })) && read === placementRead) placements.value = new Map(placements.value).set(item.id, { ...now, ...size })
+    // A group scales what is in it.
+    if (item.kind === 'group') geometry.value++
   }
 
   // The canvas and each item's position in the edited scene, read again as OBS's scenes and items change.
@@ -290,14 +299,19 @@ export function useItemEditor(page: {
   const outside = (p: Schemas['Placement']) =>
     !!canvas.value && (p.x < 0 || p.y < 0 || p.x > canvas.value.width || p.y > canvas.value.height)
 
+  /** True when OBS took the change. */
   async function place(item: ItemRow, what: Partial<Schemas['Placement']>) {
     const now = placements.value.get(item.id)
-    if (!now) return
+    if (!now) return false
     const next = { x: now.x, y: now.y, align: now.align, ...what }
     // OBS sends no event when an item moves, so the next change starts from this one, not the last read; unless a
     // read started meanwhile (another scene, maybe with the same item ID), whose values are newer.
     const read = placementRead
-    if ((await change(item, { placement: next })) && read === placementRead) placements.value = new Map(placements.value).set(item.id, { ...now, ...next })
+    const ok = await change(item, { placement: next })
+    if (ok && read === placementRead) placements.value = new Map(placements.value).set(item.id, { ...now, ...next })
+    // A group takes what is in it along.
+    if (item.kind === 'group') geometry.value++
+    return ok
   }
 
   return {

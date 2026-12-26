@@ -9,7 +9,7 @@
         :class="{ live: s.name === state.scene, preview: state.studioMode && s.name === state.preview }"
         :title="s.name"
         :aria-pressed="s.name === picked"
-        :disabled="busy"
+        :disabled="busy || servicesDown.obs"
         @click="choose(s.name)"
       >
         <span class="thumb" aria-hidden="true"></span>
@@ -25,7 +25,7 @@
         :label="s.name"
         :severity="s.name !== picked ? 'secondary' : undefined"
         :aria-pressed="s.name === picked"
-        :disabled="busy"
+        :disabled="busy || servicesDown.obs"
         @click="choose(s.name)"
       />
       <span v-if="s.name === state.scene" class="tag">{{ t('scene.onAir') }}</span>
@@ -37,13 +37,17 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useToast } from 'openvue/usetoast'
 import { useI18n } from 'vue-i18n'
+import { successToast } from './toasts'
+import { servicesDown } from './status'
 import { firstKeeping } from './tabs'
 import { type StreamingState, previewScene, switchScene } from './scenes'
 
 const props = defineProps<{ state: StreamingState & { scene: string }; list?: boolean; limit?: number }>()
 const emit = defineEmits<{ error: [e: unknown] }>()
 const { t } = useI18n()
+const toast = useToast()
 const busy = ref(false)
 const picked = computed(() => (props.state.studioMode ? props.state.preview : props.state.scene))
 
@@ -75,6 +79,7 @@ async function choose(scene: string) {
   busy.value = true
   try {
     await (props.state.studioMode ? previewScene(scene) : switchScene(scene))
+    if (!props.state.studioMode) toast.add(successToast(t('scene.switched', { scene })))
   } catch (e) {
     emit('error', e)
   } finally {
@@ -119,7 +124,7 @@ async function choose(scene: string) {
   padding: var(--sc-pad) 0.5rem;
   border: 2px solid transparent;
   border-radius: 6px;
-  background: var(--p-surface-950);
+  background: var(--p-surface-900);
   color: inherit;
   font: inherit;
   text-align: start;

@@ -12,6 +12,10 @@
     </button>
   </nav>
   <div v-if="shownTab(item) === 'layout'" class="editor-grid">
+    <template v-if="item.kind === 'group'">
+      <span></span>
+      <span class="hint">{{ t('scene.groupBox') }}</span>
+    </template>
     <!-- Locked in OBS: where it sits and how large it is stay as they are; its order still changes. -->
     <template v-if="item.locked">
       <span></span>
@@ -23,6 +27,7 @@
     <template v-if="placements.get(item.id)">
       <span>{{ t('scene.position') }}</span>
       <span class="fields">
+        <small>X</small>
         <NumberBox
           :model-value="round(placements.get(item.id)!.x, 1)"
           :max-fraction-digits="1"
@@ -31,6 +36,7 @@
           class="coord"
           :save="(x: number) => place(item, { x })"
         />
+        <small>Y</small>
         <NumberBox
           :model-value="round(placements.get(item.id)!.y, 1)"
           :max-fraction-digits="1"
@@ -44,6 +50,7 @@
       <!-- Size on the canvas; 等比例 keeps its width ÷ height (on unless turned off). -->
       <span>{{ t('scene.size') }}</span>
       <span class="fields">
+        <small>{{ t('scene.wide') }}</small>
         <NumberBox
           :model-value="Math.round(placements.get(item.id)!.width)"
           v-bind="within(Math.round(placements.get(item.id)!.width), 1)"
@@ -62,6 +69,7 @@
           :disabled="busy || item.locked"
           @click="toggleRatio(item)"
         />
+        <small>{{ t('scene.tall') }}</small>
         <NumberBox
           :model-value="Math.round(placements.get(item.id)!.height)"
           v-bind="within(Math.round(placements.get(item.id)!.height), 1)"
@@ -84,55 +92,63 @@
         />
         <span v-if="!item.group && outside(placements.get(item.id)!)" class="warn">{{ t('scene.outside') }}</span>
       </span>
+      <!-- Against the canvas (inside it) or another item (outside it), once: nothing follows later. -->
       <template v-if="item.group">
         <span></span>
         <span class="hint">{{ t('scene.inGroup', { group: item.group }) }}</span>
       </template>
-      <!-- Against the canvas (inside it) or another item (outside it), once: nothing follows later. -->
       <template v-if="placements.get(item.id)!.width && !item.group">
         <span>{{ t('scene.relative') }}</span>
-        <span class="fields">
-          <Select
-            v-model="rel.ref"
-            :options="refOptions(item)"
-            option-label="label"
-            option-value="value"
-            :aria-label="t('scene.relativeRef', { item: item.source })"
-            :disabled="busy || item.locked"
-          />
-          <SelectButton
-            v-model="rel.side"
-            :options="SIDES"
-            :option-label="(v: Side) => t(`scene.sides.${v}`)"
-            :allow-empty="false"
-            :aria-label="t('scene.relativeSide')"
-            :disabled="busy || item.locked"
-          />
-          <SelectButton
-            v-model="rel.cross"
-            :options="CROSSES"
-            :option-label="(v: Cross) => t(`scene.crosses.${v}`)"
-            :allow-empty="false"
-            :aria-label="t('scene.relativeCross')"
-            :disabled="busy || item.locked || rel.side === 'center'"
-          />
-          <NumberBox
-            v-model="rel.ox"
-            :max-fraction-digits="1"
-            :use-grouping="false"
-            :aria-label="t('scene.offsetX')"
-            class="coord"
-            :disabled="busy || item.locked"
-          />
-          <NumberBox
-            v-model="rel.oy"
-            :max-fraction-digits="1"
-            :use-grouping="false"
-            :aria-label="t('scene.offsetY')"
-            class="coord"
-            :disabled="busy || item.locked"
-          />
-          <Button :label="t('scene.apply')" size="small" severity="secondary" :disabled="busy || item.locked" @click="alignOnce(item)" />
+        <!-- Where it goes, then by how much and 套用. -->
+        <span class="rel">
+          <span class="fields">
+            <Select
+              v-model="rel.ref"
+              :options="refOptions(item)"
+              option-label="label"
+              option-value="value"
+              :aria-label="t('scene.relativeRef', { item: item.source })"
+              :disabled="busy || item.locked"
+            />
+            <SelectButton
+              v-model="rel.side"
+              :options="SIDES"
+              :option-label="(v: Side) => t(`scene.sides.${v}`)"
+              :allow-empty="false"
+              :aria-label="t('scene.relativeSide')"
+              :disabled="busy || item.locked"
+            />
+            <SelectButton
+              v-model="rel.cross"
+              :options="CROSSES"
+              :option-label="(v: Cross) => t(`scene.crosses.${v}`)"
+              :allow-empty="false"
+              :aria-label="t('scene.relativeCross')"
+              :disabled="busy || item.locked || rel.side === 'center'"
+            />
+          </span>
+          <span class="fields">
+            <small>{{ t('scene.offset') }}</small>
+            <small>X</small>
+            <NumberBox
+              v-model="rel.ox"
+              :max-fraction-digits="1"
+              :use-grouping="false"
+              :aria-label="t('scene.offsetX')"
+              class="coord"
+              :disabled="busy || item.locked"
+            />
+            <small>Y</small>
+            <NumberBox
+              v-model="rel.oy"
+              :max-fraction-digits="1"
+              :use-grouping="false"
+              :aria-label="t('scene.offsetY')"
+              class="coord"
+              :disabled="busy || item.locked"
+            />
+            <Button :label="t('scene.apply')" size="small" severity="secondary" :disabled="busy || item.locked" @click="alignOnce(item)" />
+          </span>
         </span>
         <span></span>
         <span class="hint">{{ t('scene.relativeHint') }}</span>
@@ -140,7 +156,7 @@
     </template>
     <p v-else class="muted">{{ t('scene.noPlacement') }}</p>
     <!-- Order: a number counted from the front (1), or right below another item. -->
-    <span>{{ t('scene.order') }}</span>
+    <span>{{ t('scene.move') }}</span>
     <span class="fields">
       <label :for="`index-${item.id}`">{{ t('scene.indexBefore') }}</label>
       <NumberBox
@@ -191,6 +207,7 @@
           class="index"
           :save="(v: number) => transform(item, { rotation: v })"
         />
+        <small>{{ t('scene.degrees') }}</small>
         <Button
           v-for="d in [0, 90, 180, 270]"
           :key="d"
@@ -208,6 +225,7 @@
           v-for="f in (['flip_h', 'flip_v'] as const)"
           :key="f"
           :label="t(`scene.${f}`)"
+          :icon="f === 'flip_h' ? 'pi pi-arrows-h' : 'pi pi-arrows-v'"
           size="small"
           severity="secondary"
           :aria-pressed="transforms.get(item.id)![f]"
@@ -230,6 +248,7 @@
             :save="(v: number) => transform(item, { crop: { ...transforms.get(item.id)!.crop, [side]: Math.max(0, v) } })"
           />
         </template>
+        <small>px</small>
       </span>
       <span>{{ t('scene.bounds') }}</span>
       <span class="fields">
@@ -251,7 +270,7 @@
           size="small"
           text
           :disabled="busy || item.locked"
-          @click="transform(item, RESET)"
+          @click="resetTransform"
         />
       </span>
     </template>
@@ -283,17 +302,18 @@
         </template>
         <span>{{ t('scene.src.pageSize') }}</span>
         <span class="fields">
-          <NumberBox
-            v-for="k in (['width', 'height'] as const)"
-            :key="k"
-            :model-value="Number(field(item, k) ?? 0)"
-            v-bind="within(Number(field(item, k) ?? 0), 1, 16384)"
-            :max-fraction-digits="0"
-            :use-grouping="false"
-            :aria-label="t(`scene.src.${k}`)"
-            class="coord"
-            :save="(v: number) => setField(item, k, v)"
-          />
+          <template v-for="k in (['width', 'height'] as const)" :key="k">
+            <small>{{ t(k === 'width' ? 'scene.wide' : 'scene.tall') }}</small>
+            <NumberBox
+              :model-value="Number(field(item, k) ?? 0)"
+              v-bind="within(Number(field(item, k) ?? 0), 1, 16384)"
+              :max-fraction-digits="0"
+              :use-grouping="false"
+              :aria-label="t(`scene.src.${k}`)"
+              class="coord"
+              :save="(v: number) => setField(item, k, v)"
+            />
+          </template>
           <span class="hint">{{ t('scene.src.pageSizeHint') }}</span>
         </span>
         <span>{{ t('scene.src.css') }}</span>
@@ -328,12 +348,20 @@
           @change="(e: Event) => setField(item, 'text', (e.target as HTMLTextAreaElement).value)"
         />
         <span>{{ t('scene.src.font') }}</span>
-        <span class="fields">
-          <InputText
-            :model-value="String(fontOf(item).face ?? '')"
+        <span class="fields" @keydown.esc.capture="faceDraft = null">
+          <!-- Common fonts to pick; any other name can be typed. -->
+          <!-- Typing changes the model on every key (and fires `change`); the name is sent on a pick, when the list closes (Enter) or on blur; Esc drops what was typed. -->
+          <Select
+            :model-value="faceDraft ?? String(fontOf(item).face ?? '')"
+            :options="FONTS"
+            editable
             :aria-label="t('scene.src.fontFace')"
-            @change="(e: Event) => setField(item, 'font', { ...fontOf(item), face: (e.target as HTMLInputElement).value })"
+            @update:model-value="(v: string | null) => (faceDraft = v)"
+            @change="(e: { value: string | null; originalEvent?: Event | null }) => e.originalEvent?.type !== 'input' && commitFace(e.value)"
+            @hide="commitFace()"
+            @blur="commitFace()"
           />
+          <small>{{ t('scene.size') }}</small>
           <NumberBox
             :model-value="Number(fontOf(item).size ?? 36)"
             v-bind="within(Number(fontOf(item).size ?? 36), 1, 1000)"
@@ -343,6 +371,7 @@
             class="index"
             :save="(v: number) => setField(item, 'font', { ...fontOf(item), size: v })"
           />
+          <small>{{ t('scene.src.colorShort') }}</small>
           <input
             type="color"
             class="color"
@@ -355,7 +384,7 @@
       <!-- Capture and audio: choices come from OBS; the window shows only for a specific window. -->
       <template v-else-if="['video_capture', 'app_audio', 'game'].includes(sources.get(item.source)!.family)">
         <template v-for="key in listedFields(item)" :key="key">
-          <span>{{ t(`scene.src.${key}`) }}</span>
+          <span>{{ t(sources.get(item.source)!.family === 'app_audio' ? 'scene.src.app' : `scene.src.${key}`) }}</span>
           <Select
             :model-value="field(item, key)"
             :options="options.get(`${item.source}/${key}`) ?? []"
@@ -367,6 +396,10 @@
             @show="loadOptions(item, key)"
             @update:model-value="(v: unknown) => setField(item, key, v, key === 'resolution' ? { res_type: 1 } : {})"
           />
+          <template v-if="sources.get(item.source)!.family === 'app_audio'">
+            <span></span>
+            <span class="hint">{{ t('scene.src.appHint') }}</span>
+          </template>
         </template>
       </template>
       <!-- Image: its file, typed in when OBS runs on this computer; elsewhere OBS changes it. -->
@@ -395,8 +428,10 @@ import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import Textarea from 'openvue/textarea'
-import { computed, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
+import { useToast } from 'openvue/usetoast'
 import { useI18n } from 'vue-i18n'
+import { infoToast } from './toasts'
 import type { Cross, Side } from './relativeAlign'
 import { ALIGNS, type Align, BOUNDS, type BoundsKind, CROSSES, type ItemChange, type ItemEditor, RESET, SIDES } from './sceneItemEditor'
 import type { ItemRow } from './scenes'
@@ -448,6 +483,18 @@ const {
   loadOptions,
   refreshSource,
 } = editor
+const toast = useToast()
+const FONTS = ['Noto Sans TC', '微軟正黑體', 'jf open 粉圓', 'Taipei Sans TC']
+// The editor's own transform() waits for OBS, keeps the shown values in step and reads the size again.
+async function resetTransform() {
+  if (await transform(item, RESET)) toast.add(infoToast(t('scene.transformReset', { item: item.source })))
+}
+const faceDraft = ref<string | null>(null)
+function commitFace(value = faceDraft.value) {
+  faceDraft.value = null
+  if (value === null || value === String(fontOf(item).face ?? '')) return
+  void setField(item, 'font', { ...fontOf(item), face: value })
+}
 const at = computed(() => siblings.findIndex((r) => r.id === item.id))
 // OpenVue's InputNumber writes its shown text back on every blur and Enter, edited or not, and NumberBox saves only
 // another value. A field showing fewer digits than OBS has is given the rounded number, and one already outside its
@@ -457,6 +504,24 @@ const round = (v: number, digits: number) => Number(v.toFixed(digits))
 </script>
 
 <style scoped>
+/* The words beside a field (X, 寬, 偏移, px): the size and colour of the row's own label, so they do not crowd into a
+   dark lump at a smaller size. */
+.editor-grid small {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.rel {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Its label beside the first of the two lines. */
+.editor-grid > span:not([class]):has(+ .rel) {
+  align-self: start;
+  padding-top: 0.5rem;
+}
+
 .wide {
   width: min(100%, 28rem);
 }

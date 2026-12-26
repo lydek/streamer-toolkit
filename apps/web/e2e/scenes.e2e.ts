@@ -55,7 +55,14 @@ test('the item table keeps short cells on one line, and the scene list fills its
   await status.dblclick()
   expect(await page.evaluate(() => getSelection()!.toString())).toBe('')
   const oneLine = (loc: ReturnType<typeof page.locator>) =>
-    loc.evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height < parseFloat(getComputedStyle(e).lineHeight) * 1.8 + 16))
+    loc.evaluateAll((els) =>
+      els.every((e) => {
+        // What the cell holds, not the cell: the icon buttons beside it make the row taller.
+        const inside = document.createRange()
+        inside.selectNodeContents(e)
+        return inside.getBoundingClientRect().height < parseFloat(getComputedStyle(e).lineHeight) * 1.8
+      }),
+    )
   for (const width of [1440, 800, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(page.locator('.kind-cell').first()).toBeVisible()
@@ -142,8 +149,8 @@ test('on a phone each item is two lines, its switches and more beside the name; 
   for (const width of [800, 1280, 1600]) {
     await page.setViewportSize({ width, height: 900 })
     for (const row of await lines()) expect(row.lines, `${width}px`).toHaveLength(1)
-    await expect(page.locator('tbody .num').first()).toBeVisible()
-    // The position column is there only when the card is wide enough for every column.
+    // The number and position columns are there only when the card is wide enough for every column.
+    await expect(page.locator('tbody .num').first()).toBeVisible({ visible: width > 800 })
     if (width === 800) await expect(page.locator('tbody .geo').first()).toBeHidden()
     if (width === 1600) await expect(page.locator('tbody .geo').first()).toBeVisible()
   }
@@ -247,8 +254,8 @@ test('stacked, the scenes go in a grid and the items table fills its card; on a 
 })
 
 // Stacked when narrow (800 × 900) and when wide but too short for two panes (1440 × 500, more across, so more scenes).
-for (const [count, fades, width, height] of [[9, true, 800, 900], [3, false, 800, 900], [30, true, 1440, 500]] as const) {
-  test(`stacked at ${width} × ${height}, ${count} scenes: the list ${fades ? 'is exactly three rows high, its last row fading until scrolled to the end' : 'stays within three rows and does not fade'}`, async ({ page }) => {
+for (const [count, fades, width, height] of [[24, true, 800, 900], [3, false, 800, 900], [30, true, 1440, 500]] as const) {
+  test(`stacked at ${width} × ${height}, ${count} scenes: the list ${fades ? 'is exactly five rows high, its last row fading until scrolled to the end' : 'stays within five rows and does not fade'}`, async ({ page }) => {
     await mockAdmin(page)
     const names = Array.from({ length: count }, (_, i) => `Scene ${i + 1}`)
     const state = { scene: names[0], scenes: names.map((name) => ({ name, items: [] })), inputs: [], streaming: false, recording: false }
@@ -263,20 +270,20 @@ for (const [count, fades, width, height] of [[9, true, 800, 900], [3, false, 800
     const box = () =>
       list.evaluate((el) => {
         const row = el.querySelector('li')!.getBoundingClientRect().height
-        return { height: el.clientHeight, three: 3 * row + 2 * parseFloat(getComputedStyle(el).rowGap), rows: new Set([...el.children].map((li) => Math.round(li.getBoundingClientRect().top))).size }
+        return { height: el.clientHeight, five: 5 * row + 4 * parseFloat(getComputedStyle(el).rowGap), rows: new Set([...el.children].map((li) => Math.round(li.getBoundingClientRect().top))).size }
       })
     const b = await box()
     if (fades) {
-      // More rows than fit: the box is three rows and two gaps, no half row showing.
-      expect(b.rows).toBeGreaterThan(3)
-      expect(Math.abs(b.height - b.three)).toBeLessThanOrEqual(1)
+      // More rows than fit: the box is five rows and four gaps, no half row showing.
+      expect(b.rows).toBeGreaterThan(5)
+      expect(Math.abs(b.height - b.five)).toBeLessThanOrEqual(1)
       await expect(list).toHaveClass(/\bmore\b/)
       await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
       await expect(list).not.toHaveClass(/\bmore\b/)
       await list.evaluate((el) => el.scrollTo({ top: 0 }))
       await expect(list).toHaveClass(/\bmore\b/)
     } else {
-      expect(b.height).toBeLessThanOrEqual(b.three + 1)
+      expect(b.height).toBeLessThanOrEqual(b.five + 1)
       await expect(list).not.toHaveClass(/\bmore\b/)
     }
   })
