@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import ScenesPage from './ScenesPage.vue'
+import { useObsSources } from './obsSources'
 import { kindKey } from './scenes'
+import { setServicesDown } from './status'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
@@ -338,14 +340,16 @@ describe('ScenesPage', () => {
     const wrapper = await page()
     snapshot(connected())
     await flushPromises()
-    expect(wrapper.findAll('tbody tr')[0].get('.geo').text()).toBe('40, 30 · 400 × 600')
+    const geo = () => wrapper.findAll('tbody tr')[0].get('.geo')
+    // The position, and the size on a line of its own under it.
+    expect([geo().element.firstChild!.textContent, geo().get('span').text()]).toEqual(['40, 30', '400 × 600'])
     await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
     const width = () => wrapper.get(`input[aria-label="${t('scene.width', { item: 'Chat overlay' })}"]`)
     await width().setValue('200')
     await width().trigger('blur')
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, size: { width: 200, height: 300 } } })
-    expect(wrapper.findAll('tbody tr')[0].get('.geo').text()).toBe('40, 30 · 200 × 300')
+    expect(geo().get('span').text()).toBe('200 × 300')
     await wrapper.findAll('button').find((b) => b.text() === t('scene.ratio'))!.trigger('click')
     await width().setValue('250')
     await width().trigger('blur')
@@ -647,14 +651,20 @@ describe('ScenesPage', () => {
     const wrapper = await page()
     snapshot(connected())
     await flushPromises()
-    await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
-    await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t('scene.tabs.transform'))!.trigger('click')
-    await flushPromises()
+    const openTransform = async (name: string) => {
+      await wrapper.findAll('.item-name').find((b) => b.text() === name)!.trigger('click')
+      await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t('scene.tabs.transform'))!.trigger('click')
+      await flushPromises()
+    }
+    await openTransform('Chat overlay')
     // Another scene goes on air whose item 2 is turned 90°; then the first read answers.
     const other = connected('Opening')
     other.scenes[0].items = [item(2, 'Logo', 'image_source')] as never[]
     send({ type: 'obs.state', payload: other })
     await flushPromises()
+    // The other scene starts with its editors closed.
+    expect(wrapper.find('tr.editor').exists()).toBe(false)
+    await openTransform('Logo')
     lateAnswer()
     await flushPromises()
     expect(wrapper.findAll('tbody tr')[0].get('.geo').text()).toContain('90°')
@@ -768,12 +778,16 @@ describe('ScenesPage', () => {
     let release!: () => void
     put.mockImplementationOnce(() => new Promise((r) => (release = () => r({ data: undefined, response: new Response(null, { status: 204 }) }))))
     const face = wrapper.get(`input[aria-label="${t('scene.src.fontFace')}"]`)
-    // setValue fires the field's change too.
+    // Typing sends nothing; leaving the field saves the name.
     await face.setValue('Noto Sans TC')
+    const fonts = () => put.mock.calls.filter((c) => c[1].body.fields.font).map((c) => c[1].body.fields.font)
+    expect(fonts()).toEqual([])
+    await face.trigger('blur')
+    // The picker reports leaving the field a moment later.
+    await vi.waitFor(() => expect(fonts()).toEqual([{ face: 'Noto Sans TC' }]))
     const size = wrapper.findAllComponents(InputNumber).find((c) => c.props('ariaLabel') === t('scene.src.fontSize'))!
     size.vm.$emit('update:modelValue', 48)
     await flushPromises()
-    const fonts = () => put.mock.calls.filter((c) => c[1].body.fields.font).map((c) => c[1].body.fields.font)
     expect(fonts()).toEqual([{ face: 'Noto Sans TC' }])
     release()
     await flushPromises()
@@ -856,7 +870,9 @@ describe('ScenesPage', () => {
         data:
           path === '/api/admin/obs/source'
             ? { family: 'video_capture', fields: { res_type: 0 }, url_hidden: false }
-            : { canvas: { width: 1920, height: 1080 }, items: [] },
+            : path === '/api/admin/obs/source/options'
+              ? []
+              : { canvas: { width: 1920, height: 1080 }, items: [] },
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = await page()
@@ -883,6 +899,42 @@ describe('ScenesPage', () => {
     expect(put).toHaveBeenCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, position: 1 } })
   })
 
+  it('greys out everything that would reach OBS while it is down', async () => {
+    const wrapper = await page()
+    snapshot(connected())
+    await flushPromises()
+    const off = () => ['#studio-mode', '[data-item] input[role="switch"]', '.scene-list button', `[aria-label="${t('scene.lockItem', { item: 'Capture' })}"]`].map((s) => wrapper.get(s).attributes('disabled') !== undefined)
+    expect(off()).toEqual([false, false, false, false])
+    setServicesDown({ twitch: false, obs: true })
+    await flushPromises()
+    expect(off()).toEqual([true, true, true, true])
+    expect(wrapper.get('[data-item]').attributes('draggable')).toBe('false')
+    setServicesDown({ twitch: false, obs: false })
+  })
+
+  it('offers the leaderboard in the overlay menu until its source has a row of its own', async () => {
+    const board = { name: 'Board', overlay: '/overlay/leaderboard/?board=checkins&period=month', scenes: ['Opening'], indirect: [] }
+    let sources: unknown[] = []
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data: path === '/api/admin/obs/sources' ? { local: true, sources } : { canvas: { width: 1920, height: 1080 }, items: [] },
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    const wrapper = await page()
+    snapshot(connected())
+    const labels = async () => {
+      useObsSources(true)
+      await flushPromises()
+      return wrapper.findAllComponents(Menu).flatMap((m) => (m.props('model') ?? []).map((i) => String(i.label)))
+    }
+    const generic = t('scene.overlayOption', { name: t('scene.leaderboard'), size: '400 × 500' })
+    expect(await labels()).toContain(generic)
+    sources = [board]
+    const after = await labels()
+    expect(after).not.toContain(generic)
+    expect(after.filter((l) => l.includes('400 × 500'))).toHaveLength(1)
+  })
+
   it('says OBS is not connected and links to its settings', async () => {
     const wrapper = await page()
     snapshot(empty)
@@ -907,6 +959,7 @@ describe('ScenesPage', () => {
     await buttons[0].trigger('click')
     await flushPromises()
     expect(put).toHaveBeenCalledWith('/api/admin/obs/scene', { body: { scene: 'Opening' } })
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'success', summary: t('scene.switched', { scene: 'Opening' }) }))
     // The view follows OBS, not the click.
     expect(wrapper.get('[aria-pressed="true"] .name').text()).toBe('Game')
     send({ type: 'obs.state', payload: connected('Opening') })
@@ -921,7 +974,7 @@ describe('ScenesPage', () => {
     await flushPromises()
     const rows = wrapper.findAll('tbody tr')
     // A known kind reads as its name; another shows as OBS names it.
-    expect(rows.map((r) => [r.get('th .num').text(), r.get('th .item-name').text(), r.findAll('td')[1].text()])).toEqual([
+    expect(rows.map((r) => [r.get('.num').text(), r.get('th .item-name').text(), r.get('.kind-cell').text()])).toEqual([
       ['1', 'Chat overlay', t('scene.kinds.browser')],
       ['2', 'Capture', 'spout_capture'],
     ])

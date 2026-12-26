@@ -113,9 +113,9 @@
     },
     "followLive": "跟著直播中（{scene}）",
     "followPreview": "跟著預覽（{scene}）",
-    "inScene": "在「{scene}」",
+    "inScene": "在「{scene}」聽得到",
     "none": "這個場景沒有聲音來源。",
-    "notInScene": "這個場景沒有（{n}）",
+    "notInScene": "這個場景聽不到（{n}）",
     "global": "全域，每個場景都有",
     "scenes": "{n} 個場景",
     "noScene": "沒有用在任何場景",
@@ -128,7 +128,11 @@
       "off": "不監聽",
       "monitor_only": "只監聽（不送出）",
       "monitor_and_output": "監聽並送出"
-    }
+    },
+    "shared": "音量和靜音是整個來源共用的，每個場景都一樣；換場景只會改變聽得到哪些。",
+    "everyScene": "每個場景都有",
+    "micMutedToast": "麥克風靜音了，觀眾聽不到你。",
+    "micOpenToast": "麥克風打開了。"
   },
   "scene": {
     "overlayOption": "{name}　{size}",
@@ -147,7 +151,7 @@
     "width": "「{item}」的寬",
     "height": "「{item}」的高",
     "ratio": "等比例",
-    "lockedNote": "鎖定中：位置、大小和對齊都不能改，順序可以。",
+    "lockedNote": "鎖定中：位置、大小、變形都不能改；順序和來源設定可以。",
     "unlock": "解鎖",
     "rotation": "旋轉",
     "rotationOf": "「{item}」旋轉幾度",
@@ -174,16 +178,16 @@
       "scale_to_height": "依高度縮放",
       "max_only": "只縮小不放大"
     },
-    "boundsNone": "「大小」直接縮放內容",
+    "boundsNone": "大小直接縮放內容",
     "boundsBox": "「大小」變成外框，內容依這裡的方式放進去",
     "resetTransform": "變形全部還原",
     "sourceShared": "來源設定整個來源共用：其他場景裡的「{source}」也會一起變。",
     "src": {
       "url": "網址",
-      "pageSize": "網頁大小",
+      "pageSize": "畫面大小",
       "width": "網頁寬",
       "height": "網頁高",
-      "pageSizeHint": "網頁本身的大小，和畫面上的大小分開",
+      "pageSizeHint": "px，網頁本身的大小，和畫面上的大小分開",
       "css": "自訂 CSS",
       "shutdown": "沒顯示時關掉網頁（省資源，但重新顯示時會從頭載入）",
       "refresh": "重新整理",
@@ -199,9 +203,13 @@
       "resolution": "解析度",
       "window": "視窗",
       "capture_mode": "擷取方式",
-      "pick": "選一個"
+      "pick": "選一個",
+      "colorShort": "顏色",
+      "app": "程式",
+      "appHint": "只收這個程式的聲音",
+      "changed": "「{source}」的來源設定改好了，用到它的場景都會跟著變。"
     },
-    "sourceInObs": "這種來源（例如外掛的）只能在 OBS 的「屬性」修改。",
+    "sourceInObs": "外掛的來源，這裡只能看；要改請到 OBS 的「屬性」。",
     "sourceUrlHidden": "這個瀏覽器來源開啟的不是本工具 Overlay，網址不在這裡顯示，請在 OBS 修改。",
     "relative": "相對對齊",
     "relativeRef": "「{item}」對齊哪裡",
@@ -247,8 +255,8 @@
     "kind": "類型",
     "shown": "顯示",
     "locked": "鎖定",
-    "showItem": "顯示「{item}」",
-    "lockItem": "鎖定「{item}」",
+    "showItem": "顯示：{item}",
+    "lockItem": "鎖定：{item}",
     "dragHint": "拖曳排序",
     "move": "順序",
     "forward": "「{item}」往前",
@@ -256,9 +264,9 @@
     "duplicate": "重複",
     "studio": "工作室模式",
     "preview": "預覽",
-    "transition": "轉場到直播",
+    "transition": "轉場",
     "transitionKind": "轉場方式",
-    "studioNote": "點場景只會設成預覽，按「轉場到直播」才換掉直播畫面。",
+    "studioNote": "工作室模式：改的是預覽畫面，按「轉場」後才會上直播。",
     "addOverlay": "加入 Overlay",
     "align": "對齊",
     "alignOf": "「{item}」的對齊方式",
@@ -284,7 +292,7 @@
       "game": "遊戲擷取",
       "window": "視窗擷取",
       "monitor": "螢幕擷取",
-      "camera": "視訊擷取裝置",
+      "camera": "視訊擷取",
       "image": "圖片",
       "slideshow": "圖片投影片",
       "media": "媒體",
@@ -292,7 +300,25 @@
       "audioIn": "音訊輸入",
       "audioOut": "音訊輸出",
       "appAudio": "應用程式音訊"
-    }
+    },
+    "headLine": "直播中：{scene} · {count} 個場景",
+    "groupCount": "{n} 個物件",
+    "underHidden": "「{group}」隱藏中，這個物件也看不到",
+    "added": "已把「{name}」加進「{scene}」（{size}）。",
+    "wentLive": "「{scene}」上直播了。",
+    "switched": "已切換到「{scene}」。",
+    "oneUp": "上移一格",
+    "oneDown": "下移一格",
+    "emptyGroup": "沒有物件",
+    "groupBox": "群組的位置和大小是框住裡面物件的範圍；改了會一起移動、縮放裡面的物件。",
+    "wide": "寬",
+    "tall": "高",
+    "degrees": "度",
+    "transformReset": "「{item}」的變形還原了。",
+    "aligned": "「{item}」移到 {x}, {y}。",
+    "geometry": "位置 · 大小",
+    "offset": "偏移",
+    "leaderboard": "排行榜"
   },
   "obsStatus": {
     "in": "在 OBS：{n} 個場景，{live}",
@@ -317,7 +343,7 @@
     "switchHint": "打開開關就加進這個場景，寬高照建議大小",
     "audioOnly": "只有聲音",
     "copy": "複製網址",
-    "copyFor": "複製「{name}」的網址",
+    "copyFor": "複製網址：{name}",
     "sources": "{n} 個來源",
     "duplicate": "「{name}」在 OBS 有 {n} 個來源，{effect}。",
     "duplicateWhy": "同一個來源放在多個場景沒關係，同一個場景放兩次才會疊。",
@@ -346,7 +372,7 @@
       "break": "休息卡片",
       "warnings": "警語",
       "goals": "目標條",
-      "captions": "字幕",
+      "captions": "即時字幕",
       "avatar": "跳跳",
       "requests": "觀眾點播",
       "leaderboardOther": "排行榜：其他",
@@ -371,7 +397,7 @@
       "requests": "觀眾點的 YouTube 影片",
       "leaderboard": "這個榜在這段期間的排名",
       "shoutouts": "推薦頻道時播的 Clip",
-      "credits": "片尾名單"
+      "credits": "片尾名單、揪團前的感謝名單"
     },
     "twice": {
       "chat": "聊天訊息會重複出現",
@@ -389,7 +415,8 @@
       "shoutouts": "Clip 會同時重複播放",
       "credits": "感謝名單會同時重複播放",
       "avatar": "跳跳會重複出現"
-    }
+    },
+    "boardShows": "{period}的{board}排行"
   },
   "avatar": {
     "apps": {

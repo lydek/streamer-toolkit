@@ -64,13 +64,13 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatList } from '../format'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import { DB_SILENT, FADER_BOTTOM, FADER_TOP, dbToPos, meterFill, parseDb, posToDb } from './mixer'
-import { kindIcon } from './scenes'
-import { errorToast } from './toasts'
-import { formatList } from '../format'
+import { kindIcon, kindKey } from './scenes'
+import { errorToast, infoToast, warnToast } from './toasts'
 
 type Monitor = Schemas['Monitor']
 const MONITORS: Monitor[] = ['off', 'monitor_only', 'monitor_and_output']
@@ -85,6 +85,8 @@ const props = defineProps<{
   mic?: boolean
   /** The source's kind, when a scene names it. */
   kind?: string
+  /** How many scenes OBS has, so an input in all of them says so. */
+  sceneCount?: number
 }>()
 
 const { t } = useI18n()
@@ -114,11 +116,13 @@ const db = computed(() => draft.value?.db ?? props.input.volumeDb ?? 0)
 const rounded = computed(() => Math.round(db.value * 10) / 10)
 const dbText = computed(() => (rounded.value <= DB_SILENT ? '−∞' : rounded.value.toFixed(1)))
 const boost = computed(() => rounded.value > 0)
+// The kind, then where it is heard.
 const where = computed(() => {
   const i = props.input
-  if (i.global) return t('mixer.global')
+  const kind = props.kind && kindKey(props.kind) ? t(kindKey(props.kind)!) : props.kind
   const n = i.scenes?.length ?? 0
-  return n ? t('mixer.scenes', { n }) : t('mixer.noScene')
+  const at = i.global ? t('mixer.global') : n && n === props.sceneCount ? t('mixer.everyScene') : n ? t('mixer.scenes', { n }) : t('mixer.noScene')
+  return kind ? `${kind} · ${at}` : at
 })
 
 type Change = { volume_db?: number; muted?: boolean; monitor?: Monitor }
@@ -127,6 +131,8 @@ const put = (body: Change) => api(client.PUT('/api/admin/obs/input', { body: { i
 async function change(body: Change) {
   try {
     await put(body)
+    // The mic is the one viewers miss at once.
+    if (props.mic && body.muted !== undefined) toast.add(body.muted ? warnToast(t('mixer.micMutedToast')) : infoToast(t('mixer.micOpenToast')))
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   }
@@ -226,6 +232,14 @@ async function setVolume(next: NonNullable<typeof pending>, send: (body: Change)
 .mix-grid > .p-select {
   grid-area: monitor;
   width: min(12rem, 100%);
+}
+
+/* On one line the column is as wide as its widest cell, and a percentage of that depends on the select's own text, so
+   each row got another width; a fixed one lines the rows up. */
+@container (min-width: 40rem) {
+  .mix-grid > .p-select {
+    width: 12rem;
+  }
 }
 
 .mix-name {

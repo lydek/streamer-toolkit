@@ -8,7 +8,7 @@
         <label for="obs-scene">{{ t('obsSources.scene') }}</label>
         <Select v-model="scene" input-id="obs-scene" :aria-label="t('obsSources.scene')" :options="sceneOptions" option-label="label" option-value="value" :filter="sceneOptions.length > 15" />
       </div>
-      <span v-if="scene && data?.local" class="muted">{{ t('obsSources.switchHint') }}</span>
+      <span v-if="scene && data?.local" class="muted hint">{{ t('obsSources.switchHint') }}</span>
     </div>
     <!-- The duplicate warnings have their own grid: beside the picker they wrapped to a different place each. -->
     <div v-if="duplicates.length" class="dups">
@@ -25,15 +25,15 @@
     </div>
     <ShownList whole skip no-search :items="shown" :label="t('obsSources.overlay')" :text="rowName">
     <div class="table-scroll tbl-wrap card">
-    <table class="table source-list">
+    <table class="fixed-cols table source-list">
       <thead>
         <tr>
-          <th scope="col">{{ t('obsSources.overlay') }}</th>
+          <th scope="col" class="w-name">{{ t('obsSources.overlay') }}</th>
           <th scope="col">{{ t('obsSources.shows') }}</th>
-          <th v-if="scene" scope="col">{{ t('obsSources.inScene', { scene }) }}</th>
-          <th v-if="scene" scope="col">{{ t('obsSources.otherScenes') }}</th>
-          <th scope="col">{{ t('obsSources.size') }}</th>
-          <th scope="col"><span class="sr-only">{{ t('obsSources.actions') }}</span></th>
+          <th v-if="scene" scope="col" class="w-in">{{ t('obsSources.inScene', { scene }) }}</th>
+          <th v-if="scene" scope="col" class="w-other">{{ t('obsSources.otherScenes') }}</th>
+          <th scope="col" class="w-size">{{ t('obsSources.size') }}</th>
+          <th scope="col" class="w-act"><span class="sr-only">{{ t('obsSources.actions') }}</span></th>
         </tr>
       </thead>
       <tbody v-for="g in groups" :key="g.id">
@@ -52,7 +52,7 @@
             <span v-if="r.sources.length > 1" class="chip">{{ t('obsSources.sources', { n: r.sources.length }) }}</span>
             <span v-if="!r.entry.path" class="sr-only">{{ t('home.unbuilt') }}</span>
           </th>
-          <td v-if="r.key === 'leaderboard-other'" :data-label="t('obsSources.shows')">
+          <td v-if="r.key === 'leaderboard-other'" class="c-shows" :data-label="t('obsSources.shows')">
             <div class="pick">
               <Select
                 v-model="pick.board"
@@ -72,8 +72,8 @@
               />
             </div>
           </td>
-          <td v-else :data-label="t('obsSources.shows')" class="muted">{{ t(`obsSources.desc.${r.entry.id}`) }}</td>
-          <td :data-label="t('obsSources.inScene', { scene })" v-if="scene">
+          <td v-else :data-label="t('obsSources.shows')" class="c-shows muted">{{ shows(r) }}</td>
+          <td class="c-in" :data-label="t('obsSources.inScene', { scene })" v-if="scene">
             <template v-if="r.url">
               <ToggleSwitch
                 :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
@@ -84,7 +84,7 @@
               <small v-if="indirectIn(r, scene)" class="muted via">{{ t(`obsSources.via.${indirectIn(r, scene)}`) }}</small>
             </template>
           </td>
-          <td :data-label="t('obsSources.otherScenes')" v-if="scene">
+          <td class="c-other" :data-label="t('obsSources.otherScenes')" v-if="scene">
             <!-- Keyed by the scene: a jump to another one leaves every list closed. -->
             <details v-if="others(r).length" :key="scene" class="others">
               <summary>{{ t('obsSources.moreScenes', { n: others(r).length }) }}</summary>
@@ -98,7 +98,7 @@
             </details>
             <span v-else class="muted">{{ EMPTY }}</span>
           </td>
-          <td :data-label="t('obsSources.size')">{{ sizeText(r.entry.size, t) }}</td>
+          <td class="c-size" :data-label="t('obsSources.size')">{{ sizeText(r.entry.size, t) }}</td>
           <td class="end">
             <Button
               v-if="r.url"
@@ -203,6 +203,12 @@ async function setInScene(r: OverlayRow, on: boolean) {
   }
 }
 
+// A leaderboard's own board and period say what it shows.
+const shows = (r: OverlayRow) =>
+  r.board
+    ? t('obsSources.boardShows', { board: t(`overlay.leaderboard.${r.board.board}`), period: t(`leaderboard.periods.${r.board.period}`) })
+    : t(`obsSources.desc.${r.entry.id}`)
+
 async function copy(path: string) {
   try {
     // shortcut: under `tauri dev` this is the Vite URL, which works only while Vite runs.
@@ -224,6 +230,23 @@ watch(
 </script>
 
 <style scoped>
+.w-name {
+  width: 12rem;
+}
+
+.w-in {
+  width: 8rem;
+}
+
+.w-other,
+.w-act {
+  width: 9.5rem;
+}
+
+.w-size {
+  width: 8rem;
+}
+
 .field {
   display: flex;
   flex-wrap: wrap;
@@ -274,6 +297,10 @@ tbody th[scope='row'] {
   color: var(--p-text-muted-color);
 }
 
+.hint {
+  font-size: 0.875rem;
+}
+
 .chip {
   margin-inline-start: 0.5rem;
   padding: 0 0.375rem;
@@ -282,6 +309,7 @@ tbody th[scope='row'] {
   color: var(--p-yellow-200);
   font-size: 0.75rem;
   font-weight: 400;
+  white-space: nowrap;
 }
 
 .pi-check {
@@ -347,6 +375,8 @@ tbody th[scope='row'] {
 }
 
 .table th[scope='col'],
+.c-size,
+.others summary,
 .end :deep(.p-button) {
   white-space: nowrap;
 }
@@ -359,10 +389,73 @@ tbody th[scope='row'] {
   }
 }
 
-/* A narrow window lays each row out as lines (the shared table rule); the copy button closes its row. */
+/* A narrow window: three lines a row, no column names. Name and switch; what it shows across the row; other scenes,
+   size and copy. */
 @container view (max-width: 45rem) {
-  .end {
-    margin-left: auto;
+  /* Named twice (.table.source-list) to win over the shared labelled-card table. */
+  .table.source-list tbody tr:not(.group) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .table.source-list tbody tr:not(.group) > td::before {
+    content: none;
+  }
+
+  .table.source-list tbody tr:not(.group) > th {
+    grid-area: 1 / 1;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-in {
+    grid-area: 1 / 2 / 2 / 4;
+    justify-self: end;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-shows {
+    grid-area: 2 / 1 / 3 / 4;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-other {
+    grid-area: 3 / 1;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-size {
+    grid-area: 3 / 2;
+  }
+
+  .table.source-list tbody tr:not(.group) > .end {
+    grid-area: 3 / 3;
+    justify-self: end;
+  }
+}
+
+/* Large text in a phone: the name takes its row, so it never shrinks to a sliver beside the switch. */
+@container view (max-width: 20rem) {
+  .table.source-list tbody tr:not(.group) > th {
+    grid-area: 1 / 1 / 2 / 4;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-in {
+    grid-area: 2 / 1 / 3 / 4;
+    justify-self: start;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-shows {
+    grid-area: 3 / 1 / 4 / 4;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-other {
+    grid-area: 4 / 1;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-size {
+    grid-area: 4 / 2;
+  }
+
+  .table.source-list tbody tr:not(.group) > .end {
+    grid-area: 4 / 3;
   }
 }
 

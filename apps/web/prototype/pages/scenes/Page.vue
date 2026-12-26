@@ -122,7 +122,7 @@
                     size="small"
                     class="fold"
                     :aria-expanded="!folded.has(item.source)"
-                    :aria-label="t(folded.has(item.source) ? 'scene.unfold' : 'scene.fold', { group: item.source })"
+                    :aria-label="t('scene.foldGroup', { group: item.source })"
                     @click="toggleFold(item.source)"
                   />
                   <button
@@ -504,6 +504,12 @@ main.scenes-page {
   max-width: 120rem;
 }
 
+.scene-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
 /* Wide and tall enough: the page fits the window and each pane scrolls; the table head stays. In a window too short for
    that (canPinTop, also a large text size) --page-head-h is 0 and the title scrolls away first. */
 @media (min-height: 560px) {
@@ -836,18 +842,30 @@ tr.faded > * {
 }
 
 /* Too wide for the table's full set of columns, too wide for the two-line rows: the position, then the number, go. They are
-   in the item's editor, and the row's place shows the order. */
+   in the item's editor, and the row's place shows the order. They keep a column of no width: the open editor's row spans
+   every column, and one taken out would come back as an empty column at the end. */
 @container view (min-width: 45.0625rem) and (max-width: 58rem) {
-  .geo,
-  .geo-head {
+  .geo.geo,
+  .geo-head.geo-head {
+    width: 0;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  .geo span {
     display: none;
   }
 }
 
 @container view (min-width: 45.0625rem) and (max-width: 48rem) {
-  .num,
-  .num-head {
-    display: none;
+  .num.num,
+  .num-head.num-head {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
   }
 }
 
@@ -971,7 +989,6 @@ tr.faded > * {
   }
 }
 
-/* A phone of 320px: the name takes the first line, or nothing of it shows; the switches go under it. */
 /* With room to spare the duplicate mark stays beside the name. */
 @container view (min-width: 30rem) and (max-width: 45rem) {
   tbody tr[data-item] > th {
@@ -985,9 +1002,10 @@ tr.faded > * {
   }
 }
 
-@container view (max-width: 20rem) {
+/* A phone of 320px: the name takes the first line beside the grip, or nothing of it shows; the switches go under it. */
+@container view (max-width: 19rem) {
   tbody tr[data-item] > th {
-    flex-basis: calc(100% - 2.5rem);
+    flex-basis: calc(100% - 4rem);
   }
 }
 
