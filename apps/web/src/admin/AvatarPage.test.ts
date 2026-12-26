@@ -63,19 +63,21 @@ describe('AvatarPage', () => {
   it('follows the live VTuber Plus status and its current face', async () => {
     const w = await page()
     const joy = () => w.findAll('button').find((b) => b.text() === t('avatar.face.joy'))!
-    expect(w.get('.empty-cell').text()).toBe(t('avatar.notConnected'))
+    expect(w.get('.sub').text()).toBe(t('avatar.notConnected'))
+    expect(w.find('.dot.on').exists()).toBe(false)
     expect(joy().attributes('disabled')).toBeDefined()
     live.value = { ...live.value, avatar: { address: 'localhost:4430', connected: true, expression: 'joy' } }
     await w.vm.$nextTick()
-    expect(w.get('.empty-cell').text()).toBe(t('avatar.connected', { url: 'ws://localhost:4430/vtplus' }))
+    expect(w.get('.sub').text()).toBe(t('avatar.connected', { url: 'ws://localhost:4430/vtplus' }))
+    expect(w.find('.dot.on').exists()).toBe(true)
     // The address can be highlighted to copy it (style.css: `.copyable`).
-    expect(w.get('.empty-cell').classes()).toContain('copyable')
+    expect(w.get('.sub').classes()).toContain('copyable')
     expect(w.get('h1').element.parentElement!.textContent).toContain(t('avatar.current', { face: t('avatar.face.joy') }))
     expect(joy().attributes('aria-pressed')).toBe('true')
     expect(joy().attributes('disabled')).toBeUndefined()
     live.value = { ...live.value, avatar: { address: 'localhost:4430', connected: false, expression: 'neutral' } }
     await w.vm.$nextTick()
-    expect(w.get('.empty-cell').text()).toBe(t('avatar.notConnected'))
+    expect(w.get('.sub').text()).toBe(t('avatar.notConnected'))
     expect(joy().attributes('disabled')).toBeDefined()
   })
 

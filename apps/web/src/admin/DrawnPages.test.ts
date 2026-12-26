@@ -33,7 +33,7 @@ describe('虛擬形象', () => {
     const w = await page(AvatarPage, '/avatar')
     await flushPromises()
     expect(w.get('h1').text()).toBe(t('pages.avatar.name'))
-    expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([t('avatar.notConnected')])
+    expect(w.findAll('.app-head .copyable').map((e) => e.text())).toEqual([t('avatar.notConnected')])
     expect(w.get('a[href$="/settings/connections#vtuber-plus"]').text()).toBe(t('avatar.setup'))
     expect(button(w, t('avatar.setup')).attributes('disabled')).toBeDefined()
     expect(w.get('.empty').text()).toBe(t('avatar.noInteractions'))

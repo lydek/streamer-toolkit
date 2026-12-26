@@ -318,7 +318,7 @@ defineExpose({ open })
 
 <style scoped>
 .vtp-dialog {
-  width: min(48rem, calc(100vw - 2rem));
+  width: min(38rem, calc(100vw - 2rem));
 }
 
 .vtp-steps {
@@ -342,7 +342,7 @@ defineExpose({ open })
   display: grid;
   gap: 0.25rem;
   margin: 0;
-  flex: 1 1 8rem;
+  flex: 1 1 12rem;
   min-width: 0;
 }
 

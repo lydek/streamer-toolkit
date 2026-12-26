@@ -452,8 +452,11 @@ describe('跳跳 mic', () => {
   it('says OBS is not connected as a notice, not an error, and reads no levels', async () => {
     detect.input = 'Mic'
     const w = await page()
+    // Before the first word from the Host the mic can be picked: nothing says OBS is down yet.
+    expect(w.findAllComponents(Select)[0].props('disabled')).toBe(false)
     await hello(down)
     expect(w.get('.banner').text()).toContain(t('avatar.mic.obsDown'))
+    expect(w.findAllComponents(Select)[0].props('disabled')).toBe(true)
     expect(w.find('[role="alert"]').exists()).toBe(false)
     expect(w.get('[role="meter"]').attributes('aria-valuenow')).toBe('0')
     expect(sockets).toHaveLength(1)

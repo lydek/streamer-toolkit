@@ -5,13 +5,18 @@
       <div class="apps">
         <section class="tbl-wrap" aria-labelledby="av-vtuberPlus">
           <div class="tbl-top">
-            <h3 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h3>
+            <div class="app-head">
+              <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-box"></i></span>
+              <div>
+                <h3 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h3>
+                <span class="sub copyable">
+                  <span class="dot" :class="{ on: status?.connected }" aria-hidden="true"></span>
+                  {{ status?.connected ? t('avatar.connected', { url: `ws://${status.address}/vtplus` }) : t('avatar.notConnected') }}
+                </span>
+              </div>
+            </div>
             <RouterLink to="/settings/connections#vtuber-plus" class="p-button p-button-sm p-button-secondary">{{ t('avatar.setup') }}</RouterLink>
           </div>
-          <!-- The address is copied when setting VTuber Plus up, so the line can be highlighted. -->
-          <p class="empty-cell copyable">
-            {{ status?.connected ? t('avatar.connected', { url: `ws://${status.address}/vtplus` }) : t('avatar.notConnected') }}
-          </p>
           <dl class="health">
             <dt id="av-hp">{{ t('avatar.health') }}</dt>
             <dd class="hp-line">
@@ -25,31 +30,28 @@
             </dd>
           </dl>
         </section>
-        <section class="tbl-wrap" aria-labelledby="av-vseeface">
+        <section class="tbl-wrap soon" aria-labelledby="av-vseeface">
           <div class="tbl-top">
-            <h3 id="av-vseeface" class="tbl-head">{{ t('avatar.apps.vseeface') }}</h3>
+            <div class="app-head">
+              <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-video"></i></span>
+              <h3 id="av-vseeface" class="tbl-head">{{ t('avatar.apps.vseeface') }}</h3>
+            </div>
             <Button :label="t('avatar.setup')" severity="secondary" size="small" disabled />
           </div>
         </section>
       </div>
 
-      <section class="tbl-wrap" aria-labelledby="av-faces">
+      <section aria-labelledby="av-faces">
         <h3 id="av-faces" class="tbl-head">{{ t('avatar.faces') }}</h3>
         <div class="faces">
-          <Button
-            v-for="f in FACES"
-            :key="f"
-            :label="t(`avatar.face.${f}`)"
-            :severity="status?.expression === f ? undefined : 'secondary'"
-            :aria-pressed="status?.expression === f"
-            :disabled="!status?.connected"
-            @click="express(f)"
-          />
+          <button v-for="f in FACES" :key="f" type="button" :title="FACE_NAMES[f]" :aria-pressed="status?.expression === f" :disabled="!status?.connected" @click="express(f)">
+            <i :class="FACE_ICONS[f]" aria-hidden="true"></i>{{ t(`avatar.face.${f}`) }}
+          </button>
         </div>
       </section>
 
-      <section class="tbl-wrap" aria-labelledby="av-interactions">
-        <ShownList ref="found" skip :items="interactions" head-class="tbl-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
+      <section aria-labelledby="av-interactions">
+        <ShownList ref="found" skip :items="interactions" head-class="sec-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
         <template #head>
           <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
         </template>
@@ -57,47 +59,49 @@
           <Button ref="addButton" :label="t('avatar.add')" icon="pi pi-plus" @click="found?.reveal(), dialog?.open()" />
         </template>
         <template #default="{ items }">
-        <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
-        <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
-        <div v-else-if="loaded && !interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
-        <table v-else-if="loaded" class="table interactions">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('avatar.name') }}</th>
-              <th scope="col">{{ t('avatar.content') }}</th>
-              <th scope="col">{{ t('avatar.triggers') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('avatar.test') }}</span></th>
-              <th scope="col"><span class="sr-only">{{ t('avatar.editTitle') }}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="i in items" :key="i.id" :data-interaction="i.id">
-              <th scope="row">{{ i.name }}</th>
-              <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
-              <td :data-label="t('avatar.triggers')">{{ formatList(i.triggers.map(triggerText)) || EMPTY }}</td>
-              <td class="end">
-                <Button
-                  v-if="status?.running === i.id"
-                  :label="t('avatar.stop')"
-                  icon="pi pi-stop-circle"
-                  severity="secondary"
-                  size="small"
-                  :aria-label="t('avatar.stopLabel', { name: i.name })"
-                  @click="stop(i)"
-                />
-                <Button v-else :label="t('avatar.test')" icon="pi pi-play" severity="secondary" size="small" @click="test(i)" />
-              </td>
-              <td class="end">
-                <Button icon="pi pi-pencil" text :aria-label="t('avatar.editLabel', { name: i.name })" @click="dialog?.open(i)" />
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="tbl-wrap">
+          <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
+          <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
+          <div v-else-if="loaded && !interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
+          <table v-else-if="loaded" class="fixed-cols table interactions">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('avatar.name') }}</th>
+                <th scope="col">{{ t('avatar.content') }}</th>
+                <th scope="col">{{ t('avatar.triggers') }}</th>
+                <th scope="col"><span class="sr-only">{{ t('avatar.test') }}</span></th>
+                <th scope="col"><span class="sr-only">{{ t('avatar.editTitle') }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="i in items" :key="i.id" :data-interaction="i.id">
+                <th scope="row">{{ i.name }}</th>
+                <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
+                <td :data-label="t('avatar.triggers')">{{ formatList(i.triggers.map(triggerText)) || EMPTY }}</td>
+                <td class="end">
+                  <Button
+                    v-if="status?.running === i.id"
+                    :label="t('avatar.stop')"
+                    icon="pi pi-stop-circle"
+                    severity="secondary"
+                    size="small"
+                    :aria-label="t('avatar.stopLabel', { name: i.name })"
+                    @click="stop(i)"
+                  />
+                  <Button v-else :label="t('avatar.test')" icon="pi pi-play" severity="secondary" size="small" @click="test(i)" />
+                </td>
+                <td class="end">
+                  <Button icon="pi pi-pencil" text :aria-label="t('avatar.editLabel', { name: i.name })" @click="dialog?.open(i)" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="tbl-foot">
+            <span class="note">{{ t('avatar.twice') }}</span>
+          </div>
+        </div>
         </template>
         </ShownList>
-        <div class="tbl-foot">
-          <span class="note">{{ t('avatar.twice') }}</span>
-        </div>
       </section>
     </div>
     <AvatarInteractionDialog ref="dialog" :running="status?.running" @changed="load" @added="showAdded" @removed="afterRemoved" />
@@ -126,6 +130,17 @@ import { latestOnly } from './latest'
 
 type Interaction = Schemas['InteractionBody']
 
+// The pictures and the names VTuber Plus gives the faces.
+const FACE_ICONS = {
+  joy: 'pi pi-face-smile',
+  angry: 'pi pi-bolt',
+  sorrow: 'pi pi-cloud',
+  fun: 'pi pi-sun',
+  surprised: 'pi pi-exclamation-circle',
+  neutral: 'pi pi-replay',
+}
+const FACE_NAMES = { joy: 'Joy', angry: 'Angry', sorrow: 'Sorrow', fun: 'Fun', surprised: 'Surprised', neutral: 'Neutral' }
+
 const { t } = useI18n()
 const found = useTemplateRef<{ reveal: (match?: (i: Interaction) => boolean) => void }>('found')
 const live = useLiveEvents()
@@ -135,8 +150,11 @@ const toast = useToast()
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 // The page follows the face from `avatar.status`; a refusal (VTuber Plus just closed) shows as a toast.
 async function express(expression: Schemas['Expression']) {
+  // Pressing the face already shown sends it again (it may have been changed in VTuber Plus) and says nothing.
+  const same = expression === status.value?.expression
   try {
     await api(client.PUT('/api/admin/vtuber-plus/expression', { body: { expression } }))
+    if (!same) toast.add(expression === 'neutral' ? infoToast(t('avatar.faceReset')) : successToast(t('avatar.faceSent', { face: t(`avatar.face.${expression}`) })))
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
@@ -216,6 +234,53 @@ async function stop(i: Interaction) {
   text-align: end;
 }
 
+.app-head {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.app-head h3 {
+  margin: 0;
+  padding: 0;
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 6px;
+}
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--p-surface-500);
+}
+
+.dot.on {
+  background: var(--p-green-400);
+}
+
+.soon {
+  border: 1px dashed var(--p-surface-600);
+  opacity: 0.7;
+}
+
 /* 測試 keeps its word on a phone (the shared narrow table leaves only icons). */
 .table.table.interactions td .p-button :deep(.p-button-label) {
   position: static;
@@ -263,13 +328,17 @@ async function stop(i: Interaction) {
   word-break: keep-all;
 }
 
+.apps .tbl-top {
+  padding: 1rem;
+}
+
 .health {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.625rem 1rem;
+  gap: 0.625rem 1.5rem;
   align-items: center;
   margin: 0;
-  padding: 0 0.75rem 0.75rem;
+  padding: 0 1rem 1rem;
 }
 
 .health dd {
@@ -314,21 +383,87 @@ async function stop(i: Interaction) {
   margin-top: 0;
 }
 
+.avatar section > .tbl-wrap {
+  margin-top: 0.75rem;
+}
+
 .apps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
   gap: 1rem;
 }
 
-.faces {
+:deep(.sec-top) {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+section > .tbl-head,
+.sec-top .tbl-head {
+  padding: 0;
+}
+
+.faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(8rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+@container view (max-width: 30rem) {
+  .faces {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.faces button {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1rem 0.5rem;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.faces button[aria-pressed='true'] {
+  border-color: var(--p-green-500);
+}
+
+.faces button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.faces i {
+  color: var(--p-green-500);
+  font-size: 1.5rem;
 }
 
 .note {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 16rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 4rem;
 }
 </style>
