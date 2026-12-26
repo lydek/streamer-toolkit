@@ -33,11 +33,6 @@
         <div class="buttons">
           <Button type="submit" :label="t('checkin.page.apply')" icon="pi pi-search" />
         </div>
-        <span class="sep" aria-hidden="true"></span>
-        <div class="field">
-          <label for="cf-date">{{ t('checkin.page.date') }}</label>
-          <InputText id="cf-date" v-model="date" type="date" :max="today" />
-        </div>
       </form>
       <TablePager v-if="page" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     </ListBar>
@@ -84,11 +79,20 @@
         <!-- Always open: the last check-in date may be an imported one, which never blocks the day (docs/modules/checkin.md);
              the Host answers a repeat with 已經打過卡. -->
         <Button
-          :label="date === today ? t('checkin.page.registerToday') : t('checkin.page.registerDay', { date })"
+          :label="t('checkin.page.registerToday')"
           size="small"
           severity="secondary"
-          :disabled="busy || !date"
+          :disabled="busy"
           @click="register(v)"
+        />
+        <Button
+          icon="pi pi-calendar-plus"
+          size="small"
+          text
+          :title="t('checkin.backfill.open')"
+          :aria-label="t('checkin.backfill.for', { name: v.user_name })"
+          aria-haspopup="dialog"
+          @click="openCalendar(v)"
         />
         <Button
           icon="pi pi-desktop"
@@ -113,6 +117,8 @@
     </table>
     </div>
     </SkipList>
+
+    <CheckinCalendar ref="calendar" :today="today" @saved="load" />
 
     <!-- 異動紀錄 opens from the page's header; closing it returns focus to that button (the browser's dialog). -->
     <AppDialog ref="historyEl" class="sheet history" aria-labelledby="deductions-heading">
@@ -168,6 +174,7 @@ import ListBar from './ListBar.vue'
 import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import CheckinCalendar from './CheckinCalendar.vue'
 import CheckinDeductions from './CheckinDeductions.vue'
 import CheckinImport from './CheckinImport.vue'
 import { type CheckinSort, DEFAULT_SORT, SORT_COLUMNS, businessDay, changesCheckins, localDate, viewerQuery } from './checkins'
@@ -204,8 +211,6 @@ const search = ref('')
 /** The search of the list shown; the form applies on submit. */
 const applied = ref('')
 const today = ref(localDate())
-/** Day the buttons register: today, or a past day to back-fill. */
-const date = ref(today.value)
 const pageIndex = ref(0)
 const size = ref(DEFAULT_PAGE_SIZE)
 const sort = shallowRef(DEFAULT_SORT)
@@ -312,11 +317,10 @@ function currentDay() {
   }
 }
 
-/** The page may stay open past the day's end: a date left on today moves on with it. */
+/** The page may stay open past the day's end. */
 function refreshToday() {
   const now = currentDay()
   if (now === today.value) return
-  if (date.value === today.value) date.value = now
   today.value = now
   void loadToday()
 }
@@ -324,26 +328,28 @@ function refreshToday() {
 async function register(v: Schemas['CheckinViewer']) {
   busy.value = true
   refreshToday()
-  const day = date.value === today.value ? null : date.value
   try {
-    const { result } = await api(
+    // No day: the Host judges which one is today.
+    const { added } = await api(
       client.POST('/api/admin/checkin/viewers/{id}/check-ins', {
         params: { path: { id: v.id } },
-        body: { date: day },
+        body: { dates: [] },
       }),
     )
-    const registered = day ?? today.value
-    toast.add(
-      result === 'checked_in'
-        ? successToast(t('checkin.page.registered', { name: v.user_name, date: registered }))
-        : { ...infoToast(t('checkin.page.already', { name: v.user_name, date: registered })), life: TOAST_MS.notice },
-    )
+    const shown = { name: v.user_name, date: today.value }
+    toast.add(added ? successToast(t('checkin.page.registered', shown)) : { ...infoToast(t('checkin.page.already', shown)), life: TOAST_MS.notice })
     await load()
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   } finally {
     busy.value = false
   }
+}
+
+const calendar = useTemplateRef<InstanceType<typeof CheckinCalendar>>('calendar')
+function openCalendar(v: Schemas['CheckinViewer']) {
+  refreshToday()
+  calendar.value?.open(v)
 }
 
 async function pushCard(v: Schemas['CheckinViewer']) {
@@ -402,7 +408,7 @@ async function deduct(v: Schemas['CheckinViewer']) {
 
 // Loaded right away, and again on every check-in and reconnect.
 void load()
-// The date picker's cap is the business day from the start, not only once a button is pressed.
+// 「今天」 in the list is the business day from the start, not only once a button is pressed.
 api(client.GET('/api/admin/checkin/settings'))
   .then((s) => {
     zone.value = s
@@ -416,7 +422,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', refreshToday)
 })
 useLiveEvents(WS_RETRY_MS, (msg) => {
-  if (changesCheckins(msg)) void load()
+  if (!changesCheckins(msg)) return
+  void load()
+  calendar.value?.refresh()
 })
 </script>
 
@@ -455,10 +463,6 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 
 /* Stacked below the search box. */
 @container view (max-width: 45rem) {
-  .sep {
-    display: none;
-  }
-
   form.filters {
     flex-direction: column;
     align-items: stretch;
@@ -677,7 +681,7 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   width: 8rem;
 }
 
-/* 補登 with its date, and the two icons. */
+/* 登記今天 and the three icons. */
 .fixed-cols thead th:nth-child(6) {
   width: 15rem;
 }

@@ -1,5 +1,5 @@
-// The days each viewer checked in, for the back-fill calendar. No backend yet, so memory only: made up from the
-// viewer's last check-in and total, then kept as days are registered (the fake adds them).
+// The days each viewer checked in, for the back-fill calendar: made up from the viewer's last check-in and total, then
+// kept as days are registered (the fake adds them).
 import { reactive } from 'vue'
 
 const known = reactive(new Map<string, Set<string>>())

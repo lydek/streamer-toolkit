@@ -208,11 +208,11 @@ describe('觀眾詳細', () => {
     await flushPromises()
     expect(posted()).toEqual([
       ['/api/admin/viewers/{twitch_user_id}/checkin-viewer', { twitch_user_id: '1' }, undefined],
-      ['/api/admin/checkin/viewers/{id}/check-ins', { id: 'c1' }, { date: '2026-11-10' }],
+      ['/api/admin/checkin/viewers/{id}/check-ins', { id: 'c1' }, { dates: ['2026-11-10'] }],
     ])
   })
 
-  it('registers today with no date, and deducts from a known check-in viewer', async () => {
+  it('registers today, and deducts from a known check-in viewer', async () => {
     shown = details({ checkin: { viewer_id: 'c9', total: 3, available: 3, stamps: 3, card_slots: 10, business_day: '2026-11-15' } })
     const w = await open()
     await button(w, t('viewers.addToday')).trigger('submit')
@@ -220,7 +220,7 @@ describe('觀眾詳細', () => {
     await button(w, t('checkin.deduct.confirm')).trigger('submit')
     await flushPromises()
     expect(posted()).toEqual([
-      ['/api/admin/checkin/viewers/{id}/check-ins', { id: 'c9' }, { date: null }],
+      ['/api/admin/checkin/viewers/{id}/check-ins', { id: 'c9' }, { dates: ['2026-11-15'] }],
       ['/api/admin/checkin/viewers/{id}/deductions', { id: 'c9' }, { amount: 1, reason: '' }],
     ])
   })

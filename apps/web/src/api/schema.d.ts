@@ -978,7 +978,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["checkin_days"];
         put?: never;
         post: operations["manual_check_in"];
         delete?: never;
@@ -5741,6 +5741,13 @@ export interface components {
         };
         /** @enum {string} */
         CheckinChangedType: "checkin.changed";
+        CheckinDays: {
+            /**
+             * @description The business days that take no more check-in (`YYYY-MM-DD`), oldest first: those with one, and those a
+             *     check-in's time falls in since the reset hour or time zone changed. An imported total has no days.
+             */
+            days: string[];
+        };
         /**
          * @description A redemption the check-in module failed to take five times in a row. `user_name` and `reward_title` are raw
          *     Twitch text.
@@ -6883,14 +6890,13 @@ export interface components {
             version?: string | null;
         };
         ManualCheckIn: {
-            result: components["schemas"]["ManualCheckInResult"];
+            /** @description How many of the days were new; the viewer already had a check-in on the others, and those did not change. */
+            added: number;
         };
         ManualCheckInBody: {
-            /** @description A past business day to back-fill (`YYYY-MM-DD`); omitted or `null` registers today. */
-            date?: string | null;
+            /** @description The business days to register (`YYYY-MM-DD`), all or none; empty registers today. */
+            dates: string[];
         };
-        /** @enum {string} */
-        ManualCheckInResult: "checked_in" | "already_checked_in";
         ManualRequest: {
             song_id: string;
             /** @description Who it is for (at most 25 characters); empty or absent: nobody. */
@@ -12244,6 +12250,46 @@ export interface operations {
             };
         };
     };
+    checkin_days: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The viewer's ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinDays"];
+                };
+            };
+            /** @description `checkin.viewer_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `checkin.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     manual_check_in: {
         parameters: {
             query?: never;
@@ -12260,7 +12306,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Recorded, or already checked in that day */
+            /** @description Recorded, except the days already checked in */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12269,7 +12315,7 @@ export interface operations {
                     "application/json": components["schemas"]["ManualCheckIn"];
                 };
             };
-            /** @description `checkin.invalid_date`: not a date, a future business day, or one before 2011 */
+            /** @description `checkin.invalid_date`: one is not a date, a future business day, or before 2011; nothing is recorded */
             400: {
                 headers: {
                     [name: string]: unknown;

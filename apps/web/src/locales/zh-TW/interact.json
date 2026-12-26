@@ -97,7 +97,6 @@
       "times": "{n} 次",
       "filters": "搜尋觀眾",
       "search": "觀眾",
-      "date": "登記日期",
       "total": "共 {n} 位觀眾",
       "todayCount": "今天 {n} 人",
       "searchHint": "名稱或帳號",
@@ -113,9 +112,27 @@
       "never": "沒有打卡紀錄",
       "registerToday": "登記今天",
       "more": "更多動作",
-      "registerDay": "補登 {date}",
       "registered": "已登記 {name}（{date}）。",
       "already": "{name} 在 {date} 已經打過卡了，沒有重複計算。"
+    },
+    "backfill": {
+      "open": "補登打卡",
+      "for": "補登 {name} 的打卡",
+      "checked": "已打卡",
+      "pick": "選要補登的日子",
+      "register": "補登 {n} 天",
+      "done": "已幫 {name} 補登 {n} 天。"
+    },
+    "calendar": {
+      "chooseDate": "選日期",
+      "chooseMonth": "選月份",
+      "chooseYear": "選年份",
+      "prevMonth": "上個月",
+      "nextMonth": "下個月",
+      "prevYear": "前一年",
+      "nextYear": "後一年",
+      "prevDecade": "前十年",
+      "nextDecade": "後十年"
     },
     "push": {
       "show": "把集點卡推到畫面",

@@ -20,7 +20,7 @@ use toolkit_core::{
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    application::{self, CheckinService, ConfigError, Deducted, ManualError, Outcome, settings_of},
+    application::{self, CheckinService, ConfigError, Deducted, ManualError, settings_of},
     domain::{Deduction, ImportEntry, ImportedViewer, Rules, SkipReason},
     infrastructure::db,
 };
@@ -92,7 +92,7 @@ pub fn routes(pool: SqlitePool, service: Arc<CheckinService>) -> Router {
         .route("/api/admin/checkin/today", get(today))
         .route(
             "/api/admin/checkin/viewers/{id}/check-ins",
-            post(manual_check_in),
+            get(checkin_days).post(manual_check_in),
         )
         .route(
             "/api/admin/checkin/viewers/{id}/deductions",
@@ -189,9 +189,15 @@ pub struct CheckinRecent {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ManualCheckInBody {
-    /// A past business day to back-fill (`YYYY-MM-DD`); omitted or `null` registers today.
-    #[serde(default)]
-    pub date: Option<String>,
+    /// The business days to register (`YYYY-MM-DD`), all or none; empty registers today.
+    pub dates: Vec<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CheckinDays {
+    /// The business days that take no more check-in (`YYYY-MM-DD`), oldest first: those with one, and those a
+    /// check-in's time falls in since the reset hour or time zone changed. An imported total has no days.
+    pub days: std::collections::BTreeSet<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -229,17 +235,10 @@ pub struct CheckinDeduction {
     pub deducted_at: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum ManualCheckInResult {
-    CheckedIn,
-    /// The viewer already has a check-in on that business day; nothing changed.
-    AlreadyCheckedIn,
-}
-
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ManualCheckIn {
-    pub result: ManualCheckInResult,
+    /// How many of the days were new; the viewer already had a check-in on the others, and those did not change.
+    pub added: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -481,14 +480,36 @@ pub(crate) async fn today(State(s): State<Arc<HttpState>>) -> Response {
 }
 
 #[utoipa::path(
+    get,
+    path = "/api/admin/checkin/viewers/{id}/check-ins",
+    tag = "admin",
+    params(("id" = String, Path, description = "The viewer's ID")),
+    responses(
+        (status = 200, body = CheckinDays),
+        (status = 404, description = "`checkin.viewer_not_found`", body = ErrorBody),
+        (status = 500, description = "`checkin.storage_failed`", body = ErrorBody),
+    )
+)]
+pub(crate) async fn checkin_days(
+    State(s): State<Arc<HttpState>>,
+    Path(id): Path<String>,
+) -> Response {
+    match db::checkin_days(&s.pool, &s.service.config().rules().day, &id).await {
+        Ok(Some(days)) => Json(CheckinDays { days }).into_response(),
+        Ok(None) => error(StatusCode::NOT_FOUND, "checkin.viewer_not_found"),
+        Err(e) => storage_error(e),
+    }
+}
+
+#[utoipa::path(
     post,
     path = "/api/admin/checkin/viewers/{id}/check-ins",
     tag = "admin",
     params(("id" = String, Path, description = "The viewer's ID")),
     request_body = ManualCheckInBody,
     responses(
-        (status = 200, description = "Recorded, or already checked in that day", body = ManualCheckIn),
-        (status = 400, description = "`checkin.invalid_date`: not a date, a future business day, or one before 2011", body = ErrorBody),
+        (status = 200, description = "Recorded, except the days already checked in", body = ManualCheckIn),
+        (status = 400, description = "`checkin.invalid_date`: one is not a date, a future business day, or before 2011; nothing is recorded", body = ErrorBody),
         (status = 404, description = "`checkin.viewer_not_found`", body = ErrorBody),
         (status = 500, description = "`checkin.storage_failed`", body = ErrorBody),
     )
@@ -498,30 +519,20 @@ pub(crate) async fn manual_check_in(
     Path(id): Path<String>,
     Json(body): Json<ManualCheckInBody>,
 ) -> Response {
-    let day = match body
-        .date
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty())
-    {
-        None => None,
-        Some(text) => match jiff::civil::Date::strptime("%Y-%m-%d", text) {
-            Ok(day) => Some(day),
-            Err(_) => return error(StatusCode::BAD_REQUEST, "checkin.invalid_date"),
-        },
+    let days: Result<Vec<_>, _> = body
+        .dates
+        .iter()
+        .map(|text| jiff::civil::Date::strptime("%Y-%m-%d", text))
+        .collect();
+    let Ok(days) = days else {
+        return error(StatusCode::BAD_REQUEST, "checkin.invalid_date");
     };
-    let result = match s.service.check_in_manually(&id, day).await {
-        Ok(Outcome::CheckedIn { .. }) => ManualCheckInResult::CheckedIn,
-        Ok(Outcome::Repeat | Outcome::Redelivered) => ManualCheckInResult::AlreadyCheckedIn,
-        Err(e @ ManualError::ViewerNotFound) => {
-            return error(StatusCode::NOT_FOUND, &e.to_string());
-        }
-        Err(e @ ManualError::DayOutOfRange) => {
-            return error(StatusCode::BAD_REQUEST, &e.to_string());
-        }
-        Err(ManualError::Storage(e)) => return storage_error(e),
-    };
-    Json(ManualCheckIn { result }).into_response()
+    match s.service.check_in_manually(&id, days).await {
+        Ok(added) => Json(ManualCheckIn { added }).into_response(),
+        Err(e @ ManualError::ViewerNotFound) => error(StatusCode::NOT_FOUND, &e.to_string()),
+        Err(e @ ManualError::DayOutOfRange) => error(StatusCode::BAD_REQUEST, &e.to_string()),
+        Err(ManualError::Storage(e)) => storage_error(e),
+    }
 }
 
 /// Spends a viewer's stamps; the total and the card stay as they are.

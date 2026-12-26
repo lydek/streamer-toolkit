@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import DatePicker from 'openvue/datepicker'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { testRouter } from './testRouter'
 import { i18n } from '../i18n'
 import CheckinsPage from './CheckinsPage.vue'
+import { localDate } from './checkins'
 
 const t = i18n.global.t
 
@@ -19,18 +21,31 @@ const viewer = { id: 'v1', user_login: 'ann', user_name: 'Ann', total: 3, availa
 
 enableAutoUnmount(afterEach)
 
+beforeAll(() => {
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+})
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.stubGlobal('WebSocket', class { close() {} })
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   client.GET.mockResolvedValue(ok({ items: [viewer], total: 1 }))
-  client.POST.mockResolvedValue(ok({ result: 'checked_in' }))
+  client.POST.mockResolvedValue(ok({ added: 1 }))
   toastAdd.mockReset()
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
+
+/** The last day the back-fill calendar offers, once it is opened from the first row. */
+async function lastDay(wrapper: VueWrapper) {
+  await wrapper.get(`button[aria-label='${t('checkin.backfill.for', { name: 'Ann' })}']`).trigger('click')
+  await flushPromises()
+  return localDate(wrapper.getComponent(DatePicker).props('maxDate') as Date)
+}
 
 describe('CheckinsPage', () => {
   it('says how many chat check-ins could not be stored, which the list cannot show', async () => {
@@ -78,7 +93,7 @@ describe('CheckinsPage', () => {
     client.POST.mockImplementation(async () => {
       await nextTick()
       ;(document.activeElement as HTMLElement).blur()
-      return ok({ result: 'checked_in' })
+      return ok({ added: 1 })
     })
     const register = wrapper.get<HTMLElement>('.viewers tbody button').element
     register.focus()
@@ -106,15 +121,13 @@ describe('CheckinsPage', () => {
     client.GET.mockImplementation(async (path: string) =>
       path === '/api/admin/checkin/settings'
         ? ok({ time_zone: 'Pacific/Kiritimati', reset_hour: 0, command: '!checkin', allowed: 'everyone', card_slots: 10 })
-        : ok({ items: [viewer], total: 1 }),
+        : ok({ items: [viewer], total: 1, days: [] }),
     )
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
     const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
-    const input = wrapper.get('#cf-date').element as HTMLInputElement
-    expect(input.max).toBe('2026-11-29')
-    expect(input.value).toBe('2026-11-29')
+    expect(await lastDay(wrapper)).toBe('2026-11-29')
   })
 
   it('keeps today open when the last check-in date is today, since an imported date never blocks the day', async () => {
@@ -128,27 +141,28 @@ describe('CheckinsPage', () => {
     expect(today.attributes('disabled')).toBeUndefined()
     await today.trigger('click')
     await flushPromises()
-    expect(client.POST.mock.calls[0][1].body).toEqual({ date: null })
+    expect(client.POST.mock.calls[0][1].body).toEqual({ dates: [] })
   })
 
   it('registers the day it is when clicked, even if the page opened before midnight', async () => {
+    client.GET.mockResolvedValue(ok({ items: [viewer], total: 1, days: [] }))
     vi.setSystemTime(new Date(2026, 10, 17, 23, 59, 30))
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
     const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
-    expect((wrapper.get('#cf-date').element as HTMLInputElement).value).toBe('2026-11-17')
+    expect(await lastDay(wrapper)).toBe('2026-11-17')
 
     vi.setSystemTime(new Date(2026, 10, 18, 0, 0, 30))
     const button = wrapper.findAll('button').find((b) => b.text() === i18n.global.t('checkin.page.registerToday'))!
     await button.trigger('click')
     await flushPromises()
 
-    expect(client.POST.mock.calls[0][1].body).toEqual({ date: null })
+    expect(client.POST.mock.calls[0][1].body).toEqual({ dates: [] })
     expect(toastAdd.mock.calls[0][0].summary).toBe(
       i18n.global.t('checkin.page.registered', { name: 'Ann', date: '2026-11-18' }),
     )
-    expect((wrapper.get('#cf-date').element as HTMLInputElement).value).toBe('2026-11-18')
+    expect(await lastDay(wrapper)).toBe('2026-11-18')
   })
 
   it('pushes a viewer’s card to the screen and hides the card on screen', async () => {

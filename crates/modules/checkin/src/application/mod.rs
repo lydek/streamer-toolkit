@@ -105,6 +105,13 @@ pub(crate) trait CheckinRepository: Send + Sync + 'static {
         check_in: &CheckIn,
     ) -> impl Future<Output = Result<Outcome, RepositoryError>> + Send;
 
+    /// [`CheckinRepository::check_in`] for several days in one transaction: all are stored, or none.
+    fn check_in_days(
+        &self,
+        viewer: &Viewer,
+        days: &[CheckIn],
+    ) -> impl Future<Output = Result<Vec<Outcome>, RepositoryError>> + Send;
+
     /// [`CheckinRepository::check_in`] for the outbox event `event_id`, recording the ID in the inbox in the same
     /// transaction. An event already in the inbox changes nothing and is a repeat.
     fn check_in_once(
@@ -422,8 +429,8 @@ enum Job {
     },
     Manual {
         viewer_id: String,
-        day: Option<jiff::civil::Date>,
-        reply: oneshot::Sender<Result<Outcome, ManualError>>,
+        days: Vec<jiff::civil::Date>,
+        reply: oneshot::Sender<Result<usize, ManualError>>,
     },
     Deduct {
         viewer_id: String,
@@ -569,17 +576,23 @@ impl CheckinService {
                     }
                     Job::Manual {
                         viewer_id,
-                        day,
+                        days,
                         reply,
                     } => {
                         let result =
-                            manual(&*repo, &rules, &viewer_id, day, Timestamp::now()).await;
-                        if let Ok((viewer, outcome)) = &result
-                            && let Some(c) = checked_in(viewer, outcome, &rules)
-                        {
-                            notify(&c);
-                        }
-                        let _ = reply.send(result.map(|(_, outcome)| outcome));
+                            manual(&*repo, &rules, &viewer_id, &days, Timestamp::now()).await;
+                        let result = result.map(|(viewer, outcomes)| {
+                            let added: Vec<_> = outcomes
+                                .iter()
+                                .filter_map(|outcome| checked_in(&viewer, outcome, &rules))
+                                .collect();
+                            // One card however many days: the last one stored has the total with all of them.
+                            if let Some(c) = added.last() {
+                                notify(c);
+                            }
+                            added.len()
+                        });
+                        let _ = reply.send(result);
                     }
                     Job::Deduct {
                         viewer_id,
@@ -720,17 +733,17 @@ impl CheckinService {
         });
     }
 
-    /// The broadcaster registers a known viewer for today (`day: None`) or back-fills a past business day, under
-    /// the same one-per-day rule as the other triggers.
+    /// The broadcaster registers a known viewer for today (`days` empty) or back-fills business days, all or none,
+    /// under the same one-per-day rule as the other triggers. How many were new.
     pub(crate) async fn check_in_manually(
         &self,
         viewer_id: &str,
-        day: Option<jiff::civil::Date>,
-    ) -> Result<Outcome, ManualError> {
+        days: Vec<jiff::civil::Date>,
+    ) -> Result<usize, ManualError> {
         let (reply, answer) = oneshot::channel();
         let job = Job::Manual {
             viewer_id: viewer_id.to_owned(),
-            day,
+            days,
             reply,
         };
         let stopped = || ManualError::Storage(RepositoryError("check-in worker stopped".into()));
@@ -824,23 +837,35 @@ async fn manual<R: CheckinRepository>(
     repo: &R,
     rules: &Rules,
     viewer_id: &str,
-    day: Option<jiff::civil::Date>,
+    days: &[jiff::civil::Date],
     now: Timestamp,
-) -> Result<(Viewer, Outcome), ManualError> {
+) -> Result<(Viewer, Vec<Outcome>), ManualError> {
     let viewer = repo
         .find_viewer(viewer_id)
         .await?
         .ok_or(ManualError::ViewerNotFound)?;
-    let check_in = match day {
-        None => CheckIn::at(&rules.day, now, Trigger::Manual, now),
-        // A mistyped year (`0026`) would count forever: nothing removes a check-in.
-        Some(day) if day > rules.day.day_of(now) || day < FIRST_DAY => {
-            return Err(ManualError::DayOutOfRange);
-        }
-        Some(day) => CheckIn::for_day(&rules.day, day, now),
-    };
-    let outcome = repo.check_in(&viewer, &check_in).await?;
-    Ok((viewer, outcome))
+    let today = rules.day.day_of(now);
+    // A mistyped year (`0026`) would count forever: nothing removes a check-in.
+    if days.iter().any(|day| *day > today || *day < FIRST_DAY) {
+        return Err(ManualError::DayOutOfRange);
+    }
+    let mut days = days.to_vec();
+    if days.is_empty() {
+        days.push(today);
+    }
+    days.sort_unstable();
+    let check_ins: Vec<_> = days
+        .into_iter()
+        .map(|day| {
+            if day == today {
+                CheckIn::at(&rules.day, now, Trigger::Manual, now)
+            } else {
+                CheckIn::for_day(&rules.day, day, now)
+            }
+        })
+        .collect();
+    let outcomes = repo.check_in_days(&viewer, &check_ins).await?;
+    Ok((viewer, outcomes))
 }
 
 /// How an import changes the viewers: new ones, and known ones whose baseline is replaced.

@@ -24,7 +24,7 @@ export const viewerQuery = (search: string, page = 0, pageSize = PAGE_SIZE) => (
  *  disconnected are not replayed). */
 export const changesCheckins = (msg: Incoming) => msg.type === 'checkin.changed' || msg.type === 'snapshot'
 
-/** The local date (`YYYY-MM-DD`): the most a back-fill can pick until the check-in settings are read. */
+/** A date as the Host writes it (`YYYY-MM-DD`), in local time; today's stands in until the check-in settings are read. */
 export function localDate(d = new Date()) {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`

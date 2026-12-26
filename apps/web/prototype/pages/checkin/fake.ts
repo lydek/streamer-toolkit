@@ -86,12 +86,17 @@ export default {
   },
   '/api/admin/checkin/today': { get: () => ({ business_day: businessDay(), count: today, full_today: 2, recent: [recent('v1', '小魚', 7, 2), recent('v2', '阿凱', 10, 5), recent('v3', '莓莓', 3, 9)] }) },
   '/api/admin/checkin/viewers/{id}/check-ins': {
+    get: (id) => {
+      const v = find(id)
+      return v ? { days: [...daysOf(v)].sort() } : missing()
+    },
     post: (id, body) => {
       const v = find(id)
       if (!v) return missing()
-      if (!checkIn(v, body.date ?? businessDay())) return { result: 'already_checked_in' }
-      if (!body.date) today++
-      return { result: 'checked_in' }
+      const now = businessDay()
+      const added = (body.dates.length ? body.dates : [now]).filter((day) => checkIn(v, day))
+      if (added.includes(now)) today++
+      return { added: added.length }
     },
   },
   '/api/admin/checkin/viewers/{id}/card': { post: (id) => (find(id) ? undefined : missing()) },

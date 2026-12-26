@@ -7,13 +7,14 @@ it('counts each day of a viewer once, and a back-filled day leaves the last one 
     const page = checkin['/api/admin/checkin/viewers'].get('', undefined, new URLSearchParams({ search: 'fish_tw' }))
     return { ...page.items[0]! }
   }
-  const register = (date: string | null) => checkin['/api/admin/checkin/viewers/{id}/check-ins'].post('v1', { date })
+  const days = checkin['/api/admin/checkin/viewers/{id}/check-ins']
+  const register = (...dates: string[]) => days.post('v1', { dates })
   const before = viewer()
   const old = '2020-01-02'
-  expect(register(old)).toEqual({ result: 'checked_in' })
+  expect(register(old)).toEqual({ added: 1 })
   expect(viewer()).toMatchObject({ total: before.total + 1, last_check_in: before.last_check_in })
-  expect(daysOf(viewer()).has(old)).toBe(true)
-  for (const again of [old, null]) expect(register(again)).toEqual({ result: 'already_checked_in' })
+  expect(days.get('v1')).toMatchObject({ days: expect.arrayContaining([old]) })
+  for (const again of [[old], []]) expect(register(...again)).toEqual({ added: 0 })
   expect(viewer().total).toBe(before.total + 1)
 })
 
@@ -28,7 +29,7 @@ it('registers today by the saved rules, whatever zone and hour they say', () => 
   expect(day()).toBe('2026-12-21')
   settings.put('', { ...before, reset_hour: 0 })
   expect(day()).toBe('2026-12-22')
-  checkin['/api/admin/checkin/viewers/{id}/check-ins'].post('v3', { date: null })
+  checkin['/api/admin/checkin/viewers/{id}/check-ins'].post('v3', { dates: [] })
   expect(checkin['/api/admin/checkin/viewers'].get('', undefined, new URLSearchParams({ search: 'berry_b' })).items[0]!.last_check_in).toBe('2026-12-22')
   settings.put('', { ...before, time_zone: 'America/New_York', reset_hour: 15 })
   expect(day()).toBe('2026-12-20')

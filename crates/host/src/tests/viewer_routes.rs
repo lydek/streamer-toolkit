@@ -368,8 +368,8 @@ async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
         "/api/admin/checkin/viewers/{}",
         made["id"].as_str().unwrap()
     );
-    let day = serde_json::json!({ "date": "2026-11-02" });
-    for result in ["checked_in", "already_checked_in"] {
+    let day = serde_json::json!({ "dates": ["2026-11-02"] });
+    for added in [1, 0] {
         let (_, body) = send(
             &app,
             Method::POST,
@@ -377,7 +377,7 @@ async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
             Some(day.clone()),
         )
         .await;
-        assert_eq!(body["result"], result);
+        assert_eq!(body["added"], added);
     }
     let (status, _) = send(
         &app,
@@ -432,10 +432,10 @@ async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
         &app,
         Method::POST,
         &format!("{checkin}/check-ins"),
-        Some(serde_json::json!({ "date": null })),
+        Some(serde_json::json!({ "dates": [] })),
     )
     .await;
-    assert_eq!(today["result"], "checked_in");
+    assert_eq!(today["added"], 1);
     assert_eq!(details("1").await["history"][0]["backfilled"], false);
 
     let close = serde_json::json!({ "enabled": false, "close": true });
@@ -491,7 +491,7 @@ async fn a_test_account_leaves_the_rankings_and_deleting_keeps_the_check_ins() {
         &app,
         Method::POST,
         &check_ins,
-        Some(serde_json::json!({ "date": "2026-11-02" })),
+        Some(serde_json::json!({ "dates": ["2026-11-02"] })),
     )
     .await;
     let ranked = async || {

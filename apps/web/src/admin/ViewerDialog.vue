@@ -190,15 +190,13 @@ async function change(run: (v: Schemas['ViewerDetails']) => Promise<void>) {
 const checkIn = () =>
   change(async (v) => {
     const day = date.value
-    // The business day may have turned over while the dialog was open: today is what the Host says now.
-    const today = (await refresh(v.twitch_user_id)).checkin?.business_day
     const id = await checkinId(v)
-    const { result } = await api(
-      client.POST('/api/admin/checkin/viewers/{id}/check-ins', { params: { path: { id } }, body: { date: day === today ? null : day } }),
+    const { added } = await api(
+      client.POST('/api/admin/checkin/viewers/{id}/check-ins', { params: { path: { id } }, body: { dates: [day] } }),
     )
     const shown = { name: v.display_name, date: day }
     toast.add(
-      result === 'checked_in' ? successToast(t('checkin.page.registered', shown)) : { ...infoToast(t('checkin.page.already', shown)), life: TOAST_MS.notice },
+      added ? successToast(t('checkin.page.registered', shown)) : { ...infoToast(t('checkin.page.already', shown)), life: TOAST_MS.notice },
     )
   })
 

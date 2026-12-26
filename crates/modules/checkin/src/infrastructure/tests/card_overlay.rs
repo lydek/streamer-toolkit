@@ -304,27 +304,39 @@ async fn each_recorded_check_in_is_told_and_a_repeat_or_a_simulated_card_is_not(
         .fetch_one(&pool)
         .await
         .unwrap();
-    let past = Some(jiff::civil::date(2026, 11, 10));
-    assert!(matches!(
-        service.check_in_manually(&viewer, past).await,
-        Ok(application::Outcome::CheckedIn { .. })
-    ));
+    let day = |d| jiff::civil::date(2026, 11, d);
+    let past = vec![day(10)];
+    assert_eq!(
+        service
+            .check_in_manually(&viewer, past.clone())
+            .await
+            .unwrap(),
+        1
+    );
     assert_eq!(told.load(Ordering::SeqCst), 2);
-    assert!(matches!(
-        service.check_in_manually(&viewer, past).await,
-        Ok(application::Outcome::Repeat)
-    ));
+    assert_eq!(next_card(&mut rx).await.0["payload"]["stamps"], 2);
+    assert_eq!(service.check_in_manually(&viewer, past).await.unwrap(), 0);
+    // Several days at once are one card, with all of them on it, and are told once.
+    let several = vec![day(12), day(9), day(10), day(11), day(9)];
+    assert_eq!(
+        service.check_in_manually(&viewer, several).await.unwrap(),
+        3
+    );
+    assert_eq!(next_card(&mut rx).await.0["payload"]["stamps"], 5);
+    assert_eq!(told.load(Ordering::SeqCst), 3);
     assert!(service.push_card(&viewer).await.unwrap());
+    // The next card is the pushed one: the three days made no others.
+    assert_eq!(next_card(&mut rx).await.0["payload"]["stamps"], 5);
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-    assert_eq!(told.load(Ordering::SeqCst), 2);
-    // A mistyped year is refused.
+    assert_eq!(told.load(Ordering::SeqCst), 3);
+    // A mistyped year is refused, and with it the good day beside it.
     assert!(matches!(
         service
-            .check_in_manually(&viewer, Some(jiff::civil::date(26, 11, 10)))
+            .check_in_manually(&viewer, vec![day(1), jiff::civil::date(26, 11, 10)])
             .await,
         Err(application::ManualError::DayOutOfRange)
     ));
-    assert_eq!(count(&pool).await, 2);
+    assert_eq!(count(&pool).await, 5);
 }
 
 #[tokio::test]
