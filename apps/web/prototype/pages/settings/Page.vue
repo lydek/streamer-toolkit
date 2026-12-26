@@ -375,6 +375,8 @@ onBeforeUnmount(() => {
     position: static;
     display: flex;
     overflow-x: auto;
+    /* A pixel left over under the row would take the first wheel turn from the page. */
+    overflow-y: hidden;
     scrollbar-width: none;
     mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
   }

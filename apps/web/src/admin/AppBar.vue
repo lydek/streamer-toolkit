@@ -1195,6 +1195,8 @@ onBeforeUnmount(() => {
   padding: 0.625rem var(--gutter);
   scroll-padding-inline: var(--gutter);
   overflow-x: auto;
+  /* A pixel left over under the row would take the first wheel turn from the page. */
+  overflow-y: hidden;
   scrollbar-width: none;
   mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
 }
