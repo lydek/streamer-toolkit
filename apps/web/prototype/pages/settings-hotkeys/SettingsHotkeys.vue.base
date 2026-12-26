@@ -26,7 +26,7 @@
         </span>
         <KeyCombo :combo="row.combo" />
         <span class="acts">
-          <Button :label="t('hotkeys.change')" text size="small" :data-hk-edit="row.id" :disabled="saving" :aria-label="t('hotkeys.changeLabel', { name: row.name })" @click="dialog?.open(row)" />
+          <Button class="change" :label="t('hotkeys.change')" text size="small" :data-hk-edit="row.id" :disabled="saving" :aria-label="t('hotkeys.changeLabel', { name: row.name })" @click="dialog?.open(row)" />
           <!-- The unlock row cannot go; its hidden button keeps the columns in line. -->
           <DeleteButton
             :class="{ gone: !row.hotkey }"
@@ -205,8 +205,8 @@ async function remove(k: Hotkey, i: number) {
   min-height: 2.4375rem;
 }
 
-/* Room for the question. */
-.acts:has([role='group']) > :first-child {
+/* Room for the question. Not `> :first-child`: after :has() that restyles every chat line whenever one comes in. */
+.acts:has([role='group']) > .change {
   display: none;
 }
 

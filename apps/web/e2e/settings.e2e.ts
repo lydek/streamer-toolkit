@@ -126,6 +126,20 @@ test('every settings section is in the menu and has its own URL, and none is a p
   await expect(page.getByLabel(zh.settings.askBeforeClose)).toBeHidden()
 })
 
+test("a hotkey's delete question takes the place of its change button", async ({ page }) => {
+  await mockAdmin(page)
+  const bindings = [{ id: 'a', combo: 'Ctrl+Alt+Digit1', action: { kind: 'scene', scene: 'BRB' }, taken: false }]
+  await page.route('**/api/admin/hotkeys', (r) => r.fulfill({ json: { enabled: true, bindings, unlock: { combo: 'Ctrl+Shift+KeyL', taken: false } } }))
+  await page.goto('/admin/settings/hotkeys')
+  const change = page.locator('[data-hk-edit="a"]')
+  await expect(change).toBeVisible()
+  const row = page.getByRole('listitem').filter({ has: change })
+  await row.getByRole('button').last().click()
+  await expect(change).toBeHidden()
+  await page.getByRole('button', { name: zh.deleteButton.cancel, exact: true }).click()
+  await expect(change).toBeVisible()
+})
+
 test('switching sections saves a field still being edited, and a failed save keeps the section', async ({ page }) => {
   await openAdmin(page)
   await page.route('**/api/admin/obs', (r) =>
