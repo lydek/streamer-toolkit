@@ -102,16 +102,17 @@ const pages = computed(() =>
     .filter((p) => !props.hidden.has(p.path))
     .map((p) => ({ key: p.path, label: t(p.tabLabel ?? p.label), icon: p.icon ?? p.soon?.icon, pending: props.countOf([p.path]), to: isGrey(p) ? undefined : p.path, current: p.path === route.path })),
 )
-// A part with a single choice says nothing the part before it does not.
+// Where you are, by name: a page of a feature turned off is in no list, but it can be open.
+const page = computed(() => group.value?.pages.find((p) => p.path === route.path))
+const pageName = computed(() => (page.value ? t((category.value && page.value.tabLabel) || page.value.label) : ''))
+// A part with nowhere else to go says nothing the part before it does not.
 const segments = computed(() =>
   (
     [
-      { key: 'c', items: items.value },
-      { key: 'p', items: pages.value },
+      { key: 'c', items: items.value, here: category.value ? t(`nav.categories.${category.value.id}`) : pageName.value },
+      { key: 'p', items: pages.value, here: pageName.value },
     ] as const
-  )
-    .filter((s) => s.items.length > 1)
-    .map((s) => ({ ...s, here: s.items.find((i) => i.current)?.label ?? '' })),
+  ).filter((s) => s.items.some((i) => !i.current)),
 )
 const elsewhere = computed(() => props.countOf(props.groups.filter((g) => g !== group.value).flatMap((g) => g.pages.map((p) => p.path))))
 
