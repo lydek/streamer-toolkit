@@ -284,7 +284,7 @@
                 <span v-else-if="s.booth" class="tag note" :class="{ ok: s.booth === 'ready' }">{{
                   s.booth === 'missing' ? t('songs.notPrepared') : t(`singingBooth.state.${s.booth}`)
                 }}</span>
-                <Button icon="pi pi-plus" text :aria-label="t('songs.addLabel', { title: s.title })" :disabled="busy || justSung(s)" @click="add(s)" />
+                <Button icon="pi pi-plus" text :aria-label="t('songs.addLabel', { title: s.title })" :disabled="busy" @click="add(s)" />
               </li>
               <li v-if="!matches.length" class="muted">{{ t('songs.noResults') }}</li>
             </ul>
@@ -462,21 +462,25 @@ const boothSummary = computed(() => {
 })
 
 async function prepareNext() {
-  toast.add(infoToast(t('songs.preparing', { n: PREPARE_NEXT })))
-  await prepare(nextToPrepare.value)
+  const n = await prepare(nextToPrepare.value)
+  if (n) toast.add(infoToast(t('songs.preparing', { n })))
 }
 
+/** How many of them 練唱台 took on. */
 async function prepare(ids: string[]) {
+  let taken = 0
   busy.value = true
   try {
     const { refused } = await api(client.POST('/api/admin/singing-booth/prepare', { body: { ids } }))
     // The booth's own words, as text.
     for (const r of refused) toast.add(errorToast(r.reason))
+    taken = ids.length - refused.length
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
   await refreshBooth()
   busy.value = false
+  return taken
 }
 
 // Sends the request and the song shown now: the Host refuses one that was sung, removed or drawn again meanwhile.

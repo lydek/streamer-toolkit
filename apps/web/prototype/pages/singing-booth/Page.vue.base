@@ -20,12 +20,15 @@
       <div v-if="!upcoming.length" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('songs.emptyQueue') }}</b></div>
       <ol v-else class="queue">
         <li v-for="{ r, i } in numbered(items)" :key="r.id" :data-request="r.id">
-          <span class="n">{{ i === 0 && board.singing ? t('songs.now') : board.singing ? i : i + 1 }}</span>
+          <span class="n">
+            <i v-if="i === 0 && board.singing" class="pi pi-microphone" role="img" :aria-label="t('songs.now')" :title="t('songs.now')"></i>
+            <template v-else>{{ board.singing ? i : i + 1 }}</template>
+          </span>
           <span class="t">
             <b>{{ r.title }}</b>
             <small class="muted">{{ r.artist }}</small>
           </span>
-          <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare(r.id)" />
+          <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare(r)" />
         </li>
       </ol>
       </template>
@@ -39,6 +42,7 @@ import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { WS_RETRY_MS } from '../overlay/socket'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
@@ -46,8 +50,7 @@ import FullPage from './FullPage.vue'
 import ShownList from './ShownList.vue'
 import { useLiveEvents } from './liveState'
 import { useSingingBooth } from './singingBooth'
-import { errorToast } from './toasts'
-import { WS_RETRY_MS } from '../overlay/socket'
+import { errorToast, infoToast } from './toasts'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -67,7 +70,8 @@ async function load() {
   if (read === reads) board.value = next
 }
 
-async function prepare(id: string) {
+async function prepare({ id, title }: Schemas['RequestView']) {
+  toast.add(infoToast(t(states.value.get(id) === 'failed' ? 'singingBooth.preparingAgain' : 'singingBooth.preparingOne', { title })))
   busy.value = true
   try {
     const { refused } = await api(client.POST('/api/admin/singing-booth/prepare', { body: { ids: [id] } }))
@@ -83,6 +87,7 @@ async function prepare(id: string) {
 async function openWindow() {
   try {
     await api(client.POST('/api/admin/singing-booth/window'))
+    toast.add(infoToast(t('singingBooth.opened')))
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
@@ -98,18 +103,17 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
 </script>
 
 <style scoped>
-.banner {
-  max-width: 60rem;
-}
-
-.tbl-wrap {
-  max-width: 60rem;
-}
-
 .count {
+  display: inline-block;
+  min-width: 1.5rem;
   margin-inline-start: 0.375rem;
+  padding: 0 0.4375rem;
+  border-radius: 999px;
+  background: var(--p-content-hover-background);
   color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
   font-weight: normal;
+  text-align: center;
 }
 
 .queue {

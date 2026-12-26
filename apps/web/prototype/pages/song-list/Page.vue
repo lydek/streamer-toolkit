@@ -61,8 +61,11 @@
                 <Checkbox binary :model-value="selection.has(s.id)" :aria-label="t('bulk.row', { name: s.title })" @update:model-value="(on: boolean) => selection.toggle(s.id, on)" />
               </td>
               <th scope="row" :data-label="t('songList.title')">
-                {{ s.title }}
-                <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
+                <!-- One box, or a narrow card gives the icon a line of its own. -->
+                <span>
+                  {{ s.title }}
+                  <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
+                </span>
               </th>
               <td :data-label="t('songList.artist')">{{ s.artist || EMPTY }}</td>
               <td :data-label="t('songList.category')">{{ categoryName(s.category_id) }}</td>

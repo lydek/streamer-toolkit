@@ -1,13 +1,6 @@
 <template>
   <!-- 點歌: the song being sung, the queue and what was sung, plus requesting a song by hand (docs/modules/songs.md). -->
-  <FullPage
-    :status="
-      board.reviews.length
-        ? t('songs.summaryReview', { n: board.queued.length, review: board.reviews.length })
-        : t('songs.summary', { n: board.queued.length })
-    "
-    overlay="songs"
-  >
+  <FullPage overlay="songs">
     <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
 
     <!-- Song redemptions Twitch refused to refund or complete: only Twitch can settle them now. -->
@@ -59,9 +52,11 @@
               </div>
             </div>
             <p class="st-meta">
-              <span v-for="m in singingMeta" :key="m">{{ m }}</span>
+              <ViewerAvatar v-if="board.singing.viewer" class="st-avatar" :name="board.singing.viewer" />
+              <span v-for="m in singingMeta" :key="m" class="meta">{{ m }}</span>
+              <span v-if="states.get(board.singing.id) === 'ready'" class="ready" data-booth-state="ready">{{ t('songs.boothReady') }}</span>
               <BoothChip
-                v-if="states.get(board.singing.id)"
+                v-else-if="states.get(board.singing.id)"
                 :state="states.get(board.singing.id)!"
                 :title="board.singing.title"
                 :disabled="busy"
@@ -84,7 +79,7 @@
                 :label="t('singingBooth.practice')"
                 icon="pi pi-microphone"
                 severity="secondary"
-                :disabled="states.get(board.singing.id) !== 'ready' || savingKey === board.singing.id"
+                :disabled="states.get(board.singing.id) !== 'ready' || slowKey === board.singing.id"
                 @click="practice(board.singing)"
               />
               <Button :label="t('songs.copy')" icon="pi pi-copy" text severity="secondary" @click="copyTitle(board.singing.title)" />
@@ -119,6 +114,7 @@
                 :label="t('songs.showAll')"
                 size="small"
                 :severity="reviewsOnly ? 'secondary' : undefined"
+                :outlined="reviewsOnly"
                 :aria-pressed="!reviewsOnly"
                 @click="reviewsOnly = false"
               />
@@ -126,6 +122,7 @@
                 :label="t('songs.showReviews', { n: board.reviews.length })"
                 size="small"
                 :severity="reviewsOnly ? undefined : 'secondary'"
+                :outlined="!reviewsOnly"
                 :aria-pressed="reviewsOnly"
                 @click="reviewsOnly = true"
               />
@@ -206,19 +203,20 @@
                 </span>
                 <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare([r.id])" />
                 <span class="acts">
-                  <Button icon="pi pi-arrow-up" text :disabled="i === 0" :aria-label="t('app.labelled', { label: t('arrange.earlier'), value: r.title })" @click="move(i, -1)" />
+                  <Button icon="pi pi-arrow-up" text data-act="up" :disabled="i === 0" :aria-label="t('app.labelled', { label: t('arrange.earlier'), value: r.title })" @click="move(i, -1)" />
                   <Button
                     icon="pi pi-arrow-down"
                     text
+                    data-act="down"
                     :disabled="i === board.queued.length - 1"
                     :aria-label="t('app.labelled', { label: t('arrange.later'), value: r.title })"
                     @click="move(i, 1)"
                   />
                   <Button
                     v-if="!board.singing"
-                    class="st-start"
                     icon="pi pi-play"
                     text
+                    data-act="start"
                     :aria-label="t('songs.startLabel', { title: r.title })"
                     @click="keepRow($event, '', () => run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } }))))"
                   />
@@ -275,8 +273,9 @@
               <li v-for="s in matches" :key="s.id">
                 <span class="t">
                   <b>{{ s.title }}</b>
-                  <small class="muted">{{ [s.artist, lastSungText(s.last_sung_at)].filter(Boolean).join(' · ') }}</small>
+                  <small class="muted">{{ [s.artist, !justSung(s) && lastSungText(s.last_sung_at)].filter(Boolean).join(' · ') }}</small>
                 </span>
+                <span v-if="justSung(s)" class="tag">{{ t('songs.justSung') }}</span>
                 <Button icon="pi pi-plus" text :aria-label="t('songs.addLabel', { title: s.title })" :disabled="busy" @click="add(s)" />
               </li>
               <li v-if="!matches.length" class="muted">{{ t('songs.noResults') }}</li>
@@ -290,15 +289,14 @@
             <h2 id="song-booth" class="tbl-head">{{ t('pages.singingBooth.name') }}</h2>
             <BoothStatus :connected="boothConnected" />
           </div>
-          <p class="booth-body muted">{{ boothConnected ? boothSummary : t('singingBooth.offBody') }}</p>
-          <div class="tbl-foot">
-            <span></span>
+          <div class="booth-body">
+            <p class="muted">{{ boothConnected ? boothSummary : t('singingBooth.offBody') }}</p>
             <Button
               :label="t('singingBooth.prepareNext', { n: PREPARE_NEXT })"
               icon="pi pi-play"
               severity="secondary"
               :disabled="!boothConnected || !nextToPrepare.length || busy"
-              @click="prepare(nextToPrepare)"
+              @click="prepareNext"
             />
           </div>
         </section>
@@ -335,11 +333,12 @@ import LoadFailed from './LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
 import BoothStatus from './BoothStatus.vue'
+import ViewerAvatar from './ViewerAvatar.vue'
 import FullPage from './FullPage.vue'
 import { keepFocus, keepFocusWhile, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
 import { keyShift, preparable, useSingingBooth } from './singingBooth'
-import { errorToast, successToast } from './toasts'
+import { errorToast, infoToast, successToast } from './toasts'
 import { lastSungText } from './lastSung'
 import { useLiveEvents } from './liveState'
 import { useSteadyRows } from './steadyRows'
@@ -418,6 +417,9 @@ const singingMeta = computed(() => {
   )
 })
 
+/** Sung in the last 24 hours: marked in the results, and still open to be requested again. */
+const justSung = (s: Song) => !!s.last_sung_at && now.value - Date.parse(s.last_sung_at) < 86_400_000
+
 const { on: boothOn, connected: boothConnected, states, refresh: refreshBooth } = useSingingBooth()
 const nextToPrepare = computed(() =>
   board.value.queued
@@ -436,23 +438,35 @@ const boothSummary = computed(() => {
   })
 })
 
+async function prepareNext() {
+  const n = await prepare(nextToPrepare.value)
+  if (n) toast.add(infoToast(t('songs.preparing', { n })))
+}
+
+/** How many of them 練唱台 took on. */
 async function prepare(ids: string[]) {
+  let taken = 0
   busy.value = true
   try {
     const { refused } = await api(client.POST('/api/admin/singing-booth/prepare', { body: { ids } }))
     // The booth's own words, as text.
     for (const r of refused) toast.add(errorToast(r.reason))
+    taken = ids.length - refused.length
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
   await refreshBooth()
   busy.value = false
+  return taken
 }
 
 // Sends the request and the song shown now: the Host refuses one that was sung, removed or drawn again meanwhile.
 async function practice(r: Request) {
+  // Not at the KEY being saved: the click waits for nothing and opens nothing.
+  if (savingKey.value === r.id) return
   try {
     await api(client.POST('/api/admin/singing-booth/open', { body: { request_id: r.id, song_id: r.song_id } }))
+    toast.add(infoToast(t('songs.practicingKey', { title: r.title, key: keyText(r.key_shift) })))
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
@@ -461,11 +475,14 @@ async function practice(r: Request) {
 // The request whose KEY is being saved; its KEY buttons and 練唱 wait for the answer. The KEY shown is always the
 // Host's, read again after a change, so an answer that comes after the next song started changes nothing on it.
 const savingKey = ref<string | null>(null)
+// 練唱 turns off only for a save that takes a while: off and on again for every quick one, it flickers.
+const slowKey = ref<string | null>(null)
 const keyButtons = { down: useTemplateRef<{ $el: HTMLButtonElement }>('keyDown'), up: useTemplateRef<{ $el: HTMLButtonElement }>('keyUp') }
 const keyText = (n: number) => t('songs.key', { n: keyShift(n) })
 async function setKey(r: Request, step: number) {
   const id = r.id
   savingKey.value = id
+  const slow = setTimeout(() => (slowKey.value = savingKey.value === id ? id : slowKey.value), 300)
   try {
     await api(client.PUT('/api/admin/song-requests/{id}/key', { params: { path: { id } }, body: { key_shift: r.key_shift + step } }))
     await load().catch(() => {})
@@ -474,6 +491,8 @@ async function setKey(r: Request, step: number) {
   } finally {
     // A save for the next song may have started meanwhile; it keeps its own.
     if (savingKey.value === id) savingKey.value = null
+    clearTimeout(slow)
+    if (slowKey.value === id) slowKey.value = null
   }
   // The button pressed was disabled while saving, which drops keyboard focus (to the page, or left on the disabled
   // button): back on it, or on the other one at a limit. Focus the user moved elsewhere stays there.
@@ -570,10 +589,14 @@ async function keepRow(e: MouseEvent, rows: string, action: () => Promise<unknow
 // Names the song on screen, so a second press or another window cannot finish the next one unsung. The focus goes to the
 // stage, or the next Enter would finish the song that comes on.
 async function finish() {
-  const { id } = board.value.singing!
+  const { id, title: done } = board.value.singing!
+  const upNext = board.value.queued[0]?.title
   stage.value?.focus({ preventScroll: true })
   busy.value = true
-  await run(() => api(client.POST('/api/admin/song-requests/finish', { body: { id } })))
+  await run(async () => {
+    await api(client.POST('/api/admin/song-requests/finish', { body: { id } }))
+    toast.add(successToast(upNext ? t('songs.finishedNext', { title: done, next: upNext }) : t('songs.finished', { title: done })))
+  })
   busy.value = false
   await loadSongs().catch(() => {})
 }
@@ -594,10 +617,12 @@ const searchBox = ref<{ $el: HTMLElement }>()
 const stage = ref<HTMLElement>()
 
 async function add(song: Song) {
+  // Its place at the end; read before the change arrives over the socket.
+  const n = board.value.queued.length + 1
   busy.value = true
   try {
     await api(client.POST('/api/admin/song-requests', { body: { song_id: song.id, viewer: viewer.value.trim() || null } }))
-    toast.add(successToast(t('songs.added', { title: song.title })))
+    toast.add(successToast(t('songs.added', { title: song.title, n })))
     query.value = ''
     // The + button pressed goes with the results; keep focus in the search box.
     searchBox.value?.$el.focus()
@@ -614,14 +639,21 @@ async function add(song: Song) {
 function reorder(ids: string[]) {
   const byId = new Map(board.value.queued.map((r) => [r.id, r]))
   board.value = { ...board.value, queued: ids.map((id) => byId.get(id)!) }
-  void run(() => api(client.PUT('/api/admin/song-requests/order', { body: { ids } })))
+  return run(() => api(client.PUT('/api/admin/song-requests/order', { body: { ids } })))
 }
 
-function move(i: number, by: number) {
+async function move(i: number, by: number) {
   const ids = board.value.queued.map((r) => r.id)
-  moved.value = ids[i]
+  const id = ids[i]
+  moved.value = id
   ;[ids[i], ids[i + by]] = [ids[i + by], ids[i]]
-  reorder(ids)
+  await reorder(ids)
+  // The row moved, so the arrow pressed lost focus (and is disabled at the top or bottom): the same arrow, else the other.
+  await keepFocus(() => {
+    const row = document.querySelector(`[data-request="${id}"]`)
+    const [same, other] = by < 0 ? ['up', 'down'] : ['down', 'up']
+    return row?.querySelector<HTMLElement>(`[data-act=${same}]:not(:disabled)`) ?? row?.querySelector<HTMLElement>(`[data-act=${other}]:not(:disabled)`)
+  })
 }
 
 function onDragstart(e: DragEvent, id: string) {
@@ -653,7 +685,7 @@ function onDrop(e: DragEvent, target: string) {
   if (!queued.includes(from) || !queued.includes(target)) return
   const ids = queued.filter((id) => id !== from)
   ids.splice(ids.indexOf(target) + (dropSide.value === 'after' ? 1 : 0), 0, from)
-  reorder(ids)
+  void reorder(ids)
 }
 
 // A request from chat or another window changes the queue; a reconnect may have missed some.
@@ -677,18 +709,48 @@ api(client.GET('/api/admin/song-rules'))
 </script>
 
 <style scoped>
+.st-avatar {
+  --avatar-size: 1.5rem;
+}
+
+.meta + .meta::before {
+  content: '· ';
+}
+
+.ready,
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* The note sign, as in BoothChip. */
+.ready::before {
+  content: '\266B';
+}
+
+.ready {
+  background: color-mix(in srgb, var(--p-green-500) 18%, transparent);
+  color: var(--p-green-400);
+}
+
 .unsettled ul {
   flex: 1 1 14rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+
 .song-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
   gap: 1.25rem;
   align-items: start;
-  max-width: 90rem;
 }
 
 @container view (max-width: 56rem) {
@@ -706,6 +768,11 @@ api(client.GET('/api/admin/song-rules'))
 
 .sb-main {
   gap: 1.25rem;
+}
+
+/* A grid item is as wide as its widest line unless told it may shrink. */
+.sb-main > * {
+  min-width: 0;
 }
 
 .sb-side .tbl-wrap {
@@ -764,14 +831,24 @@ p {
 
 .st-name {
   display: grid;
-  flex: 1 1 12rem;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 3.5rem;
 }
 
 .key {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+}
+
+/* Narrow enough to sit beside a short title at 320px. */
+.key :deep(.p-button) {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
 }
 
 .key b {
@@ -843,14 +920,11 @@ p {
 
 .timeline {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.timeline + .timeline {
-  margin-top: 0.375rem;
 }
 
 .timeline li {
@@ -874,6 +948,15 @@ p {
   box-shadow: inset 0 -2px 0 var(--p-primary-color);
 }
 
+.filters :deep(.p-button) {
+  border-radius: 999px;
+}
+
+/* Set apart from the queue under it: the songs waiting for review are not in the queue yet. */
+.reviews {
+  margin-bottom: 1rem;
+}
+
 .reviews li {
   align-items: flex-start;
   padding-block: 0.75rem;
@@ -887,6 +970,7 @@ p {
 
 .q-rv {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   gap: 0.5rem;
   min-width: 0;
@@ -969,8 +1053,10 @@ p {
     flex-wrap: wrap;
   }
 
+  /* The title keeps one line when it can, and the state chip drops below it instead (grip and number take 4.5rem). */
   .queue .t {
-    flex-basis: 10rem;
+    flex: 1 0 auto;
+    max-width: calc(100% - 4.5rem);
   }
 
   .queue .acts {
@@ -1086,6 +1172,9 @@ p {
 }
 
 .booth-body {
-  padding: 0.75rem 1rem 0;
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 1rem;
 }
 </style>

@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 1413f36257d4af79ed8bdbe742a5c552e3003b65487d18583a4d8a83c63f2180 -->
+<!-- source: docs/modules/songs.md source-sha256: ae5ad7cb9b68a2ae841f2c88ea9f032c1db24fe9e998409eded1bcce18ad5362 -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -10,7 +10,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 ## Song list
 - A song: title (1–100 characters), artist (optional, up to 100), category (optional; none is "uncategorised"), YouTube link (optional; only `youtube.com/watch?v=` and `youtu.be/` addresses), when it was last sung, and how many times it was requested.
 - The same song means the same title and artist once normalised (leading and trailing blanks trimmed, runs of blanks as one, full-width and half-width and letter case treated alike); a database unique constraint blocks duplicates too, not only the code.
-- Categories: a name of 1–30 characters, unique ignoring case; each can be open to requests or not. Deleting a category moves its songs to uncategorised; none are deleted. Uncategorised songs can be requested.
+- Categories: a name of 1–30 characters, unique ignoring case; each can be open to requests or not. Deleting a category asks first and moves its songs to uncategorised; none are deleted. Uncategorised songs can be requested.
 - At most 5,000 songs and 100 categories.
 - Internal IDs are UUID v7; times are stored in UTC.
 
@@ -36,7 +36,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - The same song is never queued or singing twice at once.
 - At most 100 songs wait in the queue.
 - Each time a song is queued, its request count goes up by 1.
-- The streamer can request a song by hand on the requests page, optionally for a viewer; requests by hand ignore whether the category is open.
+- The streamer can request a song by hand on the requests page, optionally for a viewer; requests by hand ignore whether the category is open. A song sung in the last 24 hours is marked 剛唱完 (just sung) and can still be added.
 - Simulated events (`source=simulation`) and rehearsals never queue anything; the bot's own messages trigger nothing.
 - A viewer's request entering the queue is told to the Host (`requested` in `start_requests`) so virtual avatar interactions start: from chat, channel points or random requests when queued, and one waiting for review when it is added to the queue; the streamer's manual requests and "draw another" do not count.
 - With the module off, requests from chat are ignored; songs already queued stay.
@@ -120,7 +120,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - The 點歌 page's three 今天 (today) tiles: 今天唱了 (sung today) and 觀眾點的 (requested by viewers, leaving out the streamer's own) count only songs finished on today's local date, from the latest 50 sung; when all 50 are from today both get a "+" for "at least". 隨機冷卻 (random cooldown) is the request rules' days, "不限" (no limit) for 0 and "—" when it cannot be read. Left open past midnight, the page counts again within a minute. 上次唱 (last sung) in the add results counts the last 24 hours as today (as on the song list page), unlike the calendar day here: a song sung at 23:50 last night shows 今天 there at 00:10, but is not counted here.
 
 ## Replies
-- While the chat bot is on, it replies to each request with the result: queued (at which place), picked at random (at which place), nothing to pick, waiting for review, not found, several with that title, not open to requests, already queued, the queue full, over the per-viewer limit, sung too recently, or not allowed to request. The texts are changed on the request rules page (at most 500 characters each; an empty one posts nothing) and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}`, `{輸入}` and `{天數}`, fixed replacements only.
+- While the chat bot is on, it replies to each request with the result: queued (at which place), picked at random (at which place), nothing to pick, waiting for review, not found, several with that title, not open to requests, already queued, the queue full, over the per-viewer limit, sung too recently, or not allowed to request. The texts are changed on the 機器人回覆 (bot replies) tab of the request rules page (at most 500 characters each; an empty one posts nothing) and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}`, `{輸入}` and `{天數}`, fixed replacements only.
 - Replies go through the chat bot's queue and follow its posting rules (it never triggers itself, keeps to the rate limit, sends nothing for simulated events); with the chat bot off nothing is replied, and requests are still queued.
 - What viewers typed and song titles are shown and sent as text only, never read as variables.
 

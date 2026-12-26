@@ -117,13 +117,13 @@ async function prepare(id: string) {
 }
 
 async function finish() {
-  const { id } = board.value!.singing!
+  const { id, title } = board.value!.singing!
   // Off its button, or the next Enter would finish the song that comes on.
   stage.value?.focus({ preventScroll: true })
   busy.value = true
   try {
     await api(client.POST('/api/admin/song-requests/finish', { body: { id } }))
-    notify(t('songs.finished'), false)
+    notify(t('songs.finished', { title }), false)
   } catch (e) {
     failed(e)
   } finally {

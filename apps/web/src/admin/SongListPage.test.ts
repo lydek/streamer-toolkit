@@ -117,39 +117,73 @@ it('draws the categories to edit only while their dialog is open, ten and a sear
   expect(dialog.findAll('input')).toHaveLength(0)
 })
 
-it('deletes a category once, however often it is asked meanwhile', async () => {
-  let answer!: (r: unknown) => void
-  const del = vi.spyOn(client, 'DELETE').mockReturnValue(new Promise((resolve) => (answer = resolve)) as never)
-  const w = await open()
-  await w.findAll('button').find((b) => b.text() === t('songList.manageCategories'))!.trigger('click')
-  await flushPromises()
-  const trash = () => w.get<HTMLButtonElement>('[data-category="c1"] .delete button')
-  await trash().trigger('click')
-  await trash().trigger('click')
-  expect(del).toHaveBeenCalledTimes(1)
-  expect(trash().element.disabled).toBe(true)
-  answer({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
-  await flushPromises()
-  expect(trash().element.disabled).toBe(false)
-})
+describe('deleting a category', () => {
+  /** Opens the categories; closing a dialog tells it, as in a browser. */
+  async function categories() {
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement, value?: string) {
+      if (value !== undefined) this.returnValue = value
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    })
+    const w = await open()
+    await w.findAll('button').find((b) => b.text() === t('songList.manageCategories'))!.trigger('click')
+    await flushPromises()
+    const trash = (id: string) => w.get<HTMLButtonElement>(`.categories [data-category="${id}"] [data-delete-category]`)
+    const answer = (label: string) => w.findAll('.confirm button').find((b) => b.text() === label)!
+    return { w, trash, answer }
+  }
 
-it('goes to the next category after deleting one, past the chips of the same categories on the page', async () => {
-  const w = await open()
-  await w.findAll('button').find((b) => b.text() === t('songList.manageCategories'))!.trigger('click')
-  await flushPromises()
-  const trash = (id: string) => w.get<HTMLButtonElement>(`.categories [data-category="${id}"] .delete button`)
-  vi.spyOn(client, 'DELETE').mockImplementation((() => {
-    vi.mocked(client.GET).mockImplementation(((path: string) =>
-      ok(path === '/api/admin/modules' ? modules : path === '/api/admin/singing-booth' ? booth : { ...library, categories: library.categories.slice(1) })) as never)
-    return ok()
-  }) as never)
-  for (let press = 0; press < 2; press++) {
+  it('asks first, saying what becomes of its songs, and deletes nothing on cancel', async () => {
+    const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+    const { w, trash, answer } = await categories()
+    await trash('c1').trigger('click')
+    const { name, songs } = library.categories[0] as { name: string; songs: number }
+    expect(w.get('.confirm h2').text()).toBe(t('songList.deleteCategoryTitle', { name }))
+    expect(w.get('.confirm p').text()).toBe(t('songList.deleteCategoryText', { n: songs }))
+    await answer(t('features.cancel')).trigger('click')
+    await flushPromises()
+    expect(del).not.toHaveBeenCalled()
+  })
+
+  it('deletes it once: the button is off while the deletion is on its way', async () => {
+    let reply!: (r: unknown) => void
+    const del = vi.spyOn(client, 'DELETE').mockReturnValue(new Promise((resolve) => (reply = resolve)) as never)
+    const { trash, answer } = await categories()
+    await trash('c1').trigger('click')
+    await answer(t('songList.delete')).trigger('click')
+    await trash('c1').trigger('click')
+    expect(del).toHaveBeenCalledTimes(1)
+    expect(trash('c1').element.disabled).toBe(true)
+    reply({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
+    await flushPromises()
+    expect(trash('c1').element.disabled).toBe(false)
+  })
+
+  it('goes to the next category, past the chips of the same categories on the page', async () => {
+    const { w, trash, answer } = await categories()
+    vi.spyOn(client, 'DELETE').mockImplementation((() => {
+      vi.mocked(client.GET).mockImplementation(((path: string) =>
+        ok(path === '/api/admin/modules' ? modules : path === '/api/admin/singing-booth' ? booth : { ...library, categories: library.categories.slice(1) })) as never)
+      return ok()
+    }) as never)
     trash('c1').element.focus()
     await trash('c1').trigger('click')
-  }
-  await flushPromises()
-  expect(w.find('.categories [data-category="c1"]').exists()).toBe(false)
-  expect(document.activeElement).toBe(trash('c2').element)
+    await answer(t('songList.delete')).trigger('click')
+    await flushPromises()
+    expect(w.find('.categories [data-category="c1"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trash('c2').element)
+  })
+
+  it('puts the name back when it is left empty, and saves nothing', async () => {
+    const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
+    const { w } = await categories()
+    const box = w.get<HTMLInputElement>('.categories [data-category="c1"] input')
+    const { name } = library.categories[0] as { name: string }
+    await box.setValue('  ')
+    await box.trigger('change')
+    expect(box.element.value).toBe(name)
+    expect(put).not.toHaveBeenCalled()
+  })
 })
 
 it('says the list could not be read, instead of showing an empty one', async () => {

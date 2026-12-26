@@ -3,139 +3,161 @@
        (docs/modules/songs.md). Each change is saved at once and applies to requests from then on. -->
   <FullPage :status="t('songRules.summary')">
     <p v-if="!form" :role="loadFailed ? 'alert' : undefined">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
-    <div v-else class="song-rules">
-      <FormPanel>
-        <FormRow :label="t('songRules.fuzzy')" label-id="sr-fuzzy" end>
-          <ToggleSwitch v-model="form.rules.fuzzy" aria-labelledby="sr-fuzzy" @update:model-value="save" />
-        </FormRow>
-        <FormRow :label="t('songRules.perViewer')" input-id="sr-per-viewer">
-          <span class="unit-field">
-            <InputNumber
-              v-model="form.rules.per_viewer"
-              input-id="sr-per-viewer"
-              :min="1"
-              :max="limits.songs.perViewerMax"
-              :max-fraction-digits="0"
-              :use-grouping="false"
-              :allow-empty="false"
-              @blur="save"
-              @keydown.enter="save"
-            />
-            <span>{{ t('songRules.songs') }}</span>
-          </span>
-        </FormRow>
-        <FormRow :label="t('songRules.sameSong')" input-id="sr-same">
-          <span class="unit-field">
-            <InputNumber
-              v-model="form.rules.same_song_days"
-              input-id="sr-same"
-              :min="0"
-              :max="limits.songs.daysMax"
-              :max-fraction-digits="0"
-              :use-grouping="false"
-              :allow-empty="false"
-              @blur="save"
-              @keydown.enter="save"
-            />
-            <span>{{ t('songRules.sameSongUnit') }}</span>
-          </span>
-        </FormRow>
-        <FormRow :label="t('songRules.blocked')" input-id="sr-blocked" top>
-          <div class="blocked">
-            <ul v-if="form.rules.blocked.length" class="names">
-              <li v-for="name in form.rules.blocked" :key="name" tabindex="-1">
-                {{ name }}
-                <Button icon="pi pi-times" text size="small" :aria-label="t('songRules.unblock', { name })" @click="unblock($event, name)" />
-              </li>
-            </ul>
-            <form class="add-name" @submit.prevent="block">
-              <InputText id="sr-blocked" v-model="name" v-filled :maxlength="limits.twitch.loginMax" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
-              <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" />
-            </form>
-          </div>
-        </FormRow>
-        <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open">
-          <div class="open-categories">
-          <ShownList :items="categories" whole skip no-search :label="t('songRules.open')" :text="(c) => c.name">
-          <template #default="{ items: shownCategories }">
-          <div class="chips" role="group" aria-labelledby="sr-open">
-            <Button
-              v-for="c in shownCategories"
-              :key="c.id"
-              :label="c.name"
-              :icon="c.requestable ? 'pi pi-check' : undefined"
-              size="small"
-              :severity="c.requestable ? undefined : 'secondary'"
-              :aria-pressed="c.requestable"
-              :data-category="c.id"
-              @click="toggleCategory(c)"
-            />
-          </div>
-          </template>
-          </ShownList>
-          </div>
-        </FormRow>
-        <FormRow v-for="key in REWARDS" :key="key" :label="t(`songRules.${key}`)" :label-id="`sr-${key}`">
-          <Select
-            :model-value="form.rules[key] ?? NONE"
-            :options="rewardOptions(key)"
-            :filter="rewardOptions(key).length > 15"
-            option-label="label"
-            option-value="value"
-            :aria-labelledby="`sr-${key}`"
-            :pt="{ label: { 'aria-describedby': rewardHint(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
-            @update:model-value="(v: string) => pickReward(key, v)"
-          />
-          <template v-if="rewardHint(form.rules[key])" #hint>
-            <span :id="`sr-${key}-hint`">{{ t(rewardHint(form.rules[key])!) }}</span>
-          </template>
-        </FormRow>
-        <FormRow :label="t('songRules.randomCooldown')" input-id="sr-random">
-          <span class="unit-field">
-            <InputNumber
-              v-model="form.rules.random_days"
-              input-id="sr-random"
-              :min="0"
-              :max="limits.songs.daysMax"
-              :max-fraction-digits="0"
-              :use-grouping="false"
-              :allow-empty="false"
-              @blur="save"
-              @keydown.enter="save"
-            />
-            <span>{{ t('songRules.days') }}</span>
-          </span>
-        </FormRow>
-        <FormRow :label="t('songRules.favorOld')" label-id="sr-old" end>
-          <ToggleSwitch v-model="form.rules.favor_old" aria-labelledby="sr-old" @update:model-value="save" />
-        </FormRow>
-        <FormRow :label="t('songRules.hint')" label-id="sr-hint" end>
-          <ToggleSwitch v-model="form.rules.hints" aria-labelledby="sr-hint" :pt="{ input: { 'aria-describedby': 'sr-hint-preview' } }" @update:model-value="save" />
-          <template #hint>
-            <span id="sr-hint-preview" class="hint-pop" data-hint-preview>
-              <i class="pi pi-music" aria-hidden="true"></i>{{ hintText(t, { title: t('songRules.hintSample'), days: 3 }) }}
-            </span>
-          </template>
-        </FormRow>
-      </FormPanel>
-
-      <FormPanel :heading="t('songRules.replies')">
-        <FormRow v-for="key in REPLIES" :key="key" :label="t(`songRules.reply.${key}`)" :input-id="`sr-reply-${key}`">
-          <InputText
-            :id="`sr-reply-${key}`"
-            v-model="form.replies[key]"
-            :maxlength="limits.chat.messageMax"
-            class="reply"
-            autocomplete="off"
-            @blur="save"
-            @keydown.enter="save"
-          />
-        </FormRow>
-        <template #foot>
-          <p class="muted">{{ t('songRules.variables') }}</p>
-        </template>
-      </FormPanel>
-    </div>
+    <!-- The rules and the bot's replies are not set at once: one at a time. -->
+    <Tabs v-else v-model:value="section" class="page-sections song-rules">
+      <TabList>
+        <Tab value="rules">{{ t('pages.songRules.name') }}</Tab>
+        <Tab value="replies">{{ t('songRules.replies') }}</Tab>
+      </TabList>
+      <TabPanels>
+        <TabPanel value="rules">
+          <FormPanel>
+            <FormRow :label="t('songRules.fuzzy')" label-id="sr-fuzzy" end>
+              <ToggleSwitch v-model="form.rules.fuzzy" aria-labelledby="sr-fuzzy" @update:model-value="save" />
+            </FormRow>
+            <FormRow :label="t('songRules.perViewer')" input-id="sr-per-viewer" end>
+              <span class="unit-field">
+                <InputNumber
+                  v-model="form.rules.per_viewer"
+                  input-id="sr-per-viewer"
+                  :min="1"
+                  :max="limits.songs.perViewerMax"
+                  :max-fraction-digits="0"
+                  :use-grouping="false"
+                  :allow-empty="false"
+                  @blur="save"
+                  @keydown.enter="save"
+                />
+                <span>{{ t('songRules.songs') }}</span>
+              </span>
+            </FormRow>
+            <FormRow :label="t('songRules.sameSong')" input-id="sr-same" end>
+              <span class="unit-field">
+                <InputNumber
+                  v-model="form.rules.same_song_days"
+                  input-id="sr-same"
+                  :min="0"
+                  :max="limits.songs.daysMax"
+                  :max-fraction-digits="0"
+                  :use-grouping="false"
+                  :allow-empty="false"
+                  @blur="save"
+                  @keydown.enter="save"
+                />
+                <span>{{ t('songRules.sameSongUnit') }}</span>
+              </span>
+            </FormRow>
+            <FormRow :label="t('songRules.blocked')" label-id="sr-blocked-label" end>
+              <Button
+                ref="blockedToggle"
+                :label="t('songRules.blockedCount', { n: form.rules.blocked.length })"
+                text
+                :aria-expanded="blockedOpen"
+                aria-describedby="sr-blocked-label"
+                @click="blockedOpen = !blockedOpen"
+              />
+              <!-- Under the row, so the button stays where it was. -->
+              <template v-if="blockedOpen" #hint>
+                <div class="blocked" @keydown.esc="closeBlocked">
+                  <ul v-if="form.rules.blocked.length" class="names">
+                    <li v-for="name in form.rules.blocked" :key="name" tabindex="-1">
+                      {{ name }}
+                      <Button icon="pi pi-times" text size="small" :aria-label="t('songRules.unblock', { name })" @click="unblock($event, name)" />
+                    </li>
+                  </ul>
+                  <form class="add-name" @submit.prevent="block">
+                    <InputText id="sr-blocked" v-model="name" v-filled :maxlength="limits.twitch.loginMax" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
+                    <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" />
+                  </form>
+                </div>
+              </template>
+            </FormRow>
+            <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open" end>
+              <div class="open-categories">
+              <ShownList :items="categories" whole skip no-search :label="t('songRules.open')" :text="(c) => c.name">
+              <template #default="{ items: shownCategories }">
+              <div class="chips" role="group" aria-labelledby="sr-open">
+                <Button
+                  v-for="c in shownCategories"
+                  :key="c.id"
+                  :label="c.name"
+                  :icon="c.requestable ? 'pi pi-check' : undefined"
+                  size="small"
+                  :severity="c.requestable ? undefined : 'secondary'"
+                  :outlined="!c.requestable"
+                  :aria-pressed="c.requestable"
+                  :data-category="c.id"
+                  @click="toggleCategory(c)"
+                />
+              </div>
+              </template>
+              </ShownList>
+              </div>
+            </FormRow>
+            <FormRow v-for="key in REWARDS" :key="key" :label="t(`songRules.${key}`)" :label-id="`sr-${key}`" end>
+              <Select
+                :model-value="form.rules[key] ?? NONE"
+                :options="rewardOptions(key)"
+                :filter="rewardOptions(key).length > 15"
+                option-label="label"
+                option-value="value"
+                :aria-labelledby="`sr-${key}`"
+                :pt="{ label: { 'aria-describedby': rewardHint(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
+                @update:model-value="(v: string) => pickReward(key, v)"
+              />
+              <template v-if="rewardHint(form.rules[key])" #hint>
+                <span :id="`sr-${key}-hint`">{{ t(rewardHint(form.rules[key])!) }}</span>
+              </template>
+            </FormRow>
+            <FormRow :label="t('songRules.randomCooldown')" input-id="sr-random" end>
+              <span class="unit-field">
+                <InputNumber
+                  v-model="form.rules.random_days"
+                  input-id="sr-random"
+                  :min="0"
+                  :max="limits.songs.daysMax"
+                  :max-fraction-digits="0"
+                  :use-grouping="false"
+                  :allow-empty="false"
+                  @blur="save"
+                  @keydown.enter="save"
+                />
+                <span>{{ t('songRules.days') }}</span>
+              </span>
+            </FormRow>
+            <FormRow :label="t('songRules.favorOld')" label-id="sr-old" end>
+              <ToggleSwitch v-model="form.rules.favor_old" aria-labelledby="sr-old" @update:model-value="save" />
+            </FormRow>
+            <FormRow :label="t('songRules.hint')" label-id="sr-hint" end>
+              <ToggleSwitch v-model="form.rules.hints" aria-labelledby="sr-hint" :pt="{ input: { 'aria-describedby': 'sr-hint-preview' } }" @update:model-value="save" />
+              <template #hint>
+                <span id="sr-hint-preview" class="hint-pop" data-hint-preview>
+                  <i class="pi pi-music" aria-hidden="true"></i>{{ hintText(t, { title: t('songRules.hintSample'), days: 3 }) }}
+                </span>
+              </template>
+            </FormRow>
+          </FormPanel>
+        </TabPanel>
+        <TabPanel value="replies">
+          <FormPanel>
+            <FormRow v-for="key in REPLIES" :key="key" :label="t(`songRules.reply.${key}`)" :input-id="`sr-reply-${key}`">
+              <InputText
+                :id="`sr-reply-${key}`"
+                v-model="form.replies[key]"
+                :maxlength="limits.chat.messageMax"
+                class="reply"
+                autocomplete="off"
+                @blur="save"
+                @keydown.enter="save"
+              />
+            </FormRow>
+            <template #foot>
+              <p class="muted">{{ t('songRules.variables') }}</p>
+            </template>
+          </FormPanel>
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
   </FullPage>
 </template>
 
@@ -144,9 +166,14 @@ import Button from 'openvue/button'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { ref, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -179,12 +206,21 @@ const REPLIES = [
 const REWARDS = ['reward_id', 'random_reward_id'] as const
 
 const { t } = useI18n()
+const section = ref<string | number>('rules')
 const toast = useToast()
 const form = ref<Body>()
 const loadFailed = ref(false)
 const categories = shallowRef<Category[]>([])
 const rewards = shallowRef<Schemas['ChannelReward'][]>([])
 const name = ref('')
+const blockedOpen = ref(false)
+const blockedToggle = ref<{ $el: HTMLElement }>()
+// The list leaves the page with the focus inside it; the toggle takes the focus back.
+async function closeBlocked() {
+  blockedOpen.value = false
+  await nextTick()
+  blockedToggle.value?.$el.focus()
+}
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
 // No reward: not null, which OpenVue's Select shows as nothing picked; the Host takes null for it.
@@ -289,15 +325,32 @@ api(client.GET('/api/admin/rewards')).then(
 </script>
 
 <style scoped>
+/* A narrow panel: the label goes over its field; switch rows keep one line. */
+@container (max-width: 34rem) {
+  .song-rules :deep(.form-row.end:not(:has(.p-toggleswitch))) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .song-rules :deep(.form-row.end:not(:has(.p-toggleswitch)) .field) {
+    justify-self: start;
+  }
+}
+
+.chips :deep(.p-button) {
+  border-radius: 999px;
+  padding-block: 0.25rem;
+}
+
 .song-rules {
-  display: grid;
-  gap: 1rem;
-  max-width: 60rem;
+  /* The longest unit (天內不能再點), so the number boxes end at the same x. */
+  --unit-w: 6em;
 }
 
 .blocked {
   display: grid;
   gap: 0.5rem;
+  color: var(--p-text-color);
+  font-size: 1rem;
 }
 
 .names {
@@ -329,10 +382,14 @@ api(client.GET('/api/admin/rewards')).then(
   min-width: 0;
 }
 
+/* Every chip, in a box of its own height: pages of chips wrap to a different height each. */
 .chips {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 0.375rem;
+  max-height: 15rem;
+  overflow-y: auto;
 }
 
 .open-categories {
@@ -362,5 +419,6 @@ api(client.GET('/api/admin/rewards')).then(
 .muted {
   margin: 0;
   color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 </style>

@@ -206,7 +206,7 @@ it('requests a song by hand for someone, found by typing', async () => {
   expect(post).toHaveBeenCalledWith('/api/admin/song-requests', { body: { song_id: 's9', viewer: '莓莓' } })
   // The + button went with the results; focus stays in the search box for the next song.
   expect(document.activeElement).toBe(search.element)
-  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('songs.added', { title: '倒數' }) }))
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('songs.added', { title: '倒數', n: board.queued.length + 1 }) }))
   expect(search.element.value).toBe('')
   expect(w.get<HTMLInputElement>(`input[aria-label="${t('songs.for')}"]`).element.value).toBe('')
 })
@@ -234,7 +234,9 @@ it('lists up to 5 matches by title or artist, any case, only once something is t
   await search.setValue('LEMON')
   expect(results()).toEqual([`Lemon米津玄師 · ${t('songList.never')}`])
   await search.setValue('周杰倫')
-  expect(results()[0]).toContain(t('songList.today'))
+  // Sung in the last 24 hours: marked so, and still open to be requested again.
+  expect(results()).toEqual([`晴天周杰倫${t('songs.justSung')}`])
+  expect(button(w, t('songs.addLabel', { title: '晴天' })).attributes('disabled')).toBeUndefined()
   await search.setValue('沒有這首')
   expect(results()).toEqual([t('songs.noResults')])
 })
@@ -268,7 +270,7 @@ it('reads the song list again when the queue changes, keeping only the latest re
   replies[0]([song('s9', '倒數', '鄧紫棋', null)])
   await flushPromises()
   await w.get(`input[aria-label="${t('songs.search')}"]`).setValue('倒')
-  expect(w.get('.results li').text()).toContain(t('songList.today'))
+  expect(w.get('.results li').text()).toContain(t('songs.justSung'))
 })
 
 const review = (id: string, words: string, song: object | null, score = 0) => ({
@@ -494,7 +496,7 @@ it('shows each accompaniment from 練唱台 and prepares the next songs that nee
   const w = await open()
   expect(w.get('[data-booth-status]').text()).toBe(t('singingBooth.connected'))
   const state = (id: string) => w.get(`[data-request="${id}"] [data-booth-state]`)
-  expect(w.get('[data-singing] [data-booth-state]').text()).toBe(t('singingBooth.state.ready'))
+  expect(w.get('[data-singing] [data-booth-state]').text()).toBe(t('songs.boothReady'))
   expect(state('r2').text()).toBe(t('singingBooth.state.preparing'))
   expect(state('r5').text()).toBe(t('singingBooth.state.no_link'))
   // Only missing and failed ones are buttons.
@@ -511,6 +513,8 @@ it('shows each accompaniment from 練唱台 and prepares the next songs that nee
   expect(post).toHaveBeenCalledWith('/api/admin/singing-booth/prepare', { body: { ids: ['r3', 'r4'] } })
   // The booth's own reason, as it said it.
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: '這首歌已經在下載佇列裡：告白氣球' }))
+  // Two were sent and one was refused.
+  expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('songs.preparing', { n: 1 }) }))
 
   await button(w, t('singingBooth.practice')).trigger('click')
   await flushPromises()
@@ -648,7 +652,12 @@ describe('KEY and practising from a row', () => {
     expect(practise().attributes('disabled')).toBeUndefined()
     await button(w, t('songs.keyUp')).trigger('click')
     await flushPromises()
-    expect([...keyButtons(w), practise()].every((b) => b.attributes('disabled') !== undefined)).toBe(true)
+    // 練唱 goes off only once the save takes a while, and until then a press on it opens nothing at the old KEY.
+    expect(keyButtons(w).every((b) => b.attributes('disabled') !== undefined)).toBe(true)
+    const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)
+    await practise().trigger('click')
+    expect(post).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(practise().attributes('disabled')).toBeDefined())
     expect(w.get('[data-key]').text()).toBe(t('songs.key', { n: '0' }))
     board = { ...board, singing: request('r1', '晴天', { key_shift: 1 }) }
     answer({ data: undefined, response: new Response(null, { status: 204 }) })

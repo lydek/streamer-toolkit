@@ -29,6 +29,7 @@
                 :icon="c.requestable ? 'pi pi-check' : undefined"
                 size="small"
                 :severity="c.requestable ? undefined : 'secondary'"
+                :outlined="!c.requestable"
                 :aria-pressed="c.requestable"
                 :data-category="c.id"
                 @click="saveCategory(c, c.name, !c.requestable)"
@@ -40,7 +41,7 @@
         <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="deleteSelected" />
         <ShownList v-if="songs.length" :items="rows" whole skip no-search :label="t('songList.search')" :text="(s) => s.title">
         <template #default="{ items: shownSongs }">
-        <table class="table">
+        <table class="fixed-cols table">
           <thead>
             <tr>
               <th scope="col" class="pick">
@@ -59,13 +60,18 @@
               <td class="pick">
                 <Checkbox binary :model-value="selection.has(s.id)" :aria-label="t('bulk.row', { name: s.title })" @update:model-value="(on: boolean) => selection.toggle(s.id, on)" />
               </td>
-              <th scope="row">
-                {{ s.title }}
-                <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
+              <th scope="row" :data-label="t('songList.title')">
+                <!-- One box, or a narrow card gives the icon a line of its own. -->
+                <span>
+                  {{ s.title }}
+                  <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
+                </span>
               </th>
               <td :data-label="t('songList.artist')">{{ s.artist || EMPTY }}</td>
               <td :data-label="t('songList.category')">{{ categoryName(s.category_id) }}</td>
-              <td :data-label="t('songList.lastSung')">{{ lastSungText(s.last_sung_at) }}</td>
+              <td class="last-sung" :data-label="t('songList.lastSung')">
+                {{ lastSungText(s.last_sung_at) }}
+              </td>
               <td :data-label="t('songList.requested')" class="num">{{ s.request_count }}</td>
               <td class="num">
                 <Button icon="pi pi-pencil" text :aria-label="t('songList.editLabel', { title: s.title })" @click="edit(s)" />
@@ -79,26 +85,26 @@
 
       <!-- YouTube 連結: 練唱台 prepares accompaniments from them; it can also search YouTube for the songs without one. -->
       <section class="tbl-wrap" aria-labelledby="links-head" data-links>
-        <div class="tbl-top">
-          <h3 id="links-head" class="tbl-head">{{ t('songList.youtube') }}</h3>
+        <div class="links-top">
+          <span class="links-icon kind-icon" aria-hidden="true"><i class="pi pi-youtube"></i></span>
+          <div class="links-title">
+            <h3 id="links-head">{{ t('songList.youtube') }}</h3>
+            <p class="note" role="status">{{ t('songList.links', { n: songs.length, linked }) }}<template v-if="findNote"> · {{ findNote }}</template></p>
+          </div>
           <Button
             :label="t('songList.findLinks')"
             icon="pi pi-search"
-            severity="secondary"
             :disabled="!boothConnected || !unlinked.length || finding"
             @click="findLinks"
           />
         </div>
-        <p class="links-body note" role="status">
-          {{ t('songList.links', { n: songs.length, linked }) }}<template v-if="findNote"> · {{ findNote }}</template>
-        </p>
         <ul v-if="unsure.length" class="unsure">
           <li v-for="u in unsure" :key="u.song.id" :data-unsure="u.song.id">
             <span class="t">
               <b>{{ u.song.title }}</b>
               <small class="muted">{{ u.video ? t('songList.foundOne', { title: u.video.title, channel: u.video.channel }) : t('songList.foundNone') }}</small>
             </span>
-            <Button v-if="u.video" :label="t('songList.useThis')" size="small" :disabled="busy" @click="useLink(u, u.video.url)" />
+            <Button v-if="u.video" :label="t('songList.useThis')" text size="small" :disabled="busy" @click="useLink(u, u.video.url)" />
             <form class="paste" @submit.prevent="useLink(u, u.pasted)">
               <InputText v-model="u.pasted" v-filled size="small" :placeholder="t('songList.pasteLink')" :aria-label="t('songList.pasteLabel', { title: u.song.title })" />
               <Button :label="t('songList.saveLink')" type="submit" text size="small" :disabled="busy" />
@@ -125,10 +131,10 @@
             :model-value="c.name"
             :maxlength="limits.songs.categoryMax"
             :aria-label="t('songList.categoryName', { name: c.name })"
-            @change="renameCategory(c, ($event.target as HTMLInputElement).value)"
+            @change="renameCategory(c, $event.target as HTMLInputElement)"
           />
           <span class="muted">{{ t('songList.count', { n: c.songs }) }}</span>
-          <DeleteButton :label="t('songList.deleteCategory', { name: c.name })" :disabled="deleting.has(c.id)" @delete="deleteCategory(c)" />
+          <Button icon="pi pi-trash" text data-delete-category :aria-label="t('songList.deleteCategory', { name: c.name })" :disabled="deleting.has(c.id)" @click="askDeleteCategory($event, c)" />
         </li>
       </ul>
       </template>
@@ -189,7 +195,7 @@ import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, shallowRef, watch, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, shallowRef, watch, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import ListBar from './ListBar.vue'
@@ -200,18 +206,17 @@ import ConfirmDialog from './ConfirmDialog.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { lastSungText } from './lastSung'
+import { keepFocus, keepFocusWhile, nextRow } from './page'
 import { revealFocus } from './revealFocus'
 import { useSingingBooth } from './singingBooth'
-import { errorToast, successToast } from './toasts'
+import { errorToast, infoToast, successToast } from './toasts'
 import BulkBar from './BulkBar.vue'
-import DeleteButton from './DeleteButton.vue'
-import { keepFocus, keepFocusWhile, nextRow } from './page'
 import { useRowSelection } from './rowSelection'
 import ShownList from './ShownList.vue'
 import SortTh from './SortTh.vue'
+import { DEFAULT_PAGE_SIZE, type SortColumn } from './tableSort'
 import TablePager from './TablePager.vue'
 import { sortSongs, type SongSort } from './songSort'
-import { DEFAULT_PAGE_SIZE, type SortColumn } from './tableSort'
 import { vFilled } from './validity'
 import { EMPTY } from './units'
 import { formatList } from '../format'
@@ -247,6 +252,8 @@ async function manageCategories() {
 }
 const importDialog = ref<InstanceType<typeof AppDialog>>()
 const fileInput = ref<HTMLInputElement>()
+const searchBox = ref<{ $el: HTMLElement }>()
+const danger = ref<InstanceType<typeof ConfirmDialog>>()
 const editing = ref<Song>()
 const picked = ref<File>()
 const preview = ref<ImportResult>()
@@ -277,7 +284,7 @@ const findNote = computed(() => {
   if (progress.ran) return t('songList.foundSaved', { n: progress.saved, unsure: unsure.value.length })
   if (!unlinked.value.length) return ''
   if (!boothOn.value) return t('songList.findNeedsBooth')
-  return boothConnected.value ? '' : t('songList.findOffline')
+  return boothConnected.value ? t('songList.linksUse') : t('songList.findOffline')
 })
 
 /** Saves `url` as the song's link, on the song as last read (it may have changed while searching). */
@@ -298,6 +305,7 @@ async function findLinks() {
   const todo = unlinked.value
   finding.value = true
   Object.assign(progress, { done: 0, total: todo.length, saved: 0, ran: true })
+  toast.add(infoToast(t('songList.findStarted', { n: todo.length })))
   unsure.value = []
   try {
     for (let i = 0; i < todo.length && !stop.signal.aborted; i += FIND_BATCH) {
@@ -371,7 +379,6 @@ const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted
 watch(current, (n) => (page.value = n))
 const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
 watch(query, () => (page.value = 0))
-const searchBox = ref<{ $el: HTMLElement }>()
 const selection = useRowSelection(() => rows.value, () => songs.value)
 async function clearPicks() {
   selection.clear()
@@ -432,17 +439,31 @@ async function run(action: () => Promise<unknown>) {
 
 const saveCategory = (c: Category, name: string, requestable: boolean) =>
   run(() => api(client.PUT('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } }, body: { name, requestable } })))
-const renameCategory = (c: Category, name: string) => (name.trim() && name !== c.name ? saveCategory(c, name, c.requestable) : undefined)
+// A blank name is never saved: the box goes back to the name it had, as a name left empty in the other lists is refused.
+function renameCategory(c: Category, input: HTMLInputElement) {
+  if (!input.value.trim()) input.value = c.name
+  else if (input.value !== c.name) return saveCategory(c, input.value, c.requestable)
+}
+
 // Asked again while it is on its way, it would fail as already gone.
 const deleting = reactive(new Set<string>())
-async function deleteCategory(c: Category) {
-  deleting.add(c.id)
-  // The chips on the page carry the same IDs.
-  const next = nextRow('.categories [data-category]', document.querySelector(`.categories [data-category="${c.id}"]`))
-  await run(() => api(client.DELETE('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } } })))
-  deleting.delete(c.id)
-  // Its trash can only asks, so it is safe under the same key.
-  await keepFocus(() => next()?.querySelector<HTMLElement>('.delete button') ?? document.querySelector<HTMLElement>('.add-category input'))
+function askDeleteCategory(e: Event, c: Category) {
+  const at = [...document.querySelectorAll('[data-delete-category]')].indexOf(e.currentTarget as Element)
+  danger.value?.ask({
+    title: t('songList.deleteCategoryTitle', { name: c.name }),
+    text: t('songList.deleteCategoryText', { n: c.songs }),
+    ok: t('songList.delete'),
+    then: async () => {
+      deleting.add(c.id)
+      await run(() => api(client.DELETE('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } } })))
+      deleting.delete(c.id)
+      // The next row's trash button, else the last one, else the box for a new category.
+      await keepFocus(() => {
+        const left = document.querySelectorAll<HTMLElement>('[data-delete-category]')
+        return left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLElement>('.add-category input')
+      })
+    },
+  })
 }
 async function addCategory() {
   let id: string | undefined
@@ -477,6 +498,7 @@ async function saveSong() {
     if (id) await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
     else added = (await api(client.POST('/api/admin/song-list/songs', { body })))?.id
     if (same()) songDialog.value?.close()
+    toast.add(successToast(t('songList.saved')))
     await retry()
     if (added) reveal(added)
   } catch (e) {
@@ -499,7 +521,6 @@ function reveal(id: string) {
   })
 }
 
-const danger = ref<InstanceType<typeof ConfirmDialog>>()
 function askDeleteSong() {
   const { id, title } = editing.value!
   danger.value?.ask({
@@ -517,6 +538,7 @@ async function deleteSong(id: string) {
   try {
     await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
     if (same()) songDialog.value?.close()
+    toast.add(infoToast(t('songList.deleted')))
     await retry()
     // The row the dialog was opened from is gone.
     await keepFocus(() => next()?.querySelector<HTMLElement>('td:last-child button') ?? searchBox.value?.$el)
@@ -582,77 +604,8 @@ void retry()
 </script>
 
 <style scoped>
-.song-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  max-width: 72rem;
-}
-
-.song-list .tbl-wrap {
-  margin-top: 0;
-}
-
-.categories {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.chips {
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid var(--p-content-border-color);
-}
-
-:deep(.chips-head) {
-  padding: 0.5rem 1rem 0;
-}
-
-.categories li,
-.add-category,
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.add-category {
-  padding-bottom: 0.75rem;
-}
-
-.links-body {
-  margin: 0;
-  padding: 0 1rem 0.75rem;
-}
-
-.unsure {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.unsure li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.5rem 1rem;
-  border-top: 1px solid var(--p-content-border-color);
-}
-
-.unsure .t {
-  display: grid;
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-
-.paste {
-  display: flex;
-  flex-direction: row;
-  gap: 0.25rem;
+.last-sung {
+  color: var(--p-text-muted-color);
 }
 
 .list-head {
@@ -683,6 +636,122 @@ void retry()
   background: var(--p-surface-900);
 }
 
+.links-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+}
+
+.links-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 6px;
+}
+
+.links-title {
+  margin-right: auto;
+}
+
+.links-title h3,
+.links-title p {
+  margin: 0;
+}
+
+.song-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 72rem;
+}
+
+.song-list .tbl-wrap {
+  margin-top: 0;
+}
+
+.categories {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every chip, in a box of its own height: pages of chips wrap to a different height each. */
+.chips {
+  align-content: flex-start;
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+:deep(.chips-head) {
+  padding: 0.5rem 1rem 0;
+}
+
+.categories li,
+.add-category,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.add-category {
+  padding-bottom: 0.75rem;
+}
+
+.unsure {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unsure li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.unsure .t {
+  display: grid;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+/* A narrow page's card: the title is the first labelled cell, beside the artist. */
+@container view (max-width: 45rem) {
+  th[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  .song-list .table tbody tr > th[data-label] {
+    grid-column: auto;
+  }
+}
+
+.chips :deep(.p-button) {
+  border-radius: 999px;
+  padding-block: 0.25rem;
+}
+
+.paste {
+  display: flex;
+  flex-direction: row;
+  gap: 0.25rem;
+}
+
 .muted,
 .note {
   color: var(--p-text-muted-color);
@@ -697,6 +766,11 @@ void retry()
   text-align: end;
 }
 
+.category-dialog,
+.import-dialog {
+  width: min(40rem, calc(100vw - 2rem));
+}
+
 /* As wide as its fields, which take the whole width: a long link fits, and 儲存 stays near what was typed. */
 .song-dialog {
   width: min(28rem, calc(100vw - 2rem));
@@ -704,11 +778,6 @@ void retry()
 
 .song-dialog form {
   display: grid;
-}
-
-.category-dialog,
-.import-dialog {
-  width: min(40rem, calc(100vw - 2rem));
 }
 
 .skipped {
@@ -724,5 +793,29 @@ void retry()
 
 .failed {
   color: var(--p-red-400);
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 2.75rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 10rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(7) {
+  width: 3.5rem;
 }
 </style>
