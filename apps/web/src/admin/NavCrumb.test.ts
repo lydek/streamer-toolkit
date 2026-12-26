@@ -55,6 +55,18 @@ describe('NavCrumb', () => {
     expect(list.findAll('a').map((a) => a.attributes('href'))).not.toContain('/warnings')
   })
 
+  it('names the page in view when its feature is off, which no list has', async () => {
+    const chat = [t('nav.groups.chat'), t('nav.categories.chatroom')]
+    const one = (await at('/chat-filter', { hidden: new Set(['/chat-filter', '/chat-filter-log']) })).wrapper
+    expect(parts(one)).toEqual([...chat, t('pages.chatFilter.name')])
+    expect((await open(one, 2)).findAll('a').map((a) => a.attributes('href'))).not.toContain('/chat-filter')
+    // Its whole category is off: the page has no neighbour to go to, so the path ends there. A group without categories
+    // names the page.
+    const bot = new Set(['/commands', '/commands-other', '/timers', '/greetings'])
+    expect(parts((await at('/timers', { hidden: bot })).wrapper)).toEqual([t('nav.groups.chat'), t('nav.categories.bot')])
+    expect(parts((await at('/song-list', { hidden: new Set(['/song-list']) })).wrapper)).toEqual([t('nav.groups.song'), t('pages.songList.name')])
+  })
+
   it('goes to the page picked, closes, and keeps the focus on the part', async () => {
     const { wrapper, router } = await at('/checkin')
     const push = vi.spyOn(router, 'push')
