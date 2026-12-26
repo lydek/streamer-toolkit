@@ -7733,6 +7733,73 @@
         }
       }
     },
+    "/api/admin/obs/sources/extra": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Leaves one browser source for an overlay that has several, and answers with its name. The others' items go; in a\nscene that showed the overlay only through one of them, the source left takes its place. OBS drops a source with\nits last item. Groups are never edited: 409 `obs.extra_in_group` when more than one of the sources is in one, and\nnothing changes. A failure part way leaves the rest as it was; asking again finishes it.",
+        "operationId": "remove_extra_sources",
+        "parameters": [
+          {
+            "name": "overlay",
+            "in": "query",
+            "description": "The overlay's path and query, as in `GET /api/admin/obs/sources`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptSource"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/obs/studio": {
       "put": {
         "tags": [
@@ -21604,6 +21671,18 @@
             "type": "number",
             "format": "float",
             "description": "Degrees clockwise around its align point, 0-360."
+          }
+        }
+      },
+      "KeptSource": {
+        "type": "object",
+        "required": [
+          "kept"
+        ],
+        "properties": {
+          "kept": {
+            "type": "string",
+            "description": "The browser source left, by its name in OBS."
           }
         }
       },

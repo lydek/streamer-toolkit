@@ -5,7 +5,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 
@@ -39,11 +39,15 @@ pub(crate) struct ObsLink {
     /// The current connection's number; a replaced one stops writing (see [`Obs::generation`]).
     generation: Arc<AtomicU64>,
     /// The current connection's client, for commands.
-    control: Arc<ObsControl>,
+    pub(super) control: Arc<ObsControl>,
+    /// Whether the current connection's address is this computer (see [`Self::obs_is_local`]).
+    local: AtomicBool,
     pub(super) task: Mutex<Option<AbortHandle>>,
     /// Held while the address and the password are saved, so two saves never leave one's address with the other's
     /// password.
     pub(super) saving: Mutex<()>,
+    /// Held while an overlay's extra sources are removed: a second clean-up plans from what the first one left.
+    pub(super) cleaning: tokio::sync::Mutex<()>,
 }
 
 impl ObsLink {
@@ -89,8 +93,10 @@ impl ObsLink {
             state,
             generation: Arc::new(AtomicU64::new(0)),
             control: Arc::default(),
+            local: AtomicBool::new(false),
             task: Mutex::new(None),
             saving: Mutex::new(()),
+            cleaning: tokio::sync::Mutex::new(()),
         });
         link.restart();
         link
@@ -118,6 +124,12 @@ impl ObsLink {
             old.abort();
         }
         self.control.clear();
+        // Changed only while no connection is shared, like the state: with the same connection before and after, what
+        // was read in between is that connection's.
+        self.local.store(
+            matches!(saved.host.as_str(), "127.0.0.1" | "localhost"),
+            Ordering::SeqCst,
+        );
         self.state.send_replace(StreamingState::default());
         if all.unused(ExternalService::Obs) {
             // Not "connected" from before: no connection, and none tried.
@@ -394,17 +406,17 @@ impl StreamingSoftware for ObsLink {
 
     async fn remove_item(&self, scene: &str, item: i64) -> Result<(), StreamingError> {
         self.check(scene, Some(item))?;
-        self.control.remove_item(scene, item).await
+        let connection = self.control.connection()?;
+        self.control.remove_item(&connection, scene, item).await
     }
 }
 
 impl ObsLink {
-    /// Whether OBS runs on this computer, where the Host's `127.0.0.1` addresses open.
+    /// Whether OBS runs on this computer, where the Host's `127.0.0.1` addresses open. Says where the current
+    /// connection goes, not what the settings file says now: one that cannot be read gives the default address, this
+    /// computer, while the connection is still to another one.
     pub(super) fn obs_is_local(&self) -> bool {
-        matches!(
-            settings::load(&self.data_dir).obs.host.as_str(),
-            "127.0.0.1" | "localhost"
-        )
+        self.local.load(Ordering::SeqCst)
     }
 }
 

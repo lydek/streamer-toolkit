@@ -348,6 +348,9 @@
     "sources": "{n} 個來源",
     "duplicate": "「{name}」在 OBS 有 {n} 個來源，{effect}。",
     "duplicateWhy": "同一個來源放在多個場景沒關係，同一個場景放兩次才會疊。",
+    "removeExtra": "移除多的",
+    "removeExtraFor": "移除多的：{name}",
+    "removedExtra": "已移除多的來源，留下「{name}」。",
     "leaderboardRow": "排行榜：{board}・{period}",
     "problems": {
       "duplicate": "「{name}」在 OBS 有 {n} 個來源",

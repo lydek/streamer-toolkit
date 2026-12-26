@@ -20,18 +20,20 @@ mod tests {
     use super::*;
     use super::{
         events::{STATE_EVENT, STATUS_EVENT},
-        overlay_sources::{Hold, Via, free_name, hold, removable, sources_of, valid_overlay},
+        overlay_sources::{
+            Extra, Hold, Via, drop_extras, free_name, hold, removable, sources_of, valid_overlay,
+        },
         routes::valid_host,
     };
     use integrations::{
         obs::ObsStatus,
         secrets::{SecretStore, SecretStoreError},
     };
-    use std::{sync::Arc, time::Duration};
+    use std::{sync::Arc, task::Poll::Ready, time::Duration};
     use toolkit_core::{
         bus::EventBus,
         settings::{self, ExternalService},
-        streaming::{BrowserSource, StreamingError, StreamingState},
+        streaming::{BrowserSource, StreamingError, StreamingSoftware, StreamingState},
     };
 
     struct NoPassword;
@@ -255,6 +257,105 @@ mod tests {
         );
     }
 
+    /// Runs `work` until it first has to wait, and no further.
+    async fn run_to_first_wait(mut work: std::pin::Pin<&mut impl Future>) {
+        let answered = std::future::poll_fn(|cx| Ready(work.as_mut().poll(cx).is_ready())).await;
+        assert!(!answered, "answered without waiting");
+    }
+
+    /// The error code of `answer`.
+    async fn code_of(answer: axum::response::Response) -> String {
+        let body = axum::body::to_bytes(answer.into_body(), 1024).await;
+        let body: serde_json::Value = serde_json::from_slice(&body.unwrap()).unwrap();
+        body["code"].as_str().unwrap().to_owned()
+    }
+
+    #[tokio::test]
+    async fn a_clean_up_says_so_when_new_settings_come_while_it_reads_obs() {
+        use axum::extract::{Query, State};
+        use fakes::{metrics::Recorder, obs::FakeObs};
+        let fake = FakeObs::for_host(None, Recorder::default(), 47810);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let obs_port = listener.local_addr().unwrap().port();
+        tokio::spawn(fake.clone().serve(listener));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        settings::update(&dir, |s| s.obs.port = obs_port).unwrap();
+        let bus = Arc::new(EventBus::default());
+        let link = ObsLink::start(dir.clone(), 47810, Arc::new(NoPassword), bus);
+        let mut states = link.states();
+        states.wait_for(|s| s.scene.is_some()).await.unwrap();
+        for name in ["One", "Two"] {
+            let url = "http://127.0.0.1:47810/overlay/wheel/";
+            link.create_browser_source("Break", name, url, (10, 10))
+                .await
+                .unwrap();
+            let there = |s: &StreamingState| {
+                let mut items = s.scenes.iter().flat_map(|s| &s.items);
+                items.any(|i| i.source == name)
+            };
+            states.wait_for(there).await.unwrap();
+        }
+        let doubled = fake.snapshot().scenes;
+
+        let uri = "/?overlay=/overlay/wheel/".parse().unwrap();
+        let mut cleaning = std::pin::pin!(overlay_sources::remove_extra_sources(
+            State(link.clone()),
+            Query::try_from_uri(&uri).unwrap(),
+        ));
+        // Up to asking OBS for its browser sources.
+        run_to_first_wait(cleaning.as_mut()).await;
+        settings::update(&dir, |s| s.obs.host = "obs-pc.invalid".into()).unwrap();
+        link.restart();
+        // Not "done": the state it plans from is empty by now.
+        assert_eq!(code_of(cleaning.await).await, "obs.not_connected");
+        assert_eq!(fake.snapshot().scenes, doubled);
+    }
+
+    #[tokio::test]
+    async fn a_clean_up_that_waited_asks_again_where_obs_runs() {
+        use axum::extract::{Query, State};
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let bus = Arc::new(EventBus::default());
+        let link = ObsLink::start(dir.clone(), 0, Arc::new(NoPassword), bus);
+        let first = link.cleaning.lock().await;
+        let uri = "/?overlay=/overlay/chat/".parse().unwrap();
+        let mut waiting = std::pin::pin!(overlay_sources::remove_extra_sources(
+            State(link.clone()),
+            Query::try_from_uri(&uri).unwrap(),
+        ));
+        // Up to the lock held above.
+        run_to_first_wait(waiting.as_mut()).await;
+        settings::update(&dir, |s| s.obs.host = "obs-pc.invalid".into()).unwrap();
+        link.restart();
+        drop(first);
+        assert_eq!(code_of(waiting.await).await, "obs.not_local");
+    }
+
+    #[tokio::test]
+    async fn where_obs_runs_does_not_change_when_the_settings_cannot_be_read() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        settings::update(&dir, |s| s.obs.host = "obs-pc.invalid".into()).unwrap();
+        let bus = Arc::new(EventBus::default());
+        let link = ObsLink::start(dir.clone(), 0, Arc::new(NoPassword), bus);
+        assert!(!link.obs_is_local());
+        std::fs::write(settings::path(&dir), "{").unwrap();
+        assert!(
+            !link.obs_is_local(),
+            "still connecting to the other computer"
+        );
+        std::fs::remove_file(settings::path(&dir)).unwrap();
+        assert!(
+            !link.obs_is_local(),
+            "still connecting to the other computer"
+        );
+        // From here on the connection itself goes to the default address.
+        link.restart();
+        assert!(link.obs_is_local());
+    }
+
     #[test]
     fn only_own_overlay_addresses_are_kept() {
         let own = |url| own_overlay(url, 47810);
@@ -385,6 +486,159 @@ mod tests {
         let missing = Err((StatusCode::NOT_FOUND, "obs.not_found"));
         assert_eq!(removable(&scenes, "Loop A", &sources), missing);
         assert_eq!(removable(&scenes, "Nowhere", &sources), missing);
+    }
+
+    #[test]
+    fn extra_sources_go_and_every_scene_keeps_the_overlay() {
+        use axum::http::StatusCode;
+        use toolkit_core::streaming::{Scene, SceneItem};
+        let item = |id, source: &str, enabled| SceneItem {
+            id,
+            source: source.into(),
+            enabled,
+            locked: false,
+            kind: "browser_source".into(),
+            children: vec![],
+        };
+        let holding = |id, source: &str, kind: &str, children| SceneItem {
+            kind: kind.into(),
+            children,
+            ..item(id, source, true)
+        };
+        let scene = |name: &str, items| Scene {
+            name: name.into(),
+            items,
+        };
+        let sources = ["A", "B"].map(str::to_owned);
+        let plan = |scenes: &[Scene], live| drop_extras(scenes, live, &sources);
+        let remove = |scene: &str, item| Extra::Remove {
+            scene: scene.into(),
+            item,
+        };
+        let replace = |scene: &str, item| Extra::Replace {
+            scene: scene.into(),
+            item,
+        };
+
+        let scenes = [
+            scene("Both", vec![item(1, "A", true), item(2, "B", true)]),
+            scene("Only B", vec![item(3, "Cam", true), item(4, "B", true)]),
+            scene("Only A", vec![item(5, "A", true)]),
+            scene("Neither", vec![item(6, "Cam", true)]),
+        ];
+        // The scene on air decides; a tie goes to OBS's order.
+        let kept_a = (
+            "A".to_owned(),
+            vec![remove("Both", 2), replace("Only B", 4)],
+        );
+        assert_eq!(plan(&scenes, Some("Only A")), Ok(kept_a));
+        assert_eq!(plan(&scenes, None).unwrap().0, "A");
+        assert_eq!(
+            plan(&scenes, Some("Only B")),
+            Ok((
+                "B".to_owned(),
+                vec![remove("Both", 1), replace("Only A", 5)]
+            ))
+        );
+
+        // Two copies of the extra one: one place is enough.
+        let twice = [
+            scene("Live", vec![item(1, "A", true)]),
+            scene("Twice", vec![item(2, "B", false), item(3, "B", true)]),
+        ];
+        assert_eq!(
+            plan(&twice, Some("Live")).unwrap().1,
+            [replace("Twice", 3), remove("Twice", 2)]
+        );
+
+        // The one left is hidden here and the extra one shows: the overlay stays on screen. The other way round, and
+        // where both are hidden, the extra one goes.
+        let hidden = [
+            scene("Live", vec![item(1, "A", true)]),
+            scene("Shows B", vec![item(2, "A", false), item(3, "B", true)]),
+            scene("Shows A", vec![item(4, "A", true), item(5, "B", false)]),
+            scene("None", vec![item(6, "A", false), item(7, "B", false)]),
+            scene("Hidden B", vec![item(8, "B", false)]),
+        ];
+        assert_eq!(
+            plan(&hidden, Some("Live")).unwrap().1,
+            [
+                replace("Shows B", 3),
+                remove("Shows A", 5),
+                remove("None", 7),
+                replace("Hidden B", 8),
+            ]
+        );
+
+        // A nested scene already shows it, unless that scene is hidden.
+        let nest = |enabled| SceneItem {
+            enabled,
+            ..holding(2, "Base", "scene", vec![])
+        };
+        for (enabled, step) in [(true, remove("Top", 3)), (false, replace("Top", 3))] {
+            let nested = [
+                scene("Base", vec![item(1, "A", true)]),
+                scene("Top", vec![nest(enabled), item(3, "B", true)]),
+            ];
+            assert_eq!(plan(&nested, Some("Base")).unwrap().1, [step]);
+        }
+        // Nor does a shown one help when the overlay is hidden in it.
+        let nested = [
+            scene("Live", vec![item(1, "A", true)]),
+            scene("Base", vec![item(2, "A", false)]),
+            scene("Top", vec![nest(true), item(3, "B", true)]),
+        ];
+        assert_eq!(plan(&nested, Some("Live")).unwrap().1, [replace("Top", 3)]);
+
+        // On air through a nested scene counts, and so does every scene that shows it that way.
+        let through = [
+            scene("Base", vec![item(1, "B", true)]),
+            scene("Top", vec![nest(true)]),
+            scene("One", vec![item(3, "A", true)]),
+        ];
+        assert_eq!(plan(&through, Some("Top")).unwrap().0, "B");
+        assert_eq!(plan(&through, None).unwrap().0, "B");
+        // On air decides, also against more scenes.
+        let more = [
+            &through[..],
+            &[
+                scene("Two", vec![item(4, "A", true)]),
+                scene("Three", vec![item(5, "A", true)]),
+            ],
+        ]
+        .concat();
+        assert_eq!(plan(&more, None).unwrap().0, "A");
+        assert_eq!(plan(&more, Some("Top")).unwrap().0, "B");
+
+        // Groups are never edited: the one inside a group stays, and two of them are OBS's to sort out.
+        let group = |id, source: &str| holding(id, "Set", "group", vec![item(1, source, true)]);
+        let grouped = [
+            scene("Live", vec![item(1, "A", true)]),
+            scene("Grouped", vec![group(2, "B")]),
+        ];
+        assert_eq!(
+            plan(&grouped, Some("Live")),
+            Ok(("B".to_owned(), vec![replace("Live", 1)]))
+        );
+        // It is hidden in the group: the shown one's place goes to it.
+        let set = holding(2, "Set", "group", vec![item(1, "B", false)]);
+        let hidden = [scene("Live", vec![set, item(3, "A", true)])];
+        assert_eq!(
+            plan(&hidden, Some("Live")),
+            Ok(("B".to_owned(), vec![replace("Live", 3)]))
+        );
+        let both = [
+            scene("One", vec![group(1, "A")]),
+            scene("Two", vec![group(2, "B")]),
+        ];
+        assert_eq!(
+            plan(&both, None),
+            Err((StatusCode::CONFLICT, "obs.extra_in_group"))
+        );
+        assert_eq!(
+            drop_extras(&both, None, &[]),
+            Err((StatusCode::NOT_FOUND, "obs.not_found"))
+        );
     }
 
     #[test]

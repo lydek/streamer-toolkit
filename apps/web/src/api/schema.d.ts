@@ -2300,6 +2300,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/obs/sources/extra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leaves one browser source for an overlay that has several, and answers with its name. The others' items go; in a
+         *     scene that showed the overlay only through one of them, the source left takes its place. OBS drops a source with
+         *     its last item. Groups are never edited: 409 `obs.extra_in_group` when more than one of the sources is in one, and
+         *     nothing changes. A failure part way leaves the rest as it was; asking again finishes it.
+         */
+        delete: operations["remove_extra_sources"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/obs/studio": {
         parameters: {
             query?: never;
@@ -6826,6 +6848,10 @@ export interface components {
              * @description Degrees clockwise around its align point, 0-360.
              */
             rotation: number;
+        };
+        KeptSource: {
+            /** @description The browser source left, by its name in OBS. */
+            kept: string;
         };
         KeyShift: {
             /**
@@ -16162,6 +16188,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_extra_sources: {
+        parameters: {
+            query: {
+                /** @description The overlay's path and query, as in `GET /api/admin/obs/sources`. */
+                overlay: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptSource"];
+                };
             };
             400: {
                 headers: {

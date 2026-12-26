@@ -21,6 +21,15 @@
       >
         <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
         {{ t('obsSources.duplicate', { name: rowName(d), n: d.sources.length, effect: t(`obsSources.twice.${d.entry.id}`) }) }}
+        <Button
+          v-if="data?.local"
+          :label="t('obsSources.removeExtra')"
+          :aria-label="t('obsSources.removeExtraFor', { name: rowName(d) })"
+          text
+          size="small"
+          :disabled="!!saving"
+          @click="removeExtra(d)"
+        />
       </span>
     </div>
     <ShownList whole skip no-search :items="shown" :label="t('obsSources.overlay')" :text="rowName">
@@ -203,6 +212,25 @@ async function setInScene(r: OverlayRow, on: boolean) {
   }
 }
 
+/** Leaves one source for the overlay; the scenes that showed it only through another get the one left. */
+async function removeExtra(r: OverlayRow) {
+  if (!r.url) return
+  saving.value = { key: r.key, scene: '', on: false }
+  let done = false
+  try {
+    const { kept } = await api(client.DELETE('/api/admin/obs/sources/extra', { params: { query: { overlay: r.url } } }))
+    done = true
+    toast.add(successToast(t('obsSources.removedExtra', { name: kept })))
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+  } finally {
+    await load()
+    saving.value = undefined
+  }
+  // The pressed button leaves with its warning.
+  if (done) document.getElementById('obs-scene')?.focus()
+}
+
 // A leaderboard's own board and period say what it shows.
 const shows = (r: OverlayRow) =>
   r.board
@@ -365,6 +393,14 @@ tbody th[scope='row'] {
   background: color-mix(in srgb, var(--p-yellow-400) 14%, transparent);
   color: var(--p-yellow-200);
   font-size: 0.8125rem;
+}
+
+/* The primary text colour falls under 4.5:1 on the yellow tint of a light theme; the tag's own colour reads. */
+.dup-tag .p-button {
+  flex: none;
+  margin-left: auto;
+  color: inherit;
+  white-space: nowrap;
 }
 
 /* The table is a card, as the prototype; its heads and buttons keep to one line. */

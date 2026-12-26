@@ -1,7 +1,5 @@
 {
   "obsSources": {
-    "removeExtra": "移除多的",
-    "removedExtra": "已移除多的那一個。",
     "desc": {
       "counter": "所有計數器（第一個大字，其他排一行）",
       "requests": "觀眾用 !play 點的 YouTube 影片（選「播影片」時）"
