@@ -11,6 +11,43 @@ use toolkit_core::streaming::{Input, Scene, SceneItem, StreamingState};
 
 use super::commands::monitor_of;
 
+/// What OBS says about something it listed a moment ago; `None` when that was removed meanwhile, which must not end the
+/// connection: what is gone is left out, and the event of its removal brings the next read.
+fn listed<T>(answer: Result<T, ObwsError>) -> Result<Option<T>, ObwsError> {
+    match answer {
+        Ok(answer) => Ok(Some(answer)),
+        Err(ObwsError::Api {
+            code: StatusCode::ResourceNotFound,
+            ..
+        }) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// One item of `scene` (a group is a scene of its own for its items); `None` when it was removed meanwhile.
+async fn read_item(
+    client: &Client,
+    scene: SceneId<'_>,
+    item: obws::responses::scene_items::SceneItem,
+    children: Vec<SceneItem>,
+) -> Result<Option<SceneItem>, ObwsError> {
+    let items = client.scene_items();
+    let Some(enabled) = listed(items.enabled(scene, item.id).await)? else {
+        return Ok(None);
+    };
+    let Some(locked) = listed(items.locked(scene, item.id).await)? else {
+        return Ok(None);
+    };
+    Ok(Some(SceneItem {
+        id: item.id,
+        enabled,
+        locked,
+        kind: kind_of(&item),
+        source: item.source_name,
+        children,
+    }))
+}
+
 /// Every scene with its items, every input with its mute state, and whether OBS streams and records.
 pub(super) async fn read_state(client: &Client) -> Result<StreamingState, ObwsError> {
     let list = client.scenes().list().await?;
@@ -21,39 +58,29 @@ pub(super) async fn read_state(client: &Client) -> Result<StreamingState, ObwsEr
         let id = SceneId::Uuid(scene.id.uuid);
         let mut items = Vec::new();
         let mut sources = Vec::new();
+        let Some(list) = listed(client.scene_items().list(id).await)? else {
+            continue;
+        };
         // OBS lists index 0 (the bottom item) first; the port lists front to back.
-        for item in client.scene_items().list(id).await?.into_iter().rev() {
-            sources.push(item.source_name.clone());
+        for item in list.into_iter().rev() {
             let mut children = Vec::new();
             if item.is_group == Some(true) {
-                // A group is a scene of its own for its items' commands; OBS lists them bottom first too.
-                let group = SceneId::Name(&item.source_name);
-                for child in client
-                    .scene_items()
-                    .list_group(group)
-                    .await?
-                    .into_iter()
-                    .rev()
-                {
-                    sources.push(child.source_name.clone());
-                    children.push(SceneItem {
-                        id: child.id,
-                        enabled: client.scene_items().enabled(group, child.id).await?,
-                        locked: client.scene_items().locked(group, child.id).await?,
-                        kind: kind_of(&child),
-                        source: child.source_name,
-                        children: Vec::new(),
-                    });
+                // OBS lists a group's items bottom first too.
+                let name = item.source_name.clone();
+                let group = SceneId::Name(&name);
+                let Some(list) = listed(client.scene_items().list_group(group).await)? else {
+                    continue;
+                };
+                for child in list.into_iter().rev() {
+                    children.extend(read_item(client, group, child, Vec::new()).await?);
                 }
             }
-            items.push(SceneItem {
-                id: item.id,
-                enabled: client.scene_items().enabled(id, item.id).await?,
-                locked: client.scene_items().locked(id, item.id).await?,
-                kind: kind_of(&item),
-                source: item.source_name,
-                children,
-            });
+            let Some(item) = read_item(client, id, item, children).await? else {
+                continue;
+            };
+            sources.push(item.source.clone());
+            sources.extend(item.children.iter().map(|c| c.source.clone()));
+            items.push(item);
         }
         contents.push((scene.id.name.clone(), sources));
         scenes.push(Scene {
@@ -72,8 +99,10 @@ pub(super) async fn read_state(client: &Client) -> Result<StreamingState, ObwsEr
     ];
     let mut inputs = Vec::new();
     for input in client.inputs().list(None).await? {
-        let muted = match client.inputs().muted(InputId::Uuid(input.id.uuid)).await {
-            Ok(muted) => muted,
+        let id = InputId::Uuid(input.id.uuid);
+        let muted = match listed(client.inputs().muted(id).await) {
+            Ok(Some(muted)) => muted,
+            Ok(None) => continue,
             // An input without audio (an image, a display capture) has no mute state: OBS answers with an error,
             // which must not end the connection. Only inputs that can be muted are listed.
             Err(ObwsError::Api {
@@ -82,24 +111,19 @@ pub(super) async fn read_state(client: &Client) -> Result<StreamingState, ObwsEr
             }) => continue,
             Err(e) => return Err(e),
         };
-        let volume_db = client
-            .inputs()
-            .volume(InputId::Uuid(input.id.uuid))
-            .await?
-            .db;
-        let monitor = monitor_of(
-            client
-                .inputs()
-                .audio_monitor_type(InputId::Uuid(input.id.uuid))
-                .await?,
-        );
+        let Some(volume) = listed(client.inputs().volume(id).await)? else {
+            continue;
+        };
+        let Some(monitor) = listed(client.inputs().audio_monitor_type(id).await)? else {
+            continue;
+        };
         inputs.push(Input {
             muted,
             global: globals.iter().flatten().any(|g| *g == input.id.name),
             scenes: scenes_with(&contents, &input.id.name),
             name: input.id.name,
-            volume_db,
-            monitor,
+            volume_db: volume.db,
+            monitor: monitor_of(monitor),
         });
     }
     let studio_mode = client.ui().studio_mode_enabled().await?;

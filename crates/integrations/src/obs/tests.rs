@@ -39,6 +39,8 @@ struct FakeObs {
     flood: bool,
     /// Answers the scene list with an error, so reading the state always fails.
     fail_read: bool,
+    /// The request answered "not found", as when what it asks about was removed since it was listed.
+    gone: Arc<Mutex<&'static str>>,
     /// Reads requests and never answers them, like an OBS that hangs after connecting.
     mute: Arc<std::sync::atomic::AtomicBool>,
     /// Answers every item as hidden.
@@ -229,6 +231,7 @@ async fn obs_ws(ws: WebSocketUpgrade, State(fake): State<FakeObs>) -> Response {
                         let status = if data["sceneName"] == "Missing"
                             || (request_type == "GetSceneItemList" && data["sceneName"] == "Cam set")
                             || (fake.fail_read && request_type == "GetSceneList")
+                            || request_type == *fake.gone.lock().unwrap()
                         {
                             json!({"result": false, "code": 600})
                         } else if request_type == "GetInputMute" && data["inputUuid"] == LOGO {
@@ -392,6 +395,45 @@ async fn a_burst_of_structural_changes_is_read_once() {
     let reads = *fake.scene_lists.lock().unwrap() - lists;
     // One, or two when the burst straddles the first read on a slow machine; each event read alone is 20.
     assert!((1..=2).contains(&reads), "{reads} reads for one burst");
+}
+
+#[tokio::test]
+async fn what_is_removed_during_a_read_is_left_out_and_the_connection_stays() {
+    let fake = FakeObs::default();
+    let (mut status, mut state, _) = run_with_state(start(fake.clone()).await, None);
+    reaches(&mut status, ObsStatus::CONNECTED).await;
+    state_reaches(&mut state, "read on connect", |s| s.scene.is_some()).await;
+    let whole = state.borrow().clone();
+    let removed = || {
+        fake.event(
+            "SceneItemRemoved",
+            json!({"sceneName": "Live", "sceneUuid": LIVE, "sourceName": "Logo",
+                   "sourceUuid": LOGO, "sceneItemId": 10}),
+        );
+    };
+    let no_items: fn(&StreamingState) -> bool = |s| s.scenes[0].items.is_empty();
+    let no_inputs: fn(&StreamingState) -> bool = |s| s.inputs.is_empty();
+    for (request, left_out) in [
+        (
+            "GetSceneItemList",
+            (|s| s.scenes.is_empty()) as fn(&StreamingState) -> bool,
+        ),
+        ("GetGroupSceneItemList", |s| s.scenes[0].items.len() == 2),
+        ("GetSceneItemEnabled", no_items),
+        ("GetSceneItemLocked", no_items),
+        ("GetInputMute", no_inputs),
+        ("GetInputVolume", no_inputs),
+        ("GetInputAudioMonitorType", no_inputs),
+    ] {
+        *fake.gone.lock().unwrap() = request;
+        removed();
+        state_reaches(&mut state, request, left_out).await;
+        *fake.gone.lock().unwrap() = "";
+        removed();
+        state_reaches(&mut state, request, |s| *s == whole).await;
+    }
+    assert_eq!(fake.identify.lock().unwrap().len(), 1, "no reconnect");
+    assert_eq!(*status.borrow(), ObsStatus::CONNECTED);
 }
 
 #[tokio::test]
