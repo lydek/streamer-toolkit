@@ -74,10 +74,13 @@ const viewer = ref('')
 // The check-in reward, while check-ins are on (a simulated redemption of it shows a stamp card).
 const checkinReward = ref<string | null>(null)
 
-// Read on every open: rewards, sound slots and the check-in reward change on other pages while the dock stays.
+// Read on every open: rewards, sound slots and the check-in reward change on other pages while the dock stays. Counted,
+// so what an earlier open still waits for changes nothing in this one.
+let opened = 0
 async function toggle() {
   open.value = !open.value
   if (!open.value) return
+  const mine = ++opened
   failed.value = false
   try {
     const [list, library, modules, checkin] = await Promise.all([
@@ -86,13 +89,14 @@ async function toggle() {
       api(client.GET('/api/admin/modules')),
       api(client.GET('/api/admin/checkin/settings')).catch(() => null),
     ])
+    if (mine !== opened) return
     // Design change: the panel lists only the rewards this tool manages.
     rewards.value = list.filter((r) => r.manageable)
     slots.value = library.slots
     const checkinOn = modules.some((m) => m.id === 'checkin' && m.enabled)
     checkinReward.value = checkinOn ? (checkin?.reward_id ?? null) : null
   } catch {
-    failed.value = true
+    if (mine === opened) failed.value = true
   }
 }
 
@@ -131,10 +135,11 @@ async function effect(r: Schemas['Reward']) {
 
 async function act(r: Schemas['Reward'], run: () => Promise<string | null>) {
   busy.value = true
+  const mine = opened
   try {
     const done = await run()
     toast.add(done ? successToast(done) : { ...infoToast(t('dock.rewards.none', { title: r.title })), life: TOAST_MS.short })
-    close()
+    if (mine === opened) close()
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   } finally {

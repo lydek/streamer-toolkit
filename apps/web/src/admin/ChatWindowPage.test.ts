@@ -236,7 +236,7 @@ it('previews the default look while it follows a custom OBS template', async () 
 it('keeps 開啟視窗 in the settings card, and draws the sample avatar and gift', async () => {
   const w = await open()
   expect(w.get('section[aria-labelledby="cw-title"]').findAll('button').map((b) => b.text())).toContain(t('chatWindow.open'))
-  expect(w.text()).toContain(t('chatWindow.previewHint'))
+  expect(w.get('section[aria-labelledby="cw-preview"]').text()).toContain(t('chatWindow.preview'))
   expect(w.get('.win .av').text()).toBe('新')
   expect(w.find('.win .item .pi-gift').exists()).toBe(true)
 })

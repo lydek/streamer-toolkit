@@ -6,68 +6,111 @@
     <p v-if="periodsFailed || redemptionsFailed" role="alert">{{ periodsFailed || redemptionsFailed }}</p>
     <p v-if="pastFailed" role="alert">{{ pastFailed }}</p>
     <section class="chatpage">
-      <div class="controls">
-        <InputText v-model="query" class="search" type="search" :aria-label="t('chatLog.search')" :placeholder="t('chatLog.search')" />
-        <label for="chat-period" class="sr-only">{{ t('chatLog.period') }}</label>
-        <Select v-model="periodKey" input-id="chat-period" :aria-label="t('chatLog.period')" :options="periodOptions" option-label="label" option-value="value" />
-        <span class="check">
-          <Checkbox v-model="hideBots" input-id="hide-bots" binary />
-          <label for="hide-bots">{{ t('chatLog.hideBots') }}</label>
-        </span>
-        <span class="count">{{ t('chatLog.count', { n: shown.length }) }}</span>
-        <ChatDisplayMenu popover />
+      <div class="controls" :class="{ 'tools-open': toolsOpen }">
+        <!-- A phone: search, period and filter wait behind this until asked for; a dot says one of them is in use. -->
         <Button
-          :label="t('chatLog.openTwitch')"
+          class="tools-toggle"
+          :class="{ 'in-use': toolsInUse }"
+          icon="pi pi-search"
+          severity="secondary"
+          :aria-label="t(toolsInUse ? 'chatLog.searchInUse' : 'chatLog.searchLabel')"
+          :aria-expanded="toolsOpen"
+          @click="toolsOpen = !toolsOpen"
+        />
+        <InputText v-model="query" class="search" type="search" :aria-label="t('chatLog.searchLabel')" :placeholder="t('chatLog.search')" />
+        <label for="chat-period" class="sr-only">{{ t('chatLog.period') }}</label>
+        <Select v-model="periodKey" class="period" input-id="chat-period" :aria-label="t('chatLog.period')" :options="periodOptions" option-label="label" option-value="value" />
+        <Select v-model="filter" class="filter" :aria-label="t('chatLog.filters')" :options="filterOptions" option-label="label" option-value="value" />
+        <ChatDisplayMenu popover>
+          <template #checks>
+            <span class="check">
+              <Checkbox v-model="hideBots" input-id="hide-bots" binary />
+              <label for="hide-bots">{{ t('chatLog.hideBots') }}</label>
+            </span>
+          </template>
+        </ChatDisplayMenu>
+        <Button
+          class="open-twitch"
+          :aria-label="t('chatLog.openTwitch')"
+          :title="t('chatLog.openTwitch')"
           icon="pi pi-external-link"
           severity="secondary"
-          size="small"
           :disabled="!broadcaster"
           @click="openTwitch"
         />
+        <span class="count">{{ t('chatLog.count', { n: shown.length }) }}</span>
+        <!-- One line for what is only sometimes read: each opens under it when asked for. -->
+        <div v-if="shownGaps.length || partners.length" class="notices">
+          <Button
+            v-if="shownGaps.length"
+            class="warn"
+            :label="t('chatLog.gapsChip', { n: shownGaps.length })"
+            icon="pi pi-exclamation-triangle"
+            text
+            size="small"
+            :aria-expanded="notice === 'gaps'"
+            @click="notice = notice === 'gaps' ? '' : 'gaps'"
+          />
+          <Button
+            v-if="partners.length"
+            :label="ownOnly ? t('chatLog.sharedOwn') : t('chatLog.sharedChip', { n: partners.length })"
+            icon="pi pi-link"
+            text
+            size="small"
+            severity="secondary"
+            :aria-expanded="notice === 'shared'"
+            @click="notice = notice === 'shared' ? '' : 'shared'"
+          />
+        </div>
       </div>
-      <div class="filters" role="group" :aria-label="t('chatLog.filters')">
-        <Button
-          v-for="f in LOG_FILTERS"
-          :key="f"
-          :label="t(`chatLog.filter.${f}`)"
-          :icon="FILTER_ICONS[f]"
-          size="small"
-          :severity="filter === f ? undefined : 'secondary'"
-          :aria-pressed="filter === f"
-          @click="filter = f"
-        />
-      </div>
-      <ul v-if="shownGaps.length" class="plain gaps" :aria-label="t('chat.gaps')" tabindex="0">
+      <ul v-if="notice === 'gaps' && shownGaps.length" class="plain gaps" :aria-label="t('chat.gaps')" tabindex="0">
         <li v-for="(g, i) in shownGaps" :key="i">
           <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
           <span>{{ gapText(g) }}</span>
         </li>
       </ul>
-      <p v-if="partners.length" class="shared">
-        {{ t('chat.shared', { channels: formatList(partners) }) }}
-        <Button :label="t('chat.ownOnly')" size="small" text :aria-pressed="ownOnly" @click="ownOnly = !ownOnly" />
-      </p>
+      <div v-if="notice === 'shared' && partners.length" class="shared">
+        <i class="pi pi-link" aria-hidden="true"></i>
+        <span
+          ><b>{{ t('chat.sharedTitle') }}</b
+          >{{ t('chat.sharedWith') }}
+          <span v-for="name in partners" :key="name" class="from"><ViewerAvatar class="from-avatar" :name="name" />{{ name }}</span>
+        </span>
+        <span class="check own">
+          <Checkbox v-model="ownOnly" input-id="own-only" binary />
+          <label for="own-only">{{ t('chat.ownOnly') }}</label>
+        </span>
+      </div>
       <ChatPinnedBar :pinned="pinned" />
       <p v-if="truncated" class="muted note">{{ t('chatLog.truncated') }}</p>
-      <p v-if="loading" class="muted note">{{ t('app.loading') }}</p>
-      <p v-else-if="!shown.length" class="muted note">{{ t('chatLog.empty') }}</p>
+      <p v-if="loading" class="muted note blank">{{ t('app.loading') }}</p>
+      <p v-else-if="!shown.length" class="muted note blank">{{ t('chatLog.empty') }}</p>
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. -->
-      <ol v-else class="plain lines" :aria-label="t('chatLog.lines')" :style="{ fontSize: `${chatDisplay.textSize}%` }">
+      <ol v-else ref="linesEl" class="plain lines" tabindex="-1" :aria-label="t('chatLog.lines')" :style="{ fontSize: `${chatDisplay.textSize}%` }">
         <li
           v-for="(e, i) in shown"
           :key="shownKeys[i]"
-          :class="e.kind"
+          :class="[e.kind, e.kind === 'event' && `style-${chatDisplay.style}`]"
           :style="e.kind === 'event' ? { '--event-color': EVENT_LOOKS[e.event.kind].color } : undefined"
         >
-          <ChatLine v-if="e.kind === 'message'" :message="e.message" :broadcaster-id="broadcasterId" pinnable @pin="pin" />
+          <ChatLine
+            v-if="e.kind === 'message'"
+            :message="e.message"
+            :name-color="color(e.message)"
+            :broadcaster-id="broadcasterId"
+            pinnable
+            replyable
+            @pin="pin"
+            @reply="composer?.reply($event)"
+          />
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
             <i :class="EVENT_LOOKS[e.event.kind].icon" aria-hidden="true"></i>
-            <span>{{ eventText(e.event) }}</span>
+            <span>{{ eventText(e.event) }}<span v-if="e.event.message" class="muted">「{{ e.event.message }}」</span></span>
           </template>
         </li>
       </ol>
-      <ChatComposer class="composer" :label="t('chatLog.send')" />
+      <ChatComposer ref="composer" class="composer" :label="t('chatLog.send')"><RewardPicker /></ChatComposer>
     </section>
   </FullPage>
 </template>
@@ -75,6 +118,7 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
 import ChatComposer from './ChatComposer.vue'
+import RewardPicker from './RewardPicker.vue'
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
@@ -90,7 +134,6 @@ import {
   type LogEvent,
   type LogFilter,
   EVENT_LOOKS,
-  FILTER_ICONS,
   LOG_FILTERS,
   clockText,
   dayText,
@@ -106,10 +149,12 @@ import ChatLine from './ChatLine.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
 import { useChatPin } from './chatPin'
 import FullPage from './FullPage.vue'
+import { useNameColors } from './nameColors'
 import { errorToast } from './toasts'
 import { twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
 import { formatList } from '../format'
+import ViewerAvatar from './ViewerAvatar.vue'
 import { WS_RETRY_MS } from '../overlay/socket'
 
 const LIVE = 'live'
@@ -117,6 +162,9 @@ const LIVE = 'live'
 const { t } = useI18n()
 const toast = useToast()
 const filter = ref<LogFilter>('all')
+const filterOptions = computed(() => LOG_FILTERS.map((value) => ({ value, label: t(`chatLog.filter.${value}`) })))
+// Which of the two notices in the controls' row is open under it.
+const notice = ref<'' | 'gaps' | 'shared'>('')
 const query = ref('')
 // What the lines are filtered by: the search text once typing pauses.
 const search = ref('')
@@ -222,19 +270,21 @@ onScopeDispose(() => {
   clearTimeout(offlineRefresh)
 })
 const periodId = (p: Schemas['ChatPeriod']) => p.kind + '/' + (p.from ?? '')
-// Two periods on one day differ by their time.
 const dayClock = (at: string) => `${dayText(at)} ${clockText(at)}`
 const periodKey = ref(LIVE)
-const periodOptions = computed(() => [
-  { value: LIVE, label: t('chatLog.live') },
-  ...periods.value.map((p) => ({
-    value: periodId(p),
-    label:
-      p.kind === 'stream'
-        ? t('chatLog.stream', { day: dayClock(p.from!) })
-        : t('chatLog.offline', { day: dayClock(p.firstAt ?? p.from ?? p.to ?? new Date().toISOString()) }),
-  })),
-])
+const periodStart = (p: Schemas['ChatPeriod']) => (p.kind === 'stream' ? p.from! : (p.firstAt ?? p.from ?? p.to ?? new Date().toISOString()))
+const periodOptions = computed(() => {
+  const days = periods.value.map((p) => dayText(periodStart(p)))
+  // Two periods on one day differ by their time.
+  const day = (p: Schemas['ChatPeriod'], i: number) => (days.indexOf(days[i]!) === days.lastIndexOf(days[i]!) ? days[i] : dayClock(periodStart(p)))
+  return [
+    { value: LIVE, label: t('chatLog.live') },
+    ...periods.value.map((p, i) => ({ value: periodId(p), label: t(p.kind === 'stream' ? 'chatLog.stream' : 'chatLog.offline', { day: day(p, i) }) })),
+  ]
+})
+// On a phone: whether search, period and filter are open, and whether one of them is in use while closed.
+const toolsOpen = ref(false)
+const toolsInUse = computed(() => !!query.value || filter.value !== 'all' || periodKey.value !== LIVE)
 
 const pastFailed = ref('')
 const selected = computed(() => periods.value.find((p) => periodId(p) === periodKey.value))
@@ -325,11 +375,23 @@ async function openTwitch() {
     toast.add(errorToast(errorMessage(String(code))))
   }
 }
+
+const linesEl = ref<HTMLElement>()
+const color = useNameColors(linesEl)
+const composer = ref<InstanceType<typeof ChatComposer>>()
 </script>
 
 <style scoped>
+/* The chat card reaches the window's bottom: the page (FullPage's main) is at least as tall as the app bar leaves. */
+main {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--appbar-h, 0px));
+}
+
 .chatpage {
   display: flex;
+  flex: 1;
   flex-direction: column;
   margin-top: 0.75rem;
   border: 1px solid var(--p-surface-800);
@@ -337,8 +399,7 @@ async function openTwitch() {
   background: var(--p-surface-900);
 }
 
-.controls,
-.filters {
+.controls {
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -348,15 +409,166 @@ async function openTwitch() {
   border-bottom: 1px solid var(--p-surface-800);
 }
 
+.controls {
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+}
+
+.controls .p-select {
+  min-width: 6.5rem;
+}
+
 .controls .search {
-  flex: 1 1 14rem;
-  min-width: 10rem;
+  flex: 1 1 9rem;
+  min-width: 7rem;
+}
+
+.tools-toggle {
+  display: none;
+}
+
+/* In the controls' row, not a row of their own: the lines get the height it took. */
+.notices {
+  display: contents;
+}
+
+.notices .warn {
+  color: var(--p-yellow-400);
+}
+
+.controls .check {
+  gap: 0.5rem;
+  min-width: 7.0625rem;
 }
 
 .count {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* A phone: one short row (search toggle, 顯示 and the notices as words only); search, period and filter open in a row
+   under it. No count or Twitch pop-out, and the pinned message on one line, so the lines get the height. */
+@container view (max-width: 36rem) {
+  .controls {
+    gap: 0.375rem;
+    padding: 0.375rem 0.5rem;
+  }
+
+  .tools-toggle {
+    display: inline-flex;
+    order: -2;
+  }
+
+  .tools-toggle.in-use::after {
+    content: '';
+    /* OpenVue hides this part of an icon-only button. */
+    visibility: visible;
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--p-primary-color);
+  }
+
+  /* Small tools, still above the 24px target size. */
+  .tools-toggle,
+  .controls :deep(.display-menu > .p-button) {
+    width: 2.25rem;
+    height: 2.25rem;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .controls :deep(.display-menu) {
+    order: -1;
+  }
+
+  .controls:not(.tools-open) > :is(.search, .period, .filter) {
+    display: none;
+  }
+
+  .controls > :is(.search, .period, .filter) {
+    order: 1;
+  }
+
+  .controls .p-select {
+    min-width: 0;
+  }
+
+  .controls .search {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .controls .period,
+  .controls .filter {
+    flex: 1 1 0;
+  }
+
+  .controls .count,
+  .controls .open-twitch {
+    display: none;
+  }
+
+  .controls :deep(.display-menu > .p-button .p-button-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .notices :deep(.p-button) {
+    min-height: 2.25rem;
+    padding: 0 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .notices :deep(.p-button-icon) {
+    display: none;
+  }
+
+  .chatpage :deep(.pinned) {
+    gap: 0.375rem;
+    padding: 0.125rem 0.25rem 0.125rem 0.625rem;
+    font-size: 0.8125rem;
+  }
+
+  .chatpage :deep(.pinned .text) {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  .chatpage :deep(.pinned .p-button) {
+    min-height: 2.25rem;
+    padding: 0 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .lines {
+    padding: 0.375rem 0.625rem;
+  }
+}
+
+/* A phone: the card ends just above the bottom tabs (their room is style.css's bottom padding on the body); the title and
+   page tabs stay where the other chat pages have them. */
+@media (max-width: 599.98px) {
+  main {
+    min-height: calc(100dvh - var(--appbar-h, 0px) - 4rem - env(safe-area-inset-bottom));
+    padding-bottom: 0.5rem;
+  }
+
+  main :deep(.page-top) {
+    padding-bottom: 0.5rem;
+  }
+
+  .chatpage {
+    margin-top: 0;
+  }
 }
 
 .shared {
@@ -366,9 +578,36 @@ async function openTwitch() {
   color: var(--p-text-muted-color);
 }
 
+.shared {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+.shared .own {
+  margin-left: auto;
+}
+
+.from {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+}
+
+.from-avatar {
+  --avatar-size: 1.125rem;
+}
+
 .note {
   margin: 0;
   padding: 0.75rem 1rem;
+}
+
+/* Where the lines go, so the composer stays put when there are none. */
+.note.blank {
+  flex: 1 0 14rem;
 }
 
 /* What chat may be missing; many scroll instead of pushing the log away. */
@@ -404,10 +643,13 @@ time {
   color: var(--p-text-muted-color);
 }
 
+/* The list takes what the window leaves, at least 14rem, and scrolls inside. */
 .lines {
   display: grid;
+  flex: 1 0 14rem;
+  align-content: start;
+  height: 14rem;
   gap: 0.25rem;
-  max-height: 65vh;
   margin: 0;
   padding: 0.625rem 1rem;
   overflow-y: auto;
@@ -426,9 +668,19 @@ time {
 /* An event line: its kind's stripe, tint and icon, reaching a little past the messages' edges. */
 .lines li.event {
   margin-inline: -0.5rem;
-  padding: 0.25rem 0.5rem;
+  padding: 0.125rem 0.5rem;
   background: color-mix(in srgb, var(--event-color) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--event-color);
+}
+
+/* Events follow the chat's style as messages do (ChatLine): tighter lines when compact, more room when comfortable. */
+.lines li.event.style-compact {
+  padding-block: 0;
+  line-height: 1.3;
+}
+
+.lines li.event.style-comfortable {
+  padding-block: 0.375rem;
 }
 
 /* A shared-chat message reaches as far, so its stripe and time line up with the events'. */

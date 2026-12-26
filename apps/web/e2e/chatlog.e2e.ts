@@ -22,7 +22,7 @@ const stored = (id: string, sentAt: string, userName: string, text: string, over
 })
 
 async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] = [], messages: object[] = [], more?: (page: Page) => Promise<void>) {
-  await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await mockAdmin(page, { overview: { client_id: 'cid', scopes: ['user:write:chat'], status: { state: 'signed_in', user_id: '42', login: 'me' } } })
   // The Host's list of known bots, which 隱藏機器人 hides.
   await page.route('**/api/admin/chat/bots', (r) => r.fulfill({ json: ['nightbot', 'streamelements'] }))
   await page.route('**/api/admin/chat/messages', (r) => r.fulfill({ json: [stored('l1', '2026-11-19T12:00:00.000Z', 'Now', 'live hello')] }))
@@ -64,6 +64,11 @@ async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] =
 }
 
 const lines = (page: Page) => page.getByRole('list', { name: zh.chatLog.lines }).getByRole('listitem')
+const periodPicker = (page: Page) => page.getByRole('combobox', { name: zh.chatLog.period })
+async function pickFilter(page: Page, filter: keyof typeof zh.chatLog.filter) {
+  await page.getByRole('combobox', { name: zh.chatLog.filters }).click()
+  await page.getByRole('option', { name: zh.chatLog.filter[filter], exact: true }).click()
+}
 
 test('即時 shows chat from before the page opened; a past stream shows its messages and events in order', async ({ page }) => {
   const queries = await open(page)
@@ -71,8 +76,8 @@ test('即時 shows chat from before the page opened; a past stream shows its mes
   await expect(lines(page)).toContainText('live hello')
   await expect(lines(page)).toHaveCSS('user-select', 'text')
 
-  await page.getByRole('combobox').click()
-  await expect(page.getByRole('option', { name: /^11\/15 .*（沒有直播）$/ })).toBeVisible()
+  await periodPicker(page).click()
+  await expect(page.getByRole('option', { name: '11/15（沒有直播）' })).toBeVisible()
   await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
   // Nightbot's line is hidden by default.
   await expect(lines(page)).toHaveCount(4)
@@ -92,7 +97,7 @@ for (const style of ['standard', 'compact', 'comfortable']) {
       // Kai has a picture; Fish keeps the letter.
       await p.route('**/api/admin/viewers/avatars**', (r) => r.fulfill({ json: { '77': PIXEL } }))
     })
-    await page.getByRole('combobox').click()
+    await periodPicker(page).click()
     await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
     await expect(lines(page)).toHaveCount(4)
     await expect(lines(page).nth(2).locator('img.avatar')).toBeVisible()
@@ -124,11 +129,14 @@ test('what chat may be missing is listed with its time range, in the period it b
   ] }))
   await page.reload()
   const missing = page.getByRole('list', { name: zh.chat.gaps }).getByRole('listitem')
+  // Named in the controls' row; the list opens under it when asked for.
+  await expect(missing).toHaveCount(0)
+  await page.getByRole('button', { name: zh.chatLog.gapsChip.replace('{n}', '1') }).click()
   // 即時 reaches back to its oldest message, so only the later gap.
   await expect(missing).toHaveCount(1)
   await expect(missing).toContainText('（估算）聊天可能不完整')
 
-  await page.getByRole('combobox').click()
+  await periodPicker(page).click()
   await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
   await expect(missing).toHaveCount(1)
   await expect(missing).toContainText('缺了 3 則訊息、1 筆刪除狀態')
@@ -136,29 +144,44 @@ test('what chat may be missing is listed with its time range, in the period it b
 
 test('filters, search and hiding bots narrow the lines together', async ({ page }) => {
   await open(page)
-  await page.getByRole('combobox').click()
+  await periodPicker(page).click()
   await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
   await expect(lines(page)).toHaveCount(4)
 
-  await page.getByRole('button', { name: zh.chatLog.filter.first }).click()
+  await pickFilter(page, 'first')
   await expect(lines(page)).toHaveCount(1)
   await expect(lines(page)).toContainText(`${zh.chat.firstChat}`)
-  await page.getByRole('button', { name: zh.chatLog.filter.mentions }).click()
+  await pickFilter(page, 'mentions')
   await expect(lines(page)).toHaveCount(1)
   await expect(lines(page)).toContainText('@me can you sing')
-  await page.getByRole('button', { name: zh.chatLog.filter.redemptions }).click()
+  await pickFilter(page, 'redemptions')
   await expect(lines(page)).toContainText('喝水提醒')
-  await page.getByRole('button', { name: zh.chatLog.filter.mods }).click()
+  await pickFilter(page, 'mods')
   await expect(lines(page)).toContainText('!打卡')
 
-  await page.getByRole('button', { name: zh.chatLog.filter.all }).click()
+  await pickFilter(page, 'all')
+  // With the other display switches, in 顯示.
+  await page.getByRole('main').getByRole('button', { name: zh.chat.display.title }).click()
   await expect(page.getByRole('checkbox', { name: zh.chatLog.hideBots })).toBeChecked()
   await page.getByRole('checkbox', { name: zh.chatLog.hideBots }).uncheck()
   await expect(lines(page)).toHaveCount(5)
   await page.getByRole('checkbox', { name: zh.chatLog.hideBots }).check()
   await expect(lines(page)).toHaveCount(4)
-  await page.getByRole('searchbox', { name: zh.chatLog.search }).fill('sing')
+  await page.getByRole('searchbox', { name: zh.chatLog.searchLabel }).fill('sing')
   await expect(lines(page)).toHaveCount(1)
+})
+
+test('回覆 on a line starts the message with that name, in place of another name', async ({ page }) => {
+  await open(page)
+  await periodPicker(page).click()
+  await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
+  const box = page.getByRole('textbox', { name: zh.dock.sendInChat })
+  await box.fill('@Berry hello there')
+  const line = lines(page).filter({ hasText: 'can you sing' })
+  await line.hover()
+  await line.getByRole('button', { name: zh.chat.reply, exact: true }).click()
+  await expect(box).toHaveValue('@Fish hello there')
+  await expect(box).toBeFocused()
 })
 
 test('在 Twitch 開啟 hands only the login to the desktop', async ({ page }) => {
@@ -180,7 +203,7 @@ test('settings say where 第一次聊天 comes from', async ({ page }) => {
 test('reconnect refreshes a selected closed stream after moderation while disconnected', async ({ page }) => {
   const sockets: WebSocketRoute[] = []
   await open(page, sockets)
-  await page.getByRole('combobox').click()
+  await periodPicker(page).click()
   await page.getByRole('option', { name: /^11\/16 / }).click()
   await expect(lines(page).first()).toContainText('@me can you sing')
   for (const ws of sockets.splice(0)) await ws.close()
@@ -196,7 +219,7 @@ test('reconnect applies snapshot removals to a past stream before they are store
   const sockets: WebSocketRoute[] = []
   const removals: object[] = []
   const queries = await open(page, sockets, removals)
-  await page.getByRole('combobox').click()
+  await periodPicker(page).click()
   await page.getByRole('option', { name: /^11\/16 / }).click()
   await expect(lines(page).first()).toContainText('@me can you sing')
   removals.push({
@@ -230,7 +253,7 @@ test('a past period uses first-chat marks from the reconnect snapshot', async ({
   const sockets: WebSocketRoute[] = []
   const messages: object[] = []
   await open(page, sockets, [], messages)
-  await page.getByRole('combobox').click()
+  await periodPicker(page).click()
   await page.getByRole('option', { name: /^11\/16 / }).click()
   await expect(lines(page).first()).toContainText('@me can you sing')
   messages.push({
@@ -256,6 +279,6 @@ test('an offline period appears after its first message is stored', async ({ pag
     occurredAt: '2026-11-19T12:02:00Z', payload: payload('Fish', 'offline hello'),
   }))
   await expect(lines(page).filter({ hasText: 'offline hello' })).toBeVisible()
-  await page.getByRole('combobox').click()
+  await periodPicker(page).click()
   await expect(page.getByRole('option', { name: /^11\/19/ })).toBeVisible()
 })

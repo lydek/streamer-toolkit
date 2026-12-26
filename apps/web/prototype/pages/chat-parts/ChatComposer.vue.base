@@ -4,12 +4,13 @@
   <div class="composer" data-fields>
     <slot />
     <InputText
+      ref="input"
       v-model="text" v-filled
       class="grow"
       :maxlength="limits.chat.messageMax"
       :disabled="!signedIn || needsScope"
-      :placeholder="t(!signedIn ? 'dock.signInFirst' : needsScope ? 'dock.needsScope' : 'dock.sendPlaceholder')"
-      :aria-label="t('dock.send')"
+      :placeholder="t(!signedIn ? 'dock.signInFirst' : needsScope ? 'dock.needsScope' : label ? 'dock.sendPlaceholder' : 'dock.sendShort')"
+      :aria-label="t('dock.sendInChat')"
       @keydown.enter.prevent="filled($event) && send()"
     />
     <Button v-if="needsScope" :label="t('dock.grant')" @click="grant" />
@@ -34,19 +35,26 @@ import { useRouter } from 'vue-router'
 import limits from '../api/limits.json'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
-import { errorToast } from './toasts'
+import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
 import { requestScopes } from './scopes'
 import { filled, vFilled } from './validity'
 import { SCOPES } from './twitch'
 
 // The send button's text; without it the button shows only the send icon.
-defineProps<{ label?: string }>()
+const props = defineProps<{ label?: string }>()
 
 const { t } = useI18n()
 const toast = useToast()
 const router = useRouter()
 const text = ref('')
+const input = ref<{ $el: HTMLElement }>()
+/** 回覆 on a line: the message starts with that name, in place of another name it started with. */
+function reply(userName: string) {
+  text.value = `@${userName} ${text.value.replace(/^@\S+ /, '')}`
+  input.value?.$el.focus()
+}
+defineExpose({ reply })
 const busy = ref(false)
 const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_in')
 const needsScope = computed(() => signedIn.value && !twitchOverview.value?.scopes?.includes(SCOPES.chatWrite))
@@ -61,6 +69,7 @@ async function send() {
     await api(client.POST('/api/admin/chat/send', { body: { text: message } }))
     // What was typed while it was on its way stays.
     if (text.value.trim() === message) text.value = ''
+    if (props.label) toast.add(successToast(t('dock.sent')))
   } catch (e) {
     report(e)
   } finally {
@@ -79,6 +88,7 @@ async function grant() {
 
 <style scoped>
 .composer {
+  position: relative;
   display: flex;
   gap: 0.375rem;
   align-items: center;

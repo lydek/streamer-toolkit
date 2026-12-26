@@ -309,19 +309,24 @@ defineExpose({ jump })
   border-radius: 0;
 }
 
-/* As the old prototype: the panel shows a line's time only while the pointer is on it. */
-.chat-now.in-dock .log :deep(.line) {
-  position: relative;
-}
-
+/* The panel shows a line's time only while the pointer is on it, beside the line's pin button and as that over the
+   words (ChatLine.vue). */
 .chat-now.in-dock .log :deep(.line time) {
   position: absolute;
-  inset-inline-end: 0;
-  visibility: hidden;
+  top: 50%;
+  inset-inline-end: 2.125rem;
+  /* Not laid out until then: 1000 hidden boxes slow every new message. */
+  display: none;
+  margin: 0;
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
+  background: var(--p-surface-700);
+  color: var(--p-text-color);
+  transform: translateY(-50%);
 }
 
 .chat-now.in-dock .log :deep(.line:hover time) {
-  visibility: visible;
+  display: block;
 }
 
 .log .mention {

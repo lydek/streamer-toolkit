@@ -54,10 +54,7 @@
       </FormPanel>
       <!-- Sample lines in the window's look; no viewer data. -->
       <section class="preview" aria-labelledby="cw-preview">
-        <div class="preview-head">
-          <h2 id="cw-preview">{{ t('chatWindow.preview') }}</h2>
-          <span>{{ t('chatWindow.previewHint') }}</span>
-        </div>
+        <h2 id="cw-preview" class="preview-head">{{ t('chatWindow.preview') }}</h2>
         <div class="desk">
           <ol :class="['win', `style-${drawn}`]" :style="{ background: `rgb(0 0 0 / ${look.opacity / 100})`, zoom: look.zoom / 100 }">
             <li v-for="line in sample" :key="line.id" :class="line.item ? 'item' : 'chat'" :style="line.color ? { '--user-color': line.color } : undefined">
@@ -217,6 +214,7 @@ function toggle(item: keyof Show, on: boolean) {
 async function openWindow() {
   try {
     await invoke('open_chat_window')
+    toast.add(successToast(t('chatWindow.opened')))
   } catch (code) {
     failed(code)
   }
@@ -227,10 +225,29 @@ async function openWindow() {
 <style scoped>
 .split {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   align-items: start;
-  max-width: 64rem;
+}
+
+/* One column where the settings and the preview are too narrow side by side: by the page's width, which the docked chat
+   takes from, and by the window's. */
+@container view (max-width: 64rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  :deep(.form-row:not(.end)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .range,
@@ -242,14 +259,26 @@ async function openWindow() {
   gap: 0.5rem;
 }
 
+.range {
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
 .range input {
-  width: min(14rem, 100%);
+  flex: 1;
+  min-width: 0;
+}
+
+.range output {
+  min-width: 3rem;
+  text-align: end;
 }
 
 .checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
 }
 
 .card-title {
@@ -267,21 +296,8 @@ async function openWindow() {
 }
 
 .preview-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-  margin-bottom: 0.5rem;
-}
-
-.preview-head h2 {
-  margin: 0;
+  margin: 0 0 0.5rem;
   font-size: 1rem;
-}
-
-.preview-head span {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
 }
 
 /* Stands in for a game or the desktop behind the window. */
@@ -387,8 +403,13 @@ async function openWindow() {
   background: rgb(0 0 0 / 0.7);
 }
 
+.chat .text {
+  margin-left: 0.375rem;
+}
+
 .style-bubble .chat .text {
   display: block;
+  margin-left: 0;
 }
 
 .taken {
