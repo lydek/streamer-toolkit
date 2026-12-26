@@ -245,7 +245,7 @@ test('the drawer lists redemptions that kept failing, retries or skips them as i
   const drawer = page.locator('#drawer-checkin')
   await expect(drawer.locator('.recent-checkins .avatar')).toHaveText('阿')
   await expect(drawer.locator('.recent-checkins li')).toContainText('10/10')
-  await expect(drawer.getByText(zh.checkin.fullToday.replace('{n}', '1'))).toBeVisible()
+  await expect(drawer.locator('.counts > div', { hasText: zh.checkin.full }).locator('dd')).toHaveText('1')
   await expect(drawer.getByText('database is locked')).toBeVisible()
   await drawer.getByRole('button', { name: zh.checkin.outbox.retry }).click()
   await expect.poll(() => acts).toEqual(['/api/admin/checkin/outbox/e1/retry'])

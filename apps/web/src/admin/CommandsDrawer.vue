@@ -12,7 +12,7 @@
         <p v-else-if="!timers.length" class="muted">{{ t('bot.timers.empty') }}</p>
         <ul v-else :key="resets" class="rows">
           <li v-for="tm in timers" :key="tm.id">
-            <span class="name">{{ tm.name }}</span>
+            <span class="name">{{ tm.name }} <span v-if="tm.enabled && tm.next_at" class="muted">{{ timerDue(tm.next_at, t) }}</span></span>
             <ToggleSwitch
               :model-value="tm.enabled"
               :disabled="busy"
@@ -46,6 +46,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
+import { timerDue } from './botVars'
 import { useDrawer } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'

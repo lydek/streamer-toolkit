@@ -9,18 +9,9 @@
     "homeData.ts": "apps/web/src/admin/homeData.ts",
     "tiles.ts": "apps/web/src/admin/tiles.ts",
     "AlertsDrawer.vue": "apps/web/src/admin/AlertsDrawer.vue",
-    "ChatDrawer.vue": "apps/web/src/admin/ChatDrawer.vue",
-    "CheckinDrawer.vue": "apps/web/src/admin/CheckinDrawer.vue",
     "AppDrawer.vue": "apps/web/src/admin/AppDrawer.vue",
-    "SongsDrawer.vue": "apps/web/src/admin/SongsDrawer.vue",
-    "BgmDrawer.vue": "apps/web/src/admin/BgmDrawer.vue",
-    "CommandsDrawer.vue": "apps/web/src/admin/CommandsDrawer.vue",
     "CreditsDrawer.vue": "apps/web/src/admin/CreditsDrawer.vue",
-    "ConnectionsDrawer.vue": "apps/web/src/admin/ConnectionsDrawer.vue",
-    "SoundDrawer.vue": "apps/web/src/admin/SoundDrawer.vue",
-    "RewardsDrawer.vue": "apps/web/src/admin/RewardsDrawer.vue",
     "CounterDrawer.vue": "apps/web/src/admin/CounterDrawer.vue",
-    "ImageSizesDrawer.vue": "apps/web/src/admin/ImageSizesDrawer.vue",
     "ScreenToolsDrawer.vue": "apps/web/src/admin/ScreenToolsDrawer.vue",
     "ObsStatusLink.vue": "apps/web/src/admin/ObsStatusLink.vue"
   }

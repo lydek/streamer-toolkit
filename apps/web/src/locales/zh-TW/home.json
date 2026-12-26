@@ -119,6 +119,7 @@
     "empty": "首頁沒有功能磚",
     "arrange": "編輯首頁",
     "connections": "連線與 OBS 來源",
+    "editConnections": "到設定修改",
     "chatEmpty": "還沒有訊息",
     "latest": "最新：{text}",
     "unbuilt": "還沒有這個功能",

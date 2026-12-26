@@ -30,7 +30,7 @@
         :rules="library.scene_rules"
         :playlists="library.playlists"
         :obs-scenes="live.obsState?.scenes.map((s) => s.name) ?? []"
-        :playing-rule="playingRule"
+        :playing-rule="ruleHeard"
         @saved="load"
         @error="report"
       >
@@ -181,7 +181,7 @@ import FullPage from '../../../src/admin/FullPage.vue'
 import FilePick from '../../../src/admin/FilePick.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
-import { importMusic, measureUnmeasured } from '../../../src/admin/music'
+import { importMusic, measureUnmeasured, playingRule } from '../../../src/admin/music'
 import MusicPlayer from './MusicPlayer.vue'
 import MusicRow from '../../../src/admin/MusicRow.vue'
 import { addOverlay, obsProblems, overlayRows, useObsSources } from '../../../src/admin/obsSources'
@@ -269,11 +269,7 @@ async function closeAddPlaylist() {
 }
 
 const live = useLiveEvents()
-// The scene rule marked 播放中: matched by ID, and only while its music is heard.
-const playingRule = computed(() => {
-  const p = live.value.bgm?.payload
-  return p?.state === 'playing' && p.onAir ? p.rule?.id : undefined
-})
+const ruleHeard = computed(() => playingRule(live.value.bgm?.payload))
 
 // The scene on air has a playlist but the music overlay is not in it: say so, and put it there. Read again as
 // OBS's scenes and items change, so the warning follows the scene on air.

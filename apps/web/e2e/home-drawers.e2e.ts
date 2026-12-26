@@ -197,12 +197,12 @@ test('the chat bot drawer says why it cannot read the bot, as the pages do', asy
 test('the song drawer shows the song being sung and the next three, and 唱完了 works as on the page', async ({ page }) => {
   await openHome(page, ['songs'], {}, ['songs'])
   const req = (id: string, title: string) => ({ id, song_id: `s-${id}`, title, artist: '', viewer: null, by_hand: false, requested_at: '2026-11-28T12:00:00.000Z', finished_at: null })
-  let board = { singing: req('r1', '晴天'), queued: [req('r2', '小幸運'), req('r3', '告白氣球'), req('r4', '突然好想你'), req('r5', '倒數')], sung: [] as unknown[] }
+  let board = { singing: req('r1', '晴天'), queued: [req('r2', '小幸運'), req('r3', '告白氣球'), req('r4', '突然好想你'), req('r5', '倒數')], reviews: [], sung: [] as unknown[] }
   await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: board }))
   const finished: string[] = []
   await page.route('**/api/admin/song-requests/finish', (r) => {
     finished.push('finish')
-    board = { singing: null as never, queued: board.queued, sung: [] }
+    board = { singing: null as never, queued: board.queued, reviews: [], sung: [] }
     return r.fulfill({ status: 204 })
   })
   await page.locator('[data-drawer-tile="songs"]').click()
@@ -217,7 +217,7 @@ test('the song drawer shows the song being sung and the next three, and 唱完�
 test('the open song drawer follows a request changed elsewhere', async ({ page }) => {
   const home = await openHome(page, ['songs'], {}, ['songs'])
   const req = (id: string, title: string) => ({ id, song_id: `s-${id}`, title, artist: '', viewer: null, by_hand: false, requested_at: '2026-11-28T12:00:00.000Z', finished_at: null })
-  let board = { singing: req('r1', 'Song A'), queued: [] as unknown[], sung: [] as unknown[] }
+  let board = { singing: req('r1', 'Song A'), queued: [] as unknown[], reviews: [], sung: [] as unknown[] }
   await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: board }))
   await page.locator('[data-drawer-tile="songs"]').click()
   const drawer = page.locator('#drawer-songs')

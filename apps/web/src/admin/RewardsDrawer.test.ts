@@ -12,7 +12,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 
-const reward = (id: string, title: string, is_paused: boolean) => ({ id, title, is_paused, is_enabled: true, manageable: true })
+const reward = (id: string, title: string, is_paused: boolean) => ({ id, title, is_paused, is_enabled: true, manageable: true, cost: 1500 })
 
 enableAutoUnmount(afterEach)
 afterEach(async () => {

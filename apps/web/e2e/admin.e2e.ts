@@ -44,8 +44,17 @@ for (const width of [1280, 800]) {
     await page.keyboard.press('Tab')
     // The chat overlay's place in OBS, linking to the OBS sources page.
     await expect(page.locator('a.obs-status[href="/admin/obs-sources"]')).toBeFocused()
-    await page.keyboard.press('Tab')
-    await expect(page.getByLabel(zh.simulate.userName)).toBeFocused()
+    // The messages with their two buttons, then the simulate form under them.
+    const drawer = page.locator('#drawer-chat')
+    for (const next of [
+      drawer.getByRole('button', { name: zh.chat.pause, exact: true }),
+      drawer.getByRole('button', { name: zh.chat.display.title }),
+      drawer.getByRole('log'),
+      page.getByLabel(zh.simulate.userName),
+    ]) {
+      await page.keyboard.press('Tab')
+      await expect(next).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await page.keyboard.type('hello from the keyboard')
     const posted = page.waitForRequest('**/api/admin/simulate/chat')

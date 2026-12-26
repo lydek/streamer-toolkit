@@ -345,7 +345,7 @@ import type { Board, Library, Request, Song } from './extra'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { keepFocus, keepFocusWhile, nextRow, secondPress } from '../../../src/admin/page'
 import ShownList from '../../../src/admin/ShownList.vue'
-import { preparable, useSingingBooth } from '../../../src/admin/singingBooth'
+import { keyShift, preparable, useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { lastSungText } from '../../../src/admin/lastSung'
 import { useLiveEvents } from '../../../src/admin/liveState'
@@ -497,7 +497,7 @@ const savingKey = ref<string | null>(null)
 // 練唱 turns off only for a save that takes a while: off and on again for every quick one, it flickers (prototype).
 const slowKey = ref<string | null>(null)
 const keyButtons = { down: useTemplateRef<{ $el: HTMLButtonElement }>('keyDown'), up: useTemplateRef<{ $el: HTMLButtonElement }>('keyUp') }
-const keyText = (n: number) => t('songs.key', { n: n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0' })
+const keyText = (n: number) => t('songs.key', { n: keyShift(n) })
 async function setKey(r: Request, step: number) {
   const id = r.id
   savingKey.value = id
