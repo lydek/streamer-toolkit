@@ -420,6 +420,8 @@ main {
   position: relative;
   margin-top: 0.75rem;
   overflow-x: auto;
+  /* A pixel left over under the row would take the first wheel turn from the page. */
+  overflow-y: hidden;
   scrollbar-width: none;
   mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
 }
