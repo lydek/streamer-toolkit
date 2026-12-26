@@ -58,18 +58,26 @@
         </div>
       </section>
 
-      <div class="split">
-        <div class="column">
-          <section v-if="clips" class="tbl-wrap" aria-labelledby="so-queue">
-            <ShownList more :items="queued" head-class="tbl-top" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
+      <!-- The queue, this stream's shout-outs and the settings are not used at once: one at a time. -->
+      <Tabs v-model:value="section" class="page-sections">
+        <TabList>
+          <Tab value="queue">{{ t('shoutouts.queueHeading') }} <span v-if="clips" class="count">{{ clips.queue.length }}</span></Tab>
+          <Tab value="history">{{ t('shoutouts.history') }}</Tab>
+          <Tab value="settings">{{ t('shoutouts.settings') }}</Tab>
+        </TabList>
+        <TabPanels>
+        <TabPanel value="queue">
+          <section v-if="clips" aria-labelledby="so-queue">
+            <ShownList more :items="queued" head-class="sec-head" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
             <template #head>
-              <h3 id="so-queue" class="tbl-head">{{ t('shoutouts.queue', { n: clips.queue.length }) }}</h3>
+              <h3 id="so-queue" class="sr-only">{{ t('shoutouts.queueHeading') }} <span class="count">{{ clips.queue.length }}</span></h3>
             </template>
             <template v-if="clips.queue.length" #action>
               <Button :label="t('shoutouts.clear')" text size="small" @click="clear" />
             </template>
             <template #default="{ items }">
-            <table v-if="queued.length" class="table">
+            <div class="tbl-wrap">
+            <table v-if="queued.length" class="fixed-cols queue-cols two-up table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.clip') }}</th>
@@ -79,29 +87,30 @@
                 </tr>
               </thead>
               <tbody v-on="onQueue">
-                <tr v-for="c in items" :key="c.entry" :data-clip="c.entry" tabindex="-1">
-                  <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
+                <tr v-for="c in items" :key="c.entry" data-clip tabindex="-1">
+                  <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="secondary" /></td>
                   <td class="text" :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
                   <td :data-label="t('shoutouts.length')">{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
                   <td class="cell-end">
-                    <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="remove($event, c.entry)" />
+                    <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="removeClip($event, c.entry)" />
                   </td>
                 </tr>
               </tbody>
             </table>
             <div v-else class="empty"><i class="pi pi-video" aria-hidden="true"></i><b>{{ t('shoutouts.emptyQueue') }}</b></div>
+            </div>
             </template>
             </ShownList>
           </section>
-
-          <section class="tbl-wrap" aria-labelledby="so-history">
-            <ShownList :items="past" head-class="tbl-top" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
-            <template #head>
-              <h3 id="so-history" class="tbl-head">{{ t('shoutouts.history') }}</h3>
-            </template>
+        </TabPanel>
+        <TabPanel value="history">
+          <section aria-labelledby="so-history">
+            <ShownList :items="past" head-class="sec-head" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
+            <template #head><h3 id="so-history" class="sr-only">{{ t('shoutouts.history') }}</h3></template>
             <template #default="{ items }">
+            <div class="tbl-wrap">
             <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
-            <table v-if="past.length" class="table">
+            <table v-if="past.length" class="fixed-cols history-cols two-up table">
               <thead>
                 <tr>
                   <th scope="col">{{ t('shoutouts.time') }}</th>
@@ -114,7 +123,7 @@
                 <tr v-for="s in items" :key="s.id">
                   <td :data-label="t('shoutouts.time')">{{ formatClock(s.at) }}</td>
                   <td class="text" :data-label="t('shoutouts.channel')">
-                    {{ s.channelName }}
+                    <b>{{ s.channelName }}</b>
                     <Tag v-if="s.raid" :value="t('shoutouts.raidTag')" severity="secondary" />
                     <Tag v-if="s.shoutoutError" :value="t('shoutouts.notSent')" severity="warn" />
                   </td>
@@ -133,16 +142,16 @@
               </tbody>
             </table>
             <div v-else-if="historyLoaded" class="empty"><i class="pi pi-history" aria-hidden="true"></i><b>{{ t('shoutouts.emptyHistory') }}</b></div>
+            </div>
             </template>
             </ShownList>
           </section>
-        </div>
-
-        <div class="column">
-          <FormPanel v-if="loaded" :heading="t('shoutouts.settings')">
+        </TabPanel>
+        <TabPanel value="settings">
+          <FormPanel v-if="loaded">
             <FormRow :label="t('shoutouts.buffer')" input-id="so-buffer" end>
               <span class="unit-field">
-                <InputNumber v-model="buffer" input-id="so-buffer" :min="0" :max="limits.clips.bufferMax" :max-fraction-digits="0" :allow-empty="false" :use-grouping="false" @update:model-value="commitBuffer" />
+                <InputNumber v-model="buffer" input-id="so-buffer" :aria-label="t('shoutouts.bufferSecs')" :min="0" :max="limits.clips.bufferMax" :max-fraction-digits="0" :allow-empty="false" :use-grouping="false" @update:model-value="commitBuffer" />
                 <span>{{ t('shoutouts.seconds') }}</span>
               </span>
             </FormRow>
@@ -163,6 +172,7 @@
                 <InputNumber
                   v-model="maxClipSecs"
                   input-id="so-max-secs"
+                  :aria-label="t('shoutouts.maxClipSecsLabel')"
                   :min="limits.clips.secondsMin"
                   :max="limits.clips.secondsMax"
                   :max-fraction-digits="0"
@@ -175,17 +185,17 @@
             </FormRow>
             <FormRow :label="t('shoutouts.clipDays')" input-id="so-days" end>
               <span class="unit-field">
-                <InputNumber v-model="clipDays" input-id="so-days" :min="limits.clips.daysMin" :max="limits.clips.daysMax" :max-fraction-digits="0" :allow-empty="false" :use-grouping="false" @update:model-value="commitClipDays" />
+                <InputNumber v-model="clipDays" input-id="so-days" :aria-label="t('shoutouts.clipDaysLabel')" :min="limits.clips.daysMin" :max="limits.clips.daysMax" :max-fraction-digits="0" :allow-empty="false" :use-grouping="false" @update:model-value="commitClipDays" />
                 <span>{{ t('shoutouts.days') }}</span>
               </span>
             </FormRow>
+            <p class="muted commands" data-commands>
+              {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>{{ t('app.listSeparator') }}<code>!replay</code>
+            </p>
           </FormPanel>
-
-          <p class="muted commands" data-commands>
-            {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>{{ t('app.listSeparator') }}<code>!replay</code>
-          </p>
-        </div>
-      </div>
+        </TabPanel>
+        </TabPanels>
+      </Tabs>
     </div>
   </FullPage>
 </template>
@@ -195,6 +205,11 @@ import AutoComplete from 'openvue/autocomplete'
 import Button from 'openvue/button'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import Tag from 'openvue/tag'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
@@ -209,8 +224,8 @@ import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { keepFocus, nextRow, secondPress } from './page'
 import { errorToast, successToast } from './toasts'
+import { keepFocus, nextRow, secondPress } from './page'
 import { useLiveEvents } from './liveState'
 import { useSteadyRows } from './steadyRows'
 import { clipOnly, recommend } from './recommend'
@@ -226,6 +241,7 @@ import { latestOnly } from './latest'
 type Command = 'play' | 'replay' | 'skip'
 
 const { t } = useI18n()
+const section = ref<string | number>('queue')
 const toast = useToast()
 const clips = ref<Schemas['ClipQueue']>()
 // The queue moves up as clips play and the history grows at the top: both wait while their list is in use.
@@ -303,8 +319,10 @@ async function add() {
   if (busy.value) return
   busy.value = true
   await change(async () => {
-    await api(client.POST('/api/admin/clips', { body: { input: input.value.trim() } }))
-    input.value = ''
+    const sent = input.value
+    await api(client.POST('/api/admin/clips', { body: { input: sent.trim() } }))
+    // The next one may be in the box by now.
+    if (input.value === sent) input.value = ''
     toast.add(successToast(t('shoutouts.added')))
   })
   busy.value = false
@@ -381,7 +399,7 @@ const replayShoutout = (id: string) => change(() => api(client.POST('/api/admin/
 
 // The removed row takes its button along, the last one 清空 as well.
 const clipBox = () => document.querySelector<HTMLElement>('[data-add-clip] input')
-async function remove(e: MouseEvent, entry: string) {
+async function removeClip(e: MouseEvent, entry: string) {
   if (secondPress(e)) return
   const next = nextRow('[data-clip]', (e.currentTarget as HTMLElement).closest('tr'))
   dropClip(entry)
@@ -470,10 +488,14 @@ void loadHistory()
   flex-direction: row;
   gap: 0.5rem;
   max-width: 40rem;
+  padding: 0.875rem;
+  border: 1px dashed var(--p-surface-600);
+  border-radius: 6px;
 }
 
 .add > :first-child {
   flex: 1;
+  max-width: 20rem;
 }
 
 .suggestion {
@@ -484,7 +506,7 @@ void loadHistory()
 
 .player {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 1rem;
   align-items: center;
   padding: 1rem;
@@ -507,55 +529,28 @@ void loadHistory()
 
 .controls {
   display: flex;
+  grid-column: 1 / -1;
   gap: 0.25rem;
 }
 
-.split {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
-.column {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-}
-
-/* Twitch titles and names can be one long word; in half the page it must wrap, or the card clips the row's button. */
-.split .text {
+/* Twitch titles and names can be one long word: it must wrap, or the card clips the row's button. */
+.page-sections .text {
   overflow-wrap: anywhere;
 }
 
 /* The short cells and the row's button keep their one line; the long ones give way. */
-.split .table :is(th, td:not(.text)),
-.split .table :deep(.p-button-label) {
+.page-sections .table :is(th, td:not(.text)),
+.page-sections .table :deep(.p-button-label) {
   white-space: nowrap;
 }
 
-@container view (max-width: 64rem) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* A phone: the controls take their own line under the title. */
 @container view (max-width: 30rem) {
-  .player {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
   .cover {
     width: 3rem;
     height: 3rem;
     font-size: 1.25rem;
   }
 
-  .controls {
-    grid-column: 1 / -1;
-    justify-content: center;
-  }
 }
 
 .hint {
@@ -564,6 +559,16 @@ void loadHistory()
 
 .commands {
   margin: 0;
+  padding: 0.5rem 0 0.75rem;
+}
+
+/* Narrow rows: values start at the top and a tag keeps its own width. */
+.table tbody tr {
+  align-items: start;
+}
+
+.table td :deep(.p-tag) {
+  justify-self: start;
 }
 
 .scope-hint {
@@ -582,5 +587,66 @@ void loadHistory()
   text-align: end;
 }
 
+/* A phone: a number sits under its label. */
+@container view (max-width: 37.5rem) {
+  :deep(.form-row.end:has(.unit-field)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
+  :deep(.form-row.end:has(.unit-field) .field) {
+    justify-self: start;
+  }
+}
+
+/* 佇列 and 本場推薦: the heading sits above its card. */
+:deep(.sec-head) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+:deep(.sec-head) h3 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.count {
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  font-size: 0.8125rem;
+}
+
+.clear {
+  margin-left: auto;
+}
+
+@container view (max-width: 37.5rem) {
+  .player {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The queue: clip, channel, length, remove; the history: time, channel, clip, replay. */
+.fixed-cols thead th:nth-child(2) {
+  width: 12rem;
+}
+
+.fixed-cols thead th:last-child {
+  width: 7rem;
+}
+
+.queue-cols thead th:nth-child(3) {
+  width: 6rem;
+}
+
+.history-cols thead th:nth-child(1) {
+  width: 6rem;
+}
+
+/* The name keeps a gap to its tags. */
+.history-cols td > :is(b, .p-tag) {
+  margin-inline-end: 0.375rem;
+}
 </style>

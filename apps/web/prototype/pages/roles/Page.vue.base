@@ -1,7 +1,7 @@
 <template>
   <!-- 自訂身分組: the streamer's own viewer groups, in the order they were made. All local data. -->
   <FullPage without-twitch>
-    <div class="tbl-wrap roles">
+    <div class="tbl-wrap">
       <ShownList ref="found" skip :items="list ?? []" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
       <template #head>
         <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
@@ -12,7 +12,7 @@
       <template #default="{ items }">
       <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <template v-else-if="list">
-        <table v-if="list.length" class="table">
+        <table v-if="list.length" class="fixed-cols act-beside table">
           <thead>
             <tr>
               <th scope="col">{{ t('viewers.groups.name') }}</th>
@@ -25,7 +25,7 @@
           <tbody>
             <tr v-for="g in items" :key="g.id" v-memo="[g.name, g.color, g.members, switches.of(g.id, g.show_in_chat)]">
               <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
-              <td :data-label="t('viewers.groups.color')"><RoleChip :name="g.name" :color="g.color" /></td>
+              <td :data-label="t('viewers.groups.color')" class="to-end"><RoleChip :name="g.name" :color="g.color" /></td>
               <td :data-label="t('viewers.groups.count')" class="num">{{ g.members }}</td>
               <td :data-label="t('viewers.groups.inChat')">
                 <ToggleSwitch :model-value="switches.of(g.id, g.show_in_chat)" :aria-label="t('viewers.groups.show', { name: g.name })" @update:model-value="(on: boolean) => show(g, on)" />
@@ -47,7 +47,7 @@
         <h2 id="gr-title">{{ t(editing ? 'viewers.groups.editTitle' : 'viewers.groups.add') }}</h2>
         <div class="field">
           <label for="gr-name">{{ t('viewers.groups.field') }}</label>
-          <InputText id="gr-name" v-model="name" :maxlength="limits.roles.groupNameMax" autocomplete="off" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
+          <InputText id="gr-name" v-model="name" v-filled :maxlength="limits.roles.groupNameMax" autocomplete="off" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
         </div>
         <div class="field">
           <label for="gr-color">{{ t('viewers.groups.color') }}</label>
@@ -87,6 +87,7 @@ import { useSwitchValues } from './switchValues'
 import { errorToast, successToast } from './toasts'
 import limits from '../api/limits.json'
 import { latestOnly } from './latest'
+import { vFilled } from './validity'
 
 type Group = Schemas['ViewerGroup']
 
@@ -220,21 +221,12 @@ void load()
 </script>
 
 <style scoped>
-.roles {
-  max-width: 52rem;
-}
-
 .end {
   text-align: end;
 }
 
 .muted {
   color: var(--p-text-muted-color);
-}
-
-.none {
-  margin: 0;
-  padding: 1rem;
 }
 
 .group-dialog {
@@ -269,5 +261,17 @@ void load()
 
 .delete {
   margin-inline-end: auto;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 6rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 4rem;
 }
 </style>

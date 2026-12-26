@@ -460,7 +460,7 @@
     "noSaved": "還沒有常用題目。填好上面的題目後按「存成常用題目」。",
     "fill": "填入上面的表單",
     "deleteSaved": "刪除常用題目：{name}",
-    "started": "已在 Twitch 開始投票。",
+    "started": "已開始投票。",
     "voters": "{n} 票",
     "left": "進行中 · 剩 {time}",
     "running": "進行中",
@@ -487,8 +487,13 @@
     "resolveText": "Twitch 會把點數發給押中的觀眾，結算後不能改。",
     "cancelTitle": "取消這個預測？",
     "cancelText": "Twitch 會把所有點數退還給觀眾，取消後不能改。",
-    "predictionStarted": "已在 Twitch 開始預測。",
-    "tile": "開投票、預測，看即時結果"
+    "predictionStarted": "已開始預測。",
+    "tile": "開投票、預測，看即時結果",
+    "startNamed": "{start}：{title}",
+    "predictionOn": "已有進行中的預測。",
+    "won": "「{name}」贏了，點數已發放。",
+    "canceledDone": "已取消，點數全部退還。",
+    "savedDone": "已存成常用題目。"
   },
   "shoutouts": {
     "searchQueue": "搜尋佇列",
@@ -530,7 +535,6 @@
     "inputHint": "貼上 Twitch Clip 網址或 ID",
     "add": "加入",
     "added": "已加入佇列。",
-    "queue": "佇列（{n}）",
     "emptyQueue": "佇列是空的。",
     "clear": "清空佇列",
     "clip": "Clip",
@@ -558,7 +562,11 @@
       "transitioning": "切換中",
       "stopped": "已停止",
       "error": "這部 Clip 已無法播放"
-    }
+    },
+    "queueHeading": "佇列",
+    "bufferSecs": "切換緩衝秒數",
+    "maxClipSecsLabel": "Clip 最長秒數",
+    "clipDaysLabel": "天數"
   },
   "raids": {
     "search": "搜尋頻道",
@@ -575,7 +583,7 @@
     "start": "開始揪團",
     "random": "隨機挑一台",
     "pick": "抽一台",
-    "scopes": "需要 Twitch 權限 channel:manage:raids；追隨中正在直播的頻道要 user:read:follows。",
+    "scopes": "需要 channel:manage:raids；追隨中正在直播的頻道要 user:read:follows。",
     "liveLine": "{category} · {n} 人",
     "choose": "選這台",
     "viewers": "{n} 人",
@@ -590,7 +598,7 @@
     "grant": "補權限",
     "message": "聊天室訊息",
     "messageHint": "{'{'}頻道{'}'} 會換成對方的名稱。",
-    "started": "揪團到 {name} 準備中，90 秒後出發。",
+    "started": "揪團準備中，90 秒後出發。",
     "canceled": "已取消揪團。",
     "announceFailed": "聊天室訊息沒有送出，揪團照常進行：{reason}",
     "creditsNotInObs": "片尾名單 Overlay 不在 OBS，會直接出發。",

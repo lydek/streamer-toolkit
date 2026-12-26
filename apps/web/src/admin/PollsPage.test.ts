@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import PollsPage from './PollsPage.vue'
 import { setTwitchOverview } from './status'
@@ -114,8 +114,38 @@ it('starts a poll from the form once it has a question and two choices, up to fi
   // Empty choices are left out.
   expect(post).toHaveBeenCalledWith('/api/admin/polls', { body: { title: '下一首？', choices: ['晴天', '小幸運'], seconds: 120 } })
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: t('polls.started') }))
-  // One running: no second start until it ends.
-  expect(start().attributes('disabled')).toBeDefined()
+  // One running: starting another says it ends that one.
+  expect(start()).toBeUndefined()
+  expect(button(w, t('polls.replace'))).toBeDefined()
+})
+
+it('ends the running poll before starting a saved one, and says both when the new one then does not start', async () => {
+  const w = await open()
+  const post = vi
+    .fn()
+    .mockReturnValueOnce(ok({ poll: poll('terminated', [3, 1]) }))
+    .mockReturnValueOnce(ok({ poll: poll('active', [0, 0]) }))
+    .mockReturnValueOnce(ok({ poll: poll('terminated', [0, 0]) }))
+    .mockImplementationOnce(() => {
+      // As a browser does with a focused button that turns grey.
+      ;(document.activeElement as HTMLElement).blur()
+      return Promise.resolve({ error: { code: 'polls.refused' }, response: new Response(null, { status: 400 }) })
+    })
+  vi.spyOn(client, 'POST').mockImplementation(post as never)
+  const replace = () => w.get('.saved').findAll('button').find((b) => b.text() === t('polls.replace'))!
+  await replace().trigger('click')
+  await flushPromises()
+  expect(post.mock.calls.map((c) => c[0])).toEqual(['/api/admin/polls/{id}/end', '/api/admin/polls'])
+  expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'success', summary: t('polls.started') }))
+
+  const pressed = replace().element
+  pressed.focus()
+  await replace().trigger('click')
+  await flushPromises()
+  expect(document.activeElement).toBe(pressed)
+  const reason = errorMessage('polls.refused')
+  expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: t('polls.replaceFailed', { title: '下一首？', reason }) }))
+  expect(w.get('[data-poll-state]').text()).toBe(t('polls.status.terminated'))
 })
 
 it('keeps saved polls to start in one click, and says why Twitch refused one', async () => {

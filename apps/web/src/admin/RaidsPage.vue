@@ -3,6 +3,7 @@
        channels that are live (without the ones raided lately) fill in the channel, one by one or at random. -->
   <FullPage :status="t('raids.summary')">
     <div class="raids">
+      <!-- The page header asks for the feature's permissions (features.ts); the chat permission only this page needs is asked here. -->
       <p v-if="missing.length" class="grant">
         <span>{{ t('raids.needScopes', { scopes: formatList(missing) }) }}</span>
         <Button :label="t('raids.grant')" icon="pi pi-lock" severity="secondary" size="small" @click="grant" />
@@ -18,27 +19,29 @@
               @keydown.enter.prevent="filled($event) && start()"
             />
           </FormRow>
-          <FormRow :label="t('raids.before')" label-id="raid-before" top>
+          <FormRow :label="t('raids.before')" label-id="raid-before">
             <div class="checks" role="group" aria-labelledby="raid-before">
               <span class="check">
                 <Checkbox v-model="withCredits" input-id="raid-credits" binary :disabled="!creditsInObs" />
                 <label for="raid-credits">{{ t('raids.beforeItems.credits') }}</label>
               </span>
-              <span v-if="!creditsInObs" class="muted">{{ t('raids.creditsNotInObs') }}</span>
+              <span v-if="!creditsInObs" class="muted hint">{{ t('raids.creditsNotInObs') }}</span>
               <span class="check">
                 <Checkbox v-model="announce" input-id="raid-announce" binary :disabled="!canChat" />
                 <label for="raid-announce">{{ t('raids.beforeItems.announce') }}</label>
               </span>
             </div>
-            <InputText
+            <!-- {頻道} comes from its chip, so a message typed afresh needs no braces typed by hand. -->
+            <VarInput
               v-if="settings"
               v-model="settings.message"
               class="message"
+              :chips="['頻道']"
               :maxlength="limits.chat.messageMax"
               :disabled="!canChat || !announce"
               :aria-label="t('raids.message')"
               aria-describedby="raid-message-hint"
-              @change="save"
+              @commit="save"
             />
             <template #hint><span id="raid-message-hint">{{ t('raids.messageHint') }}</span></template>
           </FormRow>
@@ -110,11 +113,12 @@ import { changedSince } from './changedSince'
 import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
+import VarInput from './VarInput.vue'
 import FullPage from './FullPage.vue'
 import NumberBox from './NumberBox.vue'
 import ShownList from './ShownList.vue'
 import { rollSeconds } from '../overlay/credits/roll'
-import { errorToast, successToast, warnToast } from './toasts'
+import { errorToast, infoToast, successToast, warnToast } from './toasts'
 import { twitchOverview } from './status'
 import { obsPresence, useObsSources } from './obsSources'
 import { cancelWait, markStops, waitThen, waiting } from './raidAfterCredits'
@@ -128,8 +132,8 @@ import { latestOnly } from './latest'
 const CHANNEL_MAX = limits.twitch.loginMax + 1
 
 const { t } = useI18n()
-const toast = useToast()
 const router = useRouter()
+const toast = useToast()
 const channel = ref('')
 const announce = ref(true)
 const withCredits = ref(false)
@@ -147,7 +151,7 @@ const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_i
 const canRaid = computed(() => signedIn.value && granted.value.has(SCOPES.raids))
 const canChat = computed(() => signedIn.value && granted.value.has(SCOPES.chatWrite))
 const canFollow = computed(() => signedIn.value && granted.value.has(SCOPES.follows))
-const missing = computed(() => (signedIn.value ? [SCOPES.raids, SCOPES.chatWrite, SCOPES.follows].filter((s) => !granted.value.has(s)) : []))
+const missing = computed(() => (signedIn.value && !granted.value.has(SCOPES.chatWrite) ? [SCOPES.chatWrite] : []))
 /** What the list says when it lists nobody; empty while it loads. */
 const emptyText = computed(() => {
   if (!canFollow.value) return t('raids.followsNeeded')
@@ -232,7 +236,7 @@ async function pick() {
 async function raid(target: string, announcing: boolean) {
   try {
     const started = await api(client.POST('/api/admin/raids', { body: { channel: target, announce: announcing } }))
-    toast.add(successToast(t('raids.started', { name: started.display_name })))
+    toast.add(infoToast(t('raids.started')))
     if (started.announce_error)
       toast.add(warnToast(t('raids.announceFailed', { reason: errorMessage(started.announce_error) })))
   } catch (e) {
@@ -245,7 +249,8 @@ async function start() {
   busy.value = true
   try {
     const target = channel.value.trim()
-    const announcing = canChat.value && announce.value
+    // An empty message says nothing in chat, so the raid starts without announcing.
+    const announcing = canChat.value && announce.value && !!settings.value?.message.trim()
     // The Host posts the saved message, so the one on screen is saved first; a failed save starts no raid.
     if (announcing && !(await save())) return
     if (withCredits.value && creditsInObs.value) {
@@ -279,7 +284,7 @@ async function cancel() {
   busy.value = true
   try {
     await api(client.DELETE('/api/admin/raids'))
-    toast.add(successToast(t('raids.canceled')))
+    toast.add(infoToast(t('raids.canceled')))
   } catch (e) {
     report(e)
   } finally {
@@ -289,7 +294,8 @@ async function cancel() {
 
 async function grant() {
   try {
-    await requestScopes(missing.value, router)
+    // With whatever else the page lacks, so one sign-in covers it.
+    await requestScopes([SCOPES.raids, SCOPES.chatWrite, SCOPES.follows].filter((s) => !granted.value.has(s)), router)
   } catch (e) {
     report(e)
   }
@@ -300,6 +306,14 @@ void loadLive()
 </script>
 
 <style scoped>
+.grant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
 .live {
   margin: 0;
   padding: 0;
@@ -313,11 +327,14 @@ void loadLive()
   justify-content: space-between;
   gap: 0.25rem 1rem;
   padding: 0.375rem 0.75rem;
-  border-top: 1px solid var(--p-content-border-color);
 }
 
 .muted {
   color: var(--p-text-muted-color);
+}
+
+.hint {
+  font-size: 0.875rem;
 }
 
 .exclude {
@@ -325,27 +342,31 @@ void loadLive()
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  justify-content: space-between;
   padding: 0.75rem;
-  border-top: 1px solid var(--p-content-border-color);
 }
 
-.raids {
-  max-width: 72rem;
-}
-
-.grant {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  margin: 0 0 1rem;
+/* A phone: the number sits under its label. */
+@container view (max-width: 37.5rem) {
+  .exclude {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .split {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
+}
+
+/* Side by side once the page is wide enough. */
+@container view (min-width: 45.02rem) {
+  .split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
 }
 
 .split .tbl-wrap {
@@ -354,8 +375,9 @@ void loadLive()
 
 .checks {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
 }
 
 .check {
@@ -364,8 +386,8 @@ void loadLive()
   gap: 0.5rem;
 }
 
-.message {
-  width: 100%;
+/* VarInput gives its class to the input inside it. */
+:deep(.message) {
   margin-top: 0.5rem;
 }
 
