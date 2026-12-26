@@ -30,9 +30,9 @@ it('shows — for OBS while it is not connected and the rest as usual', async ()
   const wrapper = mount(PerformancePanel, { global: { plugins: [i18n] } })
   await flushPromises()
   expect(wrapper.text()).toContain('12.5%')
-  expect(wrapper.text()).toContain(t('performance.memoryOf', { used: 8000, total: 16000 }))
-  expect(wrapper.text()).toContain(t('performance.dropped') + t('performance.droppedWindow'))
-  expect(wrapper.findAll('dd').slice(3).map((d) => d.text())).toEqual(['—', '—', '—'])
+  expect(wrapper.text()).toContain(t('performance.memoryOf', { used: 7.8, total: 15.6 }))
+  // CPU, memory, OBS CPU, dropped frames, bitrate, this app.
+  expect(wrapper.findAll('dd').slice(2, 5).map((d) => d.text())).toEqual(['—', `— ${t('performance.droppedWindow')}`, '—'])
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 })
 
@@ -41,7 +41,7 @@ it('warns when more than 5 % of frames dropped in the last minute', async () => 
   const wrapper = mount(PerformancePanel, { global: { plugins: [i18n] } })
   await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toBe(t('performance.warning', { n: '6.3' }))
-  expect(wrapper.text()).toContain(t('performance.kbps', { n: 6000 }))
+  expect(wrapper.text()).toContain(t('performance.kbps', { n: '6,000' }))
 })
 
 it('sends no new read while the last one has not answered', async () => {

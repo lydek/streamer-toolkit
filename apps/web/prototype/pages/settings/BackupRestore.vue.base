@@ -10,7 +10,7 @@
           aria-labelledby="backup-choice"
           aria-describedby="backup-choice-hint"
         />
-        <Button :label="t('backup.export')" icon="pi pi-download" :disabled="busy" @click="exportBackup" />
+        <Button :label="t('backup.export')" icon="pi pi-download" severity="secondary" :disabled="busy" @click="exportBackup" />
       </div>
       <template #hint><span id="backup-choice-hint">{{ t('backup.choiceHint') }}</span></template>
     </FormRow>
@@ -167,6 +167,15 @@ async function restore() {
 
 .restore > * {
   max-width: 100%;
+}
+
+/* A narrow section: the drop zone stacks. */
+@container view (max-width: 36rem) {
+  .restore :deep(.drop) {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
 }
 
 .progress {

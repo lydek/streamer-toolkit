@@ -3,9 +3,10 @@ import { computed, shallowRef, watch } from 'vue'
 import type { Router } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { FEATURES, type Feature, reloadModules } from './features'
+import { FEATURES, type Feature, SCOPE_ROWS, isOn, reloadModules, sharesPinScope } from './features'
 import { profileWrite } from './profiles'
 import { twitchOverview } from './status'
+import { showUnbuilt } from './tabs'
 import { errorToast } from './toasts'
 
 /**
@@ -14,6 +15,8 @@ import { errorToast } from './toasts'
  */
 
 type Change = { id: string; enabled: boolean }
+/** The ticked scopes, and the modules of features ticked while off. */
+type Picked = { scopes: string[]; enable: string[] }
 
 /** The scopes of `f` the current sign-in has not granted. */
 export const missingScopes = (f: Feature) => {
@@ -22,8 +25,8 @@ export const missingScopes = (f: Feature) => {
 }
 
 /** The permission list while it is open: the scopes to tick on top of the usual, and how it ends (undefined:
- *  cancelled; otherwise the ticked scopes and the modules of features ticked while off). */
-const pick = shallowRef<{ pre: string[]; changes: Change[]; done: (picked: { scopes: string[]; enable: string[] } | undefined) => void }>()
+ *  cancelled). */
+const pick = shallowRef<{ pre: string[]; changes: Change[]; done: (picked: Picked | undefined) => void }>()
 export const picking = computed(() => pick.value)
 /** Closes the list (the picker calls `done` itself). */
 export const clearPicking = () => {
@@ -46,8 +49,41 @@ const showsCode = (status: Schemas['Overview']['status'] | undefined, code: stri
 /** Opens the permission list with `pre` ticked; once confirmed, signs in for exactly what is ticked, and the features
  *  ticked while off (with `changes`) turn on once Twitch grants it. False: the list was cancelled. */
 export async function signIn(pre: string[] = [], changes: Change[] = []): Promise<boolean> {
-  const picked = await new Promise<{ scopes: string[]; enable: string[] } | undefined>((done) => (pick.value = { pre, changes, done }))
+  const picked = await new Promise<Picked | undefined>((done) => (pick.value = { pre, changes, done }))
   if (!picked) return false
+  await startSignIn(picked, changes)
+  return true
+}
+
+/** The rows of the permission list. Features not built yet are left out (dev mode lists them), so no scope shows up on a
+ *  row nobody can tick. */
+export const scopeChoices = () => SCOPE_ROWS.filter((f) => f.module || f.optional || showUnbuilt())
+
+/** The rows ticked at first: what is granted, what `pre` and `changes` ask for, and features already on that still wait
+ *  for their scope. A feature sharing 置頂's permission is ticked only when on or switched on by `changes`. */
+export function usualTicks(modules: Schemas['ModuleState'][], pre: string[] = [], changes: Change[] = []) {
+  const granted = new Set(twitchOverview.value?.scopes ?? [])
+  return scopeChoices()
+    .filter(
+      (f) =>
+        isOn(f, modules) ||
+        changes.some((c) => c.id === f.module) ||
+        (!sharesPinScope(f) && (f.scopes.every((s) => granted.has(s)) || f.scopes.some((s) => pre.includes(s)))),
+    )
+    .map((f) => f.id)
+}
+
+/** What the ticked rows ask for. A ticked feature that is off turns on once granted; one not built yet has no switch. */
+export function chosen(ticked: string[], modules: Schemas['ModuleState'][]): Picked {
+  const rows = scopeChoices().filter((f) => ticked.includes(f.id))
+  return {
+    scopes: [...new Set(rows.flatMap((f) => f.scopes))],
+    enable: rows.filter((f) => f.module && !isOn(f, modules)).map((f) => f.module!),
+  }
+}
+
+/** Signs in for exactly what is picked; the features off (with `changes`) turn on once Twitch grants it. */
+export async function startSignIn(picked: Picked, changes: Change[] = []) {
   const { user_code: code } = await api(client.POST('/api/admin/twitch/login', { body: { scopes: picked.scopes } }))
   // The opener's changes (a feature and what it requires) hold only while that feature stays ticked.
   const covered = (id: string) => (FEATURES.find((f) => f.module === id)?.scopes ?? []).every((s) => picked.scopes.includes(s))
@@ -56,7 +92,6 @@ export async function signIn(pre: string[] = [], changes: Change[] = []): Promis
   // The code (`pending`) can arrive before the login request answers.
   const seen = showsCode(twitchOverview.value?.status, code)
   grant.value = ids.length ? { scopes: picked.scopes, changes: ids.map((id) => ({ id, enabled: true })), code, seen } : undefined
-  return true
 }
 
 /** Applies the pending grant. Call once, from the root component: the user may leave the page or close the drawer that

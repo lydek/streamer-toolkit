@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -23,6 +24,8 @@ beforeEach(() => {
         ? null
         : path === '/api/admin/diagnostics/connections'
         ? { twitch_signed_in: true, twitch_latency_ms: 87, eventsub_connected: true, eventsub_subscriptions: 9, obs_connected: false }
+        : path === '/api/admin/obs'
+        ? { host: '127.0.0.1', port: 4455, password_set: false, status: { state: 'error', reason: null } }
         : [{ at: '2026-11-22T09:00:00Z', level: 'WARN', code: 'obs.unreachable', message: 'OBS is not running' }],
     )) as never)
 })
@@ -34,11 +37,13 @@ afterEach(() => {
 })
 
 it('shows the connection checks and the log, and opens only the logs folder', async () => {
-  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, OpenVue, ToastService] }, attachTo: document.body })
   await flushPromises()
   expect(wrapper.text()).toContain(t('troubleshoot.latency', { ms: 87 }))
   expect(wrapper.text()).toContain(t('troubleshoot.subscriptions', { n: 9 }))
   expect(wrapper.text()).toContain('obs.unreachable')
+  // The address says which OBS it could not reach.
+  expect(wrapper.text()).toContain(t('troubleshoot.obsDown', { address: '127.0.0.1:4455' }))
   // Only the failing row points to its settings.
   const fixes = wrapper.findAll('a.fix')
   expect(fixes.map((a) => a.attributes('href'))).toEqual(['/settings/connections#obs'])
@@ -50,7 +55,7 @@ it('shows the connection checks and the log, and opens only the logs folder', as
 
 it('shows OBS as the live state has it, over the read from when the panel opened', async () => {
   setObsConnected(true)
-  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, OpenVue, ToastService] }, attachTo: document.body })
   await flushPromises()
   // The read says OBS is down; the live state says it is up.
   expect(wrapper.find('a[href="/settings/connections#obs"]').exists()).toBe(false)

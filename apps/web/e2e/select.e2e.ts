@@ -40,7 +40,8 @@ test('records and statuses cannot be highlighted, diagnostics can', async ({ pag
   await none(facts.locator('dt').first())
   const fact = facts.locator('dd').first()
   await text(fact)
-  expect(await picked(fact)).not.toBe('')
+  // On its words: the rest of the wide cell is empty.
+  expect(await picked(fact, { x: 36, y: 18 })).not.toBe('')
 })
 
 test('the new version notice cannot be highlighted', async ({ page }) => {

@@ -91,7 +91,8 @@ describe('SettingsView', () => {
     wrapper.unmount()
   })
 
-  it('expands OBS fields on Edit focusing host, keeps open on invalid port, and returns focus to Edit on Done', async () => {
+  it('expands the OBS fields on 編輯 with the focus on the host, and gives it back to 編輯 once saved', async () => {
+    client.PUT.mockResolvedValue(ok())
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/connections')
     const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
@@ -101,7 +102,7 @@ describe('SettingsView', () => {
     await flushPromises()
     expect(wrapper.get('#obs-form').isVisible()).toBe(true)
     expect(document.activeElement?.id).toBe('obs-host')
-    await wrapper.get('#obs-done').trigger('click')
+    await wrapper.get('#obs-form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('#obs-form').isVisible()).toBe(false)
     expect(document.activeElement?.id).toBe('obs-edit')
@@ -139,24 +140,34 @@ describe('SettingsView', () => {
     expect(wrapper.get('#obs-status').text()).toContain(i18n.global.t('home.status.connected'))
     wrapper.unmount()
   })
-  it('saves OBS fields committed back to back in order, each with the other one already saved', async () => {
-    let release!: () => void
-    client.PUT.mockImplementationOnce(() => new Promise((r) => (release = () => r(ok())))).mockResolvedValue(ok())
-    const wrapper = await mountSettings()
-
-    await wrapper.get('#obs-host').setValue('obs-pc')
-    await wrapper.get('#obs-host').trigger('blur')
-    await wrapper.get('#obs-port').setValue('4456')
-    await wrapper.get('#obs-port').trigger('blur')
+  it('saves the OBS address and password in one request, and sends nothing while the port is wrong', async () => {
+    client.PUT.mockResolvedValue(ok())
+    const wrapper = await mountSettings('connections')
+    await wrapper.get('#obs-edit').trigger('click')
+    const field = (id: string) => wrapper.get<HTMLInputElement>(id)
+    await field('#obs-host').setValue('obs-pc')
+    await field('#obs-host').trigger('blur')
+    await field('#obs-port').setValue('70000')
+    await wrapper.get('#obs-form').trigger('submit')
     await flushPromises()
-    expect(client.PUT).toHaveBeenCalledTimes(1) // the port waits for the host
-    release()
+    expect(client.PUT).not.toHaveBeenCalled()
+    expect(wrapper.get('#obs-form').isVisible()).toBe(true)
+    expect(field('#obs-host').element.value).toBe('obs-pc')
 
-    await vi.waitFor(() => expect(client.PUT).toHaveBeenCalledTimes(2))
-    expect(client.PUT.mock.calls.map(([, init]) => init.body)).toEqual([
-      { host: 'obs-pc', port: 4455 },
-      { host: 'obs-pc', port: 4456 },
-    ])
+    await field('#obs-port').setValue('4456')
+    await field('#obs-password').setValue('hunter2')
+    await wrapper.get('#obs-form').trigger('submit')
+    await flushPromises()
+    expect(client.PUT.mock.calls).toEqual([['/api/admin/obs', { body: { host: 'obs-pc', port: 4456, password: 'hunter2' } }]])
+    expect(wrapper.get('#obs-form').isVisible()).toBe(false)
+    expect(wrapper.get('#obs-status').text()).toContain('obs-pc:4456')
+    // The password is never shown again; saving the address later leaves the stored one alone.
+    expect(field('#obs-password').element.value).toBe('')
+    expect(wrapper.get('#obs-password-state').text()).toBe(i18n.global.t('settings.obs.passwordSet'))
+    await wrapper.get('#obs-edit').trigger('click')
+    await wrapper.get('#obs-form').trigger('submit')
+    await flushPromises()
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/obs', { body: { host: 'obs-pc', port: 4456 } })
     wrapper.unmount()
   })
 
@@ -268,43 +279,58 @@ describe('SettingsView', () => {
     wrapper.unmount()
   })
 
-  it('sends a typed password once, then empties the field', async () => {
-    client.PUT.mockResolvedValue(ok())
-    const wrapper = await mountSettings()
+  it('locks the OBS fields while a save is out, and keeps what was typed when it is refused', async () => {
+    let answer!: (r: unknown) => void
+    client.PUT.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    const wrapper = await mountSettings('connections')
+    await wrapper.get('#obs-edit').trigger('click')
     const field = wrapper.get<HTMLInputElement>('#obs-password')
-
-    await field.trigger('blur')
-    expect(client.PUT).not.toHaveBeenCalled() // untouched: nothing to send
-
     await field.setValue('hunter2')
-    await field.trigger('keydown', { key: 'Enter' })
-    await vi.waitFor(() => expect(field.element.value).toBe(''))
-    expect(client.PUT).toHaveBeenCalledWith('/api/admin/obs', {
-      body: { host: '127.0.0.1', port: 4455, password: 'hunter2' },
-    })
-    expect(wrapper.get('#obs-password-state').text()).toBe(i18n.global.t('settings.obs.passwordSet'))
-
-    await field.trigger('blur')
+    await wrapper.get('#obs-form').trigger('submit')
+    await wrapper.get('#obs-form').trigger('submit')
     expect(client.PUT).toHaveBeenCalledTimes(1)
+    expect(field.element.readOnly).toBe(true)
+    answer({ error: { code: 'obs.invalid_address' }, response: new Response(null, { status: 400 }) })
+    await flushPromises()
+    expect(field.element.readOnly).toBe(false)
+    expect(field.element.value).toBe('hunter2')
+    expect(wrapper.get('#obs-form [role="alert"]').text()).toBe('OBS 位址格式不正確。')
+    expect(wrapper.get('#obs-form').isVisible()).toBe(true)
     wrapper.unmount()
   })
 
-  it('keeps a password typed while the last one is saving, still to be saved', async () => {
-    let answer!: (r: unknown) => void
-    client.PUT.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
-    const wrapper = await mountSettings()
-    const field = wrapper.get<HTMLInputElement>('#obs-password')
-    await field.setValue('hunter2')
-    await field.trigger('blur')
+  it('shows the new OBS address as saved when only the password was refused', async () => {
+    client.PUT.mockResolvedValue({ error: { code: 'obs.secret_store_failed' }, response: new Response(null, { status: 500 }) })
+    const wrapper = await mountSettings('connections')
+    await wrapper.get('#obs-edit').trigger('click')
+    const field = (id: string) => wrapper.get<HTMLInputElement>(id)
+    await field('#obs-host').setValue('obs-pc')
+    await field('#obs-password').setValue('hunter2')
+    await wrapper.get('#obs-form').trigger('submit')
     await flushPromises()
-    await field.setValue('hunter3')
-    answer(ok())
-    await flushPromises()
-    expect(field.element.value).toBe('hunter3')
+    expect(wrapper.get('#obs-form [role="alert"]').text()).toBe(i18n.global.t('errors.obs.secret_store_failed'))
+    expect(field('#obs-password').element.value).toBe('hunter2')
+    // The Host connects with the new address already: 取消 goes back to that one.
+    expect(wrapper.get('#obs-status').text()).toContain('obs-pc:')
+    await wrapper.get('#obs-form').trigger('keydown', { key: 'Escape' })
+    expect(field('#obs-host').element.value).toBe('obs-pc')
+    wrapper.unmount()
+  })
+
+  it('drops a typed OBS password with the stored one, so leaving the page does not store it again', async () => {
     client.PUT.mockResolvedValue(ok())
-    await field.trigger('blur')
-    await vi.waitFor(() => expect(field.element.value).toBe(''))
-    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/obs', { body: { host: '127.0.0.1', port: 4455, password: 'hunter3' } })
+    const wrapper = await mountSettings('connections')
+    await wrapper.get('#obs-edit').trigger('click')
+    await wrapper.get('#obs-password').setValue('hunter2')
+    await wrapper.get('#obs-form').trigger('submit')
+    await flushPromises()
+    await wrapper.get('#obs-edit').trigger('click')
+    await wrapper.get('#obs-password').setValue('hunter3')
+    client.PUT.mockClear()
+    await wrapper.findAll('#obs-form button').find((b) => b.text() === i18n.global.t('settings.obs.removePassword'))!.trigger('click')
+    await flushPromises()
+    expect(client.PUT.mock.calls.map(([, o]) => (o as { body: { password: string } }).body.password)).toEqual([''])
+    expect(wrapper.get<HTMLInputElement>('#obs-password').element.value).toBe('')
     wrapper.unmount()
   })
 
@@ -337,7 +363,7 @@ describe('SettingsView', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     const wrapper = await mountSettings()
-    const details = wrapper.get<HTMLDetailsElement>('details')
+    const details = wrapper.get<HTMLDetailsElement>('details.more')
 
     fetch.mockResolvedValueOnce(new Response('<b>x</b>', { status: 404, headers: { 'content-type': 'text/html' } }))
     details.element.open = true
@@ -885,6 +911,9 @@ describe('SettingsView', () => {
       await button('checkin.outbox.retry').trigger('click')
       await vi.waitFor(() => expect(button('checkin.outbox.skip').attributes('disabled')).toBeUndefined())
       await button('checkin.outbox.skip').trigger('click')
+      // 略過 cannot be undone, so it asks first.
+      expect(client.POST).toHaveBeenCalledTimes(1)
+      await wrapper.get('dialog[aria-labelledby="skip-title"] .p-button-danger').trigger('click')
       await vi.waitFor(() => expect(client.POST).toHaveBeenCalledTimes(2))
       expect(client.POST.mock.calls.map(([path]) => path)).toEqual([
         '/api/admin/checkin/outbox/{event_id}/retry',
@@ -903,7 +932,6 @@ describe('SettingsView', () => {
     const answers = [
       [{ result: 'available', version: '0.2.0', skipped: false }, t('settings.checkNow.available', { version: '0.2.0' })],
       [{ result: 'available', version: '0.2.0', skipped: true }, t('settings.checkNow.availableSkipped', { version: '0.2.0' })],
-      [{ result: 'up_to_date', version: null, skipped: false }, t('settings.checkNow.upToDate')],
       [{ result: 'failed', version: null, skipped: false }, t('settings.checkNow.failed')],
     ] as const
     for (const [answer, text] of answers) {
@@ -931,8 +959,10 @@ describe('SettingsView', () => {
     await find(t('update.download'))!.trigger('click')
     expect(vi.mocked(invoke)).toHaveBeenCalledWith('open_download_page')
     client.POST.mockResolvedValueOnce(ok({ result: 'up_to_date', version: null, skipped: false }))
+    const toast = vi.spyOn((wrapper.vm as unknown as { $toast: { add: (m: object) => void } }).$toast, 'add')
     await find(t('settings.checkNow.button'))!.trigger('click')
     await flushPromises()
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ summary: t('settings.upToDate') }))
     expect(find(t('update.download'))).toBeUndefined()
   })
 

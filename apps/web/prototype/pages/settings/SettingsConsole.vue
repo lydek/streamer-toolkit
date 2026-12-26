@@ -272,7 +272,7 @@ async function openPair() {
   demo.expired = false
   try {
     await con.newCode()
-    pairEl.value!.open()
+    pairEl.value?.open()
   } catch (e) {
     reportConsole(e)
   }

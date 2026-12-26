@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { shareModules } from './features'
@@ -42,7 +43,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-const open = () => mount(ScopePicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+const open = () => mount(ScopePicker, { global: { plugins: [i18n, OpenVue, ToastService] }, attachTo: document.body })
 const box = (w: ReturnType<typeof open>, feature: string) => w.get(`[data-feature="${feature}"] input`).element as HTMLInputElement
 const press = (w: ReturnType<typeof open>, label: string) => w.findAll('button').find((b) => b.text() === label)!.trigger('click')
 

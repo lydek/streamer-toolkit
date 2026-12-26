@@ -26,7 +26,7 @@
           <!-- Under 功能, while it is open: each group, to jump straight to it, with how many of its features are on. -->
           <template v-if="s === 'features' && section === 'features' && modules">
             <a v-for="g in featureGroups" :key="g.id" :href="`#fg-${g.id}`" class="sub" @click.prevent="jumpToGroup(g.id)">
-              {{ t(`nav.groups.${g.id}`) }}<span class="sub-count">{{ g.on }}/{{ g.all }}</span>
+              <i :class="g.icon" aria-hidden="true"></i>{{ t(`nav.groups.${g.id}`) }}<span class="sub-count">{{ g.all }}</span>
             </a>
           </template>
         </template>
@@ -82,7 +82,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import { revealCurrentTab } from './tabs'
-import { FEATURES, isOn, reloadModules, useModules } from './features'
+import { FEATURES, reloadModules, useModules } from './features'
 import SettingsAbout from './SettingsAbout.vue'
 import SettingsBackup from './SettingsBackup.vue'
 import SettingsConnections from './SettingsConnections.vue'
@@ -215,8 +215,7 @@ async function load() {
 // The settings menu's group links: jump to the group's heading in 功能 (and focus it, so the keyboard is there too).
 const featureGroups = computed(() =>
   GROUPS.map((g) => {
-    const fs = FEATURES.filter((f) => f.group === g.id && !f.openWith && !f.fixed)
-    return { id: g.id, all: fs.length, on: fs.filter((f) => isOn(f, modules.value ?? [])).length }
+    return { id: g.id, icon: g.icon, all: FEATURES.filter((f) => f.group === g.id && !f.openWith).length }
   }).filter((g) => g.all),
 )
 async function jumpToGroup(id: string) {
@@ -268,7 +267,8 @@ onBeforeUnmount(() => {
 }
 
 .settings-body {
-  container: panel / inline-size;
+  /* Also `view`: tables in a section fold by the section's width, not the page's. */
+  container: panel view / inline-size;
 }
 
 .settings-menu {
@@ -296,7 +296,6 @@ onBeforeUnmount(() => {
 
 .settings-menu a.sub {
   display: flex;
-  justify-content: space-between;
   gap: 0.5rem;
   padding: 0.25rem 0.75rem 0.25rem 1.5rem;
   font-size: 0.875rem;
@@ -319,6 +318,7 @@ onBeforeUnmount(() => {
 }
 
 .sub-count {
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 
@@ -329,6 +329,27 @@ onBeforeUnmount(() => {
 .settings-menu a[aria-current='page'] {
   background: var(--p-surface-800);
   color: var(--p-text-color);
+}
+
+/* Each card names itself: a section's own heading stays for screen readers and focus. */
+.settings-body :deep(> section > h2) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A narrow section: a row puts its label over the field. */
+@container panel (max-width: 36rem) {
+  .settings-body :deep(.form-row:not(.end)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-body :deep(.form-row:not(.end) .hint) {
+    grid-column: 1;
+  }
 }
 
 /* A narrow page: the menu becomes one row that scrolls sideways. */

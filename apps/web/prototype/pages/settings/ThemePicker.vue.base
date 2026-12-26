@@ -123,9 +123,11 @@ onMounted(() => void loadTheme())
 }
 
 .name {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.375rem;
   font-size: 0.875rem;
-  font-weight: 600;
 }
 
 .name small {

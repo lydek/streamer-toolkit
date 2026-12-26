@@ -10,5 +10,8 @@ export const SCOPES = {
   shoutouts: 'moderator:manage:shoutouts',
 } as const
 
+/** What every sign-in asks for, whatever is ticked (`MVP_SCOPES` in crates/integrations). */
+export const BASE_SCOPES = ['user:read:chat', 'moderator:read:followers', 'channel:read:subscriptions', 'channel:read:redemptions', 'bits:read'] as const
+
 /** The redirect URL to register the Twitch app with. */
 export const TWITCH_REDIRECT_URL = 'http://localhost'

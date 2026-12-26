@@ -187,7 +187,7 @@ describe('TwitchSignIn code and place', () => {
   const inSettings = (overview: Schemas['Overview'], run: (action: () => Promise<unknown>) => Promise<void>) =>
     mount(TwitchSignIn, { props: { overview, busy: false, run, place: 'settings' }, global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
 
-  it('in Settings without a Client ID, shows 登入 Twitch with the Client ID open below, and 登入 goes to the field', async () => {
+  it('in Settings without a Client ID, shows it open, and 登入 Twitch in the card head goes to the field', async () => {
     const run = vi.fn(async (action: () => Promise<unknown>) => void (await action()))
     const listBefore = picking.value
     const wrapper = inSettings(noClientId, run)
@@ -196,6 +196,8 @@ describe('TwitchSignIn code and place', () => {
     expect(box.open).toBe(true)
     expect(box.textContent).toContain('http://localhost')
     expect(wrapper.find('form:not(details form)').exists()).toBe(false)
+    // 登入 Twitch is in the card's head (SettingsConnections.vue), so not here too.
+    expect(wrapper.findAll('button').some((b) => b.text() === t('twitch.login'))).toBe(false)
 
     // Folded by hand, it stays folded through other changes.
     box.open = false
@@ -203,7 +205,7 @@ describe('TwitchSignIn code and place', () => {
     await wrapper.setProps({ busy: false })
     expect(box.open).toBe(false)
 
-    await wrapper.findAll('button').find((b) => b.text() === t('twitch.login'))!.trigger('click')
+    await (wrapper.vm as unknown as { start: () => Promise<void> }).start()
     await flushPromises()
     expect(box.open).toBe(true)
     expect(document.activeElement?.id).toBe('client-id')
@@ -226,7 +228,7 @@ describe('TwitchSignIn code and place', () => {
     expect(client.PUT).toHaveBeenCalledWith('/api/admin/twitch/client-id', { body: { client_id: 'newcid' } })
     expect((wrapper.get('details.client-id').element as HTMLDetailsElement).open).toBe(false)
     expect(document.activeElement?.tagName).toBe('SUMMARY')
-    await wrapper.findAll('button').find((b) => b.text() === t('twitch.login'))!.trigger('click')
+    void (wrapper.vm as unknown as { start: () => Promise<void> }).start()
     await flushPromises()
     expect(picking.value).toBeDefined()
     picking.value!.done(undefined)

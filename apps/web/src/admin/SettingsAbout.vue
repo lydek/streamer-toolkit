@@ -1,23 +1,22 @@
 <template>
   <section v-show="shown" aria-labelledby="about">
     <h2 id="about" tabindex="-1">{{ t('settings.about') }}</h2>
-    <FormPanel>
+    <FormPanel :heading="t('settings.about')">
       <FormRow :label="t('settings.version')">
         <span class="copyable">{{ t('app.name') }} {{ version }}</span>
         <!-- Looks now, whatever the automatic check is set to; a dev build has nowhere to look. -->
         <span class="check-now">
           <Button
             :label="t('settings.checkNow.button')"
-            icon="pi pi-refresh"
+            text
             size="small"
-            severity="secondary"
             :disabled="!canCheck || checking"
             :aria-describedby="canCheck ? undefined : 'check-now-why'"
             @click="checkNow"
           />
           <span v-if="!canCheck" id="check-now-why" class="muted">{{ t('settings.checkNow.unavailable') }}</span>
           <span v-else-if="checking" role="status">{{ t('settings.checkNow.checking') }}</span>
-          <span v-else-if="checkResult" :role="checkResult.result === 'failed' ? 'alert' : 'status'">{{ checkText(checkResult) }}</span>
+          <span v-else-if="checkResult && checkResult.result !== 'up_to_date'" :role="checkResult.result === 'failed' ? 'alert' : 'status'">{{ checkText(checkResult) }}</span>
           <!-- The header notice stays away while the check is off or this version was skipped: download from here. -->
           <Button
             v-if="!checking && checkResult?.result === 'available'"
@@ -31,7 +30,7 @@
       </FormRow>
       <FormRow :label="t('settings.licenseLabel')">{{ t('settings.license') }}</FormRow>
       <details class="more" @toggle="loadLicenses">
-        <summary>{{ t('settings.thirdParty') }}</summary>
+        <summary><i class="pi pi-chevron-right" aria-hidden="true"></i>{{ t('settings.thirdParty') }}</summary>
         <p v-if="licenses === undefined">{{ licensesFailed ? t('home.loadFailed') : t('app.loading') }}</p>
         <!-- Plain text: interpolation escapes it. Focusable so the keyboard can scroll it. -->
         <pre v-else class="licenses" tabindex="0" :aria-label="t('settings.thirdParty')">{{ licenses }}</pre>
@@ -51,7 +50,7 @@ import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
-import { errorToast } from './toasts'
+import { errorToast, infoToast } from './toasts'
 
 // Settings › about. `canCheck`: whether this build has anywhere to look for a new version (the update check's read).
 defineProps<{ shown: boolean; canCheck: boolean }>()
@@ -61,15 +60,17 @@ const toast = useToast()
 // 「檢查新版」 in About: its own answer, apart from the automatic check and the skipped release.
 const checking = ref(false)
 const checkResult = ref<Schemas['ManualCheck']>()
+// Nothing newer is said in a toast; the rest stays beside the button.
 const checkText = (c: Schemas['ManualCheck']) =>
   c.result === 'available'
     ? t(c.skipped ? 'settings.checkNow.availableSkipped' : 'settings.checkNow.available', { version: c.version })
-    : t(`settings.checkNow.${c.result === 'up_to_date' ? 'upToDate' : c.result}`)
+    : t(`settings.checkNow.${c.result}`)
 async function checkNow() {
   checking.value = true
   checkResult.value = undefined
   try {
     checkResult.value = await api(client.POST('/api/admin/update/check-now'))
+    if (checkResult.value.result === 'up_to_date') toast.add(infoToast(t('settings.upToDate')))
   } catch {
     checkResult.value = { result: 'failed', version: null, skipped: false }
   } finally {
@@ -119,10 +120,34 @@ async function loadLicenses(e: Event) {
 }
 
 .more summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
   cursor: pointer;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary .pi {
+  font-size: 0.75rem;
+  transition: transform 0.15s;
+}
+
+.more[open] summary .pi {
+  transform: rotate(90deg);
+}
+
+.more summary:hover {
+  color: var(--p-text-color);
 }
 
 .licenses {
+  font-size: 0.75rem;
   max-height: 60vh;
   overflow: auto;
   white-space: pre-wrap;

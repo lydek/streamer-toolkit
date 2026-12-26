@@ -1,7 +1,6 @@
 <template>
   <section v-show="shown" class="card conn-card" aria-labelledby="twitch">
     <div class="card-head">
-      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-twitch"></i></span>
       <div class="card-title">
         <h2 id="twitch" tabindex="-1">Twitch</h2>
         <span v-if="overview" class="sub">
@@ -19,9 +18,17 @@
         :disabled="busy"
         @click="askLogout"
       />
+      <Button
+        v-else-if="overview && overview.status.state !== 'pending'"
+        class="push"
+        :label="t('twitch.login')"
+        icon="pi pi-sign-in"
+        :disabled="busy"
+        @click="signInView?.start()"
+      />
     </div>
-    <div ref="twitchBody" class="card-body">
-      <TwitchSignIn :overview="overview" :busy="busy" :run="run" place="settings" />
+    <div ref="twitchBody" class="twitch-body">
+      <TwitchSignIn ref="signInView" :overview="overview" :busy="busy" :run="run" place="settings" />
     </div>
   </section>
 
@@ -36,7 +43,6 @@
     aria-labelledby="twitch-perm"
   >
     <div class="card-head">
-      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-key"></i></span>
       <div class="card-title">
         <h2 id="twitch-perm">{{ t('settings.permissions.heading') }}</h2>
         <span class="sub">
@@ -45,7 +51,7 @@
       </div>
       <Button class="push" :label="t('settings.permissions.choose')" icon="pi pi-sign-in" :disabled="busy" @click="run(() => signIn())" />
     </div>
-    <table class="table perm-table">
+    <table class="table table-keep perm-table">
       <thead>
         <tr>
           <th scope="col">{{ t('settings.permissions.feature') }}</th>
@@ -55,9 +61,9 @@
       </thead>
       <tbody>
         <tr v-for="r in scopeRows.rows" :key="r.id" :data-feature="r.id">
-          <td :data-label="t('settings.permissions.feature')">{{ r.name }}</td>
-          <td :data-label="t('settings.permissions.scopes')" class="scopes">{{ formatList(r.scopes) }}</td>
-          <td :data-label="t('settings.permissions.status')"><Tag :value="t(`settings.permissions.states.${r.state}`)" :severity="STATE_LOOK[r.state]" /></td>
+          <td>{{ r.name }}</td>
+          <td class="scopes">{{ formatList(r.scopes) }}</td>
+          <td><Tag :value="t(`settings.permissions.states.${r.state}`)" :severity="STATE_LOOK[r.state].severity" :icon="STATE_LOOK[r.state].icon" /></td>
         </tr>
       </tbody>
     </table>
@@ -66,16 +72,15 @@
 
   <section v-show="shown" class="card conn-card" aria-labelledby="obs">
     <div class="card-head">
-      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-desktop"></i></span>
       <div class="card-title">
-        <h2 id="obs" tabindex="-1">OBS Studio</h2>
+        <h2 id="obs" tabindex="-1">{{ t('settings.streamingSoftware') }}</h2>
         <span id="obs-status" class="sub">
           <span class="dot" :class="obsDotClass" aria-hidden="true"></span>
           {{ obsSummary }}
         </span>
       </div>
       <Button
-        v-if="obsHost.value.value !== undefined && !obsEditing"
+        v-if="obsSaved && !obsEditing"
         id="obs-edit"
         ref="obsEditBtn"
         class="push"
@@ -86,56 +91,42 @@
         @click="openObsEdit"
       />
     </div>
-    <p v-if="obsHost.value.value === undefined" class="card-body">{{ loadText }}</p>
-    <div v-else v-show="obsEditing" id="obs-form" class="obs-form" @keydown.escape.prevent.stop="cancelObsEdit">
+    <p v-if="!obsSaved" class="card-body">{{ loadText }}</p>
+    <form v-else v-show="obsEditing" id="obs-form" class="obs-form" @submit.prevent="saveObs" @keydown.escape.prevent.stop="closeObsEdit">
       <div class="obs-rows">
         <FormRow :label="t('settings.obs.host')" input-id="obs-host">
-          <InputText
-            id="obs-host"
-            ref="obsHostInput"
-            v-model="obsHost.value.value"
-            autocomplete="off"
-            @keydown.enter="obsHost.commit()"
-            @blur="obsHost.commit()"
-          />
+          <InputText id="obs-host" ref="obsHostInput" v-model="obsForm.host" autocomplete="off" :readonly="busy" />
         </FormRow>
         <FormRow :label="t('settings.obs.port')" input-id="obs-port">
-          <InputText
-            id="obs-port"
-            v-model="obsPort.value.value"
-            inputmode="numeric"
-            autocomplete="off"
-            @keydown.enter="obsPort.commit()"
-            @blur="obsPort.commit()"
-          />
+          <InputText id="obs-port" v-model="obsForm.port" inputmode="numeric" autocomplete="off" :readonly="busy" />
         </FormRow>
         <FormRow :label="t('settings.obs.password')" input-id="obs-password">
           <!-- Write-only: the Host never returns the password, only whether one is stored. -->
           <InputText
             id="obs-password"
-            v-model="obsPassword.value.value"
+            v-model="obsForm.password"
             type="password"
+            :readonly="busy"
             autocomplete="new-password"
             aria-describedby="obs-password-state"
-            @keydown.enter="commitPassword"
-            @blur="commitPassword"
           />
           <template #hint>
             <span id="obs-password-state">{{ t(passwordSet ? 'settings.obs.passwordSet' : 'settings.obs.passwordNone') }}</span>
           </template>
         </FormRow>
       </div>
+      <p v-if="obsError" role="alert" class="obs-error">{{ obsError }}</p>
       <div class="card-foot">
         <Button v-if="passwordSet" :label="t('settings.obs.removePassword')" severity="secondary" :disabled="busy" @click="removePassword" />
-        <Button id="obs-done" class="push" :label="t('settings.obs.done')" @click="closeObsEdit" />
+        <Button class="push" :label="t('twitch.cancel')" severity="secondary" @click="closeObsEdit" />
+        <Button type="submit" :label="t('twitch.save')" :disabled="busy" />
       </div>
-    </div>
+    </form>
   </section>
 
   <!-- 練唱台, while it is on: where the 雷虎練唱台 program listens on this machine. -->
   <section v-if="boothOn" v-show="shown" class="card conn-card" aria-labelledby="singing-booth">
     <div class="card-head">
-      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-headphones"></i></span>
       <div class="card-title">
         <h2 id="singing-booth" tabindex="-1">{{ t('settings.singingBooth.name') }}</h2>
         <span class="sub">
@@ -160,7 +151,6 @@
   <!-- 虛擬形象, while it is on: where VTuber Plus's WebSocket server listens on this machine. -->
   <section v-if="avatarOn" v-show="shown" class="card conn-card" aria-labelledby="vtuber-plus">
     <div class="card-head">
-      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-face-smile"></i></span>
       <div class="card-title">
         <h2 id="vtuber-plus" tabindex="-1">{{ t('settings.vtuberPlus.name') }}</h2>
         <span class="sub">
@@ -205,21 +195,22 @@ import { invoke } from '@tauri-apps/api/core'
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Tag from 'openvue/tag'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { isPort } from '../ports'
+import { formatList } from '../format'
 import { ApiError, type Schemas, api, client } from './api'
-import { useDrawerSetting } from './drawer'
+import { onDrawerSubmit, useDrawerSetting } from './drawer'
 import { SCOPE_ROWS, isOn } from './features'
 import FormRow from './FormRow.vue'
 import { twitchOverview } from './status'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
 import { useSingingBooth } from './singingBooth'
-import BotAccountCard from './BotAccountCard.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import TwitchSignIn from './TwitchSignIn.vue'
-import { isPort } from '../ports'
-import { formatList } from '../format'
+import BotAccountCard from './BotAccountCard.vue'
 
 // Settings › connections: Twitch, its permissions, OBS, 練唱台 and VTuber Plus. `run` is the page's action runner (it sets `busy`,
 // refreshes the Twitch overview and the modules afterwards and reports failures); `obs` and `avatar` are the live OBS
@@ -272,9 +263,8 @@ const obsDotClass = computed(() => {
 })
 
 const obsSummary = computed(() => {
-  const host = hostSaved.value
-  const port = portSaved.value
-  const addr = host && port ? ` · ${host}:${port}` : ''
+  const saved = obsSaved.value
+  const addr = saved ? ` · ${saved.host}:${saved.port}` : ''
   const s = obsStatus.value?.state
   if (s === 'connected') return `${t('home.status.connected')}${addr}`
   if (s === 'reconnecting') return `${t('home.status.obs.reconnecting')}${addr}`
@@ -288,68 +278,65 @@ async function openObsEdit() {
   obsHostInput.value?.$el.focus()
 }
 
-async function closeObsEdit() {
-  // Commit any still-focused field before collapsing; keep open if validation or save fails.
-  const ok = await obsHost.commit() && await obsPort.commit() && await commitPassword()
-  if (!ok) return
-  await leaveObsEdit()
-}
-
-// Esc drops what is typed and not saved yet; a field already saved on leaving it stays saved.
-async function cancelObsEdit() {
-  obsHost.reset()
-  obsPort.reset()
-  obsPassword.reset()
-  await leaveObsEdit()
-}
-
-async function leaveObsEdit() {
+async function collapseObs() {
   obsEditing.value = false
   await nextTick()
   obsEditBtn.value?.$el.focus()
 }
+// 取消 drops what was typed.
+function closeObsEdit() {
+  resetObs()
+  obsError.value = ''
+  void collapseObs()
+}
 
-// PUT /api/admin/obs takes the whole address, so saves run one at a time from the last saved one: two fields
-// committed in a row must not undo each other.
-const savedAddress = { host: '', port: 0 }
-let obsQueue: Promise<unknown> = Promise.resolve()
-function putObs(patch: { host?: string; port?: number; password?: string }) {
-  const run = obsQueue.then(async () => {
-    const body = { ...savedAddress, ...patch }
-    await api(client.PUT('/api/admin/obs', { body }))
-    Object.assign(savedAddress, { host: body.host, port: body.port })
+// The address as saved, and the form's own copy: 儲存 sends all three fields at once, or none if one is refused.
+const obsSaved = ref<{ host: string; port: number }>()
+const obsForm = reactive({ host: '', port: '', password: '' })
+// Why the last save was refused, kept in the form until the next try or 取消.
+const obsError = ref('')
+const resetObs = () => Object.assign(obsForm, { host: obsSaved.value?.host ?? '', port: String(obsSaved.value?.port ?? ''), password: '' })
+const obsChanged = () =>
+  !!obsSaved.value && (obsForm.host !== obsSaved.value.host || obsForm.port !== String(obsSaved.value.port) || !!obsForm.password)
+// One save at a time: leaving the page while 儲存 is on its way waits for that answer.
+let savingObs: Promise<boolean> | null = null
+const sendObs = () => (savingObs ??= putObs().finally(() => (savingObs = null)))
+async function putObs() {
+  let saved = false
+  obsError.value = ''
+  await props.run(async () => {
+    const { host, password } = obsForm
+    const port = Number(obsForm.port)
+    try {
+      if (!isPort(port)) throw new ApiError('obs.invalid_address')
+      // An empty password field keeps the stored one (移除密碼 clears it); the Host validates the host name.
+      await api(client.PUT('/api/admin/obs', { body: { host, port, ...(password ? { password } : {}) } }))
+    } catch (e) {
+      obsError.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+      // Only the password was refused: the Host saved the address before it and connects with it.
+      if (e instanceof ApiError && e.code === 'obs.secret_store_failed') obsSaved.value = { host, port }
+      return
+    }
+    obsSaved.value = { host, port }
+    if (password) passwordSet.value = true
+    saved = true
   })
-  obsQueue = run.catch(() => {})
-  return run
+  if (saved) resetObs()
+  return saved
 }
-const hostSaved = ref<string>()
-const obsHost = useDrawerSetting(hostSaved, (host) => putObs({ host }))
-// Kept as text, the way the field holds it; the Host validates the host name.
-const portSaved = ref<string>()
-const obsPort = useDrawerSetting(portSaved, (text) => {
-  const port = Number(text)
-  return isPort(port)
-    ? putObs({ port })
-    : Promise.reject(new ApiError('obs.invalid_address'))
-})
-// Always '' once saved, so the field empties again and an untouched or emptied field sends nothing.
-const passwordSaved = ref('')
-const obsPassword = useDrawerSetting(passwordSaved, async (password) => {
-  await putObs({ password })
-  passwordSet.value = true
-})
-
-async function commitPassword() {
-  const ok = await obsPassword.commit()
-  if (ok) {
-    const typed = obsPassword.value.value
-    const since = typed !== passwordSaved.value
-    passwordSaved.value = ''
-    // Typed while the last one was saving: it stays, still to be saved.
-    if (since) obsPassword.value.value = typed
-  }
+async function saveObs() {
+  if (props.busy) return
+  // Refused: the form stays open, its 儲存 (off while saving) with the focus again.
+  if (!(await sendObs())) return keepFocus(() => obsHostInput.value?.$el)
+  await collapseObs()
+}
+// Leaving the section or the page saves what was typed, like the other fields here; a refused one stays with its error.
+onDrawerSubmit(async () => {
+  if (!savingObs && !(obsEditing.value && obsChanged())) return true
+  const ok = await sendObs()
+  if (ok) obsEditing.value = false
   return ok
-}
+})
 
 // 練唱台's address, as last read or saved; the Host checks it is on this machine.
 const { on: boothOn, connected: boothConnected, overview: boothOverview, refresh: refreshBooth } = useSingingBooth(() => props.shown)
@@ -401,25 +388,33 @@ async function pickFolder() {
 
 // Signing out from the card head: the sign-in button that replaces it takes focus.
 const twitchBody = ref<HTMLElement>()
+const signInView = ref<InstanceType<typeof TwitchSignIn>>()
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const askLogout = () => confirm.value?.ask({ title: t('twitch.logoutTitle'), text: t('twitch.logoutText'), ok: t('twitch.logout'), then: () => void logout() })
 async function logout() {
   await props.run(() => api(client.POST('/api/admin/twitch/logout')))
-  await keepFocus(() => twitchBody.value?.querySelector<HTMLElement>('button'))
+  // The dialog's close handler already moved the focus to the page (the 登出 button was disabled by then), so keepFocus
+  // would leave it there.
+  await nextTick()
+  twitchBody.value?.closest('section')?.querySelector<HTMLElement>('.card-head button')?.focus()
 }
 
 async function loadObs() {
   const obs = await api(client.GET('/api/admin/obs'))
-  Object.assign(savedAddress, { host: obs.host, port: obs.port })
-  hostSaved.value = obs.host
-  portSaved.value = String(obs.port)
+  obsSaved.value = { host: obs.host, port: obs.port }
+  resetObs()
   passwordSet.value = obs.password_set
   loadedObsStatus.value = obs.status
 }
 
 // The permission card: the base scopes, then each feature with its own: granted, waiting for a sign-in (on but not
 // granted), or off.
-const STATE_LOOK = { granted: 'success', waiting: 'warn', off: 'secondary' } as const
+const STATE_LOOK = {
+  granted: { severity: 'success', icon: 'pi pi-check' },
+  waiting: { severity: 'warn', icon: 'pi pi-key' },
+  off: { severity: 'secondary', icon: 'pi pi-minus' },
+  unused: { severity: 'secondary', icon: 'pi pi-minus' },
+} as const
 const scopeRows = computed(() => {
   const granted = new Set(overview.value?.scopes ?? [])
   const featureScopes = new Set(SCOPE_ROWS.flatMap((f) => f.scopes))
@@ -427,7 +422,7 @@ const scopeRows = computed(() => {
     id: f.id,
     name: t(`features.${f.id}.name`),
     scopes: f.scopes,
-    state: f.scopes.every((s) => granted.has(s)) ? ('granted' as const) : isOn(f, props.modules ?? []) ? ('waiting' as const) : ('off' as const),
+    state: f.scopes.every((s) => granted.has(s)) ? ('granted' as const) : f.optional ? ('unused' as const) : isOn(f, props.modules ?? []) ? ('waiting' as const) : ('off' as const),
   }))
   const base = { id: 'base', name: t('features.scopes.base'), scopes: [...granted].filter((s) => !featureScopes.has(s)), state: 'granted' as const }
   return { rows: [base, ...rows], waiting: rows.filter((r) => r.state === 'waiting').length }
@@ -435,13 +430,15 @@ const scopeRows = computed(() => {
 
 const removePassword = () =>
   props.run(async () => {
-    await putObs({ password: '' })
+    await api(client.PUT('/api/admin/obs', { body: { ...obsSaved.value!, password: '' } }))
     passwordSet.value = false
+    // One typed before is dropped too: leaving the page would store it again.
+    obsForm.password = ''
   })
 
 defineExpose({
   /** The reads still missing (each loads once), in the page's load order. */
-  loads: () => [hostSaved.value === undefined && loadObs()],
+  loads: () => [!obsSaved.value && loadObs()],
 })
 </script>
 
@@ -458,19 +455,44 @@ defineExpose({
   min-width: 0;
 }
 
+.obs-error {
+  margin: 0.75rem 1.25rem 0;
+  color: var(--p-red-400);
+  font-size: 0.875rem;
+}
+
 .obs-form {
+  /* A global `form` is a flex row, where `.obs-rows` (inline-size containment) would shrink to nothing. */
+  display: block;
+  max-width: none;
   border-top: 1px solid var(--p-surface-800);
 }
 
-.perm-table .scopes {
+.off {
   color: var(--p-text-muted-color);
-  font-family: monospace;
-  font-size: 0.8125rem;
+}
+
+/* The Client ID fold spans the card; the sign-in states keep the card's inset. */
+.twitch-body > :deep(:is(.stack:not(:empty), p, form)) {
+  padding: 0 1.25rem 1rem;
+}
+
+.perm-table .scopes {
+  color: var(--p-surface-300);
   overflow-wrap: anywhere;
+}
+
+.perm-table :deep(.p-tag-warn) {
+  background: color-mix(in srgb, var(--p-yellow-400) 16%, var(--p-surface-900));
+  color: var(--p-yellow-400);
 }
 
 .perm-table :is(th, td):first-child {
   padding-inline-start: 1.25rem;
+}
+
+.perm-table :is(th, td):last-child {
+  padding-inline-end: 1.25rem;
 }
 
 /* A feature name and its state stay on one line (兌換 never splits into 兌／換, nor 需要重新登入 in two). */
@@ -478,28 +500,89 @@ defineExpose({
   white-space: nowrap;
 }
 
-/* A narrow page lays each row out in two lines: the row, not its first cell, keeps the card's edge. */
+/* A narrow page: the table keeps its columns; the scope list wraps, the card's edge stays. */
 @container view (max-width: 45rem) {
-  .perm-table tbody tr {
-    padding-inline: 1.25rem;
-  }
-
-  .perm-table :is(th, td),
-  .perm-table :is(th, td):first-child {
-    padding-inline: 0;
-  }
-
-  /* The feature names take a line of their own and wrap only there, so they never run under the scopes. */
   .perm-table td:first-child {
-    grid-column: 1 / -1;
+    min-width: 8rem;
     white-space: normal;
+  }
+
+  .perm-table :is(th, td):first-child {
+    padding-inline-start: 1.25rem;
+  }
+
+  .perm-table :is(th, td):last-child {
+    padding-inline-end: 1.25rem;
   }
 }
 
+/* A phone has no room for three columns: each row is its name and state, with the scopes under them, and the heading row goes. */
+@container view (max-width: 30rem) {
+  .table.table-keep.perm-table {
+    display: block;
+  }
+
+  .table.table-keep.perm-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table.table-keep.perm-table tbody {
+    display: block;
+  }
+
+  .table.table-keep.perm-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+    padding: 0.625rem 1.25rem;
+    border-bottom: 1px solid var(--p-content-border-color);
+  }
+
+  .table.table-keep.perm-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .perm-table td:first-child {
+    min-width: 0;
+  }
+
+  .perm-table td:last-child {
+    grid-area: 1 / 2;
+  }
+
+  .perm-table .scopes {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Large text in a phone: the state goes under the name instead of squeezing it. */
+@container view (max-width: 20rem) {
+  .table.table-keep.perm-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .perm-table td:last-child {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+
+  .perm-table .scopes {
+    grid-row: 3;
+  }
+}
+
+/* Plain paragraphs under a card's rows. */
 .perm-help {
   margin: 0;
-  padding-top: 0.75rem;
   color: var(--p-text-muted-color);
   font-size: 0.8125rem;
+  padding-top: 0.75rem;
+  padding-bottom: 1.25rem;
 }
 </style>

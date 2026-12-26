@@ -104,7 +104,7 @@
       "base": "聊天室、特效、兌換、打卡",
       "signIn": "登入並授權"
     },
-    "rules": "規則",
+    "rules": "打卡規則",
     "open": "頁面",
     "cancel": "取消",
     "offPage": "{name}已關閉",
@@ -180,7 +180,8 @@
     },
     "checkin": {
       "name": "打卡",
-      "desc": "打卡、集點卡與卡片樣式"
+      "desc": "打卡、集點卡與卡片樣式",
+      "now": "!{command} · {slots} 格"
     },
     "rewards": {
       "name": "頻道點數獎勵管理",
@@ -215,7 +216,7 @@
     },
     "captions": {
       "name": "字幕",
-      "desc": "把你說的話顯示在畫面上"
+      "desc": "把你說的話變成畫面上的字幕"
     },
     "musicRequests": {
       "name": "觀眾點播",
@@ -223,23 +224,23 @@
     },
     "screenTools": {
       "name": "休息卡片",
-      "desc": "休息中、準備中的卡片與倒數"
+      "desc": "休息中、準備中卡片與倒數"
     },
     "mixer": {
       "name": "音訊混音",
-      "desc": "麥克風、桌面音訊這些聲音來源的電平、音量、靜音和監聽"
+      "desc": "麥克風、桌面音訊的音量、靜音和監聽"
     },
     "warnings": {
       "name": "警語",
-      "desc": "聊天室沒連上、麥克風靜音、Twitch 中斷時在畫面上提醒"
+      "desc": "聊天室沒連上、麥克風靜音、Twitch 中斷時提醒"
     },
     "media": {
       "name": "影片與 GIF",
-      "desc": "兌換時在特效 Overlay 播放影片或 GIF"
+      "desc": "兌換時播的影片與 GIF"
     },
     "marathon": {
       "name": "訂閱馬拉松",
-      "desc": "訂閱、小奇點會延長的倒數計時"
+      "desc": "訂閱和小奇點延長直播"
     },
     "avatar": {
       "name": "3D 形象",
@@ -288,6 +289,13 @@
     "obsSources": {
       "name": "OBS 來源",
       "desc": "集中看所有內建 Overlay 在 OBS 的狀態"
+    },
+    "down": "{service} 沒連上，暫時不能用",
+    "said": {
+      "on": "已開啟{name}。",
+      "off": "已關閉{name}。",
+      "offHidden": "已關閉{name}，它的分頁和功能磚都收起來了。",
+      "offAll": "一起關閉"
     }
   },
   "pages": {
@@ -469,13 +477,12 @@
   },
   "services": {
     "use": "使用 {service}",
-    "useDesc": "關掉後，需要 {service} 的功能會收起來。",
+    "useDesc": "關掉後，需要 {service} 的功能和它們的分頁、功能磚都收起來",
     "unused": "不使用 {service}",
     "offTitle": "不使用 {service}？",
     "offText": "這些開著的功能會關閉並鎖住，分頁和功能磚會收起來；改回使用時會再打開：",
     "offNone": "目前沒有開著的功能需要它。",
     "offOk": "不使用",
-    "down": "{service} 沒有連上",
     "banner": "{service} 沒有連上，這一頁的功能暫時不能用。",
     "connect": "去連線"
   },
@@ -785,7 +792,6 @@
     },
     "copied": "已複製。",
     "clientIdHint": "貼上剛剛複製的 Client ID。",
-    "clientIdFirst": "還沒有 Client ID，請回上一步貼上。",
     "obs": {
       "where": "OBS 的「工具 › WebSocket 伺服器設定」裡可以找到這些值。"
     },
@@ -796,8 +802,14 @@
       "how": "在 OBS 新增「瀏覽器」來源，貼上網址，寬高照名稱下的大小。之後要加其他的，到「畫面與聲音 › OBS 來源」。"
     },
     "back": "上一步",
-    "skip": "略過設定",
     "next": "下一步",
-    "finish": "完成"
+    "finish": "完成",
+    "later": "稍後再設定",
+    "clientIdOk": "Twitch 認得這個 Client ID。",
+    "clientIdMissing": "先貼上 Client ID。",
+    "signIn": {
+      "pick": "勾選要用的功能，Twitch 只會問一次；之後可以在「設定 › 連線」改。",
+      "getCode": "取得登入代碼"
+    }
   }
 }

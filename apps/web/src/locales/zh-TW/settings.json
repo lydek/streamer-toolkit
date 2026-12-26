@@ -6,15 +6,16 @@
     "days": "保存天數",
     "daysUnit": "天",
     "forever": "永久",
-    "hint": "聊天訊息與活動紀錄（追隨、訂閱、小奇點、揪團等）超過期限會自動刪除，並且會進備份。",
+    "hint": "超過期限的紀錄會自動刪除。聊天紀錄和活動紀錄（追隨、訂閱、小奇點、揪團等）都會進備份。",
     "foreverNote": "選永久時，資料和備份檔會一直變大。",
     "outOfRange": "天數要在 1 到 {max} 之間。",
     "confirmTitle": "改成保存 {days} 天？",
-    "confirmText": "超過 {days} 天的紀錄（{count} 筆）會立刻刪除，不能復原。要留一份的話，先匯出備份。",
+    "confirmText": "超過 {days} 天的聊天和活動紀錄（約 {count} 筆）會立刻刪除，不能復原。要留一份的話，先匯出備份。",
     "confirmOk": "刪除並改成 {days} 天",
     "saved": "紀錄保存 {days} 天。",
     "savedForever": "紀錄改成永久保存。",
-    "deleted": "已刪除超過 {days} 天的紀錄，之後保存 {days} 天。"
+    "deleted": "已刪除超過 {days} 天的紀錄，之後保存 {days} 天。",
+    "exportFirst": "先匯出備份"
   },
   "record": {
     "export": "匯出本場紀錄",
@@ -60,7 +61,8 @@
     "copyCode": "複製代碼",
     "codeCopied": "已複製代碼。",
     "login": "登入 Twitch",
-    "changeClientId": "變更 Client ID"
+    "changeClientId": "變更 Client ID",
+    "saved": "已儲存。"
   },
   "settings": {
     "streamingSoftware": "直播軟體",
@@ -97,9 +99,10 @@
       "states": {
         "granted": "已授權",
         "waiting": "需要重新登入",
-        "off": "功能沒開"
+        "off": "功能沒開",
+        "unused": "未開啟"
       },
-      "help": "Twitch 的授權頁不能個別取消，所以在這裡勾選；勾了的功能授權後會自動開啟。取消勾選不會關掉功能，要撤銷到 Twitch 的「連結」。"
+      "help": "勾選的功能授權後會自動開啟。要撤銷授權，到 Twitch 的「連結」。"
     },
     "title": "設定",
     "appearance": "外觀",
@@ -147,8 +150,7 @@
       "passwordSet": "已儲存密碼；輸入新密碼即可取代。",
       "passwordNone": "尚未設定密碼。",
       "removePassword": "移除密碼",
-      "edit": "編輯",
-      "done": "完成"
+      "edit": "編輯"
     },
     "vtuberPlus": {
       "name": "VTuber Plus",
@@ -156,7 +158,7 @@
       "notConnected": "沒有連上",
       "folder": "安裝資料夾",
       "pick": "選擇",
-      "folderHint": "只讀取血量"
+      "folderHint": "用來讀取血量；不填就不顯示血量。"
     },
     "singingBooth": {
       "name": "雷虎練唱台",
@@ -184,7 +186,6 @@
       "checking": "檢查中……",
       "available": "有新版 {version}",
       "availableSkipped": "有新版 {version}（之前略過）",
-      "upToDate": "已是最新版",
       "failed": "檢查失敗，請稍後再試",
       "unavailable": "開發版沒有新版來源"
     },
@@ -240,7 +241,19 @@
       "minutesAgo": "{n} 分鐘前",
       "hoursAgo": "{n} 小時前",
       "daysAgo": "{n} 天前"
-    }
+    },
+    "language": "語言",
+    "audioHint": "在 OBS 播放的音效和背景音樂，跟著 OBS 的音訊與監聽設定。",
+    "twitch": {
+      "enterCode": "請在 Twitch 驗證頁輸入以下代碼：",
+      "guide": "到 Twitch Developer Console 註冊 Public app，OAuth Redirect URL 填 {url}。"
+    },
+    "upToDate": "已經是最新版。",
+    "scopePicker": {
+      "text": "勾選要用的功能，重新登入一次就全部授權。",
+      "alreadyGranted": "勾選的功能權限都已授權，不用重新登入。"
+    },
+    "languageEnLater": "English（之後）"
   },
   "backup": {
     "export": "匯出備份",
@@ -276,7 +289,7 @@
     "warning": "最近 60 秒掉幀 {n}%，超過 5%。",
     "cpu": "CPU",
     "memory": "記憶體",
-    "memoryOf": "{used} / {total} MB",
+    "memoryOf": "{used} / {total} GB",
     "app": "本工具",
     "mb": "{n} MB",
     "obsCpu": "OBS CPU",
@@ -295,10 +308,10 @@
     "firstChatFallback": "讀不到 Twitch 的標記，改用本工具第一次看到這位觀眾",
     "signedOut": "沒有登入",
     "failed": "連不上",
-    "latency": "{ms} 毫秒",
+    "latency": "正常 · {ms} ms",
     "connected": "已連線",
     "disconnected": "沒有連上",
-    "subscriptions": "{n} 個訂閱",
+    "subscriptions": "訂閱 {n} 種事件",
     "log": "最近的記錄",
     "level": "等級",
     "levels": {
@@ -309,6 +322,17 @@
     "noLines": "沒有符合的記錄。",
     "openFolder": "開啟記錄檔資料夾",
     "export": "匯出診斷報告",
-    "exported": "已匯出診斷報告（不含 token、密碼、聊天內容與觀眾資料）。"
+    "exported": "已匯出診斷報告（不含 token、密碼、聊天內容與觀眾資料）。",
+    "checked": "檢查完成。",
+    "folderOpened": "已開啟記錄資料夾。",
+    "obsUp": "已連線 · {address}",
+    "obsDown": "沒有連上 · 連不到 {address}",
+    "levelNames": {
+      "error": "錯誤",
+      "warn": "警告",
+      "info": "資訊",
+      "debug": "除錯",
+      "trace": "追蹤"
+    }
   }
 }

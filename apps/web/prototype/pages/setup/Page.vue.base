@@ -59,24 +59,25 @@
             id="setup-client-id"
             v-model="clientId"
             autocomplete="off"
+            :readonly="busy"
             :invalid="!!clientIdError"
             :aria-describedby="clientIdError ? 'setup-client-id-error' : undefined"
           />
           <p v-if="clientIdError" id="setup-client-id-error" class="error" role="alert">{{ clientIdError }}</p>
+          <p v-else-if="checked && clientId.trim() === checked" class="ok" role="status"><i class="pi pi-check" aria-hidden="true"></i>{{ t('setup.clientIdOk') }}</p>
         </form>
         <template v-else-if="STEPS[step] === 'signIn'">
-          <TwitchSignIn v-if="overview?.client_id" :overview="overview" :busy="busy" :run="run" place="setup" />
-          <p v-else class="muted">{{ t('setup.clientIdFirst') }}</p>
+          <SetupSignIn :overview="overview" :busy="busy" :run="run" />
         </template>
 
         <form v-else-if="STEPS[step] === 'obs'" class="obs" @submit.prevent="next">
           <p class="muted">{{ t('setup.obs.where') }}</p>
           <label for="setup-obs-host">{{ t('settings.obs.host') }}</label>
-          <InputText id="setup-obs-host" v-model="obs.host" autocomplete="off" />
+          <InputText id="setup-obs-host" v-model="obs.host" autocomplete="off" :readonly="busy" />
           <label for="setup-obs-port">{{ t('settings.obs.port') }}</label>
-          <InputText id="setup-obs-port" v-model="obs.port" inputmode="numeric" autocomplete="off" />
+          <InputText id="setup-obs-port" v-model="obs.port" inputmode="numeric" autocomplete="off" :readonly="busy" />
           <label for="setup-obs-password">{{ t('settings.obs.password') }}</label>
-          <InputText id="setup-obs-password" v-model="obs.password" type="password" autocomplete="new-password" />
+          <InputText id="setup-obs-password" v-model="obs.password" type="password" autocomplete="new-password" :readonly="busy" />
         </form>
 
         <!-- With OBS connected on this computer, a switch each into the scene on air; otherwise the addresses. -->
@@ -123,7 +124,7 @@
       </section>
 
       <div class="nav">
-        <!-- Hidden on the first step but keeping its place, so 略過設定 and 下一步 do not move. -->
+        <!-- Hidden on the first step but keeping its place, so 稍後再設定 and 下一步 do not move. -->
         <Button
           :label="t('setup.back')"
           text
@@ -131,7 +132,9 @@
           :style="step === 0 ? { visibility: 'hidden' } : undefined"
           @click="go(step - 1)"
         />
-        <Button :label="t('setup.skip')" text :disabled="busy" @click="finish" />
+        <span class="space"></span>
+        <!-- The last step has 完成 for this. -->
+        <Button v-if="step < STEPS.length - 1" :label="t('setup.later')" text :disabled="busy" @click="finish" />
         <Button :label="step === STEPS.length - 1 ? t('setup.finish') : t('setup.next')" :disabled="busy" @click="next" />
       </div>
     </div>
@@ -146,6 +149,8 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { TWITCH_REDIRECT_URL } from './twitch'
+import { isPort } from '../ports'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -154,9 +159,7 @@ import { followTwitch, setTwitchOverview, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
 import { type OverlayRow, indirectIn, overlayName, overlayRows, setOverlayInScene, sizeText } from './obsSources'
 import { finishSetup } from './setup'
-import TwitchSignIn from './TwitchSignIn.vue'
-import { isPort } from '../ports'
-import { TWITCH_REDIRECT_URL } from './twitch'
+import SetupSignIn from './SetupSignIn.vue'
 import { keepFocusWhile } from './page'
 
 const STEPS = ['register', 'clientId', 'signIn', 'obs', 'overlays'] as const
@@ -178,6 +181,8 @@ followTwitch(live)
 const obs = reactive({ host: '127.0.0.1', port: '4455', password: '' })
 const clientId = ref('')
 const clientIdError = ref('')
+// The Client ID last accepted, so the step still says so when the streamer comes back to it.
+const checked = ref('')
 
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 const overlayUrl = (r: OverlayRow) => `${location.origin}${r.url}`
@@ -258,7 +263,10 @@ async function go(to: number) {
   step.value = to
   clientIdError.value = ''
   // The Client ID step starts from what is saved, so it can be changed there.
-  if (STEPS[to] === 'clientId') clientId.value = overview.value?.client_id ?? ''
+  if (STEPS[to] === 'clientId') {
+    clientId.value = overview.value?.client_id ?? ''
+    checked.value = clientId.value
+  }
   await nextTick()
   heading.value?.focus()
 }
@@ -270,14 +278,20 @@ async function saveObs() {
   await api(client.PUT('/api/admin/obs', { body: { host: obs.host, port, ...(obs.password ? { password: obs.password } : {}) } }))
 }
 
-// A changed Client ID is saved before moving on (the Host checks it with Twitch); an unchanged one just moves on.
+// A new Client ID is checked and saved before moving on; an accepted one just moves on.
 async function saveClientId(): Promise<boolean> {
   const value = clientId.value.trim()
-  if (value === (overview.value?.client_id ?? '')) return true
+  if (!value) {
+    clientIdError.value = t('setup.clientIdMissing')
+    return false
+  }
+  if (value === checked.value) return true
   busy.value = true
   try {
     await api(client.PUT('/api/admin/twitch/client-id', { body: { client_id: value } }))
     await refreshTwitch()
+    checked.value = value
+    clientIdError.value = ''
     return true
   } catch (e) {
     clientIdError.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
@@ -337,12 +351,15 @@ onMounted(async () => {
 /* Centred on its own, as the prototype's first-run page: no app bar or chat panel (App.vue). */
 .setup-page {
   display: grid;
+  /* A grid's own column grows to its widest line of text: a long hint pushed the whole page past a phone's width. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   padding: 8vh 1.25rem 1.5rem;
 }
 
 .setup {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   width: min(44rem, 100%);
 }
@@ -507,6 +524,9 @@ onMounted(async () => {
 
 .obs .muted {
   grid-column: 1 / -1;
+  /* Out of the max-content column's sizing: the hint's one long line would otherwise be that column's width. */
+  inline-size: 0;
+  min-inline-size: 100%;
 }
 
 .client-id {
@@ -520,6 +540,14 @@ onMounted(async () => {
   color: var(--p-red-300);
 }
 
+.ok {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--p-green-400);
+}
+
 .muted {
   margin: 0;
   color: var(--p-text-muted-color);
@@ -531,7 +559,7 @@ onMounted(async () => {
   gap: 0.5rem;
 }
 
-.nav > :last-child {
-  margin-left: auto;
+.space {
+  flex: 1;
 }
 </style>

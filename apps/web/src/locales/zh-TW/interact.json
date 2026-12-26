@@ -156,7 +156,7 @@
     "disable": {
       "title": "停用打卡",
       "pause": "暫停：保留期間的兌換，重新啟用後依序補打卡。",
-      "closeWarning": "關閉：打卡模組會略過停用期間的頻道點數兌換，重新啟用後也不會補打卡。",
+      "closeWarning": "關閉：略過停用期間的頻道點數兌換，重新啟用後也不會補打卡。",
       "pendingSkipped": "目前累積的 {n} 筆兌換也會一起略過。",
       "pauseButton": "暫停",
       "closeButton": "關閉"

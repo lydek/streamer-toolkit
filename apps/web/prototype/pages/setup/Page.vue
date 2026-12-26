@@ -59,6 +59,7 @@
             id="setup-client-id"
             v-model="clientId"
             autocomplete="off"
+            :readonly="busy"
             :invalid="!!clientIdError"
             :aria-describedby="clientIdError ? 'setup-client-id-error' : undefined"
           />
@@ -72,11 +73,11 @@
         <form v-else-if="STEPS[step] === 'obs'" class="obs" @submit.prevent="next">
           <p class="muted">{{ t('setup.obs.where') }}</p>
           <label for="setup-obs-host">{{ t('settings.obs.host') }}</label>
-          <InputText id="setup-obs-host" v-model="obs.host" autocomplete="off" />
+          <InputText id="setup-obs-host" v-model="obs.host" autocomplete="off" :readonly="busy" />
           <label for="setup-obs-port">{{ t('settings.obs.port') }}</label>
-          <InputText id="setup-obs-port" v-model="obs.port" inputmode="numeric" autocomplete="off" />
+          <InputText id="setup-obs-port" v-model="obs.port" inputmode="numeric" autocomplete="off" :readonly="busy" />
           <label for="setup-obs-password">{{ t('settings.obs.password') }}</label>
-          <InputText id="setup-obs-password" v-model="obs.password" type="password" autocomplete="new-password" />
+          <InputText id="setup-obs-password" v-model="obs.password" type="password" autocomplete="new-password" :readonly="busy" />
         </form>
 
         <!-- With OBS connected on this computer, a switch each into the scene on air; otherwise the addresses. -->

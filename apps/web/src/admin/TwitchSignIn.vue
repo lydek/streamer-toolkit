@@ -22,32 +22,41 @@
     </div>
 
     <div v-else-if="overview.status.state === 'pending'" class="stack">
-      <p>{{ t('twitch.enterCode') }}</p>
+      <p>{{ t(place === 'settings' ? 'settings.twitch.enterCode' : 'twitch.enterCode') }}</p>
       <p class="user-code" aria-live="polite">{{ overview.status.user_code }}</p>
       <p class="muted">{{ codeLeft(overview.status.expires_at_ms) }}</p>
       <div class="row">
         <Button ref="primary" :label="t('twitch.openActivate')" icon="pi pi-external-link" @click="openActivate" />
         <!-- The default browser may not be the one signed in to the stream's account: the code can be pasted there. -->
         <Button :label="t('twitch.copyCode')" icon="pi pi-copy" severity="secondary" @click="copyCode(overview.status.user_code)" />
+        <Button v-if="place !== 'drawer'" :label="t('twitch.cancel')" text :disabled="busy" @click="logout" />
       </div>
     </div>
 
+    <!-- Settings has 登入 Twitch in its card head. -->
     <div v-else-if="overview.status.state !== 'signed_in'" class="stack">
       <p v-if="overview.status.state === 'failed'" role="alert">{{ errorMessage(overview.status.code) }}</p>
-      <Button ref="primary" :label="t('twitch.login')" icon="pi pi-sign-in" :disabled="busy" @click="overview.client_id ? login() : toClientId()" />
+      <Button v-if="place !== 'settings'" ref="primary" :label="t('twitch.login')" icon="pi pi-sign-in" :disabled="busy" @click="overview.client_id ? login() : toClientId()" />
     </div>
 
     <!-- Settings folds the Client ID away; setup changes it on its own step (上一步). -->
     <details v-if="place === 'settings'" ref="clientIdBox" class="client-id" @toggle="onClientIdToggle">
-      <summary>{{ t('twitch.clientId') }}</summary>
-      <i18n-t keypath="twitch.guide" tag="p" scope="global" class="guide">
-        <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
-      </i18n-t>
-      <form @submit.prevent="saveClientId">
-        <label for="client-id" class="sr-only">{{ t('twitch.clientId') }}</label>
-        <InputText id="client-id" v-model="clientIdInput" autocomplete="off" required />
-        <Button type="submit" :label="t('twitch.save')" :disabled="busy" />
-      </form>
+      <summary><i class="pi pi-chevron-right" aria-hidden="true"></i>{{ t('twitch.clientId') }}</summary>
+      <div class="client-id-body">
+        <FormRow :label="t('twitch.clientId')" input-id="client-id">
+          <form @submit.prevent="saveClientId">
+            <InputText id="client-id" v-model="clientIdInput" autocomplete="off" required aria-describedby="client-id-hint" />
+            <Button type="submit" :label="t('twitch.save')" :disabled="busy" />
+          </form>
+          <template #hint>
+            <span id="client-id-hint">
+              <i18n-t keypath="settings.twitch.guide" scope="global">
+                <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
+              </i18n-t>
+            </span>
+          </template>
+        </FormRow>
+      </div>
     </details>
     <Button v-else-if="place !== 'setup'" :label="t('twitch.changeClientId')" text @click="startEditClientId" />
   </template>
@@ -64,6 +73,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import ConfirmDialog from './ConfirmDialog.vue'
+import FormRow from './FormRow.vue'
 import { errorToast, successToast } from './toasts'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
@@ -100,6 +110,7 @@ const saveClientId = () =>
   act(async () => {
     await api(client.PUT('/api/admin/twitch/client-id', { body: { client_id: clientIdInput.value } }))
     editingClientId.value = false
+    toast.add(successToast(t('twitch.saved')))
     // Folding the form hides the button just used: its summary takes focus (signed in, 登出 sits in the card head).
     if (clientIdBox.value) {
       clientIdBox.value.open = false
@@ -119,6 +130,14 @@ watch(
   },
   { flush: 'post' },
 )
+// Signing out opens the fold, to sign in with another app; any other change closes it.
+watch(
+  () => props.overview?.status.state,
+  (state, before) => {
+    if (before && clientIdBox.value) clientIdBox.value.open = state === 'signed_out'
+  },
+  { flush: 'post' },
+)
 // 登入 Twitch without a Client ID cannot sign in: it goes to the field instead, outside `run` so nothing is read or sent.
 async function toClientId() {
   const box = clientIdBox.value
@@ -132,6 +151,8 @@ const login = () => act(() => signIn())
 const logout = () => act(() => api(client.POST('/api/admin/twitch/logout')))
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const askLogout = () => confirm.value?.ask({ title: t('twitch.logoutTitle'), text: t('twitch.logoutText'), ok: t('twitch.logout'), then: () => void logout() })
+// The settings card's head button.
+defineExpose({ start: () => (props.overview?.client_id ? login() : toClientId()) })
 function cancelEdit() {
   editingClientId.value = false
   void refocus()
@@ -186,21 +207,49 @@ function startEditClientId() {
   color: var(--p-text-muted-color);
 }
 
-.client-id form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+.client-id {
+  border-top: 1px solid var(--p-surface-800);
 }
 
-.client-id .guide {
-  margin: 0.5rem 0 0;
-  color: var(--p-text-muted-color);
+.client-id form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.client-id form .p-inputtext {
+  flex: 1;
+  min-width: 0;
+}
+
+.client-id-body {
+  padding: 0 1.25rem;
 }
 
 .client-id summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  list-style: none;
   cursor: pointer;
   color: var(--p-text-muted-color);
+}
+
+.client-id summary::-webkit-details-marker {
+  display: none;
+}
+
+.client-id summary .pi {
+  font-size: 0.75rem;
+  transition: transform 0.15s;
+}
+
+.client-id[open] summary .pi {
+  transform: rotate(90deg);
+}
+
+.client-id summary:hover {
+  color: var(--p-text-color);
 }
 
 .row {
