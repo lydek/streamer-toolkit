@@ -207,11 +207,6 @@
       "referenceType": "參考底圖只收 PNG、JPG、GIF、WebP。",
       "referenceTooBig": "參考底圖最多 {max} MB。"
     },
-    "variables": {
-      "insert": "插入變數",
-      "insertOne": "插入 {name}",
-      "unknown": "{names} 不是這個欄位的變數，會照原樣顯示。"
-    },
     "fields": {
       "user": "觀眾",
       "tier": "方案",

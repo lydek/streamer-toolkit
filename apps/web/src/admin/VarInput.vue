@@ -1,21 +1,19 @@
 <template>
-  <!-- A native input; while it has focus, chips insert a variable and a line shows what the text says.
+  <!-- A text field; while it has focus, chips insert a variable and a line shows what the text says.
        Backspace after a variable removes it whole. `commit` fires on Enter and on leaving, when the text changed. -->
   <div class="var-input" @focusin="enter" @focusout="leave">
-    <input
+    <InputText
       ref="field"
+      v-model="model"
       v-bind="$attrs"
-      class="p-inputtext"
-      type="text"
-      :value="model"
+      class="text"
       autocomplete="off"
-      @input="model = ($event.target as HTMLInputElement).value"
       @keydown.enter="commit"
       @keydown.backspace="erase"
     />
     <div v-if="open" class="pop">
-      <div class="chips" role="group" :aria-label="t('templateEditor.variables.insert')">
-        <button v-for="n in chips" :key="n" type="button" class="var" :title="t('templateEditor.variables.insertOne', { name: wrap(n) })" @mousedown.prevent @click="insert(n)">{{ n }}</button>
+      <div class="chips" role="group" :aria-label="t('varInput.insert')">
+        <button v-for="n in chips" :key="n" type="button" class="var" :title="t('varInput.insertOne', { name: wrap(n) })" @mousedown.prevent @click="insert(n)">{{ n }}</button>
       </div>
       <p class="prev" :class="{ muted: !model }" aria-hidden="true">
         <template v-for="(p, i) in pieces" :key="i"><span v-if="p.name !== undefined" class="var" :class="{ bad: !p.ok }">{{ p.ok ? p.name : p.text }}</span><template v-else>{{ p.text }}</template></template>
@@ -26,8 +24,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs } from 'vue'
+import InputText from 'openvue/inputtext'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatList } from '../format'
 
 defineOptions({ inheritAttrs: false })
 /** `chips` are the names offered; `names` other spellings accepted. `hash` writes #name# (check-in card) instead of {name}. */
@@ -37,7 +37,8 @@ const model = defineModel<string>({ required: true })
 const attrs = useAttrs()
 const { t } = useI18n()
 
-const field = ref<HTMLInputElement>()
+const box = useTemplateRef<{ $el: HTMLInputElement }>('field')
+const field = computed(() => box.value?.$el)
 const open = ref(false)
 let before = ''
 const wrap = (n: string) => (props.hash ? `#${n}#` : `{${n}}`)
@@ -57,7 +58,7 @@ const pieces = computed(() => {
 })
 const warn = computed(() => {
   const bad = [...new Set(pieces.value.filter((p) => p.name !== undefined && !p.ok).map((p) => p.text))]
-  return bad.length ? t('templateEditor.variables.unknown', { names: bad.join('、') }) : ''
+  return bad.length ? t('varInput.unknown', { names: formatList(bad) }) : ''
 })
 
 function enter() {
@@ -65,11 +66,11 @@ function enter() {
   open.value = true
 }
 function leave(e: FocusEvent) {
-  const box = e.currentTarget as HTMLElement
-  if (box.contains(e.relatedTarget as Node | null)) return
+  const el = e.currentTarget as HTMLElement
+  if (el.contains(e.relatedTarget as Node | null)) return
   commit()
   const hide = () => {
-    if (!box.contains(document.activeElement)) open.value = false
+    if (!el.contains(document.activeElement)) open.value = false
   }
   // A press elsewhere blurs the field first: closing at once would move what is below before the release,
   // and the click would miss.
@@ -113,8 +114,7 @@ function erase(e: KeyboardEvent) {
   min-width: 0;
 }
 
-input {
-  box-sizing: border-box;
+.text {
   width: 100%;
 }
 

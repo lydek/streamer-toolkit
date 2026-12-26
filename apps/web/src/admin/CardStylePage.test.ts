@@ -4,6 +4,7 @@ import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
+import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import CardStylePage from './CardStylePage.vue'
 import { useDrawer } from './drawer'
@@ -152,13 +153,34 @@ it('explains the pack format and saves the sample of the built-in style picked',
   expect(download).toHaveBeenCalledWith('checkin-pack-journal.zip')
 })
 
-it('picks the cells per row with a 1–20 slider, kept as a number', async () => {
+it('offers the cells per row that fill the card, and the saved one even when it does not', async () => {
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    ok(path.endsWith('/settings') ? { card_slots: 10 } : path.endsWith('/packs') ? [] : { ...style, per_row: 4 })) as never)
   const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
-  const slider = wrapper.get<HTMLInputElement>('#cs-per-row')
-  expect([slider.element.type, slider.element.min, slider.element.max]).toEqual(['range', '1', '20'])
-  await slider.setValue('7')
-  expect(wrapper.get('output[for="cs-per-row"]').text()).toBe('7')
+  const select = wrapper.findAllComponents(Select).find((s) => s.props('inputId') === 'cs-per-row')!
+  const offered = () => (select.props('options') as { value: number }[]).map((o) => o.value)
+  expect(offered()).toEqual([1, 2, 4, 5, 10])
+  expect(select.props('options')).toContainEqual({ value: 4, label: t('cardStyle.perRowOption', { n: 4, rows: 3 }) })
+  // Another choice does not take the saved one off the list; saving that choice does.
+  select.vm.$emit('update:modelValue', 5)
+  await flushPromises()
+  expect(offered()).toContain(4)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(put.mock.lastCall![1].body.per_row).toBe(5)
+  expect(offered()).toEqual([1, 2, 5, 10])
+})
+
+it('puts a variable where the caret is in the title', async () => {
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  const title = wrapper.get<HTMLInputElement>('#cs-title')
+  await title.setValue('嗨，今天好')
+  await title.trigger('focusin')
+  title.element.setSelectionRange(2, 2)
+  await wrapper.get(`button[title="${t('varInput.insertOne', { name: '#觀眾#' })}"]`).trigger('click')
+  expect(title.element.value).toBe('嗨，#觀眾#今天好')
 })
 
 it('keeps what is typed while the style is saving', async () => {

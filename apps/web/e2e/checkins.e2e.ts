@@ -101,8 +101,9 @@ test('the full page searches, pages, registers and back-fills, and reloads on ch
   await expect(page.locator('main img')).toHaveCount(0)
 
   await page.getByLabel(zh.checkin.page.search, { exact: true }).fill(' Ann ')
-  await page.getByRole('button', { name: zh.redemption.apply, exact: true }).click()
+  await page.getByRole('button', { name: zh.checkin.page.apply, exact: true }).click()
   await expect.poll(() => queries.at(-1)?.get('search')).toBe('Ann')
+  await expect(page.getByRole('status').filter({ hasText: fill(zh.checkin.page.matched, { n: 120 }) })).toBeVisible()
   await page.getByRole('button', { name: zh.redemption.next }).click()
   await expect.poll(() => queries.at(-1)?.get('offset')).toBe('50')
   expect(queries.at(-1)!.get('search')).toBe('Ann')
@@ -123,7 +124,7 @@ test('the full page searches, pages, registers and back-fills, and reloads on ch
   const before = queries.length
   total = 121
   await changed(1)
-  await expect(page.getByRole('status').filter({ hasText: fill(zh.checkin.page.total, { n: 121 }) })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: fill(zh.checkin.page.matched, { n: 121 }) })).toBeVisible()
   expect(queries.length).toBeGreaterThan(before)
   expect(queries.at(-1)!.get('offset')).toBe('50')
 })
@@ -205,16 +206,24 @@ test('異動紀錄 opens from the header and gives focus back when it closes', a
   await expect(open).toBeFocused()
 })
 
-test('the card dots keep ten to a row on a narrow window', async ({ page }) => {
+test('the card dots keep ten to a row in the table, and on a phone wrap in their cell beside their count', async ({ page }) => {
   await mockAdmin(page, { modules })
   await page.route('**/api/admin/checkin/viewers*', (r) => r.fulfill({ json: { items: [viewer(1, { stamps: 3, card_slots: 10 })], total: 1 } }))
-  for (const width of [800, 390]) {
+  for (const [width, rows] of [[800, 1], [390, 2]] as const) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/admin/checkin')
     const dots = page.locator('.dots i')
     await expect(dots).toHaveCount(10)
     const tops = new Set(await dots.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top))))
-    expect(tops.size, `${width}px`).toBe(1)
+    expect(tops.size, `${width}px`).toBe(rows)
+    // The count stays beside the dots, never under them.
+    const [box, count] = await page.locator('.card-progress').evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el.lastChild!)
+      return [el.querySelector('.dots')!.getBoundingClientRect(), range.getBoundingClientRect()].map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }))
+    })
+    expect(count!.left, `${width}px`).toBeGreaterThanOrEqual(box!.right)
+    expect(count!.top, `${width}px`).toBeLessThan(box!.bottom)
   }
 })
 
@@ -230,12 +239,14 @@ test('the drawer lists redemptions that kept failing, retries or skips them as i
       },
     }),
   )
-  let dead = [{ event_id: 'e1', occurred_at: '2026-11-16T09:00:00.000Z', user_name: '小魚', reward_title: '每日打卡', error: 'database is locked' }]
+  const letter = (id: string, error: string) => ({ event_id: id, occurred_at: '2026-11-16T09:00:00.000Z', user_name: '小魚', reward_title: '每日打卡', error })
+  let dead = [letter('e1', 'database is locked'), letter('e2', 'disk full')]
   await page.route('**/api/admin/checkin/outbox', (r) => r.fulfill({ json: { pending: 0, oldest_pending_at: null, dead_letters: dead } }))
   const acts: string[] = []
   await page.route('**/api/admin/checkin/outbox/*/*', (r) => {
-    acts.push(new URL(r.request().url()).pathname)
-    dead = []
+    const { pathname } = new URL(r.request().url())
+    acts.push(pathname)
+    dead = dead.filter((d) => !pathname.includes(`/${d.event_id}/`))
     return r.fulfill({ status: 204 })
   })
   await liveSocket(page)
@@ -247,9 +258,20 @@ test('the drawer lists redemptions that kept failing, retries or skips them as i
   await expect(drawer.locator('.recent-checkins li')).toContainText('10/10')
   await expect(drawer.locator('.counts > div', { hasText: zh.checkin.full }).locator('dd')).toHaveText('1')
   await expect(drawer.getByText('database is locked')).toBeVisible()
-  await drawer.getByRole('button', { name: zh.checkin.outbox.retry }).click()
+  await drawer.getByRole('button', { name: zh.checkin.outbox.retry }).first().click()
   await expect.poll(() => acts).toEqual(['/api/admin/checkin/outbox/e1/retry'])
   await expect(drawer.getByText('database is locked')).toHaveCount(0)
+  // 略過 cannot be undone: it asks first, and 取消 sends nothing.
+  const skip = drawer.getByRole('button', { name: zh.checkin.outbox.skip, exact: true })
+  const ask = page.getByRole('dialog', { name: zh.checkin.outbox.skipTitle })
+  await skip.click()
+  await ask.getByRole('button', { name: zh.checkin.deduct.cancel }).click()
+  await expect(ask).toBeHidden()
+  expect(acts).toHaveLength(1)
+  await skip.click()
+  await ask.getByRole('button', { name: zh.checkin.outbox.skip }).click()
+  await expect.poll(() => acts.at(-1)).toBe('/api/admin/checkin/outbox/e2/skip')
+  await expect(page.getByText(zh.checkin.outbox.skipped)).toBeVisible()
   await expect(drawer.getByRole('heading', { name: zh.checkin.outbox.deadLetters })).toHaveCount(0)
 })
 

@@ -166,7 +166,7 @@
     "features": "功能",
     "checkin": {
       "command": "打卡指令",
-      "reward": "打卡用的頻道點數獎勵",
+      "reward": "頻道點數獎勵",
       "noReward": "不使用（只用聊天指令）",
       "timeZone": "時區",
       "resetHour": "換日時間",

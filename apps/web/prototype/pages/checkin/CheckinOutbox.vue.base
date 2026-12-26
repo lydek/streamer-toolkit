@@ -23,31 +23,46 @@
       </template>
       <template #default="{ items }">
       <ul class="plain" aria-labelledby="checkin-dead-letters">
-        <li v-for="d in items" :key="d.event_id" class="dead" tabindex="-1">
+        <li v-for="d in items" :key="d.event_id" class="dead" :data-dead="d.event_id" tabindex="-1">
           <span>
             <time :datetime="d.occurred_at">{{ formatTime(d.occurred_at) }}</time>
             {{ d.user_name ?? '' }} {{ d.reward_title ? t('app.quoted', { text: d.reward_title }) : '' }}
           </span>
           <span class="error">{{ d.error }}</span>
           <span class="buttons">
-            <Button :label="t('checkin.outbox.retry')" size="small" :disabled="busy" @click="act($event, d.event_id, 'retry')" />
-            <Button :label="t('checkin.outbox.skip')" size="small" severity="secondary" :disabled="busy" @click="act($event, d.event_id, 'skip')" />
+            <Button :label="t('checkin.outbox.retry')" size="small" :disabled="busy" @click="secondPress($event) || act(d.event_id, 'retry')" />
+            <Button :label="t('checkin.outbox.skip')" size="small" severity="secondary" :disabled="busy" @click="askSkip(d.event_id)" />
           </span>
         </li>
       </ul>
       </template>
     </ShownList>
+    <!-- 略過 cannot be undone, so it asks first; Esc or 取消 sends nothing. Only here with something to skip: the
+         features page hides the row of a check-in that holds nothing (an empty root). -->
+    <AppDialog v-if="outbox?.dead_letters.length" ref="skipEl" class="sheet" aria-labelledby="skip-title" aria-describedby="skip-body">
+      <div class="stack">
+        <h2 id="skip-title">{{ t('checkin.outbox.skipTitle') }}</h2>
+        <p id="skip-body">{{ t('checkin.outbox.skipBody') }}</p>
+        <div class="buttons sheet-actions">
+          <Button :label="t('checkin.deduct.cancel')" text autofocus @click="skipEl?.close()" />
+          <Button :label="t('checkin.outbox.skip')" severity="danger" outlined @click="skip" />
+        </div>
+      </div>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import { useToast } from 'openvue/usetoast'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AppDialog from './AppDialog.vue'
 import ShownList from './ShownList.vue'
 import { type Schemas, api, client } from './api'
 import { loadOutbox, useCheckinOutbox } from './checkinOutbox'
 import { keepFocus, nextRow, secondPress } from './page'
+import { infoToast } from './toasts'
 
 // Backlog while paused and redemptions that kept failing; viewer and reward text is shown as text only.
 defineProps<{ state: Schemas['ModuleState'] | undefined }>()
@@ -63,9 +78,9 @@ const formatTime = (iso: string) =>
 // A fresh read: one already in flight may predate the change just made.
 const load = () => loadOutbox(true)
 
-async function act(e: MouseEvent, eventId: string, action: 'retry' | 'skip') {
-  if (secondPress(e)) return
-  const next = nextRow('.dead', (e.currentTarget as HTMLElement).closest('.dead'))
+/** Whether it went through; the row's place takes the focus either way. */
+async function act(eventId: string, action: 'retry' | 'skip') {
+  const next = nextRow('.dead', document.querySelector(`[data-dead="${CSS.escape(eventId)}"]`))
   busy.value = true
   try {
     const params = { params: { path: { event_id: eventId } } }
@@ -75,12 +90,26 @@ async function act(e: MouseEvent, eventId: string, action: 'retry' | 'skip') {
         : client.POST('/api/admin/checkin/outbox/{event_id}/skip', params),
     )
     await load()
+    return true
   } catch (e) {
     emit('error', e)
+    return false
   } finally {
     busy.value = false
+    void keepFocus(next)
   }
-  await keepFocus(next)
+}
+
+const toast = useToast()
+const skipEl = ref<InstanceType<typeof AppDialog>>()
+let skipping = ''
+function askSkip(eventId: string) {
+  skipping = eventId
+  skipEl.value?.open()
+}
+async function skip() {
+  skipEl.value?.close()
+  if (await act(skipping, 'skip')) toast.add(infoToast(t('checkin.outbox.skipped')))
 }
 
 onMounted(() => load().catch((e) => emit('error', e)))
@@ -98,14 +127,20 @@ defineExpose({ load })
   gap: 0.75rem;
 }
 
+/* Each stuck redemption as its own box, under a heading no bigger than the row it sits in. */
 .dead {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--p-surface-700);
+  border-radius: 6px;
 }
 
 .error {
   overflow-wrap: anywhere;
+  color: var(--p-red-400);
+  font-size: 0.8125rem;
 }
 
 .buttons {
@@ -114,8 +149,13 @@ defineExpose({ load })
   gap: 0.5rem;
 }
 
+h2,
 h3,
 p {
   margin: 0;
+}
+
+h3 {
+  font-size: 0.9375rem;
 }
 </style>

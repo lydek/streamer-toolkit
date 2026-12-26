@@ -1,23 +1,5 @@
 {
-  "sound": {
-    "checkinNormal": "打卡音效",
-    "checkinFull": "集滿音效"
-  },
-  "settings": {
-    "checkin": {
-      "reward": "頻道點數獎勵"
-    }
-  },
   "checkin": {
-    "page": {
-      "apply": "搜尋",
-      "matched": "符合 {n} 位",
-      "today": "今天"
-    },
-    "push": {
-      "shown": "已把集點卡推到畫面（不寫紀錄）。",
-      "hidden": "已隱藏畫面上的集點卡。"
-    },
     "backfill": {
       "open": "補登打卡",
       "for": "補登 {name} 的打卡",
@@ -37,11 +19,6 @@
       "nextYear": "後一年",
       "prevDecade": "前十年",
       "nextDecade": "後十年"
-    },
-    "outbox": {
-      "skipTitle": "略過這筆兌換？",
-      "skipBody": "這筆兌換不會再處理，打卡紀錄不會補上。這個動作不能復原。",
-      "skipped": "已略過這筆兌換。"
     }
   }
 }

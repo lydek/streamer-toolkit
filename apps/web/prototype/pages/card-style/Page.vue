@@ -56,8 +56,8 @@ import TemplatePicker from '../templates/TemplatePicker.vue'
 import { infoToast, successToast } from '../../../src/admin/toasts'
 import limits from '../../../src/api/limits.json'
 import { cardContent } from '../template-editor/store'
-import VarInput from '../template-editor/VarInput.vue'
-import { perRowChoices } from './perRow'
+import VarInput from '../../../src/admin/VarInput.vue'
+import { perRowChoices } from '../../../src/admin/perRow'
 import { cardStyleOf } from './previewStyle'
 
 const { t } = useI18n()

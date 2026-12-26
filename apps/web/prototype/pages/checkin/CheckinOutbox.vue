@@ -37,8 +37,9 @@
       </ul>
       </template>
     </ShownList>
-    <!-- 略過 cannot be undone, so it asks first; Esc or 取消 sends nothing. -->
-    <AppDialog ref="skipEl" class="sheet" aria-labelledby="skip-title" aria-describedby="skip-body">
+    <!-- 略過 cannot be undone, so it asks first; Esc or 取消 sends nothing. Only here with something to skip: the
+         features page hides the row of a check-in that holds nothing (an empty root). -->
+    <AppDialog v-if="outbox?.dead_letters.length" ref="skipEl" class="sheet" aria-labelledby="skip-title" aria-describedby="skip-body">
       <div class="stack">
         <h2 id="skip-title">{{ t('checkin.outbox.skipTitle') }}</h2>
         <p id="skip-body">{{ t('checkin.outbox.skipBody') }}</p>

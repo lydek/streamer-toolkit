@@ -1,9 +1,0 @@
-{
-  "checkinRules": {
-    "preview": "直播上的樣子",
-    "chat": "聊天室",
-    "chatter": "小魚",
-    "redeemer": "阿凱",
-    "redeemed": "{name} 兌換了「{reward}」"
-  }
-}

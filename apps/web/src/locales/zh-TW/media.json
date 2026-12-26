@@ -24,8 +24,8 @@
     "loadFailed": "無法載入音效。",
     "builtIn": "內建音效",
     "silent": "靜音",
-    "checkinNormal": "打卡時的音效",
-    "checkinFull": "集滿時的音效",
+    "checkinNormal": "打卡音效",
+    "checkinFull": "集滿音效",
     "where": {
       "alert": "特效：{kind}",
       "checkin": "打卡：一般打卡",

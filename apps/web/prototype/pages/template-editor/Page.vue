@@ -210,7 +210,7 @@ import { KINDS, type Layer, type Part, WORDS, type WordKind, fieldLabel } from '
 import { layerName, tooBig } from './render'
 import TemplatePanel from './TemplatePanel.vue'
 import TemplateStage from './TemplateStage.vue'
-import VarInput from './VarInput.vue'
+import VarInput from '../../../src/admin/VarInput.vue'
 import { copyOf, draftOf, duplicate, keysOf, library, nameOfTemplate, urlToast, words } from './store'
 import { secondPress } from '../../../src/admin/page'
 
