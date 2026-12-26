@@ -2292,7 +2292,8 @@ export interface paths {
         /**
          * Takes an overlay out of a scene: removes that scene's items whose source shows the overlay. Items of other
          *     sources are never touched; the sources stay in the other scenes. Groups and nested scenes are never edited: a
-         *     scene that holds the overlay only through one answers 409 `obs.indirect_source`.
+         *     scene that holds the overlay only through one answers 409 `obs.indirect_source`. Only while OBS runs on this
+         *     computer.
          */
         delete: operations["remove_overlay"];
         options?: never;

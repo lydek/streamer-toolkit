@@ -363,7 +363,8 @@ pub(super) fn removable(
 
 /// Takes an overlay out of a scene: removes that scene's items whose source shows the overlay. Items of other
 /// sources are never touched; the sources stay in the other scenes. Groups and nested scenes are never edited: a
-/// scene that holds the overlay only through one answers 409 `obs.indirect_source`.
+/// scene that holds the overlay only through one answers 409 `obs.indirect_source`. Only while OBS runs on this
+/// computer.
 #[utoipa::path(
     delete,
     path = "/api/admin/obs/sources",
@@ -384,17 +385,18 @@ pub(crate) async fn remove_overlay(
     if !valid_overlay(&query.overlay) {
         return error(StatusCode::BAD_REQUEST, "obs.invalid_source");
     }
-    let browser = match link.browser_sources().await {
-        Ok(browser) => browser,
-        Err(e) => return command_response(Err(e)),
+    let (connection, browser, state) = match local_obs(&link).await {
+        Ok(read) => read,
+        Err(answer) => return answer,
     };
     let sources = sources_of(browser, &query.overlay, link.port);
-    let items = match removable(&link.state().scenes, &query.scene, &sources) {
+    let items = match removable(&state.scenes, &query.scene, &sources) {
         Ok(items) => items,
         Err((status, code)) => return error(status, code),
     };
     for item in items {
-        if let Err(e) = link.remove_item(&query.scene, item).await {
+        let removed = link.control.remove_item(&connection, &query.scene, item);
+        if let Err(e) = removed.await {
             return command_response(Err(e));
         }
     }

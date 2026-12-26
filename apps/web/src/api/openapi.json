@@ -7671,7 +7671,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Takes an overlay out of a scene: removes that scene's items whose source shows the overlay. Items of other\nsources are never touched; the sources stay in the other scenes. Groups and nested scenes are never edited: a\nscene that holds the overlay only through one answers 409 `obs.indirect_source`.",
+        "summary": "Takes an overlay out of a scene: removes that scene's items whose source shows the overlay. Items of other\nsources are never touched; the sources stay in the other scenes. Groups and nested scenes are never edited: a\nscene that holds the overlay only through one answers 409 `obs.indirect_source`. Only while OBS runs on this\ncomputer.",
         "operationId": "remove_overlay",
         "parameters": [
           {

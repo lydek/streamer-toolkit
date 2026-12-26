@@ -367,7 +367,7 @@
       "indirect_source": "這個 Overlay 是透過群組或巢狀場景放進這個場景的，請回 OBS 修改。",
       "extra_in_group": "不只一個來源放在群組裡，本工具不改群組，請回 OBS 移除多的。",
       "source_not_editable": "這種來源只能在 OBS 修改。",
-      "not_local": "OBS 在另一台電腦，本工具的 Overlay 網址在那台電腦打不開，所以不能從這裡加進場景。"
+      "not_local": "OBS 在另一台電腦，本工具的 Overlay 網址在那台電腦打不開，所以不能從這裡加進場景或移除。"
     },
     "port": {
       "invalid": "連接埠必須介於 {min} 到 {max}。",
