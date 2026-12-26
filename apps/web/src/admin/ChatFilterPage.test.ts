@@ -45,6 +45,12 @@ const groups = [
 const row = (id: string, action: string, more: object = {}) => ({ id, at: '2026-12-13T10:00:00Z', user_name: `觀眾${id}`, message: '<b>abc.com</b>', rule: 'links', action, timeout_seconds: action === 'timeout' ? 60 : null, failed: false, undone: false, ...more })
 let record = { items: [] as ReturnType<typeof row>[], today: 0, failed_writes: 0 }
 
+// jsdom has no layout, so nothing to watch.
+vi.stubGlobal('ResizeObserver', class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+})
 beforeAll(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })))
 beforeEach(() => {
   record = { items: [], today: 0, failed_writes: 0 }
@@ -53,13 +59,17 @@ beforeEach(() => {
   client.PUT.mockReset().mockImplementation((_: string, { body }: { body: unknown }) => ok(JSON.parse(JSON.stringify(body))))
 })
 
-async function page() {
-  const router = testRouter([{ path: '/chat-filter', component: ChatFilterPage }])
-  await router.push('/chat-filter')
+async function page(path = '/chat-filter') {
+  const router = testRouter([
+    { path: '/chat-filter', component: ChatFilterPage, props: { part: 'rules' } },
+    { path: '/chat-filter-log', component: ChatFilterPage, props: { part: 'log' } },
+  ])
+  await router.push(path)
   const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
   await flushPromises()
   return w
 }
+const log = () => page('/chat-filter-log')
 const sent = () => client.PUT.mock.calls.at(-1)![1].body
 
 describe('聊天過濾', () => {
@@ -72,7 +82,24 @@ describe('聊天過濾', () => {
     // 重複訊息 and 同一字元洗版 time out, so only they have a length.
     expect(w.findAll('[data-rule]').filter((r) => r.find('.dur').exists()).map((r) => r.attributes('data-rule'))).toEqual(['repeats', 'chars'])
     expect(w.text()).toContain(t('chatFilter.termsCount', { n: 1 }))
-    expect(w.text()).toContain(t('chatFilter.noRecent'))
+    // What was handled is on its own page.
+    expect(w.text()).not.toContain(t('chatFilter.noRecent'))
+    w.unmount()
+  })
+
+  it('sorts a list by its text, back to the order added on the third press', async () => {
+    const before = saved()
+    client.GET.mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? { ...before, blocked_terms: ['b2', 'a', 'b10'] } : path === '/api/admin/chat-filter/actions' ? record : []))
+    const w = await page()
+    const rows = () => w.findAll('[data-list="terms"] tr[data-item]').map((r) => r.attributes('data-item'))
+    const heading = w.get('[data-list="terms"] thead button')
+    const seen = [rows()]
+    for (let i = 0; i < 3; i++) {
+      await heading.trigger('click')
+      seen.push(rows())
+    }
+    expect(seen).toEqual([['b2', 'a', 'b10'], ['a', 'b2', 'b10'], ['b10', 'b2', 'a'], ['b2', 'a', 'b10']])
+    expect(client.PUT).not.toHaveBeenCalled()
     w.unmount()
   })
 
@@ -94,7 +121,7 @@ describe('聊天過濾', () => {
     await cross.trigger('click')
     await flushPromises()
     expect(sent().blocked_terms).toEqual([])
-    // Focus goes to the card's box once the last tag is gone.
+    // Focus goes to the card's box once the last row is gone.
     expect(document.activeElement).toBe(terms!.get('input').element)
     w.unmount()
   })
@@ -107,8 +134,7 @@ describe('聊天過濾', () => {
     cross('甲').element.focus()
     await cross('甲').trigger('click', { detail: 1 })
     await flushPromises()
-    expect(document.activeElement?.classList.contains('chip')).toBe(true)
-    expect(document.activeElement?.textContent).toContain('乙')
+    expect(document.activeElement?.getAttribute('data-item')).toBe('乙')
     // The second press of a double click falls on what is there now.
     await cross('乙').trigger('click', { detail: 2 })
     await flushPromises()
@@ -118,7 +144,8 @@ describe('聊天過濾', () => {
 
   it('says how many actions could not be recorded', async () => {
     record = { items: [], today: 3, failed_writes: 2 }
-    const w = await page()
+    const w = await log()
+    expect(w.text()).toContain(t('chatFilter.noRecent'))
     expect(w.get('.banner.error').text()).toBe(t('chatFilter.writeFailed', { n: 2 }))
     w.unmount()
   })
@@ -141,7 +168,7 @@ describe('聊天過濾', () => {
     answers[1]!()
     await flushPromises()
     expect((w.get('[data-rule="links"] [role="switch"]').element as HTMLInputElement).checked).toBe(true)
-    expect(w.findAll('.chip').map((c) => c.text())).toContain('instagram.com ×')
+    expect(w.find('tr[data-item="instagram.com"]').exists()).toBe(true)
     w.unmount()
   })
 
@@ -170,7 +197,7 @@ describe('聊天過濾', () => {
     await terms.trigger('submit')
     await flushPromises()
     expect((terms.get('input').element as HTMLInputElement).value).toBe('**')
-    expect(w.findAll('.chip').map((c) => c.text())).toEqual(['買粉 ×'])
+    expect(w.findAll('tr[data-item]').map((r) => r.attributes('data-item'))).toEqual(['買粉'])
     w.unmount()
   })
 
@@ -195,8 +222,8 @@ describe('聊天過濾', () => {
 
   it('lists what was done as text, offering to lift only a timeout or ban that went through', async () => {
     record = { items: [row('1', 'timeout'), row('2', 'delete'), row('3', 'ban', { failed: true }), row('4', 'ban', { undone: true })], today: 3, failed_writes: 0 }
-    const w = await page()
-    expect(w.get('.title-link').text()).toContain(t('chatFilter.handledToday', { n: 3 }))
+    const w = await log()
+    expect(w.get('.title-note').text()).toBe(t('chatFilter.handledToday', { n: 3 }))
     const rows = w.findAll('tbody tr')
     expect(rows[0]!.get('.msg').text()).toBe('<b>abc.com</b>')
     expect(rows.map((r) => r.findAll('button').length)).toEqual([1, 0, 0, 0])
@@ -214,7 +241,7 @@ describe('聊天過濾', () => {
 
   it('a later timeout or ban is said on the row, and the record follows the Host', async () => {
     record = { items: [row('1', 'ban')], today: 1, failed_writes: 0 }
-    const w = await page()
+    const w = await log()
     client.POST.mockResolvedValue({ error: { code: 'chat_filter.newer_action' }, response: new Response(null, { status: 409 }) })
     await w.get('tbody button').trigger('click')
     await flushPromises()
@@ -226,6 +253,19 @@ describe('聊天過濾', () => {
     await flushPromises()
     expect(w.findAll('tbody tr')).toHaveLength(2)
     w.unmount()
+  })
+
+  it('links today\'s count to the record, which opens without the rules having loaded', async () => {
+    record = { items: [row('1', 'ban')], today: 4, failed_writes: 0 }
+    const w = await page()
+    expect(w.get('.title-link').attributes('href')).toBe('/chat-filter-log')
+    expect(w.get('.title-link').text()).toBe(t('chatFilter.handledToday', { n: 4 }))
+    w.unmount()
+
+    client.GET.mockImplementation((path: string) => (path === '/api/admin/chat-filter/actions' ? ok(record) : path === '/api/admin/chat-filter' ? Promise.resolve({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) }) : ok([])))
+    const other = await log()
+    expect(other.findAll('tbody tr')).toHaveLength(1)
+    other.unmount()
   })
 
   it('ticks VIPs, subscribers and groups as exempt; the broadcaster and mods always are', async () => {

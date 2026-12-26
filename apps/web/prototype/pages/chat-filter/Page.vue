@@ -387,7 +387,8 @@ const vFocusIfClipped = {
 
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  /* The rules' least width keeps every hint, number boxes and all, on one line; the lists take what is left first. */
+  grid-template-columns: minmax(45rem, 1fr) minmax(18rem, 24rem);
   grid-template-areas: 'rules side';
   gap: 1rem;
   align-items: start;

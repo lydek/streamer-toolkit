@@ -8,7 +8,7 @@ import { mockAdmin } from './fixtures'
 import { E2E_VIEWPORTS, collectLayoutIssues } from './layoutChecks'
 
 const PAGES = [
-  '/', '/setup', '/chat-log', '/chat', '/chat-window', '/chat-filter', '/alerts', '/alert-events', '/alert-log',
+  '/', '/setup', '/chat-log', '/chat', '/chat-window', '/chat-filter', '/chat-filter-log', '/alerts', '/alert-events', '/alert-log',
   '/redemptions', '/reward-playback', '/checkin', '/card-style', '/checkin-rules', '/sounds', '/scenes', '/modes',
   '/mixer', '/obs-sources', '/music', '/music-playlists', '/music-library', '/counters', '/marathon', '/rehearsal',
   '/leaderboard', '/viewers', '/roles', '/shoutouts', '/raids', '/credits', '/image-sizes', '/screen-tools',

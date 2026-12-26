@@ -21,7 +21,7 @@ test('every rule row is as tall as the others, with or without number boxes', as
   await page.goto('/admin/chat-filter')
   const rows = page.locator('.cf-row[data-rule]')
   await expect(rows).toHaveCount(6)
-  for (const width of [1280, 760]) {
+  for (const width of [1280, 1100, 760]) {
     await page.setViewportSize({ width, height: 900 })
     const heights = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
     expect(Math.max(...heights) - Math.min(...heights), `${width}px: ${heights.join(', ')}`).toBeLessThanOrEqual(1)
@@ -62,18 +62,49 @@ test('on a phone each rule has its switch beside its name and the action under i
   await expect(page.getByRole('heading', { name: zh.chatFilter.rules })).toBeVisible()
 })
 
-test('at the default window size the jump to the record shows under the title and works', async ({ page }) => {
+test('at the default window size the way to the record shows under the title and works', async ({ page }) => {
   // The admin window's own size; FullPage drops its status line at this height.
   await page.setViewportSize({ width: 1100, height: 720 })
   await mockAdmin(page)
   await page.route('**/api/admin/chat-filter', (r) => r.fulfill({ json: settings }))
   const at = '2026-12-13T10:00:00Z'
-  const items = [{ id: '1', at, user_name: 'Viewer', message: 'abc.com', rule: 'links', action: 'ban', timeout_seconds: null, failed: false, undone: false }]
+  const items = [{ id: '1', at, user_name: 'Viewer', message: `abc.com ${'spam '.repeat(120)}`, rule: 'links', action: 'ban', timeout_seconds: null, failed: false, undone: false }]
   await page.route('**/api/admin/chat-filter/actions?*', (r) => r.fulfill({ json: { items, today: 1 } }))
   await page.goto('/admin/chat-filter')
-  const jump = page.getByRole('button', { name: zh.chatFilter.handledToday.replace('{n}', '1') })
-  await expect(jump).toBeInViewport()
-  await jump.click()
-  await expect(page.getByRole('heading', { name: zh.chatFilter.recent })).toBeFocused()
+  const link = page.getByRole('link', { name: zh.chatFilter.handledToday.replace('{n}', '1') })
+  await expect(link).toBeInViewport()
+  await link.click()
+  await expect(page).toHaveURL(/\/chat-filter-log$/)
   await expect(page.locator('tbody tr').first()).toBeInViewport()
+  // A long message keeps to two lines, and takes the focus to be read in full.
+  const message = page.locator('td.msg .clamp')
+  const height = () => message.evaluate((el) => el.getBoundingClientRect().height)
+  const folded = await height()
+  expect(folded).toBeLessThan(60)
+  await message.focus()
+  await expect.poll(height).toBeGreaterThan(folded)
+})
+
+test('the lists scroll inside a card as tall as the rules, and a word just added is scrolled into sight', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockAdmin(page)
+  let now = { ...settings, blocked_terms: Array.from({ length: 60 }, (_, i) => `word${i}`) }
+  await page.route('**/api/admin/chat-filter', async (r) => {
+    if (r.request().method() === 'PUT') now = r.request().postDataJSON()
+    await r.fulfill({ json: now })
+  })
+  await page.goto('/admin/chat-filter')
+  const box = page.locator('.list-box[data-list="terms"]')
+  await expect(box.locator('tr[data-item]')).toHaveCount(60)
+  const heights = await page.evaluate(() => ['.split > :first-child', '.lists'].map((s) => document.querySelector(s)!.getBoundingClientRect().height))
+  expect(Math.abs(heights[0]! - heights[1]!)).toBeLessThanOrEqual(1)
+  await expect(box.locator('tr[data-item="word59"]')).not.toBeInViewport()
+
+  await page.getByRole('textbox', { name: zh.chatFilter.addTerm }).fill('newest')
+  await page.keyboard.press('Enter')
+  await expect(box.locator('tr[data-item="newest"]')).toBeInViewport()
+  // The allowed sites are the card's other tab.
+  await page.getByRole('tab', { name: zh.chatFilter.urls }).click()
+  await expect(page.getByRole('textbox', { name: zh.chatFilter.addUrl })).toBeVisible()
+  await expect(box).toBeHidden()
 })

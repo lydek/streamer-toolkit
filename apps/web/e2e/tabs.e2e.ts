@@ -134,7 +134,7 @@ test('the app bar stays in view while the page scrolls', async ({ page }) => {
 
 test('on a phone 更多 holds the groups past the first four, also at large text', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 })
-  await unbuild(page, '/chat-filter')
+  await unbuild(page, '/chat-filter', '/chat-filter-log')
   await openAdmin(page, chatOff)
   // 聊天, turned off so it has no page to open, saved last in the bar, so it is one of those in 更多.
   await page.route('**/api/admin/tab-bar', (r) => r.fulfill({ json: { groups: ['home', 'song', 'interact', 'media', 'viewers', 'chat'] } }))
@@ -247,7 +247,7 @@ const light = (page: Page, name: string) => page.getByRole('button', { name: new
 
 test('below 600px the tabs are a bottom bar, and a warning replaces the status lights', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 })
-  await unbuild(page, '/chat-filter')
+  await unbuild(page, '/chat-filter', '/chat-filter-log')
   await openAdmin(page, chatOff)
   const box = await tabs(page).boundingBox()
   expect(Math.round(box!.y + box!.height)).toBe(700)
@@ -316,7 +316,7 @@ test('sub-tabs stay one row, faded at the edge while more are off to the right',
 })
 
 test('a group or a category with no page to open is grey in the path and goes nowhere, and an unbuilt URL leads home', async ({ page }) => {
-  await unbuild(page, '/chat-filter', '/viewers', '/roles')
+  await unbuild(page, '/chat-filter', '/chat-filter-log', '/viewers', '/roles')
   await openAdmin(page, chatOff)
   const grey = (name: string) => pathList(page).locator('[aria-disabled="true"]', { hasText: name })
   await pathPart(page, 0).click()
@@ -367,7 +367,7 @@ async function openWithTabBar(page: Page, saved: unknown = null, state: Paramete
 
 test('調整分頁, in 更多 on a phone, pins groups and sets their order, and gives the defaults back', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  await unbuild(page, '/chat-filter')
+  await unbuild(page, '/chat-filter', '/chat-filter-log')
   const puts = await openWithTabBar(page, null, chatOff)
   const edit = async () => {
     await more(page).click()

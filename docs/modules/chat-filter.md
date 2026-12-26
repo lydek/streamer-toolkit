@@ -55,8 +55,9 @@
 - 違規訊息可能先顯示一下才消失，也仍可能觸發聊天指令。程式沒開或沒連上 Twitch 時不處理，事後不補。
 
 ## 處理紀錄與解除
+- 紀錄在自己的「過濾紀錄」頁（`/admin/chat-filter-log`）；規則頁的標題下方顯示今天處理幾則，按了就到那一頁。
 - 每次處理（含沒有權限或 Twitch 拒絕的「失敗」）記一筆到 `chat_filter_actions`：時間、觀眾、訊息、規則、處理。只有真實聊天會進紀錄；保存期限跟聊天紀錄一樣。
-- `GET /api/admin/chat-filter/actions?since=` 回最近 100 筆，以及 `since`（管理視窗傳本機當天 0 點）之後成功的筆數。寫入失敗時等 1、2、4 秒各重試一次，仍失敗就寫進記錄檔，並把本次啟動後累計的失敗筆數放進 `failed_writes`，聊天過濾頁顯示提示。紀錄有變化時發布只給管理視窗的 `chat_filter.changed`。
+- `GET /api/admin/chat-filter/actions?since=` 回最近 100 筆，以及 `since`（管理視窗傳本機當天 0 點）之後成功的筆數。寫入失敗時等 1、2、4 秒各重試一次，仍失敗就寫進記錄檔，並把本次啟動後累計的失敗筆數放進 `failed_writes`，過濾紀錄頁顯示提示。紀錄有變化時發布只給管理視窗的 `chat_filter.changed`。
 - 禁言、封鎖的列可以解除（`POST /api/admin/chat-filter/actions/{id}/undo`），刪除訊息和失敗的列不行。只解除這一列造成的那一次：先讀 Get Banned Users，建立時間與到期時間（比到秒）相同才呼叫 Unban；之後又被禁言或封鎖（含在 Twitch 手動處理）回 409；已經沒有禁言（到期或在 Twitch 解除）算解除完成。
 - 已知限制：Twitch 的 Unban User 不能指定解除哪一次，查詢和解除之間如果剛好又被禁言或封鎖，那一次也會被解除。
 - 遠端主控台沒有解除與過濾設定的路由。

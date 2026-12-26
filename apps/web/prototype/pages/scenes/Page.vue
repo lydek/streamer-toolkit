@@ -595,7 +595,7 @@ main.scenes-page {
   margin: 0;
 }
 
-/* Set widths fit the items pane down to its two-line rows, narrower than the page-wide limit for them (controls.css). */
+/* Set widths fit the items pane down to its two-line rows, narrower than the page-wide limit for them (style.css). */
 @container view (min-width: 45.0625rem) {
   .source-list.fixed-cols {
     table-layout: fixed;

@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-filter.md source-sha256: b4e1918badadee8d7f2b5b36e6aeeed2e528806c0ebadee5a528ba078be01af9 -->
+<!-- source: docs/modules/chat-filter.md source-sha256: 83eba9ba54523a65967da03f014c2b64731344d572446cc1acfca4dae7600a01 -->
 [繁體中文](../../modules/chat-filter.md) | **English**
 
 # Chat filter
@@ -56,8 +56,9 @@ Module ID `chat-filter`, off by default; turning it on asks for `moderator:manag
 - A message may show briefly before it goes and may still trigger a chat command. Nothing is processed while the program is closed or not connected to Twitch, and nothing is caught up later.
 
 ## Record and lifting
+- The record has its own page (過濾紀錄, `/admin/chat-filter-log`); the rules page shows under its title how many were handled today, and that line opens it.
 - Every action (failed ones too: no permission, or refused by Twitch) is a row in `chat_filter_actions`: time, viewer, message, rule, action. Only real chat is recorded; rows are kept as long as chat records.
-- `GET /api/admin/chat-filter/actions?since=` answers the latest 100 and how many succeeded from `since` on (the admin window sends the start of its local day). A failed write is retried after 1, 2 and 4 seconds; if it still fails, it is logged, and the number of records lost this way since the app started is returned as `failed_writes`, which the chat filter page shows as a notice. When the record changes, `chat_filter.changed` is published to the admin window only.
+- `GET /api/admin/chat-filter/actions?since=` answers the latest 100 and how many succeeded from `since` on (the admin window sends the start of its local day). A failed write is retried after 1, 2 and 4 seconds; if it still fails, it is logged, and the number of records lost this way since the app started is returned as `failed_writes`, which the record page shows as a notice. When the record changes, `chat_filter.changed` is published to the admin window only.
 - A timeout or ban row can be lifted (`POST /api/admin/chat-filter/actions/{id}/undo`); deletes and failed rows can't. Only what that row placed is lifted: Get Banned Users is read first, and Unban is called only when the creation and end times match (to the second); a later timeout or ban (also one made on Twitch) answers 409; nothing in place (expired, or lifted on Twitch) counts as done.
 - Known limit: Twitch's Unban User can't say which one to lift, so a timeout or ban placed between the read and the unban is lifted too.
 - The remote console has no routes for lifting or for the filter's settings.
