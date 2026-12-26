@@ -2,6 +2,11 @@
   <AppDrawer id="chat" :title="title" full-page="/chat">
     <template #actions>
       <ObsStatusLink overlay="/overlay/chat/" />
+    </template>
+    <template #now>
+      <ChatNow v-model:log="log" :broadcaster-id="broadcasterId" :disconnected="disconnected" />
+    </template>
+    <template #after>
       <form data-fields @submit.prevent="sendChat()">
         <p>{{ t('simulate.hint') }}</p>
         <label for="sim-user">{{ t('simulate.userName') }}</label>
@@ -13,9 +18,6 @@
         <Button :label="t('simulate.burst')" icon="pi pi-comments" severity="secondary" :disabled="busy" @click="filled($event) && sendChat(BURST)" />
       </form>
       <DrawerNotice />
-    </template>
-    <template #now>
-      <ChatNow v-model:log="log" :broadcaster-id="broadcasterId" :disconnected="disconnected" />
     </template>
   </AppDrawer>
 </template>

@@ -79,14 +79,17 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
     }
   }
   watch(drawer.current, (id) => id === 'sound' && void loadSounds())
-  // The playlists for the music drawer; reloaded when it opens.
+  // The playlists and the scenes that play them, for the music drawer; reloaded when it opens.
   const playlists = shallowRef<Schemas['MusicPlaylist'][]>([])
+  const musicRules = shallowRef<Schemas['SceneRuleBody'][]>([])
   let playlistsRequest = 0
   async function loadPlaylists() {
     const mine = ++playlistsRequest
     try {
       const page = await api(client.GET('/api/admin/music'))
-      if (mine === playlistsRequest) playlists.value = page.playlists
+      if (mine !== playlistsRequest) return
+      playlists.value = page.playlists
+      musicRules.value = page.scene_rules
     } catch (e) {
       if (mine === playlistsRequest) onError(e)
     }
@@ -136,5 +139,5 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
   })
   return {
     songRules,
-    loadExtras, recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon }
+    loadExtras, recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon }
 }

@@ -11,7 +11,7 @@
       <ul v-else :key="resets" class="rewards">
         <li v-for="r in rewards" :key="r.id" :data-reward="r.id">
           <span class="name">
-            {{ r.title }}
+            {{ r.title }} <span class="muted">{{ n(r.cost) }}</span>
             <span v-if="r.is_enabled && r.is_paused" class="tag-pill">{{ t('rewards.pausedTag') }}</span>
           </span>
           <ToggleSwitch
@@ -25,6 +25,7 @@
           <span v-else-if="!r.manageable" class="muted">{{ t('rewards.dashboardOnly') }}</span>
         </li>
       </ul>
+      <p v-if="rewards?.some((r) => r.manageable)" class="muted">{{ t('rewards.pauseHint') }}</p>
       <RouterLink :to="{ path: '/rewards', query: { new: '1' } }" class="add">
         <i class="pi pi-plus" aria-hidden="true"></i>{{ t('rewards.add') }}
       </RouterLink>
@@ -48,7 +49,7 @@ import { latestOnly } from './latest'
 defineProps<{ title: string }>()
 /** A reward was paused or opened (or that was refused). */
 const emit = defineEmits<{ changed: [] }>()
-const { t } = useI18n()
+const { t, n } = useI18n()
 const { failed } = useHomeDrawer()
 const drawer = useDrawer()
 const rewards = shallowRef<Schemas['ChannelReward'][]>()
@@ -104,6 +105,10 @@ async function pause(r: Schemas['ChannelReward'], is_paused: boolean) {
   min-width: 0;
   margin-right: auto;
   overflow-wrap: anywhere;
+}
+
+.name > .tag-pill {
+  margin-inline-start: 0.375rem;
 }
 
 .muted {

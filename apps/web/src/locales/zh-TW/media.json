@@ -75,6 +75,7 @@
     "names": "顯示裝置名稱（會詢問一次麥克風權限）"
   },
   "imageSizes": {
+    "localOnly": "圖片只在這台電腦處理，不會上傳。",
     "cropLabel": "裁切範圍：左 {x}、上 {y}、寬 {w}、高 {h} px",
     "cropFields": "範圍",
     "cropW": "寬",
@@ -193,6 +194,7 @@
       "shuffle": "隨機",
       "volume": "音量",
       "autoplay": "進場自動播",
+      "silent": "不播放",
       "stopOnLeave": "離開時停止",
       "enabled": "啟用",
       "add": "新增對應",
@@ -230,6 +232,8 @@
     "show": "顯示",
     "showAll": "全部",
     "showReviews": "待審核 {n}",
+    "reviewsWaiting": "{n} 首待審核",
+    "finished": "已移到已唱歌單。",
     "sungSummary": "已唱 {n} 首",
     "today": "今天",
     "sungToday": "今天唱了",
@@ -243,6 +247,8 @@
     "removeLabel": "移除：{title}",
     "redrawLabel": "重新抽一首：{title}",
     "practiceLabel": "練唱：{title}",
+    "practicing": "正在雷虎練唱台開啟「{title}」。",
+    "practicingKey": "正在雷虎練唱台開啟「{title}」（{key}）。",
     "keyGroup": "KEY",
     "keyDown": "降 KEY",
     "keyUp": "升 KEY",

@@ -259,7 +259,7 @@
       </template>
     </AppDrawer>
     <CreditsDrawer v-if="seen.has('credits')" :title="moduleName('credits')" :credits="credits" />
-    <BgmDrawer v-if="seen.has('bgm')" :title="moduleName('bgm')" :live="live" :playlists="playlists" />
+    <BgmDrawer v-if="seen.has('bgm')" :title="moduleName('bgm')" :live="live" :playlists="playlists" :rules="musicRules" />
   </div>
 </template>
 
@@ -405,7 +405,7 @@ const seen = ref(new Set<string>())
 watch(drawer.current, (id) => id && seen.value.add(id), { immediate: true })
 // Kept here, not in the drawer, so messages keep arriving while it is closed.
 const chatLog = shallowRef(EMPTY_LOG)
-const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon } = useHomeData(
+const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon } = useHomeData(
   drawer,
   (e) => drawerFailed(e),
 )

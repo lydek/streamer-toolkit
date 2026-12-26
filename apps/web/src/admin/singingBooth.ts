@@ -37,5 +37,8 @@ export function useSingingBooth(shown: () => boolean = () => true) {
   return { on, overview, connected, states, refresh }
 }
 
+/** A request's KEY with its sign, for `songs.key`. */
+export const keyShift = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
+
 /** The states a button can act on: prepare a missing accompaniment, or try a failed one again. */
 export const preparable = (s: BoothState | undefined) => s === 'missing' || s === 'failed'

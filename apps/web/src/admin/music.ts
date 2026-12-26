@@ -44,3 +44,6 @@ export function playerLine(p: Schemas['BgmPlayerPayload']): string {
   if (!p.onAir) return t('music.player.offAir')
   return t(p.state === 'playing' ? 'music.player.playing' : 'music.player.paused', { title: p.track.title })
 }
+
+/** The scene rule marked 播放中: only while its music is heard. */
+export const playingRule = (p: Schemas['BgmPlayerPayload'] | undefined) => (p?.state === 'playing' && p.onAir ? p.rule?.id : undefined)

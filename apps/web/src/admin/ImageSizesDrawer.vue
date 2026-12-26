@@ -9,6 +9,7 @@
           </RouterLink>
         </li>
       </ul>
+      <p class="hint">{{ t('imageSizes.localOnly') }}</p>
     </template>
   </AppDrawer>
 </template>
@@ -25,6 +26,10 @@ const ICONS: Record<ImageKind, string> = { badge: 'pi pi-star', points: 'pi pi-c
 </script>
 
 <style scoped>
+.hint {
+  color: var(--p-text-muted-color);
+}
+
 .kinds {
   display: grid;
   gap: 0.5rem;

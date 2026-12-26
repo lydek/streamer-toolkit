@@ -338,7 +338,7 @@ import BoothStatus from './BoothStatus.vue'
 import FullPage from './FullPage.vue'
 import { keepFocus, keepFocusWhile, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
-import { preparable, useSingingBooth } from './singingBooth'
+import { keyShift, preparable, useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 import { lastSungText } from './lastSung'
 import { useLiveEvents } from './liveState'
@@ -462,7 +462,7 @@ async function practice(r: Request) {
 // Host's, read again after a change, so an answer that comes after the next song started changes nothing on it.
 const savingKey = ref<string | null>(null)
 const keyButtons = { down: useTemplateRef<{ $el: HTMLButtonElement }>('keyDown'), up: useTemplateRef<{ $el: HTMLButtonElement }>('keyUp') }
-const keyText = (n: number) => t('songs.key', { n: n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0' })
+const keyText = (n: number) => t('songs.key', { n: keyShift(n) })
 async function setKey(r: Request, step: number) {
   const id = r.id
   savingKey.value = id

@@ -2,6 +2,28 @@
   <AppDrawer id="checkin" :title="title" full-page="/checkin">
     <template #actions>
       <ObsStatusLink overlay="/overlay/checkin/" />
+    </template>
+    <template #now>
+      <!-- Redemptions that kept failing, with retry and skip as in 設定 › 功能 › 打卡; nothing while there are none. -->
+      <CheckinOutbox :state="undefined" @error="failed" />
+      <p v-if="today.state === 'failed'" role="alert">{{ t('checkin.page.loadFailed') }}</p>
+      <p v-else-if="today.state === 'loading'">{{ t('app.loading') }}</p>
+      <template v-else-if="today.state === 'ready'">
+        <dl class="counts">
+          <div><dt>{{ t('checkin.checkedIn') }}</dt><dd>{{ today.today.count }}</dd></div>
+          <div><dt>{{ t('checkin.full') }}</dt><dd>{{ today.today.full_today }}</dd></div>
+        </dl>
+        <ul v-if="today.today.recent.length" class="recent-checkins">
+          <li v-for="r in today.today.recent" :key="r.viewer_id">
+            <ViewerAvatar class="avatar" :name="r.user_name" />
+            <span class="who">{{ r.user_name }}</span>
+            <span class="card">{{ r.stamps }}/{{ r.card_slots }}</span>
+            <time :datetime="r.occurred_at">{{ formatTime(r.occurred_at) }}</time>
+          </li>
+        </ul>
+      </template>
+    </template>
+    <template #after>
       <form @submit.prevent="sendCheckin">
         <p>{{ t('simulate.hint') }}</p>
         <label for="sim-checkin-user">{{ t('simulate.userName') }}</label>
@@ -19,26 +41,6 @@
         <Button type="submit" :label="t('simulate.sendCheckin')" icon="pi pi-send" :disabled="busy" />
       </form>
       <DrawerNotice />
-    </template>
-    <template #now>
-      <!-- Redemptions that kept failing, with retry and skip as in 設定 › 功能 › 打卡; nothing while there are none. -->
-      <CheckinOutbox :state="undefined" @error="failed" />
-      <p v-if="today.state === 'failed'" role="alert">{{ t('checkin.page.loadFailed') }}</p>
-      <p v-else-if="today.state === 'loading'">{{ t('app.loading') }}</p>
-      <template v-else-if="today.state === 'ready'">
-        <p>
-          {{ t('checkin.today', { n: today.today.count }) }}
-          <span class="full">{{ t('checkin.fullToday', { n: today.today.full_today }) }}</span>
-        </p>
-        <ul v-if="today.today.recent.length" class="recent-checkins">
-          <li v-for="r in today.today.recent" :key="r.viewer_id">
-            <ViewerAvatar class="avatar" :name="r.user_name" />
-            <span class="who">{{ r.user_name }}</span>
-            <span class="card">{{ r.stamps }}/{{ r.card_slots }}</span>
-            <time :datetime="r.occurred_at">{{ formatTime(r.occurred_at) }}</time>
-          </li>
-        </ul>
-      </template>
     </template>
   </AppDrawer>
 </template>
@@ -98,14 +100,27 @@ const sendCheckin = () =>
   overflow-wrap: anywhere;
 }
 
-time,
-.full {
+time {
   color: var(--p-text-muted-color);
   font-size: 0.8125rem;
 }
 
-.full {
-  margin-inline-start: 0.5rem;
+.counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.counts dt {
+  color: var(--p-text-muted-color);
+}
+
+.counts dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .card {
