@@ -24,7 +24,7 @@
         </span>
         <KeyCombo :combo="k.combo" />
         <span class="acts">
-          <Button :label="t('hotkeys.change')" text size="small" :data-hk-edit="hotkeys.indexOf(k)" :aria-label="t('hotkeys.changeLabel', { name: hotkeyLabel(t, k) })" @click="change(k)" />
+          <Button class="change" :label="t('hotkeys.change')" text size="small" :data-hk-edit="hotkeys.indexOf(k)" :aria-label="t('hotkeys.changeLabel', { name: hotkeyLabel(t, k) })" @click="change(k)" />
           <DeleteButton
             :class="{ gone: k.action === 'unlock' }"
             :disabled="k.action === 'unlock'"
@@ -150,8 +150,8 @@ async function remove(k: Hotkey, i: number) {
   min-height: 2.4375rem;
 }
 
-/* Room for the question. */
-.acts:has([role='group']) > :first-child {
+/* Room for the question. Not `> :first-child`: after :has() that restyles every chat line whenever one comes in. */
+.acts:has([role='group']) > .change {
   display: none;
 }
 

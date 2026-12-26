@@ -125,9 +125,10 @@ const ownBadge = computed(
   transform: translateY(-50%);
 }
 
-/* Not every focus inside: a button pressed with the mouse keeps it, and would keep its line's button up. */
+/* Not every focus: a button pressed with the mouse keeps it, and would stay up. Not :has() on the line either: with up
+   to 1000 lines it makes each new one slow. */
 .line:hover .pin,
-.line:has(:focus-visible) .pin {
+.pin:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }

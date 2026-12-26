@@ -78,6 +78,23 @@ test("Twitch's refusal says why and shows nothing as pinned", async ({ page }) =
   await expect(bar(page)).toHaveCount(0)
 })
 
+test('the pin button shows for the pointer and the keyboard, and does not stay after a mouse press', async ({ page }) => {
+  const host = await mock(page)
+  await page.goto('/admin/chat-log')
+  const button = page.getByRole('button', { name: zh.chat.pin, exact: true })
+  await expect(button).toHaveCSS('opacity', '0')
+  await pinIt(page)
+  await expect(button).toHaveCSS('opacity', '1')
+  await expect.poll(() => host.sent.length).toBe(1)
+  await page.mouse.move(0, 0)
+  await expect(button).toBeFocused()
+  await expect(button).toHaveCSS('opacity', '0')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(button).toBeFocused()
+  await expect(button).toHaveCSS('opacity', '1')
+})
+
 test('without the permission, pressing pin asks for it and sends nothing', async ({ page }) => {
   const host = await mock(page, { scopes: ['user:write:chat'] })
   await page.goto('/admin/chat-log')
