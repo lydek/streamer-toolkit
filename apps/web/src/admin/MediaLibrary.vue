@@ -7,11 +7,23 @@
     <p v-else-if="!items">{{ t('app.loading') }}</p>
 
     <div v-else class="media-box">
-    <ShownList ref="list" :items="items" :label="t('screenTools.media.search')" :text="(m) => m.title" :keep="(m) => m.id === confirming">
+    <ShownList ref="list" :items="listed" :label="t('screenTools.media.search')" :text="(m) => m.title" :keep="(m) => m.id === confirming">
     <template #head>
       <span class="muted">{{ t('screenTools.media.fileHint', { mb: mb(limits.media.maxBytes) }) }}</span>
     </template>
     <template #action>
+        <!-- Only with more than one kind of file to tell apart. -->
+        <Select
+          v-if="formats.length > 1"
+          v-model="format"
+          class="format-pick"
+          :options="[{ value: ALL, label: t('screenTools.media.allTypes') }, ...formats.map((f) => ({ value: f, label: f.toUpperCase() }))]"
+          option-label="label"
+          option-value="value"
+          :aria-label="t('screenTools.media.type')"
+        />
+        <!-- A narrow page has no column headings to sort by. -->
+        <TablePager class="media-sort" :page="0" :size="listed.length" :total="listed.length" :sizes="[listed.length]" :sort="sort" :columns="sortColumns" @sort="resort" />
         <FilePick
           ref="pick"
           input-id="media-file"
@@ -26,14 +38,15 @@
     <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
       <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="removeSelected" />
-      <table v-if="items.length" class="table">
+      <table v-if="items.length" class="fixed-cols two-up table">
         <thead>
           <tr>
             <th scope="col" class="pick">
               <Checkbox binary :model-value="selection.all.value" :indeterminate="!selection.all.value && selection.picked.value.length > 0" :aria-label="t('bulk.all')" data-select-all @update:model-value="selection.setAll" />
             </th>
-            <th scope="col">{{ t('screenTools.media.title') }}</th>
-            <th scope="col">{{ t('screenTools.media.length') }}</th>
+            <SortTh column="name" :sort="sort" @sort="resort">{{ t('screenTools.media.title') }}</SortTh>
+            <SortTh column="type" :sort="sort" @sort="resort">{{ t('screenTools.media.type') }}</SortTh>
+            <SortTh column="length" first="desc" :sort="sort" @sort="resort">{{ t('screenTools.media.length') }}</SortTh>
             <th scope="col">{{ t('screenTools.media.usedIn') }}</th>
             <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
           </tr>
@@ -43,13 +56,13 @@
             <td class="pick">
               <Checkbox binary :model-value="selection.has(item.id)" :aria-label="t('bulk.row', { name: item.title })" @update:model-value="(on: boolean) => selection.toggle(item.id, on)" />
             </td>
-            <th scope="row">
+            <th scope="row" :data-label="t('screenTools.media.title')">
               <span class="file-cell">
                 <span>{{ item.title }}</span>
-                <Tag :value="item.format.toUpperCase()" severity="secondary" />
                 <span v-if="item.missing" class="missing">{{ t('screenTools.media.missing') }}</span>
               </span>
             </th>
+            <td :data-label="t('screenTools.media.type')"><span><Tag :value="item.format.toUpperCase()" severity="secondary" /></span></td>
             <td :data-label="t('screenTools.media.length')">
               <span v-if="item.format === 'gif'" class="seconds">
                 <NumberBox
@@ -79,7 +92,7 @@
               <Button
                 v-else
                 :ref="deleteButtons.keep(item.id)"
-                icon="pi pi-trash"
+                :label="t('screenTools.media.deleteShort')"
                 text
                 severity="danger"
                 :aria-label="t('screenTools.media.delete', { title: item.title })"
@@ -101,8 +114,12 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
+import Select from 'openvue/select'
 import Tag from 'openvue/tag'
-import { nextTick, reactive, ref, shallowRef } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
+import SortTh from './SortTh.vue'
+import TablePager from './TablePager.vue'
+import type { SortColumn, TableSort } from './tableSort'
 import LoadFailed from './LoadFailed.vue'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
@@ -115,12 +132,12 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from './media'
 import { formatLength } from '../clock'
+import { keepFocus, nextRow, secondPress } from './page'
 import { revealFocus } from './revealFocus'
 import { EMPTY } from './units'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
 import { latestOnly } from './latest'
-import { keepFocus, nextRow, secondPress } from './page'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()
@@ -129,6 +146,39 @@ const { t } = useI18n()
 const pick = ref<InstanceType<typeof FilePick>>()
 const list = ref<{ reveal: (match: (item: { id: string }) => boolean) => void; shown: Schemas['MediaItem'][] }>()
 const items = shallowRef<Schemas['MediaItem'][]>()
+// The kinds of file in the library, and the one the list is narrowed to. Not '' for all of them: the Select shows that as
+// nothing picked.
+const ALL = 'all'
+const formats = computed(() => [...new Set((items.value ?? []).map((m) => m.format))].sort())
+const format = ref(ALL)
+// The last file of that kind is gone, and with one kind left the menu too: the list shows everything again.
+watch(formats, (all) => {
+  if (!all.includes(format.value)) format.value = ALL
+})
+const sort = ref<TableSort<'name' | 'type' | 'length'>>({ by: 'name', order: 'asc' })
+const sortColumns = computed((): SortColumn<'name' | 'type' | 'length'>[] => [
+  { value: 'name', label: t('screenTools.media.title'), first: 'asc' },
+  { value: 'type', label: t('screenTools.media.type'), first: 'asc' },
+  { value: 'length', label: t('screenTools.media.length'), first: 'desc' },
+])
+const collator = new Intl.Collator('zh-TW', { numeric: true })
+// A GIF without a set length plays for the default one.
+const ownLength = (m: Schemas['MediaItem']) => m.duration_ms ?? (m.format === 'gif' ? limits.media.gifMs : Infinity)
+// A row whose seconds were changed keeps its place until an order is picked again: it must not leave from under the
+// box being used.
+const held = shallowRef(new Map<string, number>())
+const lengthOf = (m: Schemas['MediaItem']) => held.value.get(m.id) ?? ownLength(m)
+function resort(to: typeof sort.value) {
+  held.value = new Map()
+  sort.value = to
+}
+const listed = computed(() => {
+  const way = sort.value.order === 'asc' ? 1 : -1
+  const by = sort.value.by
+  return (items.value ?? [])
+    .filter((m) => format.value === ALL || m.format === format.value)
+    .sort((a, b) => way * (by === 'length' ? lengthOf(a) - lengthOf(b) : by === 'type' ? collator.compare(a.format, b.format) || collator.compare(a.title, b.title) : collator.compare(a.title, b.title)))
+})
 const failed = ref('')
 const importErrors = ref<string[]>([])
 const busy = ref(false)
@@ -180,20 +230,25 @@ const load = latestOnly(
   (e) => (failed.value = message(e)),
 )
 
-/** Loads the list, then reads the lengths still missing and shows them. */
+/** Reads the lengths still missing, then shows them. */
+async function fillLengths() {
+  if (items.value && (await measureUnmeasured(items.value))) await load()
+}
+
 async function refresh() {
   await load()
-  if (items.value && (await measureUnmeasured(items.value))) await load()
+  await fillLengths()
 }
 
 async function choose(files: File[]) {
   busy.value = true
   importErrors.value = []
   let imported = 0
-  let added: string | undefined
+  const added: string[] = []
   for (const file of files) {
     try {
-      added = (await importMedia(file))?.id
+      const id = (await importMedia(file))?.id
+      if (id) added.push(id)
       imported++
     } catch (e) {
       importErrors.value.push(t('screenTools.media.importFailed', { file: file.name, reason: message(e) }))
@@ -201,12 +256,22 @@ async function choose(files: File[]) {
   }
   busy.value = false
   if (imported) emit('imported', imported)
-  await refresh()
-  if (added) list.value?.reveal((m) => m.id === added)
-  if (added) void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-media]')].find((r) => r.dataset.media === added))
+  await load()
+  // The new file shows at once; reading a video's length can take a while.
+  void fillLengths()
+  const last = added.at(-1)
+  if (!last) return
+  // A new file of another kind would stay out of a narrowed list, and the import would look failed.
+  if (format.value !== ALL && items.value?.some((m) => added.includes(m.id) && m.format !== format.value)) {
+    format.value = ALL
+    await nextTick()
+  }
+  list.value?.reveal((m) => m.id === last)
+  void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-media]')].find((r) => r.dataset.media === last))
 }
 
 async function setSeconds(item: Schemas['MediaItem'], seconds: number) {
+  held.value = new Map(held.value).set(item.id, lengthOf(item))
   try {
     await saveMedia(item, { duration_ms: Math.round(seconds * 1000) })
     await load()
@@ -239,14 +304,15 @@ void refresh()
 </script>
 
 <style scoped>
+/* On a narrow page the sort shares its line with the type menu. */
+.media-lib .media-sort.pager {
+  width: auto;
+}
+
 .media-lib {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-}
-
-.media-box {
-  max-width: 56rem;
 }
 
 .pick {
@@ -301,5 +367,77 @@ void refresh()
 
 .errors {
   margin: 0;
+}
+
+/* A narrow page: labelled fields, the file name among them. */
+@container view (max-width: 45rem) {
+  .table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr));
+    align-items: start;
+    gap: 0.5rem 1rem;
+  }
+
+  /* Room on the left for the checkbox (outweighs the shared card padding). */
+  .tbl-wrap .table.table tbody tr {
+    padding-left: 2.75rem;
+  }
+
+  /* The checkbox sits in the card's margin beside the file name, not on a line of its own. */
+  /* Named twice to outweigh the shared rule that spreads an unlabelled cell across the card (its grid area would
+     then place it). */
+  .table.table tbody tr > td.pick {
+    grid-column: auto;
+    position: absolute;
+    top: 2.15rem;
+    left: 0.75rem;
+    width: auto;
+    padding: 0;
+  }
+
+  .table tbody th::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  /* Asked, it stays where the button was, so 取消 is under the finger that pressed 刪除. */
+  .table.table tbody tr > td.end {
+    grid-column: -2 / -1;
+    align-self: end;
+  }
+
+  .end > span {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 2.75rem;
+}
+
+.fixed-cols thead th:nth-child(3) {
+  width: 6.5rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 8rem;
+}
+
+.fixed-cols thead th:nth-child(5) {
+  width: 11rem;
+}
+
+/* Room for 確定刪除 and 取消 side by side. */
+.fixed-cols thead th:nth-child(6) {
+  width: 14rem;
+}
+
+.format-pick {
+  min-width: 8rem;
 }
 </style>

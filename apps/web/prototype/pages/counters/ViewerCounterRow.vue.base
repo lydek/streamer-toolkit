@@ -1,7 +1,7 @@
 <template>
   <tbody class="viewer-counter">
     <tr>
-      <th scope="row">
+      <th scope="row" :data-label="t('counter.viewers.column')">
         <b>{{ name.value.value }}</b>
       </th>
       <td :data-label="t('counter.viewers.totalCol')" class="num">
@@ -277,6 +277,20 @@ async function remove() {
 </script>
 
 <style scoped>
+/* Narrow: the counter is one value among the others, under its column's name. */
+@container view (max-width: 45rem) {
+  tbody.viewer-counter > tr > th[data-label][data-label] {
+    grid-column: auto;
+  }
+
+  th[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+}
+
 .num {
   text-align: right;
   font-weight: 700;

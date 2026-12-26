@@ -77,15 +77,15 @@
   "imageSizes": {
     "localOnly": "圖片只在這台電腦處理，不會上傳。",
     "cropLabel": "裁切範圍：左 {x}、上 {y}、寬 {w}、高 {h} px",
-    "cropFields": "範圍",
+    "cropFields": "選取範圍",
     "cropW": "寬",
     "cropH": "高",
     "cropLock": "等比例",
-    "cropReset": "回到置中",
-    "bg": "補邊",
+    "cropReset": "重設",
+    "bg": "底色",
     "bgs": {
       "none": "透明",
-      "color": "底色"
+      "color": "指定顏色"
     },
     "bgColor": "底色顏色",
     "cropKeys": "方向鍵移動，Shift 加方向鍵縮放。",
@@ -105,15 +105,13 @@
     "chatDark": "深色聊天室",
     "chatLight": "淺色聊天室",
     "downloadOne": "下載 {px} px",
-    "fit": "不是正方形時",
+    "fit": "範圍",
     "fits": {
-      "pad": "補透明邊",
+      "pad": "整張補邊",
       "crop": "裁切置中",
-      "manual": "自己選範圍"
+      "manual": "自己選"
     },
-    "drop": "把圖片拖到這裡",
     "pick": "選擇圖片",
-    "dropHint": "PNG、JPEG、GIF、WebP，最多 {mb} MB、每邊 4096 px",
     "alt": "{px} px",
     "kb": "{kb} KB",
     "sample": "範例",
@@ -121,7 +119,17 @@
     "mockLine": "晚安～",
     "downloadShort": "下載",
     "tooLarge": "標紅的徽章減色後仍超過 Twitch 的 25 KB 上限，請換一張較簡單的圖片。",
-    "download": "全部下載"
+    "download": "全部下載",
+    "rulesColor": {
+      "badge": "72 × 72、36 × 36、18 × 18 px · PNG · 有底色 · 每張小於 25 KB",
+      "points": "112 × 112、56 × 56、28 × 28 px · PNG · 有底色"
+    },
+    "kindsShort": {
+      "badge": "訂閱徽章",
+      "points": "頻道點數圖示"
+    },
+    "dropAll": "把圖片拖到這裡，或點一下選擇（PNG、JPEG、GIF、WebP，最多 {mb} MB、每邊 4096 px）",
+    "fitHint": "不是正方形時，空出的地方照下面的底色補滿"
   },
   "music": {
     "searchTracks": "搜尋音樂",

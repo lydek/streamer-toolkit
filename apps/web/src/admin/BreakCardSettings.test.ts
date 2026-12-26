@@ -7,6 +7,9 @@ import { client } from './api'
 import type { BreakCard } from '../overlay/break/breakCard'
 import BreakCardSettings from './BreakCardSettings.vue'
 
+const toastAdd = vi.hoisted(() => vi.fn())
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+
 beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(Date.parse('2026-11-22T12:00:00.000Z'))

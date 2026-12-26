@@ -1,6 +1,6 @@
 <template>
   <!-- The four boards side by side (one column when narrow), each saying which of its periods are in OBS. -->
-  <FullPage :status="onBoard ? t('leaderboard.status', { n: onBoard }) : undefined">
+  <FullPage>
     <div class="period-bar">
       <span id="lb-period" class="sr-only">{{ t('leaderboard.period') }}</span>
       <SelectButton
@@ -23,7 +23,6 @@
             {{ inObs(k).length ? t('leaderboard.inObs', { periods: formatList(inObs(k)) }) : t('obsStatus.missing') }}
           </RouterLink>
         </div>
-        <p v-if="period === 'all' && k === 'checkins'" class="note">{{ t('leaderboard.allCheckins') }}</p>
         <p v-if="!entries(k).length" class="note">{{ t('leaderboard.empty') }}</p>
         <ol v-else class="entries">
           <li v-for="(e, i) in entries(k)" :key="i">
@@ -42,7 +41,7 @@
 
 <script setup lang="ts">
 import SelectButton from 'openvue/selectbutton'
-import { computed, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -60,8 +59,6 @@ const { t } = useI18n()
 const period = ref<Period>('stream')
 const boards = shallowRef<Schemas['LeaderboardPayload']>()
 const failed = ref('')
-// Everyone on any of this stream's boards, once.
-const onBoard = computed(() => new Set(boards.value?.boards.filter((b) => b.period === 'stream').flatMap((b) => b.entries.map((e) => e.name))).size)
 const entries = (k: Kind) => boards.value?.boards.find((b) => b.board === k && b.period === period.value)?.entries ?? []
 // Chat and check-in counts carry their unit; bits and gifted subs are plain numbers.
 const valueText = (k: Kind, value: number) => {
@@ -110,7 +107,7 @@ useLiveEvents(
 
 .boards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -170,13 +167,11 @@ useLiveEvents(
   padding-inline-start: 1.25rem;
 }
 
-.entries li {
-  padding: 0.375rem 0;
-  border-bottom: 1px solid var(--p-surface-800);
-}
 
-.entries li:last-child {
-  border-bottom: 0;
+@container view (max-width: 37.5rem) {
+  .boards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .entry-row {

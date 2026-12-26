@@ -132,6 +132,9 @@ describe('CountersPage', () => {
     expect(post).toHaveBeenCalledWith('/api/admin/counters/{id}/add', { params: { path: { id: 'c1' } }, body: { delta: 1 } })
     await button(t('counter.reset')).trigger('click')
     expect(post).toHaveBeenCalledWith('/api/admin/counters/{id}/reset', { params: { path: { id: 'c1' } } })
+    await flushPromises()
+    // The number just lost is still on the message.
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('counter.resetDone', { name: '死亡次數', value: 13 }) }))
     await wrapper.get(`[aria-label="${t('counter.minusOneFor', { name: '死亡次數' })}"]`).trigger('click')
     expect(post).toHaveBeenLastCalledWith('/api/admin/counters/{id}/add', { params: { path: { id: 'c1' } }, body: { delta: -1 } })
   })
@@ -204,7 +207,7 @@ describe('CountersPage', () => {
     await search.setValue('!cmd16')
     expect(shown()).toBe(1)
     await search.setValue('沒有這個')
-    expect(wrapper.text()).toContain(t('counter.noMatch'))
+    expect(wrapper.text()).toContain(t('shownList.none'))
   })
 
   it('turns a long list ten rows a press, and draws a search result\'s first ten', async () => {

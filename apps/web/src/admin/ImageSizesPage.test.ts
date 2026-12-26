@@ -109,7 +109,7 @@ it('saves one size as a PNG through the shared save helper', async () => {
 
 it('names the size limit from limits.json', async () => {
   const wrapper = await page()
-  expect(wrapper.text()).toContain(t('imageSizes.dropHint', { mb: mb(limits.imageSizes.maxBytes) }))
+  expect(wrapper.text()).toContain(t('imageSizes.dropAll', { mb: mb(limits.imageSizes.maxBytes) }))
 })
 
 it('refuses a picture over 10 MB without sending it', async () => {
@@ -223,7 +223,7 @@ it('opens the kind asked for in the address, and the badge without one or with a
     const wrapper = mount(ImageSizesPage, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     await flushPromises()
     const on = wrapper.findAll('[aria-labelledby="is-kind"] [aria-pressed="true"]').map((b) => b.text())
-    expect(on, query || 'none').toEqual([t(`imageSizes.kinds.${pressed}`)])
+    expect(on, query || 'none').toEqual([t(`imageSizes.kindsShort.${pressed}`)])
     wrapper.unmount()
   }
 })

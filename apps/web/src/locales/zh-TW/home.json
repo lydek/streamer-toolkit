@@ -222,7 +222,6 @@
     }
   },
   "leaderboard": {
-    "status": "本場 {n} 位上榜",
     "inObs": "在 OBS：{periods}",
     "copyFor": "複製「{board}」的 OBS 網址",
     "period": "期間",
@@ -233,8 +232,7 @@
     },
     "board": "排名",
     "empty": "還沒有紀錄。",
-    "allKept": "「全部」只算保存期限內的紀錄。",
-    "allCheckins": "打卡的「全部」，就是打卡頁的累計次數，含匯入次數。",
+    "allKept": "「全部」只算保存期限內的紀錄；打卡的「全部」，就是打卡頁的累計次數，含匯入次數。",
     "values": {
       "chat": "{n} 則",
       "checkins": "{n} 次"
@@ -265,8 +263,7 @@
     },
     "start": "開始",
     "own": "自己的劇本",
-    "file": "匯入劇本",
-    "fileHint": "JSON，最多 {kb} KB",
+    "file": "匯入劇本（JSON，最多 {kb} KB）",
     "stop": "停止演練",
     "running": "演練中",
     "tile": "用模擬事件試畫面與音效",
@@ -319,13 +316,12 @@
     "checkinSent": "已送出模擬打卡。"
   },
   "streamInfo": {
-    "status": "分類：{category}",
     "now": "現在",
     "synced": "和 Twitch 同步",
     "title": "標題",
     "category": "分類",
     "tags": "標籤",
-    "addTag": "加標籤後按 Enter",
+    "addTag": "加標籤（最多 {max} 個）",
     "removeTag": "移除：{tag}",
     "tagsHint": "最多 {max} 個，每個最多 {tagMax} 字",
     "categoryHint": "輸入名稱搜尋",
@@ -339,7 +335,9 @@
       "heading": "每個模式的範本",
       "empty": "還沒有模式；建立模式後，可以為每個模式設定切換時套用的標題與分類。"
     },
-    "scope": "需要 Twitch 權限 channel:manage:broadcast。"
+    "scope": "需要 Twitch 權限 channel:manage:broadcast。",
+    "addTagLabel": "加標籤",
+    "tagSpace": "標籤不能有空白。"
   },
   "credits": {
     "playThanks": "播感謝名單",

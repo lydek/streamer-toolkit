@@ -73,7 +73,7 @@ it('shows every board side by side for the chosen period, without copy buttons a
   await wrapper.findAll('[aria-labelledby="lb-period"] button').find((b) => b.text() === t('leaderboard.periods.all'))!.trigger('click')
   const checkins = wrapper.get('section[aria-labelledby="lb-checkins"]')
   expect(checkins.text()).toContain('小魚')
-  expect(checkins.text()).toContain(t('leaderboard.allCheckins'))
+  expect(wrapper.text()).toContain(t('leaderboard.allKept'))
   expect(checkins.findAll('button')).toHaveLength(0)
   expect(checkins.get('a.in-obs').attributes('href')).toBe('/obs-sources#leaderboard-other')
 })

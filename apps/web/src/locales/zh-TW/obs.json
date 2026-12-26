@@ -52,7 +52,7 @@
     "media": {
       "heading": "兌換時播影片或 GIF",
       "file": "匯入",
-      "fileHint": "GIF、WebM 或 MP4，每個最多 {mb} MB",
+      "fileHint": "GIF、WebM、MP4，每個最多 {mb} MB",
       "search": "搜尋素材",
       "empty": "還沒有影片或 GIF。",
       "title": "檔案",
@@ -69,18 +69,18 @@
       "cancel": "取消",
       "imported": "已匯入 {n} 個檔案。",
       "importFailed": "{file}：{reason}",
-      "library": "影片與 GIF"
+      "library": "影片與 GIF",
+      "deleteShort": "刪除",
+      "type": "類型",
+      "allTypes": "全部類型"
     },
     "rules": {
       "reward": "獎勵",
-      "media": "播放",
       "position": "位置",
       "volume": "音量",
       "none": "不播",
       "noRewards": "還沒有可以兌換的頻道點數獎勵（需要登入 Twitch）。",
-      "mediaFor": "「{reward}」播放的檔案",
       "positionFor": "「{reward}」的位置",
-      "volumeFor": "「{reward}」的音量",
       "followMaster": "跟著音效總音量",
       "test": "試播",
       "positions": {
@@ -91,7 +91,8 @@
         "center": "置中",
         "full": "全畫面"
       }
-    }
+    },
+    "breakStarted": "休息中卡片開始倒數。"
   },
   "mixer": {
     "summary": "OBS 的聲音來源，調了直接套到 OBS",

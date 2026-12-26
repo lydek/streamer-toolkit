@@ -2,7 +2,7 @@
   <!-- 感謝名單: who to thank for this stream (or the last one), by kind. -->
   <FullPage overlay="credits" :status="status">
     <template #actions>
-      <Button :label="t('credits.playThanks')" icon="pi pi-play" severity="secondary" :disabled="!credits" @click="play('rolling')" />
+      <Button :label="t('credits.playThanks')" severity="secondary" :disabled="!credits" @click="play('rolling')" />
       <Button :label="t('credits.playEnd')" icon="pi pi-play" :disabled="!credits" @click="play('end')" />
     </template>
     <p v-if="failed" role="alert">{{ failed }}</p>
@@ -41,7 +41,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
-import { errorToast, successToast } from './toasts'
+import { errorToast, infoToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import CreditsBackgrounds from './CreditsBackgrounds.vue'
 import { formatList, formatNumber } from '../format'
@@ -82,7 +82,7 @@ const load = latestOnly(
 async function play(mode: Schemas['CreditsMode']) {
   try {
     await api(client.POST('/api/admin/credits/play', { body: { mode } }))
-    toast.add(successToast(t(mode === 'end' ? 'credits.playingEnd' : 'credits.playingThanks')))
+    toast.add(infoToast(t(mode === 'end' ? 'credits.playingEnd' : 'credits.playingThanks')))
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   }
@@ -118,16 +118,18 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   padding: 0.5rem 0.75rem 0.75rem;
 }
 
-.credits {
-  max-width: 72rem;
-}
-
 .kinds {
   display: grid;
   /* A kind with many names does not stretch the cards beside it. */
   align-items: start;
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: 1rem;
+}
+
+@container view (max-width: 37.5rem) {
+  .kinds {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .kinds .tbl-wrap {

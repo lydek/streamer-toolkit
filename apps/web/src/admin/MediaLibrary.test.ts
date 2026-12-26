@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
@@ -201,4 +202,33 @@ it('deletes only the ticked files that are on screen', async () => {
   await wrapper.get('[data-bulk-confirm]').trigger('click')
   await flushPromises()
   expect(del.mock.calls.map((c) => (c[1] as { params: { path: { id: string } } }).params.path.id)).toEqual(['g3'])
+})
+
+it('sorts by name, type or length, and narrows to one type until a file of another comes in', async () => {
+  items = [
+    { ...video, id: 'v2', title: '片段 10', duration_ms: 9000 },
+    { ...gif, id: 'g2', title: '片段 2', duration_ms: 2000 },
+    { ...video, id: 'v3', title: '片段 1', format: 'mp4', duration_ms: 4000 },
+  ]
+  const w = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  const ids = () => w.findAll('[data-media]').map((r) => r.attributes('data-media'))
+  const sortBy = (key: string) => w.findAll('thead button').find((b) => b.text().includes(t(`screenTools.media.${key}`)))!.trigger('click')
+  // Numbers in a name count as numbers.
+  expect(ids()).toEqual(['v3', 'g2', 'v2'])
+  await sortBy('length')
+  expect(ids()).toEqual(['v2', 'v3', 'g2'])
+  await sortBy('type')
+  expect(ids()).toEqual(['g2', 'v3', 'v2'])
+
+  const type = w.findAllComponents(Select).find((s) => s.props('ariaLabel') === t('screenTools.media.type'))!
+  type.vm.$emit('update:modelValue', 'gif')
+  await flushPromises()
+  expect(ids()).toEqual(['g2'])
+  // A webm comes in while only GIFs show: everything shows, or the import would look failed.
+  const input = w.get<HTMLInputElement>('#media-file')
+  Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'new.webm')] })
+  await input.trigger('change')
+  await flushPromises()
+  expect(ids()).toHaveLength(4)
 })

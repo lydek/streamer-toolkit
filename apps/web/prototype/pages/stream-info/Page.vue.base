@@ -1,67 +1,83 @@
 <template>
   <!-- 直播資訊: the title, category, tags and language viewers see on Twitch, read from it and written back. -->
-  <FullPage :status="categoryName ? t('streamInfo.status', { category: categoryName }) : undefined">
-    <div class="stream-info">
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
-      <FormPanel :heading="t('streamInfo.now')" data-fields>
-        <template #aside>
-          <span v-if="synced" class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span>
-        </template>
-        <FormRow :label="t('streamInfo.title')" input-id="si-title">
-          <InputText id="si-title" v-model="title" v-filled aria-describedby="si-title-hint" class="wide" :maxlength="limits.streamInfo.titleMax" :disabled="!loaded" />
-          <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ limits.streamInfo.titleMax }}</span></template>
-        </FormRow>
-        <FormRow :label="t('streamInfo.category')" input-id="si-category">
-          <AutoComplete
-            v-model="category"
-            input-id="si-category"
-            class="long"
-            :suggestions="categories"
-            option-label="name"
-            :disabled="!loaded"
-            :placeholder="t('streamInfo.categoryHint')"
-            @complete="search($event.query)"
-          />
-        </FormRow>
-        <FormRow :label="t('streamInfo.tags')" input-id="si-tags" top>
-          <div class="tags">
-            <span v-for="tag in tags" :key="tag" class="tag" tabindex="-1">
-              {{ tag }}
-              <button type="button" :aria-label="t('streamInfo.removeTag', { tag })" @click="secondPress($event) || removeTag($event, tag)">×</button>
-            </span>
-            <InputText
-              id="si-tags"
-              aria-describedby="si-tags-hint"
-              v-model="newTag"
-              :placeholder="t('streamInfo.addTag')"
-              :maxlength="limits.streamInfo.tagMax"
-              :disabled="!loaded || tags.length >= limits.streamInfo.tagsMax"
-              @keydown.enter.prevent="addTag"
-            />
+  <FullPage>
+    <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+    <!-- What is on Twitch now and the templates per mode are not set at once: one at a time, the tab naming each. -->
+    <Tabs v-model:value="section" class="page-sections">
+      <TabList>
+        <Tab value="now">{{ t('streamInfo.now') }}</Tab>
+        <Tab value="templates">{{ t('streamInfo.templates.heading') }}</Tab>
+      </TabList>
+      <TabPanels>
+        <TabPanel value="now">
+          <div class="stream-info">
+            <FormPanel data-fields>
+              <template v-if="synced" #head>
+                <div class="panel-state"><span class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span></div>
+              </template>
+              <FormRow :label="t('streamInfo.title')" input-id="si-title">
+                <InputText id="si-title" v-model="title" v-filled aria-describedby="si-title-hint" class="long" :maxlength="limits.streamInfo.titleMax" :disabled="!loaded" />
+                <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ limits.streamInfo.titleMax }}</span></template>
+              </FormRow>
+              <FormRow :label="t('streamInfo.category')" input-id="si-category">
+                <AutoComplete
+                  v-model="category"
+                  input-id="si-category"
+                  class="long"
+                  :suggestions="categories"
+                  option-label="name"
+                  :disabled="!loaded"
+                  :placeholder="t('streamInfo.categoryHint')"
+                  @complete="search($event.query)"
+                />
+              </FormRow>
+              <FormRow :label="t('streamInfo.tags')" input-id="si-tags">
+                <div class="tags">
+                  <span v-for="tag in tags" :key="tag" class="tag" tabindex="-1">
+                    {{ tag }}
+                    <button type="button" :aria-label="t('streamInfo.removeTag', { tag })" @click="secondPress($event) || removeTag($event, tag)">×</button>
+                  </span>
+                  <InputText
+                    id="si-tags"
+                    :aria-label="t('streamInfo.addTagLabel')"
+                    :aria-describedby="tags.length >= limits.streamInfo.tagsMax ? 'si-tags-hint' : undefined"
+                    v-model="newTag"
+                    :placeholder="t('streamInfo.addTag', { max: limits.streamInfo.tagsMax })"
+                    :maxlength="limits.streamInfo.tagMax"
+                    :disabled="!loaded || tags.length >= limits.streamInfo.tagsMax"
+                    @keydown.enter.prevent="addTag"
+                  />
+                </div>
+                <!-- The box greys out at the limit: the hint says why, only then (the placeholder already names the limit). -->
+                <template v-if="tags.length >= limits.streamInfo.tagsMax" #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: limits.streamInfo.tagsMax, tagMax: limits.streamInfo.tagMax }) }}</span></template>
+              </FormRow>
+              <FormRow :label="t('streamInfo.language')" input-id="si-language">
+                <Select
+                  v-model="language"
+                  input-id="si-language" :aria-label="t('streamInfo.language')"
+                  :options="languages"
+                  option-label="label"
+                  option-value="value"
+                  :disabled="!loaded"
+                />
+              </FormRow>
+              <template #foot>
+                <Button ref="updateButton" :label="t('streamInfo.update')" :disabled="!loaded || busy" @click="filled($event) && save()" />
+              </template>
+            </FormPanel>
           </div>
-          <template #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: limits.streamInfo.tagsMax, tagMax: limits.streamInfo.tagMax }) }}</span></template>
-        </FormRow>
-        <FormRow :label="t('streamInfo.language')" input-id="si-language">
-          <Select
-            v-model="language"
-            input-id="si-language" :aria-label="t('streamInfo.language')"
-            :options="languages"
-            option-label="label"
-            option-value="value"
-            :disabled="!loaded"
-          />
-        </FormRow>
-        <template #foot>
-          <Button :label="t('streamInfo.update')" :disabled="!loaded || busy" @click="filled($event) && save()" />
-        </template>
-      </FormPanel>
-
-      <section class="tbl-wrap" aria-labelledby="si-templates">
-        <h3 id="si-templates" class="tbl-head">{{ t('streamInfo.templates.heading') }}</h3>
-        <div class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('streamInfo.templates.empty') }}</b></div>
-        <div class="tbl-foot"><span class="note">{{ t('streamInfo.scope') }}</span></div>
-      </section>
-    </div>
+        </TabPanel>
+        <TabPanel value="templates">
+          <div class="stream-info">
+            <section class="tbl-wrap" aria-labelledby="si-templates">
+              <h3 id="si-templates" class="sr-only">{{ t('streamInfo.templates.heading') }}</h3>
+              <div class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('streamInfo.templates.empty') }}</b></div>
+              <div class="tbl-foot"><span class="note">{{ t('streamInfo.scope') }}</span></div>
+            </section>
+          </div>
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
   </FullPage>
 </template>
 
@@ -70,6 +86,11 @@ import AutoComplete from 'openvue/autocomplete'
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -79,8 +100,8 @@ import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { keepFocus, nextRow, secondPress } from './page'
 import { servicesDown } from './status'
+import { keepFocus, nextRow, secondPress } from './page'
 import { errorToast, successToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import { filled, vFilled } from './validity'
@@ -88,14 +109,15 @@ import { filled, vFilled } from './validity'
 const LANGUAGES = ['zh', 'en', 'ja', 'ko']
 
 const { t, te } = useI18n()
+const section = ref<string | number>('now')
 const toast = useToast()
 const loaded = ref(false)
+const updateButton = ref<{ $el: HTMLElement }>()
 const busy = ref(false)
 const title = ref('')
 // While typing, the box holds the text; only a category picked from the list is saved.
 const category = ref<Schemas['Category'] | string | null>(null)
 const categories = ref<Schemas['Category'][]>([])
-const categoryName = computed(() => (typeof category.value === 'string' ? category.value : category.value?.name) || undefined)
 const tags = ref<string[]>([])
 const newTag = ref('')
 const language = ref('zh')
@@ -124,10 +146,16 @@ const synced = computed(() => !servicesDown.twitch && form.value === onTwitch.va
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
+/** Adds the typed tag; false (and says why) when Twitch would not take it, so the box keeps it to be corrected. */
 function addTag() {
   const tag = newTag.value.trim()
+  if (/\s/.test(tag)) {
+    toast.add(errorToast(t('streamInfo.tagSpace')))
+    return false
+  }
   if (tag && !tags.value.includes(tag) && tags.value.length < limits.streamInfo.tagsMax) tags.value = [...tags.value, tag]
   newTag.value = ''
+  return true
 }
 
 /** The × pressed goes with its tag: focus moves to the next tag, not its ×, else to the box. */
@@ -151,7 +179,7 @@ async function search(query: string) {
 
 async function save() {
   // A tag typed but not yet added with Enter is still meant to be saved.
-  addTag()
+  if (!addTag()) return
   const picked = category.value
   if (typeof picked === 'string' && picked.trim()) {
     toast.add(errorToast(t('streamInfo.pickCategory')))
@@ -178,6 +206,8 @@ async function save() {
   } finally {
     busy.value = false
   }
+  // The button was disabled while saving, which drops the focus.
+  await keepFocus(() => updateButton.value?.$el)
 }
 
 const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
@@ -199,7 +229,12 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
 .stream-info {
   display: grid;
   gap: 1rem;
-  max-width: 60rem;
+}
+
+.panel-state {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.75rem 1rem 0;
 }
 
 .synced {
@@ -222,6 +257,10 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
   max-width: 100%;
 }
 
+.long :deep(.p-autocomplete-input) {
+  width: 100%;
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -229,9 +268,11 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
   gap: 0.375rem;
 }
 
+/* The box goes under the tags once they leave it too little room. */
 .tags > .p-inputtext {
+  flex: 0 1 100%;
   min-width: 0;
-  max-width: 100%;
+  max-width: min(20rem, 100%);
 }
 
 /* The note names a Twitch scope, one long word. */
@@ -244,15 +285,21 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.125rem 0.25rem 0.125rem 0.625rem;
+  padding: 0.125rem 0.375rem 0.125rem 0.625rem;
   border-radius: 999px;
   background: var(--p-surface-800);
+  font-size: 0.875rem;
 }
 
 .tag button {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin: -0.125rem -0.25rem -0.125rem 0;
+  padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--p-surface-400);
+  font: inherit;
   cursor: pointer;
 }
 </style>
