@@ -1,6 +1,5 @@
 {
   "alerts": {
-    "eventCount": "{n} 種事件",
     "test": "試播",
     "testKind": "試播「{kind}」",
     "seconds": { "title": "顯示秒數", "of": "「{kind}」顯示秒數", "sound": "跟音效一樣長", "n": "{n} 秒" },
@@ -27,6 +26,12 @@
         "cleared": "已清空，沒有播",
         "stopped": "已緊急停止",
         "queue_full": "佇列已滿，沒有播"
+      },
+      "replayHint": "可以用目前的設定重播；重播不會重新寫入紀錄",
+      "row": {
+        "subscribe": "{name} 訂閱了",
+        "cheer": "{name} 送出 {bits} 小奇點",
+        "raid": "{name} 揪團 {viewers} 人"
       }
     },
     "anonymous": "匿名觀眾",

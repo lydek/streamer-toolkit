@@ -1,6 +1,0 @@
-{
-  "counter": {
-    "resetDone": "已將「{name}」歸零，原本是 {value}。",
-    "overlayName": "計數器 Overlay"
-  }
-}

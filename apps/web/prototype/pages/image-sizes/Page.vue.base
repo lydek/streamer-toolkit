@@ -5,21 +5,25 @@
         <SelectButton
           v-model="kind"
           :options="KINDS"
-          :option-label="(k: ImageKind) => t(`imageSizes.kinds.${k}`)"
+          :option-label="(k: ImageKind) => t(`imageSizes.kindsShort.${k}`)"
           :allow-empty="false"
           aria-labelledby="is-kind"
           aria-describedby="is-kind-hint"
-        />
-        <template #hint><span id="is-kind-hint">{{ t(`imageSizes.rules.${kind}`) }}</span></template>
+        >
+          <template #option="{ option }">
+            <i :class="KIND_ICONS[option as ImageKind]" aria-hidden="true"></i>
+            <span>{{ t(`imageSizes.kindsShort.${option}`) }}</span>
+          </template>
+        </SelectButton>
+        <template #hint><span id="is-kind-hint">{{ t(bgMode === 'color' ? `imageSizes.rulesColor.${kind}` : `imageSizes.rules.${kind}`) }}</span></template>
       </FormRow>
 
-      <FormRow :label="t('imageSizes.picture')" top>
+      <FormRow :label="t('imageSizes.picture')">
         <div class="drop">
           <FilePick
-            :drop-text="file ? file.name : t('imageSizes.drop')"
+            :drop-text="file ? file.name : t('imageSizes.dropAll', { mb: mb(limits.imageSizes.maxBytes) })"
             :label="t('imageSizes.pick')"
-            :hint="t('imageSizes.dropHint', { mb: mb(limits.imageSizes.maxBytes) })"
-            icon="pi pi-image"
+            icon="pi pi-upload"
             :accept="IMAGE_SIZES_ACCEPT"
             @pick="(files) => choose(files[0])"
           />
@@ -40,7 +44,7 @@
         <div class="crop-wrap">
           <ImageCropper v-model="crop" :src="source.url" :width="source.width" :height="source.height" :ratio="ratio" @commit="run" />
           <!-- The same rectangle as numbers, in the picture's pixels; 等比例 keeps its width ÷ height. -->
-          <fieldset class="crop-fields">
+          <fieldset class="crop-fields" aria-describedby="is-crop-hint">
             <legend class="sr-only">{{ t('imageSizes.cropFields') }}</legend>
             <span v-for="f in FIELDS" :key="f" class="crop-field">
               <label :for="`crop-${f}`">{{ f === 'w' ? t('imageSizes.cropW') : f === 'h' ? t('imageSizes.cropH') : f.toUpperCase() }}</label>
@@ -65,6 +69,7 @@
             <Button :label="t('imageSizes.cropReset')" size="small" text @click="resetCrop" />
           </fieldset>
         </div>
+        <template #hint><span id="is-crop-hint">{{ t('imageSizes.fitHint') }}</span></template>
       </FormRow>
 
       <!-- Padding: transparent, or a color the broadcaster picks (pad and a picked rectangle use it). -->
@@ -138,6 +143,9 @@ import Button from 'openvue/button'
 import SelectButton from 'openvue/selectbutton'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { KiB } from './units'
+import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 import { useRoute } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas } from './api'
@@ -161,11 +169,9 @@ import {
   zipName,
 } from './imageSizes'
 import { saveFile } from './save'
-import { KiB } from './units'
-import limits from '../api/limits.json'
-import { mb } from '../errorLimits'
 
 const KINDS: ImageKind[] = ['badge', 'points']
+const KIND_ICONS: Record<ImageKind, string> = { badge: 'pi pi-star', points: 'pi pi-circle' }
 const FITS: Fit[] = ['pad', 'crop', 'manual']
 const BACKGROUNDS = ['dark', 'light']
 // The Host's sizes (crates/host/src/image_sizes.rs), needed here only for the sample cards.
@@ -361,7 +367,6 @@ async function download() {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  max-width: 52rem;
 }
 
 .sec-head {
@@ -489,5 +494,11 @@ async function download() {
   margin: 0;
   color: var(--p-red-400);
   font-weight: 600;
+}
+
+@container view (max-width: 37.5rem) {
+  .results {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

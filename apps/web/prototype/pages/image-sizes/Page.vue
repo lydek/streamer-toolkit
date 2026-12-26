@@ -44,7 +44,7 @@
         <div class="crop-wrap">
           <ImageCropper v-model="crop" :src="source.url" :width="source.width" :height="source.height" :ratio="ratio" @commit="run" />
           <!-- The same rectangle as numbers, in the picture's pixels; 等比例 keeps its width ÷ height. -->
-          <fieldset class="crop-fields">
+          <fieldset class="crop-fields" aria-describedby="is-crop-hint">
             <legend class="sr-only">{{ t('imageSizes.cropFields') }}</legend>
             <span v-for="f in FIELDS" :key="f" class="crop-field">
               <label :for="`crop-${f}`">{{ f === 'w' ? t('imageSizes.cropW') : f === 'h' ? t('imageSizes.cropH') : f.toUpperCase() }}</label>
@@ -69,7 +69,7 @@
             <Button :label="t('imageSizes.cropReset')" size="small" text @click="resetCrop" />
           </fieldset>
         </div>
-        <template #hint>{{ t('imageSizes.fitHint') }}</template>
+        <template #hint><span id="is-crop-hint">{{ t('imageSizes.fitHint') }}</span></template>
       </FormRow>
 
       <!-- Padding: transparent, or a color the broadcaster picks (pad and a picked rectangle use it). -->

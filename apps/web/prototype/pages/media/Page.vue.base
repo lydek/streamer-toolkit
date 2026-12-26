@@ -28,7 +28,7 @@ const rewards = shallowRef<Schemas['Reward'][]>([])
 const usedBy = computed(() => {
   const titles = new Map(rewards.value.map((r) => [r.id, r.title]))
   const map = new Map<string, string[]>()
-  for (const r of rules.value) map.set(r.media_id, [...(map.get(r.media_id) ?? []), titles.get(r.reward_id) ?? r.reward_id])
+  for (const r of rules.value) map.set(r.media_id, [...(map.get(r.media_id) ?? []), t('sound.where.reward', { title: titles.get(r.reward_id) ?? r.reward_id })])
   return map
 })
 void api(client.GET('/api/admin/screen-tools/media-rules')).then((r) => (rules.value = r), () => {})

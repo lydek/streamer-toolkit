@@ -1,5 +1,5 @@
 <template>
-  <FullPage tile="rehearsal" :status="running ? t('rehearsal.running') : t('rehearsal.summary')">
+  <FullPage tile="rehearsal" :status="t('rehearsal.summary')">
     <div class="banner ok page">
       <i class="pi pi-shield" aria-hidden="true"></i>
       <span>{{ t('rehearsal.banner') }}</span>
@@ -8,12 +8,12 @@
     <div v-if="running" class="rh-running" role="status">
       <span class="dot" aria-hidden="true"></span>
       <span>{{ running.name ? t('app.labelled', { label: t('rehearsal.running'), value: running.name }) : t('rehearsal.running') }}</span>
-      <Button class="push" :label="t('rehearsal.stop')" icon="pi pi-stop" severity="danger" @click="stop" />
+      <Button id="rh-stop" class="push" :label="t('rehearsal.stop')" icon="pi pi-stop" severity="danger" @click="stop" />
     </div>
 
     <section class="section" aria-labelledby="rh-built-in">
       <div class="sec-head">
-        <h2 id="rh-built-in">{{ t('rehearsal.builtIn') }}</h2>
+        <h2 id="rh-built-in" tabindex="-1">{{ t('rehearsal.builtIn') }}</h2>
         <span id="rh-speed" class="sr-only">{{ t('rehearsal.speed') }}</span>
         <div class="push">
           <SelectButton
@@ -50,8 +50,7 @@
       <div class="push">
         <FilePick
           input-id="rh-file"
-          :label="t('rehearsal.file')"
-          :hint="t('rehearsal.fileHint', { kb: SCRIPT_MAX_BYTES / 1024 })"
+          :label="t('rehearsal.file', { kb: SCRIPT_MAX_BYTES / 1024 })"
           icon="pi pi-upload"
           accept=".json,application/json"
           :disabled="!!running"
@@ -67,7 +66,7 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import SelectButton from 'openvue/selectbutton'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError } from './api'
@@ -91,6 +90,13 @@ const speed = ref<Speed>('normal')
 const live = useLiveEvents()
 const running = computed(() => live.value.rehearsal)
 const failed = ref('')
+// A run starting greys the buttons and one ending removes the stop bar: focus goes to the stop button or the list instead of the page.
+watch(running, async (now) => {
+  await nextTick()
+  const at = document.activeElement
+  if (at && at !== document.body && !at.matches(':disabled')) return
+  document.getElementById(now ? 'rh-stop' : 'rh-built-in')?.focus()
+})
 
 function message(e: unknown) {
   if (!(e instanceof ApiError)) return String(e)
@@ -169,6 +175,10 @@ async function stop() {
   margin: 0;
 }
 
+.sec-head h2:focus {
+  outline: none;
+}
+
 .push {
   margin-left: auto;
 }
@@ -178,8 +188,8 @@ async function stop() {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-  gap: 0.875rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 1rem;
 }
 
 .mode-card {
@@ -214,12 +224,31 @@ async function stop() {
   padding-top: 0.25rem;
 }
 
+/* On a phone, one card a row: its name and words on the left, 開始 at the right. */
+@container view (max-width: 37.5rem) {
+  .mode-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mode-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem 1rem;
+    align-items: center;
+  }
+
+  .mode-act {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    padding-top: 0;
+  }
+}
+
 .own-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1rem;
-  max-width: 52rem;
   margin-top: 1.25rem;
   padding: 1rem 1.25rem;
   border-radius: 6px;

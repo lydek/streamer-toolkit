@@ -1,6 +1,6 @@
 <template>
   <!-- 訂閱馬拉松: the marathon timer, with its own overlay. -->
-  <FullPage tile="counter" overlay="marathon" :status="t('counter.marathon.summary')">
+  <FullPage tile="counter" :status="t('counter.marathon.summary')">
     <MarathonTimer :event="live.marathon" @error="report" />
   </FullPage>
 </template>

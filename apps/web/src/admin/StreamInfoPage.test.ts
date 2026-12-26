@@ -19,6 +19,8 @@ let put: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  // jsdom has no ResizeObserver, which the tabs use.
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     path === '/api/admin/stream-info'
       ? ok({ title: '週二點歌夜', category: { id: '26936', name: 'Music' }, tags: ['中文'], language: 'zh' })
@@ -48,7 +50,27 @@ const update = (w: Awaited<ReturnType<typeof open>>) => w.findAll('button').find
 it('names the tag limits from limits.json', async () => {
   signIn()
   const w = await open()
+  expect(w.get('#si-tags').attributes('placeholder')).toBe(`加標籤（最多 ${limits.streamInfo.tagsMax} 個）`)
+  expect(w.find('#si-tags-hint').exists()).toBe(false)
+  // Full: the box is off, and only now the row says why.
+  for (let i = 1; i < limits.streamInfo.tagsMax; i++) {
+    await w.get('#si-tags').setValue(`tag${i}`)
+    await w.get('#si-tags').trigger('keydown', { key: 'Enter' })
+  }
+  expect(w.get('#si-tags').attributes('disabled')).toBeDefined()
   expect(w.get('#si-tags-hint').text()).toBe(`最多 ${limits.streamInfo.tagsMax} 個，每個最多 ${limits.streamInfo.tagMax} 字`)
+})
+
+it('keeps a tag with a space in the box and says why, also when saving', async () => {
+  const w = await open()
+  const box = w.get<HTMLInputElement>('#si-tags')
+  await box.setValue('a b')
+  await box.trigger('keydown', { key: 'Enter' })
+  expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: t('streamInfo.tagSpace') }))
+  await update(w).trigger('click')
+  await flushPromises()
+  expect(put).not.toHaveBeenCalled()
+  expect(box.element.value).toBe('a b')
 })
 
 it("shows what Twitch has, and sends the changes", async () => {

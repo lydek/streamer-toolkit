@@ -5,7 +5,8 @@
         <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-stopwatch"></i></span>
         <div class="title">
           <h2>{{ t('counter.marathon.heading') }}</h2>
-          <span v-if="status" class="state">{{ t(stateKey) }}</span>
+          <!-- The page header already says what it does while it counts; another state says so here. -->
+          <span v-if="status && stateKey !== 'counter.marathon.running'" class="state">{{ t(stateKey) }}</span>
         </div>
         <output class="clock">{{ status ? clockText(remaining) : t('app.loading') }}</output>
       </div>
@@ -13,7 +14,7 @@
 
     <FormRow :label="t('counter.marathon.sub')" input-id="marathon-sub" end>
       <span class="unit-field">
-        <span aria-hidden="true">+</span>
+        <span aria-hidden="true">＋</span>
         <InputNumber
           v-model="sub.value.value"
           input-id="marathon-sub"
@@ -32,7 +33,7 @@
     </FormRow>
     <FormRow :label="t('counter.marathon.bits')" input-id="marathon-bits" end>
       <span class="unit-field">
-        <span aria-hidden="true">+</span>
+        <span aria-hidden="true">＋</span>
         <InputNumber
           v-model="bits.value.value"
           input-id="marathon-bits"
@@ -89,6 +90,7 @@
         <span class="unit-text">{{ t('counter.marathon.minutesUnit') }}</span>
         <Button type="submit" :label="t('counter.marathon.add')" icon="pi pi-plus" severity="secondary" :disabled="!status || !addMinutes" />
       </form>
+      <ObsStatusLink :label="t('counter.marathon.overlayName')" overlay="/overlay/marathon/" />
     </template>
   </FormPanel>
 </template>
@@ -96,14 +98,17 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import InputNumber from 'openvue/inputnumber'
+import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { remainingMs } from '../overlay/marathon/marathon'
 import { type Schemas, api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
+import ObsStatusLink from './ObsStatusLink.vue'
 import FormRow from './FormRow.vue'
 import { clockText } from '../clock'
+import { successToast } from './toasts'
 import limits from '../api/limits.json'
 
 const props = defineProps<{
@@ -158,11 +163,14 @@ async function pause(paused: boolean) {
   }
 }
 
+const toast = useToast()
 const addMinutes = ref<number | null>(10)
 async function add() {
   if (!addMinutes.value) return
   try {
-    await api(client.POST('/api/admin/counters/marathon/add', { body: { minutes: addMinutes.value } }))
+    const minutes = addMinutes.value
+    await api(client.POST('/api/admin/counters/marathon/add', { body: { minutes } }))
+    toast.add(successToast(t(minutes > 0 ? 'counter.marathon.added' : 'counter.marathon.removed', { n: Math.abs(minutes) })))
   } catch (e) {
     emit('error', e)
   }
@@ -171,7 +179,6 @@ async function add() {
 
 <style scoped>
 .marathon-panel {
-  max-width: 52rem;
   margin-top: 0.75rem;
 }
 
@@ -205,6 +212,7 @@ async function add() {
 
 .clock {
   margin-left: auto;
+  color: var(--p-primary-color);
   font-size: 1.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -225,5 +233,16 @@ async function add() {
 .unit-text {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+/* On a phone a number sits under its label. */
+@container view (max-width: 37.5rem) {
+  :deep(.form-row.end:has(.unit-field)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :deep(.form-row.end:has(.unit-field) .field) {
+    justify-self: start;
+  }
 }
 </style>

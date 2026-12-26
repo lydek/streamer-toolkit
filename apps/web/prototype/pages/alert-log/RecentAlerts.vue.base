@@ -2,13 +2,16 @@
   <!-- 最近事件 on the alerts page: what became of each alert this launch, and 重播 with the current settings.
        `compact` (the alerts drawer): the latest five under a smaller heading. -->
   <section :aria-labelledby="headingId" :class="{ compact }">
-    <component :is="compact ? 'h3' : 'h2'" :id="headingId">{{ t('alerts.recent.title') }}</component>
+    <div class="head">
+      <component :is="compact ? 'h3' : 'h2'" :id="headingId">{{ t('alerts.recent.title') }}</component>
+      <span v-if="!compact" class="muted hint">{{ t('alerts.recent.replayHint') }}</span>
+    </div>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="recent && !shown.length" class="muted">{{ t('alerts.recent.empty') }}</p>
     <!-- A table in a card, as the prototype; one outcome per alert, as the Host records it. -->
     <div v-else-if="recent" class="tbl-wrap">
       <ShownList v-slot="{ items }" :items="shown" head-class="tbl-top" :label="t('shownList.search.alerts')" :text="(r) => alertTitle(r.payload)">
-      <table class="table recent">
+      <table class="table recent" :class="{ 'two-up': !compact }">
         <thead>
           <tr>
             <th scope="col">{{ t('alerts.recent.cols.when') }}</th>
@@ -21,7 +24,7 @@
           <tr v-for="r in items" :key="r.id">
             <td :data-label="t('alerts.recent.cols.when')"><time :datetime="r.occurredAt">{{ formatClock(r.occurredAt) }}</time></td>
             <td :data-label="t('alerts.recent.cols.what')" class="what">
-              {{ alertTitle(r.payload) }}
+              {{ title(r.payload) }}
               <span v-if="r.source === 'simulation'" class="tag">{{ t('alerts.recent.simulated') }}</span>
             </td>
             <td :data-label="t('alerts.recent.cols.outcome')">
@@ -49,7 +52,7 @@ import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import { alertTitle } from '../overlay/alerts/alerts'
 import { ApiError, type Schemas, api, client } from './api'
-import { errorToast, successToast } from './toasts'
+import { errorToast, infoToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import { useSteadyRows } from './steadyRows'
 import { formatClock } from '../format'
@@ -110,6 +113,14 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
   }
 })
 
+// The page's rows word three kinds as the old table does; the drawer keeps the overlay's words, as the old drawer.
+function title(p: Schemas['AlertPayload']): string {
+  if (!props.compact && p.kind === 'subscribe') return t('alerts.recent.row.subscribe', { name: p.userName })
+  if (!props.compact && p.kind === 'cheer') return t('alerts.recent.row.cheer', { name: p.userName, bits: p.bits })
+  if (!props.compact && p.kind === 'raid') return t('alerts.recent.row.raid', { name: p.userName, viewers: p.viewers })
+  return alertTitle(p)
+}
+
 /** The outcome tag's look: played (green), waiting, a problem the streamer can fix (the sound file missing), or not
  *  played on purpose or by circumstance (grey). The words always say which; the colour is never the only cue. */
 function look(o: Schemas['Outcome'] | null): { kind: string; icon: string } {
@@ -120,7 +131,7 @@ function look(o: Schemas['Outcome'] | null): { kind: string; icon: string } {
 }
 
 const say = (text: string, error: boolean) =>
-  props.notify ? props.notify(text, error) : toast.add(error ? errorToast(text) : successToast(text))
+  props.notify ? props.notify(text, error) : toast.add(error ? errorToast(text) : infoToast(text))
 
 async function replay(id: string) {
   busy.value = id
@@ -137,6 +148,22 @@ async function replay(id: string) {
 </script>
 
 <style scoped>
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.head h2 {
+  margin: 0;
+}
+
+.compact .head {
+  margin: 0;
+}
+
 .compact {
   /* Size containment drops the width a flex parent would take from the content, so it takes the whole row. */
   width: 100%;
@@ -173,7 +200,7 @@ async function replay(id: string) {
     'when outcome end';
   align-items: center;
   gap: 0.25rem 0.625rem;
-  padding: 0.5rem 0.625rem;
+  padding: 0.5rem 0;
   border-bottom: 1px solid var(--p-content-border-color);
 }
 
@@ -233,8 +260,29 @@ time {
   color: var(--p-text-muted-color);
 }
 
+.hint {
+  font-size: 0.875rem;
+}
+
 .recent .end {
   text-align: end;
+}
+
+/* Narrow rows: cells start at the top, the outcome keeps its own width, 重播 keeps its words. */
+.recent tbody tr {
+  align-items: start;
+}
+
+.recent .outcome {
+  justify-self: start;
+}
+
+.recent .end :deep(.p-button .p-button-label) {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
 }
 
 time {
@@ -272,8 +320,8 @@ time {
 }
 
 .outcome.bad {
-  background: color-mix(in srgb, var(--p-yellow-400) 18%, transparent);
-  color: var(--p-yellow-300);
+  background: color-mix(in srgb, var(--p-red-400) 18%, transparent);
+  color: var(--p-red-300);
 }
 
 .outcome.wait,

@@ -85,6 +85,7 @@ import InputText from 'openvue/inputtext'
 import SelectButton from 'openvue/selectbutton'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useToast } from 'openvue/usetoast'
 import { countdownText } from '../clock'
 import { type BreakCard, breakLeftMs } from '../overlay/break/breakCard'
 import { type Schemas, api, client } from './api'
@@ -92,6 +93,7 @@ import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import { countdownOf, hideBreak, showBreak } from './screenTools'
+import { infoToast } from './toasts'
 import limits from '../api/limits.json'
 
 type Mode = BreakCard['mode']
@@ -103,6 +105,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ error: [unknown] }>()
 const { t } = useI18n()
+const toast = useToast()
 
 const now = ref(Date.now())
 const ticker = setInterval(() => (now.value = Date.now()), 500)
@@ -161,6 +164,7 @@ async function show() {
   if (!ok) return
   try {
     await showBreak(countdownOf({ mode: saved.mode.value, minutes: saved.minutes.value, untilTime: saved.until_time.value }))
+    toast.add(infoToast(t('screenTools.breakStarted')))
   } catch (e) {
     emit('error', e)
   }
@@ -214,7 +218,7 @@ async function hide() {
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 6px;
-  background: var(--p-surface-800);
+  background: repeating-conic-gradient(var(--p-surface-800) 0% 25%, var(--p-surface-900) 0% 50%) 0 0 / 1.25rem 1.25rem;
 }
 
 .card {

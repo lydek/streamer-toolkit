@@ -17,18 +17,8 @@
           </button>
         </div>
         <div class="tab-end">
-          <InputText
-            v-if="searchable"
-            v-show="tab === 'global'"
-            v-model="query"
-            class="search"
-            type="search"
-            autocomplete="off"
-            :placeholder="t('counter.search')"
-            :aria-label="t('counter.search')"
-          />
-          <!-- Where the counter overlay is in OBS (prototype). -->
-          <ObsStatusLink v-show="tab === 'global'" overlay="/overlay/counter/" />
+          <!-- Where the counter overlay is in OBS. -->
+          <ObsStatusLink v-show="tab === 'global'" :label="t('counter.overlayName')" overlay="/overlay/counter/" />
           <Button
             v-show="tab === 'global'"
             ref="addCounterBtn"
@@ -71,12 +61,9 @@
         <div v-else-if="!counters.length" class="tbl-wrap">
           <div class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
         </div>
-        <div v-else-if="!matches.length" class="tbl-wrap">
-          <div class="empty" role="status"><i class="pi pi-search" aria-hidden="true"></i><b>{{ t('counter.noMatch') }}</b></div>
-        </div>
         <!-- Only the rows on screen are mounted, and those that were used: a row holds what is typed in it and the saves under way. -->
-        <div v-show="counters?.length && matches.length">
-          <ShownList ref="globalList" v-slot="{ items }" :items="matches" :find="q" :label="t('counter.search')" :text="(c) => `${c.name}\n${c.command}`">
+        <div v-show="counters?.length">
+          <ShownList ref="globalList" v-slot="{ items }" :items="counters ?? []" :label="t('counter.search')" :text="(c) => `${c.name}\n!${c.command}`">
             <ul class="ctr-list" @focusin="touch">
               <CounterRow
                 v-for="{ c, on } in rowsFor(items)"
@@ -140,7 +127,7 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, reactive, ref, shallowRef, useTemplateRef } from 'vue'
+import { nextTick, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
@@ -198,13 +185,7 @@ async function showNew(before: { id: string }[] = [], after: { id: string }[] = 
   row?.scrollIntoView?.({ block: 'center' })
 }
 
-// A long list shows its first rows with a way to more (ShownList), and can be searched.
-const query = ref('')
-const searchable = computed(() => (counters.value?.length ?? 0) > 15 || !!query.value)
-const q = computed(() => (searchable.value ? query.value.trim().replace(/^!/, '').toLowerCase() : ''))
-const matches = computed(() =>
-  (counters.value ?? []).filter((c) => !q.value || [c.name, c.command].some((s) => s.toLowerCase().includes(q.value))),
-)
+// A long list shows its first rows with a way to more (ShownList), and can be searched there, in the row with its pager.
 const touched = reactive(new Set<string>())
 /** The rows to mount: those on screen, and the used ones off it, which stay hidden. */
 function rowsFor(items: Schemas['CounterBody'][]) {
@@ -220,6 +201,8 @@ const report = (e: unknown) =>
   toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 // Chat commands change values without this page asking; the live values are the newest.
 const valueOf = (c: Schemas['CounterBody']) => live.value.counters?.find((v) => v.id === c.id)?.value ?? c.value
+// A rename is saved in its row only, so the live list holds the name the viewers see.
+const nameOf = (c: Schemas['CounterBody']) => live.value.counters?.find((v) => v.id === c.id)?.name ?? c.name
 
 async function toggleAddCounter() {
   addingCounter.value = !addingCounter.value
@@ -269,7 +252,6 @@ async function create() {
     newName.value = ''
     newCommand.value = ''
     addingCounter.value = false
-    query.value = ''
     const before = counters.value
     await load()
     await showNew(before, counters.value, globalPanel.value)
@@ -309,10 +291,15 @@ async function viewerCounterDeleted(c: Schemas['ViewerCounterBody']) {
 }
 
 const step = (c: Schemas['CounterBody'], delta: 1 | -1) => stepCounter(c.id, delta).catch(report)
-const reset = (c: Schemas['CounterBody']) => resetCounter(c.id).catch(report)
+function reset(c: Schemas['CounterBody']) {
+  const before = valueOf(c)
+  return resetCounter(c.id)
+    .then(() => toast.add(successToast(t('counter.resetDone', { name: nameOf(c), value: before }))))
+    .catch(report)
+}
 
 async function deleted(c: Schemas['CounterBody']) {
-  toast.add(successToast(t('counter.deleted', { name: c.name })))
+  toast.add(successToast(t('counter.deleted', { name: nameOf(c) })))
   await load()
   // The deleted card took the focused button with it.
   await keepFocus(() => addCounterBtn.value?.$el)
@@ -369,18 +356,11 @@ void loadViewerCounters()
   background: var(--p-surface-900);
 }
 
-.search {
-  flex: 0 1 14rem;
-  min-width: 0;
-  max-width: 100%;
-}
-
 .tab-end > * {
   max-width: 100%;
 }
 
 .viewer-wrap {
-  max-width: 52rem;
   margin-top: 0;
 }
 
@@ -390,7 +370,6 @@ void loadViewerCounters()
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.75rem 1rem;
-  max-width: 52rem;
   padding: 0.875rem 1rem;
   border-radius: 6px;
   background: var(--p-surface-900);

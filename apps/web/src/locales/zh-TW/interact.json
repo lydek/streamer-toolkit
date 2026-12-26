@@ -204,7 +204,6 @@
     "editFor": "編輯：{name}",
     "deleteFor": "刪除：{name}",
     "search": "搜尋計數器",
-    "noMatch": "找不到計數器",
     "reset": "歸零",
     "more": "更多：{name}",
     "delete": "刪除",
@@ -231,7 +230,10 @@
       "running": "倒數中",
       "paused": "已暫停",
       "waiting": "等開播才倒數",
-      "done": "時間到了"
+      "done": "時間到了",
+      "overlayName": "馬拉松 Overlay",
+      "added": "已加 {n} 分鐘。",
+      "removed": "已減 {n} 分鐘。"
     },
     "viewers": {
       "heading": "每位觀眾各自的計數",
@@ -251,7 +253,9 @@
       "hideAll": "收起",
       "searchCounters": "搜尋計數器",
       "deleteNote": "這個計數和每位觀眾的數字都會移除。"
-    }
+    },
+    "resetDone": "已將「{name}」歸零，原本是 {value}。",
+    "overlayName": "計數器 Overlay"
   },
   "cardStyle": {
     "summary": "觀眾打卡時在 OBS 顯示的集點卡",
