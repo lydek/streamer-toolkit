@@ -128,7 +128,9 @@
     "searchPlaylists": "搜尋歌單",
     "searchRules": "搜尋場景對應",
     "summary": "依 OBS 場景自動播放或停止",
-    "addToScene": "加進場景",
+    "notInScene": "「{scene}」有對應的歌單，但背景音樂 Overlay 不在這個場景，直播聽不到音樂。",
+    "addTo": "加進「{scene}」",
+    "addedTo": "已把背景音樂 Overlay 加進「{scene}」。",
     "currentScene": "目前場景：{scene}",
     "library": "音樂庫",
     "librarySummary": "{n} 首 · mp3、wav、ogg",
@@ -153,6 +155,7 @@
     "delete": "刪除",
     "confirmDelete": "確定刪除",
     "cancel": "取消",
+    "deleteFor": "刪除 {name}",
     "deleteNote": "這首歌會從音樂庫和所有歌單移除，檔案也會刪除。",
     "deletePlaylistNote": "只刪除歌單，歌曲還留在音樂庫。",
     "imported": "已匯入 {n} 首。",
@@ -171,7 +174,6 @@
       "shuffle": "隨機播放",
       "position": "播放進度",
       "volume": "背景音樂音量",
-      "volumeShort": "背景音樂",
       "offAir": "Overlay 沒有連線",
       "stopped": "已停止",
       "playing": "播放中：{title}",
@@ -201,7 +203,8 @@
       "delete": "刪除對應",
       "newName": "場景對應 {n}",
       "playlistGone": "歌單不見了",
-      "unmapped": "「{scene}」沒有對應，切過去會停止播放"
+      "unmappedList": "沒有對應的場景：{scenes}",
+      "unmappedMore": "{scenes} 等 {n} 個"
     },
     "trackUsedBy": "這些場景對應的歌單裡有這首歌：",
     "playlistUsedBy": "這些場景對應會停用，並顯示「歌單不見了」："

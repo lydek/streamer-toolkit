@@ -5,15 +5,11 @@
     </p>
 
     <div class="player">
-      <div class="cover kind-icon" aria-hidden="true">
-        <i class="pi pi-headphones"></i>
-      </div>
-
       <div class="pl-main">
         <div class="pl-head">
           <div class="pl-title">
-            <b class="now">{{ status ? playerLine(status) : t('app.loading') }}</b>
-            <span v-if="where" class="muted where">{{ where }}</span>
+            <b class="now" :title="status?.track && status.onAir ? status.track.title : undefined">{{ !status ? t('app.loading') : status.track && status.onAir ? status.track.title : playerLine(status) }}</b>
+            <span v-if="where" class="where">{{ where }}</span>
           </div>
           <div class="pl-pick">
             <Select
@@ -41,6 +37,7 @@
         </div>
 
         <div class="slider prog">
+          <span class="time">{{ formatLength(seekDraft ?? position) }}</span>
           <input
             id="player-position"
             type="range"
@@ -48,7 +45,7 @@
             :max="track?.durationMs ?? 0"
             step="1000"
             :value="seekDraft ?? position"
-            :disabled="!track"
+            :disabled="!track?.durationMs"
             :aria-label="t('music.player.position')"
             :aria-valuetext="timeText"
             @input="drag"
@@ -57,61 +54,63 @@
             @pointercancel="release"
             @blur="release"
           />
-          <output for="player-position" class="time">{{ timeText }}</output>
+          <span class="time">{{ total }}</span>
         </div>
       </div>
 
-      <div class="controls">
-        <Button
-          icon="pi pi-step-backward"
-          text
-          rounded
-          :aria-label="t('music.player.previous')"
-          :disabled="!track"
-          @click="send({ action: 'previous' })"
-        />
-        <Button
-          :icon="playing ? 'pi pi-pause' : 'pi pi-play'"
-          rounded
-          class="play-big"
-          :aria-label="t(playing ? 'music.player.pause' : 'music.player.play')"
-          :disabled="!status || (!playing && !chosen)"
-          @click="playing ? send({ action: 'pause' }) : send({ action: 'play', playlist: chosen })"
-        />
-        <Button
-          icon="pi pi-step-forward"
-          text
-          rounded
-          :aria-label="t('music.player.next')"
-          :disabled="!track"
-          @click="send({ action: 'next' })"
-        />
-        <Button
-          icon="pi pi-stop"
-          text
-          rounded
-          :aria-label="t('music.player.stop')"
-          :disabled="!track"
-          @click="send({ action: 'stop' })"
-        />
-      </div>
-
-      <!-- Dragging changes only the number shown; letting go saves it. -->
-      <div class="pl-vol">
-        <div class="vol-row">
-          <label for="player-volume">{{ t('music.player.volumeShort') }}</label>
-          <input
-            id="player-volume"
-            type="range"
-            min="0"
-            max="100"
-            :value="volumeDraft ?? status?.volume ?? 0"
-            :disabled="!status"
-            :aria-label="t('music.player.volume')"
-            @input="volumeDraft = Number(($event.target as HTMLInputElement).value)"
-            @change="saveOptions(volumeDraft ?? status!.volume, status!.shuffle)"
+      <div class="pl-act">
+        <div class="controls">
+          <Button
+            icon="pi pi-step-backward"
+            text
+            rounded
+            :aria-label="t('music.player.previous')"
+            :disabled="!track"
+            @click="send({ action: 'previous' })"
           />
-          <output for="player-volume">{{ volumeDraft ?? status?.volume ?? 0 }}%</output>
+          <Button
+            :icon="playing ? 'pi pi-pause' : 'pi pi-play'"
+            rounded
+            class="play-big"
+            :aria-label="t(playing ? 'music.player.pause' : 'music.player.play')"
+            :disabled="!status || (!playing && !chosen)"
+            @click="playing ? send({ action: 'pause' }) : send({ action: 'play', playlist: chosen })"
+          />
+          <Button
+            icon="pi pi-step-forward"
+            text
+            rounded
+            :aria-label="t('music.player.next')"
+            :disabled="!track"
+            @click="send({ action: 'next' })"
+          />
+          <Button
+            icon="pi pi-stop"
+            text
+            rounded
+            :aria-label="t('music.player.stop')"
+            :disabled="!track"
+            @click="send({ action: 'stop' })"
+          />
+        </div>
+
+        <!-- Dragging changes only the number shown; letting go saves it. -->
+        <div class="pl-vol">
+          <div class="vol-row">
+            <i class="pi pi-volume-down" aria-hidden="true"></i>
+            <input
+              id="player-volume"
+              type="range"
+              min="0"
+              max="100"
+              :value="volumeDraft ?? status?.volume ?? 0"
+              :disabled="!status"
+              :aria-label="t('music.player.volume')"
+              @input="volumeDraft = Number(($event.target as HTMLInputElement).value)"
+              @change="saveOptions(volumeDraft ?? status!.volume, status!.shuffle)"
+            />
+            <output for="player-volume">{{ volumeDraft ?? status?.volume ?? 0 }}%</output>
+          </div>
         </div>
       </div>
     </div>
@@ -128,6 +127,7 @@ import { positionMs } from '../overlay/bgm/player'
 import { type Schemas, api, client } from './api'
 import { formatLength } from '../clock'
 import { playerLine } from './music'
+import { EMPTY } from './units'
 
 const props = defineProps<{
   /** The latest `bgm.player` event; `undefined` until the live connection has it. */
@@ -159,7 +159,9 @@ onBeforeUnmount(() => {
 })
 const position = computed(() => (props.event ? positionMs(props.event.payload, props.event.occurredAt, now.value) : 0))
 const seekDraft = ref<number>()
-const timeText = computed(() => `${formatLength(seekDraft.value ?? position.value)} / ${formatLength(track.value?.durationMs ?? 0)}`)
+// A track not measured yet has no length.
+const total = computed(() => (track.value && !track.value.durationMs ? EMPTY : formatLength(track.value?.durationMs ?? 0)))
+const timeText = computed(() => `${formatLength(seekDraft.value ?? position.value)} / ${total.value}`)
 
 const volumeDraft = ref<number>()
 // The saved volume has arrived: show it again.
@@ -222,28 +224,21 @@ async function saveOptions(volume: number, shuffle: boolean) {
   font-size: 0.875rem;
 }
 
-.player {
+/* One row where there is room; else the title and position take a row over the buttons and the volume, and those
+   part too in the narrowest places. By the room itself: the home drawer is narrow however wide the window is. */
+.player,
+.pl-act {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem 1.25rem;
-}
-
-.cover {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 6px;
-  font-size: 1.25rem;
-  flex-shrink: 0;
+  gap: 0.75rem 1.25rem;
 }
 
 .pl-main {
   display: flex;
+  flex: 4 1 32rem;
   flex-direction: column;
   gap: 0.5rem;
-  flex: 1 1 16rem;
   min-width: 0;
 }
 
@@ -254,19 +249,27 @@ async function saveOptions(volume: number, shuffle: boolean) {
   gap: 0.5rem 0.75rem;
 }
 
+/* The title grows from a set basis, so where the playlist picker wraps hangs on the width, not on how long the title is;
+   a long title is cut on one line (its full text is in the tooltip). */
 .pl-title {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 10rem;
   min-width: 0;
 }
 
 .now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 1rem;
-  overflow-wrap: anywhere;
 }
 
+/* Never cut short: 「第 2 / 14 首」 would read as another number. */
 .where {
-  font-size: 0.875rem;
   overflow-wrap: anywhere;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 
 .pl-pick {
@@ -304,24 +307,21 @@ async function saveOptions(volume: number, shuffle: boolean) {
   white-space: nowrap;
 }
 
+.pl-act {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
 .pl-vol {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  flex: 0 1 15rem;
-  min-width: min(12rem, 100%);
+  flex: 1 1 9rem;
+  min-width: 0;
 }
 
 .vol-row {
   display: grid;
-  grid-template-columns: 4.5rem minmax(4rem, 1fr) 2.75rem;
+  grid-template-columns: auto minmax(4rem, 1fr) 2.75rem;
   align-items: center;
   gap: 0.5rem;
-}
-
-.vol-row label {
-  color: var(--p-text-muted-color);
-  font-size: 0.8125rem;
 }
 
 .vol-row output {
@@ -333,7 +333,7 @@ async function saveOptions(volume: number, shuffle: boolean) {
   flex-wrap: wrap;
 }
 
-/* The prototype's big yellow play button; dark icon on yellow for contrast (WCAG 1.4.11 and 1.4.3). */
+/* The big yellow play button; dark icon on yellow for contrast (WCAG 1.4.11 and 1.4.3). */
 .play-big {
   width: 2.75rem;
   height: 2.75rem;
