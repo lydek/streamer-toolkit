@@ -18,6 +18,8 @@ const summary = (endedAt: string | null, endedSinceLaunch = true): Schemas['Stre
   chatMessages: 1204,
   firstChats: 8,
   alerts: 6,
+  songsSung: 14,
+  title: 'Karaoke night',
 })
 
 /** Opens home with Twitch's status `stream` in the snapshot; `push` sends a later status. */

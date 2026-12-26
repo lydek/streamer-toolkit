@@ -1,6 +1,6 @@
 //! This stream's numbers for the home page's stage card: the latest stream session (live, or the last one until the
-//! next starts) with what the activity, redemption and chat modules recorded during it. Each module answers for its own
-//! table; nothing joins across them. Admin routes; the caller adds the token check.
+//! next starts) with what the activity, redemption, chat and songs modules recorded during it. Each module answers for
+//! its own table; nothing joins across them. Admin routes; the caller adds the token check.
 
 use std::path::PathBuf;
 
@@ -64,6 +64,10 @@ pub(crate) struct StreamSummary {
     chat_messages: u32,
     /// Viewers' first messages in the channel (第一次聊天) during the session.
     first_chats: u32,
+    /// Songs finished (唱完了) during the session.
+    songs_sung: u32,
+    /// The title the last check saw; `null` when none did.
+    title: Option<String>,
 }
 
 fn time_text(t: Timestamp) -> String {
@@ -241,6 +245,7 @@ async fn summary(
     let counts = activity::session_counts(pool, &session.id).await?;
     let redemptions = redemption::count_between(pool, session.started_at, session.ended_at).await?;
     let (chat_messages, first_chats) = chat::session_chat_counts(pool, &session.id, bot).await?;
+    let songs_sung = songs::count_sung_between(pool, session.started_at, session.ended_at).await?;
     Ok(Some(StreamSummary {
         started_at: time_text(session.started_at),
         ended_at: session.ended_at.map(time_text),
@@ -254,6 +259,8 @@ async fn summary(
         redemptions: u32::try_from(redemptions).unwrap_or(u32::MAX),
         chat_messages,
         first_chats,
+        songs_sung,
+        title: session.title,
     }))
 }
 

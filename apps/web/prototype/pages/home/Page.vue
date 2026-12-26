@@ -254,7 +254,7 @@
     <SongsDrawer v-if="seen.has('songs')" :title="moduleName('songs')" :changed="songsChanged" />
     <ShoutoutDrawer v-if="seen.has('shoutouts')" :title="moduleName('shoutouts')" :live="live" />
     <AvatarDrawer v-if="seen.has('avatar')" :title="moduleName('avatar')" :live="live" />
-    <ViewersDrawer v-if="seen.has('viewers')" :title="moduleName('viewers')" />
+    <ViewersDrawer v-if="seen.has('viewers')" :title="moduleName('viewers')" :viewers="newViewers" />
     <AppDrawer id="raids" :title="moduleName('raids')" full-page="/raids">
       <template #now>
         <p>{{ t('raids.tile') }}</p>
@@ -311,10 +311,8 @@ import { hideBreak, showBreak } from '../../../src/admin/screenTools'
 import { changesCredits, changesFeed, feedResult, feedText } from '../../../src/admin/feed'
 import { changesRecords } from '../../../src/admin/redemptions'
 import { modes } from '../shell/modes'
-import { TOTAL_VIEWERS } from '../viewers/store'
 import { botAccount } from '../shell/botAccount'
-import { NEW_VIEWERS_TODAY } from '../shell/demo'
-import ViewersDrawer from '../shell/ViewersDrawer.vue'
+import ViewersDrawer from '../../../src/admin/ViewersDrawer.vue'
 import ProfileDone from '../shell/ProfileDone.vue'
 import { useHomeLists } from '../../../src/admin/homeLists'
 import { maskWaiting } from '../../../src/admin/pendingCounts'
@@ -424,7 +422,7 @@ const seen = ref(new Set<string>())
 watch(drawer.current, (id) => id && seen.value.add(id), { immediate: true })
 // Kept here, not in the drawer, so messages keep arriving while it is closed.
 const chatLog = shallowRef(EMPTY_LOG)
-const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon, songRules, loadExtras } = useHomeData(
+const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon, newViewers, loadNewViewers, songRules, loadExtras } = useHomeData(
   drawer,
   (e) => drawerFailed(e),
 )
@@ -588,7 +586,7 @@ const lines = computed(() =>
   tileLines(
     {
       live: live.value, unfulfilled: unfulfilled.value, mode: modes.active,
-      viewers: { total: TOTAL_VIEWERS, today: NEW_VIEWERS_TODAY }, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, lists,
+      recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, newViewers: newViewers.value, viewersMasked: masking.value && isMasked('viewers'), lists,
       // 開播前 has no stream to count yet: the last one's alerts and messages are not this one's.
       session: shownStage.value === 'before' ? undefined : stage.session.value,
       stats: statsLine(), summary: summaryLine(), mixer: mixerLine(),
@@ -837,6 +835,7 @@ onMounted(async () => {
   await run(async () => {})
   void loadSounds()
   void loadCredits()
+  void loadNewViewers()
   loadExtras()
   // The opener is a tile: wait until the tiles are drawn.
   await new Promise<void>((done) => watch(updateRead, (read) => read && done(), { immediate: true }))

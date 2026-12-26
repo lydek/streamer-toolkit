@@ -242,11 +242,7 @@
     <CommandsDrawer v-if="seen.has('commands')" :title="moduleName('commands')" @changed="loadTimers" />
     <SongsDrawer v-if="seen.has('songs')" :title="moduleName('songs')" :changed="songsChanged" />
     <ShoutoutDrawer v-if="seen.has('shoutouts')" :title="moduleName('shoutouts')" :live="live" />
-    <AppDrawer id="viewers" :title="moduleName('viewers')" full-page="/viewers">
-      <template #now>
-        <p>{{ t('viewers.tile') }}</p>
-      </template>
-    </AppDrawer>
+    <ViewersDrawer v-if="seen.has('viewers')" :title="moduleName('viewers')" :viewers="newViewers" />
     <AppDrawer id="chat-filter" :title="moduleName('chat-filter')" full-page="/chat-filter">
       <template #now>
         <p>{{ t('chatFilter.tile') }}</p>
@@ -356,6 +352,7 @@ const ScreenToolsDrawer = lazy(() => import('./ScreenToolsDrawer.vue'))
 const ShoutoutDrawer = lazy(() => import('./ShoutoutDrawer.vue'))
 const SongsDrawer = lazy(() => import('./SongsDrawer.vue'))
 const SoundDrawer = lazy(() => import('./SoundDrawer.vue'))
+const ViewersDrawer = lazy(() => import('./ViewersDrawer.vue'))
 
 const { t, te, locale } = useI18n()
 const toast = useToast()
@@ -405,7 +402,7 @@ const seen = ref(new Set<string>())
 watch(drawer.current, (id) => id && seen.value.add(id), { immediate: true })
 // Kept here, not in the drawer, so messages keep arriving while it is closed.
 const chatLog = shallowRef(EMPTY_LOG)
-const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon } = useHomeData(
+const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon, newViewers, loadNewViewers } = useHomeData(
   drawer,
   (e) => drawerFailed(e),
 )
@@ -560,7 +557,7 @@ const IMMEDIATE_TILES = new Set(['mixer', 'scene', 'screen-tools', 'bgm', 'count
 const lines = computed(() =>
   tileLines(
     {
-      live: live.value, unfulfilled: unfulfilled.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, lists,
+      live: live.value, unfulfilled: unfulfilled.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, newViewers: newViewers.value, viewersMasked: masking.value && isMasked('viewers'), lists,
       // 開播前 has no stream to count yet: the last one's alerts and messages are not this one's.
       session: shownStage.value === 'before' ? undefined : stage.session.value,
       stats: statsLine(), summary: summaryLine(), mixer: mixerLine(),
@@ -838,6 +835,7 @@ onMounted(async () => {
   await run(async () => {})
   void loadSounds()
   void loadCredits()
+  void loadNewViewers()
   // The opener is a tile: wait until the tiles are drawn.
   await new Promise<void>((done) => watch(updateRead, (read) => read && done(), { immediate: true }))
   await focusReturnTarget()

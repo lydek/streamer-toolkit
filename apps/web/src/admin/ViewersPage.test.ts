@@ -26,7 +26,9 @@ const viewer = (id: string, more: Partial<Schemas['ViewerListItem']> = {}): Sche
   test: false,
   group_ids: [],
   checkins: 3,
+  first_seen_at: new Date().toISOString(),
   last_seen_at: new Date().toISOString(),
+  first_chat: false,
   ...more,
 })
 let answer: Schemas['ViewerList']

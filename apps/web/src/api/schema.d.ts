@@ -9049,6 +9049,11 @@ export interface components {
             raids: number;
             /** Format: int32 */
             redemptions: number;
+            /**
+             * Format: int32
+             * @description Songs finished (唱完了) during the session.
+             */
+            songsSung: number;
             /** @description Twitch's start time (RFC 3339). */
             startedAt: string;
             /**
@@ -9056,6 +9061,8 @@ export interface components {
              * @description New subs and resubs, each gifted sub included.
              */
             subs: number;
+            /** @description The title the last check saw; `null` when none did. */
+            title?: string | null;
         };
         /** @description What the streaming software shows right now; [`StreamingState::default`] while it is not connected. */
         StreamingState: {
@@ -9491,6 +9498,10 @@ export interface components {
              */
             checkins: number;
             display_name: string;
+            /** @description With `new_since`: they wrote their first message in the channel (第一次聊天) since then. */
+            first_chat: boolean;
+            /** @description RFC 3339. */
+            first_seen_at: string;
             /** @description The custom groups they are in; empty with custom groups off. */
             group_ids: string[];
             last_seen_at: string;
@@ -21107,7 +21118,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Column to order by; default `last_seen`. Viewers equal in it are most recently seen first. */
-                sort?: "last_seen" | "viewer" | "checkins";
+                sort?: "last_seen" | "first_seen" | "viewer" | "checkins";
                 /** @description Direction of `sort`; default `desc`. */
                 order?: "asc" | "desc";
                 /** @description Part of the login or display name. */
@@ -21115,6 +21126,8 @@ export interface operations {
                 role?: "broadcaster" | "moderator" | "vip" | "subscriber" | "test";
                 /** @description A custom group's ID; ignored with custom groups off. */
                 group?: string;
+                /** @description Only viewers first seen at this time (RFC 3339) or later, each with `first_chat`. */
+                new_since?: string;
                 offset?: number;
                 /** @description Page size, 1 to 200; 50 without one. */
                 limit?: number;
@@ -21133,7 +21146,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewerList"];
                 };
             };
-            /** @description `viewers.invalid_query`: a bad role, sort, order or page size */
+            /** @description `viewers.invalid_query`: a bad role, sort, order, time or page size */
             400: {
                 headers: {
                     [name: string]: unknown;

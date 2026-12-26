@@ -73,7 +73,7 @@ const queueChanged = (stages: Schemas['QueueStatus'][]) => stages.forEach((q) =>
 
 const session: Schemas['StreamSummary'] = {
   startedAt: STARTED, endedAt: null, endedSinceLaunch: false, peakViewers: 58, follows: 3, subs: 5, bits: 1200,
-  raids: 1, redemptions: 42, chatMessages: 128, firstChats: 8, alerts: 6,
+  raids: 1, redemptions: 42, chatMessages: 128, firstChats: 8, alerts: 6, songsSung: 3, title: '【唱歌】週二點歌夜 🎤 !點歌 開放中',
 }
 
 // The look the user picked stays across reloads and visits, as the Host keeps it. The sandboxed overlay previews

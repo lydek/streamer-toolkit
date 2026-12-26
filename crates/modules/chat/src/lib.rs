@@ -10,8 +10,8 @@ pub use infrastructure::{
     ChatCustomRole, ChatFirstEvent, ChatMessageEvent, ChatMessagePayload, ChatRemovedEvent,
     RoleLookup,
     db::{
-        ChatRecords, MIGRATOR, StoredMessage, count_between, gaps, messages_between,
-        recent_messages, session_chat_counts, top_chatters,
+        ChatRecords, MIGRATOR, StoredMessage, count_between, first_chatters, gaps,
+        messages_between, recent_messages, session_chat_counts, top_chatters,
     },
     http::{ChatGap, StoredChatMessage, routes},
     openapi, start,

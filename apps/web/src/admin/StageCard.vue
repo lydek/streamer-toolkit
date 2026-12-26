@@ -114,7 +114,7 @@ const headingId = useId()
 // The state object never changes for a block, so its refs are unpacked once for the template.
 const { shown, failed, notLive, session, when, line, stats, exporting, exportNotice, exportIt } =
   props.stage
-const extra = props.part === 'checklist' ? useExtraChecks(() => emit('rewardOpened')) : undefined
+const extra = props.part === 'checklist' ? useExtraChecks(() => emit('rewardOpened'), () => props.stage.lastTitle.value) : undefined
 // The connections, then what this stream uses, then the overlays.
 const checks = computed(() => {
   const all = props.stage.checks.value

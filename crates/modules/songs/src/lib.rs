@@ -10,7 +10,7 @@ pub use application::requests::{
 };
 pub use infrastructure::{
     Songs,
-    db::{MIGRATOR, requesters_between},
+    db::{MIGRATOR, count_sung_between, requesters_between},
     openapi,
     requests::{Requests, request_routes, start_requests},
     routes, start,

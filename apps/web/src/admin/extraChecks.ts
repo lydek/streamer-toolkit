@@ -14,11 +14,11 @@ import { useModes } from './useModes'
 
 /**
  * The pre-stream checks for what only some streams use: the mode in use, the reward that requests songs, the song list
- * and the break card's countdown. Each reads its own data, and one that cannot be read leaves out its line alone. Call
+ * and the break card's countdown; and a title left as the last stream had it (`lastTitle`). Each reads its own data, and one that cannot be read leaves out its line alone. Call
  * it in a component's setup, only where the checks show: it reads the singing booth every few seconds. `onOpened` runs
  * once a check has opened the paused reward.
  */
-export function useExtraChecks(onOpened?: () => void): ComputedRef<Check[]> {
+export function useExtraChecks(onOpened?: () => void, lastTitle?: () => string | null | undefined): ComputedRef<Check[]> {
   const { t } = useI18n()
   const toast = useToast()
   const { modules, hidden } = useModules()
@@ -45,14 +45,27 @@ export function useExtraChecks(onOpened?: () => void): ComputedRef<Check[]> {
     (r) => (reward.value = r),
     () => (reward.value = undefined),
   )
+  // The title set on Twitch now, read only when there is a last one to compare it with.
+  const title = shallowRef<string>()
+  const loadTitle = latestOnly(
+    async () => (uses('/stream-info') && lastTitle?.() ? (await api(client.GET('/api/admin/stream-info'))).title : undefined),
+    (now) => (title.value = now),
+    () => (title.value = undefined),
+  )
+  watch([() => uses('/stream-info'), () => lastTitle?.()], () => void loadTitle(), { immediate: true })
   const load = () => {
     void loadSongs()
     void loadReward()
   }
   watch([() => uses('/songs'), () => uses('/rewards')], load, { immediate: true })
-  // Nothing says that a reward was paused elsewhere (Twitch's dashboard, say): read it again on coming back here.
-  window.addEventListener('focus', load)
-  onScopeDispose(() => window.removeEventListener('focus', load))
+  // Nothing says that a reward was paused or the title changed elsewhere (Twitch's dashboard, say): read them again on
+  // coming back here.
+  const reload = () => {
+    load()
+    void loadTitle()
+  }
+  window.addEventListener('focus', reload)
+  onScopeDispose(() => window.removeEventListener('focus', reload))
 
   const booth = useSingingBooth()
   const singing = ref(false)
@@ -60,8 +73,11 @@ export function useExtraChecks(onOpened?: () => void): ComputedRef<Check[]> {
     if (msg.type === 'snapshot') singing.value = !!msg.payload['songs.queue'].at(-1)?.payload.singing
     if (msg.type === 'songs.queue') singing.value = !!msg.payload.singing
     if (msg.type === 'songs.changed') void booth.refresh()
-    // A mode can pause and open rewards.
-    if (msg.type === 'modes.changed') void loadReward()
+    // A mode can pause and open rewards, and set the title.
+    if (msg.type === 'modes.changed') {
+      void loadReward()
+      void loadTitle()
+    }
   })
   // The accompaniments of the songs still to sing: the one being sung comes first.
   const waiting = computed(() => (booth.connected.value ? booth.overview.value!.requests.slice(singing.value ? 1 : 0) : []))
@@ -97,6 +113,8 @@ export function useExtraChecks(onOpened?: () => void): ComputedRef<Check[]> {
         action: { label: t('stage.checks.open'), run: () => open(r) },
       })
     const queued = waiting.value.length
+    if (title.value && title.value === lastTitle?.())
+      checks.push({ id: 'title', ok: false, warn: true, fix: '/stream-info', fixLabel: t('stage.checks.titleFix'), text: t('stage.checks.title', { title: title.value }) })
     const ready = waiting.value.filter((q) => q.state === 'ready').length
     if (songs.value !== undefined)
       checks.push({

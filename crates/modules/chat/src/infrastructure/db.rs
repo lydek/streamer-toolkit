@@ -1,5 +1,7 @@
 //! Chat messages in SQLite (`chat_messages`).
 
+use std::collections::HashSet;
+
 use sqlx::{QueryBuilder, Sqlite, SqliteConnection, SqlitePool, migrate::Migrator};
 use toolkit_core::{
     events::ChatRemoval,
@@ -431,6 +433,26 @@ pub async fn session_chat_counts(
         messages.try_into().unwrap_or(u32::MAX),
         first.try_into().unwrap_or(u32::MAX),
     ))
+}
+
+/// Which of `user_ids` wrote their first message in the channel (第一次聊天) from `since` on; a partner channel's
+/// messages from Shared Chat are not counted.
+pub async fn first_chatters(
+    pool: &SqlitePool,
+    user_ids: &[String],
+    since: Timestamp,
+) -> Result<HashSet<String>, sqlx::Error> {
+    let ids = serde_json::to_string(user_ids).expect("strings serialize");
+    let found: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT user_id FROM chat_messages \
+         WHERE first_chat = 1 AND json_extract(payload, '$.sharedFrom') IS NULL \
+         AND user_id IN (SELECT value FROM json_each(?)) AND sent_at >= ?",
+    )
+    .bind(ids)
+    .bind(time::micros(since))
+    .fetch_all(pool)
+    .await?;
+    Ok(found.into_iter().collect())
 }
 
 #[cfg(test)]

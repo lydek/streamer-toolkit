@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { type ComputedRef, defineComponent, h, shallowRef } from 'vue'
+import { type ComputedRef, defineComponent, h, ref, shallowRef } from 'vue'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
 import { useExtraChecks } from './extraChecks'
@@ -25,7 +25,7 @@ vi.mock('./liveState', async (original) => ({
 }))
 
 const t = i18n.global.t
-const on = ['scene', 'songs', 'rewards', 'singing-booth', 'screen-tools']
+const on = ['scene', 'songs', 'rewards', 'singing-booth', 'screen-tools', 'stream-info']
 const modulesOn = (ids = on) => shareModules(on.map((id) => ({ id, enabled: ids.includes(id), closed: false })))
 const tell = (msg: unknown) => live.heard.forEach((hear) => hear(msg))
 const songsQueue = (singing: unknown) => ({ type: 'songs.queue', payload: { singing, next: [] } })
@@ -37,8 +37,8 @@ let checks: ComputedRef<Check[]>
 const lines = () => checks.value.map((c) => [c.id, c.ok, c.text])
 const find = (id: Check['id']) => checks.value.find((c) => c.id === id)
 
-async function open(onOpened?: () => void) {
-  mount(defineComponent({ setup: () => ((checks = useExtraChecks(onOpened)), () => h('div')) }), { global: { plugins: [i18n] } })
+async function open(onOpened?: () => void, lastTitle?: () => string | null) {
+  mount(defineComponent({ setup: () => ((checks = useExtraChecks(onOpened, lastTitle)), () => h('div')) }), { global: { plugins: [i18n] } })
   await flushPromises()
 }
 
@@ -62,6 +62,43 @@ beforeEach(() => {
   client.PATCH.mockReset()
 })
 enableAutoUnmount(afterEach)
+
+it('warns while the title is still the last stream’s, and stops once it is changed', async () => {
+  const last = ref<string | null>(null)
+  data['stream-info'] = { title: '歌回', category: null, tags: [], language: 'zh' }
+  const read = () => client.GET.mock.calls.filter(([path]) => path === '/api/admin/stream-info').length
+  await open(undefined, () => last.value)
+  // No last stream to compare with: Twitch is not asked.
+  expect([find('title'), read()]).toEqual([undefined, 0])
+
+  last.value = '歌回'
+  await flushPromises()
+  expect(find('title')).toMatchObject({ ok: false, warn: true, fix: '/stream-info', text: t('stage.checks.title', { title: '歌回' }) })
+
+  // Changed on Twitch's own page, then back here.
+  data['stream-info'] = { title: '雜談', category: null, tags: [], language: 'zh' }
+  window.dispatchEvent(new Event('focus'))
+  await flushPromises()
+  expect(find('title')).toBeUndefined()
+
+  // Put back by a mode; then Twitch does not answer.
+  data['stream-info'] = { title: '歌回', category: null, tags: [], language: 'zh' }
+  tell({ type: 'modes.changed' })
+  await flushPromises()
+  expect(find('title')).toBeDefined()
+  delete data['stream-info']
+  window.dispatchEvent(new Event('focus'))
+  await flushPromises()
+  expect(find('title')).toBeUndefined()
+})
+
+it('does not ask for the title while 直播資訊 is switched off', async () => {
+  modulesOn(on.filter((id) => id !== 'stream-info'))
+  data['stream-info'] = { title: '歌回', category: null, tags: [], language: 'zh' }
+  await open(undefined, () => '歌回')
+  expect(find('title')).toBeUndefined()
+  expect(client.GET.mock.calls.filter(([path]) => path === '/api/admin/stream-info')).toEqual([])
+})
 
 it('lists the mode with its scene, the paused song reward, the songs with their accompaniments and the countdown', async () => {
   await open()

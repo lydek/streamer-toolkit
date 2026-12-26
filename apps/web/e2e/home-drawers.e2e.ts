@@ -53,6 +53,34 @@ test('Enter held down on a button presses it once', async ({ page }) => {
   await expect.poll(() => steps).toBe(2)
 })
 
+test('the viewers tile counts today’s new viewers, and its drawer lists and searches them', async ({ page }) => {
+  const viewer = (id: string, display_name: string, first_chat: boolean) => ({
+    twitch_user_id: id, display_name, login: `login_${id}`, avatar_url: null, broadcaster: false, moderator: false, subscriber: false, vip: false,
+    test: false, group_ids: [], checkins: 0, first_chat, first_seen_at: new Date().toISOString(), last_seen_at: new Date().toISOString(),
+  })
+  await openHome(page, ['viewers'], {}, ['viewers'])
+  // Long enough for the list to have its search box.
+  const list = [viewer('1', '新朋友', true), viewer('2', '橘子', false), ...Array.from({ length: 28 }, (_, i) => viewer(`${i + 3}`, `Guest ${i}`, false))]
+  const asked: URLSearchParams[] = []
+  await page.route('**/api/admin/viewers?*', (r) => {
+    asked.push(new URL(r.request().url()).searchParams)
+    return r.fulfill({ json: { items: list, matching: list.length, total: 312, show_checkins: false } })
+  })
+  // Opening the drawer reads again, for the tile too.
+  const tile = page.locator('[data-drawer-tile="viewers"]')
+  await tile.click()
+  await expect(tile).toContainText('312')
+  await expect(tile).toContainText(zh.viewers.newCount.replace('{n}', '30'))
+  // Asked from this computer's midnight on, the latest first.
+  expect(new Date(asked[0]!.get('new_since')!).getTime()).toBe(await page.evaluate(() => new Date().setHours(0, 0, 0, 0)))
+  expect(asked[0]!.get('sort')).toBe('first_seen')
+  const rows = page.locator('#drawer-viewers').getByRole('listitem')
+  await expect(rows.filter({ hasText: '新朋友' })).toContainText(zh.chat.firstChat)
+  await expect(rows.filter({ hasText: '橘子' })).not.toContainText(zh.chat.firstChat)
+  await page.locator('#drawer-viewers').getByRole('searchbox').fill('橘')
+  await expect(rows).toHaveCount(1)
+})
+
 test('the scene drawer shows or hides the scene on air’s items, as the scene page does', async ({ page }) => {
   const state = {
     scene: 'Game',

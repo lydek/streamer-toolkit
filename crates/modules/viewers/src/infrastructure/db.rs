@@ -192,6 +192,7 @@ pub enum RoleFilter {
 pub enum SortBy {
     #[default]
     LastSeen,
+    FirstSeen,
     /// The display name, ASCII letters ignoring case.
     Name,
 }
@@ -207,6 +208,8 @@ pub struct Listing<'a> {
     pub role: Option<RoleFilter>,
     /// Only the members of this custom group.
     pub group: Option<&'a str>,
+    /// Only viewers first seen at this time or later.
+    pub new_since: Option<Timestamp>,
     pub offset: u32,
     pub limit: u32,
 }
@@ -650,6 +653,10 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
             q.push_bind(group.to_owned());
             q.push(")");
         }
+        if let Some(since) = listing.new_since {
+            q.push(" AND first_seen_at >= ");
+            q.push_bind(time::micros(since));
+        }
     }
     let mut count = sqlx::QueryBuilder::new("SELECT COUNT(*) FROM viewers");
     narrow(&mut count, listing);
@@ -663,6 +670,8 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
     q.push(match (listing.sort, listing.ascending) {
         (SortBy::LastSeen, false) => " ORDER BY last_seen_at DESC, twitch_user_id",
         (SortBy::LastSeen, true) => " ORDER BY last_seen_at ASC, twitch_user_id",
+        (SortBy::FirstSeen, false) => " ORDER BY first_seen_at DESC, twitch_user_id",
+        (SortBy::FirstSeen, true) => " ORDER BY first_seen_at ASC, twitch_user_id",
         (SortBy::Name, false) => {
             " ORDER BY display_name COLLATE NOCASE DESC, last_seen_at DESC, twitch_user_id"
         }

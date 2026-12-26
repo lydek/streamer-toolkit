@@ -11,6 +11,7 @@ import { GROUPS } from './tabs'
 import { playerLine } from './music'
 import { subjectText } from './queue'
 import type { RedemptionRecord } from './redemptions'
+import { MASKED } from './units'
 import { formatNumber, formatList } from '../format'
 
 /*
@@ -128,6 +129,9 @@ export interface TileData {
   playlists: Schemas['MusicPlaylist'][]
   feed: Loaded<{ items: FeedItem[] }>
   credits: Loaded<{ credits: Schemas['Credits'] | null }>
+  newViewers: Loaded<{ today: number; total: number }>
+  /** The viewers tile's number is masked: the one in its line too. */
+  viewersMasked?: boolean
   lists: HomeLists
   /** The session the stage shows (live, or the last one 下播後); none before the stream. */
   session?: Schemas['StreamSummary']
@@ -206,7 +210,10 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     avatar: status === 'open' ? avatarLine(d.live, t) : { state: status },
     raids: { state: 'ready', text: t('raids.tile') },
     credits: creditsLine(d.credits, t),
-    viewers: { state: 'ready', text: t('viewers.tile') },
+    viewers:
+      d.newViewers.state === 'ready'
+        ? { state: 'ready', num: count(d.newViewers.total), unit: t('home.units.viewers'), text: t('viewers.newCount', { n: d.viewersMasked ? MASKED : count(d.newViewers.today) }) }
+        : { state: d.newViewers.state },
     'chat-filter': { state: 'ready', text: t('chatFilter.tile') },
     shoutouts:
       status === 'open' && d.live.clip

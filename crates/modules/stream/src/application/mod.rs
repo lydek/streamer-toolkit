@@ -30,11 +30,12 @@ pub(crate) trait SessionRepository: Send + Sync + 'static {
         id: &str,
         at: Timestamp,
     ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
-    /// Keeps `viewers` as the session's peak when no check counted more.
-    fn raise_peak(
+    /// Keeps what a check saw: `viewers` as the session's peak when no check counted more, and `title` unless empty.
+    fn keep_check(
         &self,
         id: &str,
         viewers: u32,
+        title: &str,
     ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
 }
 
@@ -118,8 +119,11 @@ impl StreamService {
                     && s.twitch_id == checked.id
                 {
                     viewers = Some(checked.viewers);
-                    if let Err(e) = repo.raise_peak(&s.id, checked.viewers).await {
-                        tracing::error!(error = %e, "stream peak viewers not stored");
+                    if let Err(e) = repo
+                        .keep_check(&s.id, checked.viewers, &checked.title)
+                        .await
+                    {
+                        tracing::error!(error = %e, "stream peak viewers and title not stored");
                     }
                 }
                 report(&match live {

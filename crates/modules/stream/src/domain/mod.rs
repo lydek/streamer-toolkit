@@ -115,6 +115,7 @@ mod tests {
             id: id.into(),
             started_at: "2026-11-19T10:00:00Z".into(),
             viewers: 5,
+            title: "hi".into(),
         }))
     }
 

@@ -7,13 +7,7 @@ export const DEMO_ENDED: components['schemas']['StreamSummary'] = {
   startedAt: new Date(2026, 10, 18, 19, 58).toISOString(),
   endedAt: new Date(2026, 10, 18, 22, 39).toISOString(),
   endedSinceLaunch: false,
-  peakViewers: 58, follows: 3, subs: 5, bits: 1200, raids: 1, redemptions: 42, chatMessages: 1204, firstChats: 8, alerts: 6,
+  peakViewers: 58, follows: 3, subs: 5, bits: 1200, raids: 1, redemptions: 42, chatMessages: 1204, firstChats: 8, alerts: 6, songsSung: 14,
+  // Still the title set now (stream-info/fake.ts): 開播前檢查 says so until 直播資訊 saves another.
+  title: '【唱歌】週二點歌夜 🎤 !點歌 開放中',
 }
-// The title of the last stream, which the one now set differs from.
-export const LAST_TITLE = '【雜談】今天聊什麼'
-export const SONGS_SUNG = 14
-export const NEW_VIEWERS_TODAY = 8
-export const NEW_VIEWERS = [
-  { name: '新朋友', first: true, at: '21:32' },
-  { name: '橘子', first: false, at: '20:58' },
-]

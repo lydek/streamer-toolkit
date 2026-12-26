@@ -142,6 +142,7 @@ mod tests {
                 id: "9001".into(),
                 started_at: "2026-11-19T10:00:00Z".into(),
                 viewers,
+                title: "歌回".into(),
             }))
         };
         service.receive(checked(42));
@@ -195,14 +196,9 @@ mod tests {
             "kept, with its end, until the next stream starts"
         );
         // Checks while live counted 42, 50 and 51.
-        assert_eq!(
-            db::latest_session(&pool)
-                .await
-                .unwrap()
-                .unwrap()
-                .peak_viewers,
-            Some(51)
-        );
+        let ended = db::latest_session(&pool).await.unwrap().unwrap();
+        assert_eq!(ended.peak_viewers, Some(51));
+        assert_eq!(ended.title.as_deref(), Some("歌回"));
 
         // A restart reads the last session back; the next stream opens a new one.
         let (_, mut rx) = bus.subscribe();
@@ -254,6 +250,7 @@ mod tests {
                 id: "9001".into(),
                 started_at: ago(60),
                 viewers: 5,
+                title: "歌回".into(),
             }))
         };
         service.receive(StreamChange::Offline);
