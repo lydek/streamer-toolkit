@@ -3,8 +3,8 @@
   <span v-if="record.status === 'unfulfilled' && own" class="actions">
     <template v-if="own.has(record.reward_id)">
       <template v-if="canManage">
-        <Button :label="t('redemption.fulfil')" :icon="table ? 'pi pi-check' : undefined" size="small" :severity="!table ? 'secondary' : undefined" :text="table" :disabled="busy" @click="secondPress($event) || emit('fulfil')" />
-        <Button :label="t('redemption.refund')" :icon="table ? 'pi pi-replay' : undefined" size="small" text :disabled="busy" @click="emit('refund')" />
+        <Button :label="t(table ? 'redemption.fulfilShort' : 'redemption.fulfil')" :icon="table ? 'pi pi-check' : undefined" size="small" :severity="!table ? 'secondary' : undefined" :text="table" :disabled="busy" @click="secondPress($event) || emit('fulfil')" />
+        <Button :label="t(table ? 'redemption.refundShort' : 'redemption.refund')" :icon="table ? 'pi pi-replay' : undefined" size="small" text :disabled="busy" @click="emit('refund')" />
       </template>
       <Button v-else :label="t('redemption.grant')" icon="pi pi-lock" size="small" text @click="emit('grant')" />
     </template>

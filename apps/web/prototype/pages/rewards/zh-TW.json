@@ -1,12 +1,5 @@
 {
   "rewards": {
-    "state": {
-      "heading": "狀態",
-      "label": "{name}的狀態",
-      "on": "啟用",
-      "paused": "暫停",
-      "off": "停用"
-    },
     "drawer": {
       "heading": "動作",
       "open": "打開 {name} 的抽屜",
@@ -41,12 +34,8 @@
         "song": "點歌方式",
         "counter": "加一的計數器"
       },
-      "short": {
-        "checkin": "兌換即打卡"
-      },
-      "fixed": {
-        "checkin": "兌換這個獎勵就替觀眾打卡；點數與連續天數在打卡頁設定。"
-      }
+      "short": { "checkin": "兌換即打卡" },
+      "fixed": { "checkin": "兌換這個獎勵就替觀眾打卡；點數與連續天數在打卡頁設定。" }
     }
   }
 }

@@ -1,13 +1,6 @@
 {
   "redemption": {
-    "filtersToggle": "篩選",
-    "filtersActive": "篩選（使用中）",
     "fulfilled": "已標成完成。",
-    "refunded": "已退還 {points} 點。",
-    "fulfilShort": "完成",
-    "refundShort": "退還",
-    "played": {
-      "videoShort": "影片"
-    }
+    "refunded": "已退還 {points} 點。"
   }
 }

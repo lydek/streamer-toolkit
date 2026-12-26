@@ -2,7 +2,7 @@
   <!-- Where this overlay is in OBS, linking to the OBS sources page that adds or removes it. -->
   <!-- Green in a scene on air, yellow in OBS but not on air or added twice, grey not added or OBS down. The words say which,
        so the colour is not the only sign. -->
-  <RouterLink v-if="presence.kind !== 'checking'" to="/obs-sources" class="obs-status" :class="presenceTint(presence)">{{ text }}</RouterLink>
+  <RouterLink v-if="presence.kind !== 'checking'" to="/obs-sources" class="obs-status" :class="presenceTint(presence)">{{ label ? `${label} · ${text}` : text }}</RouterLink>
 </template>
 
 <script setup lang="ts">
@@ -11,8 +11,12 @@ import { useI18n } from 'vue-i18n'
 import { obsPresence, presenceTint, useObsSources } from './obsSources'
 import { obsConnected } from './status'
 
-/** The overlay's path, e.g. `/overlay/chat/`; a leaderboard's carries its board and period. */
-const props = defineProps<{ overlay: string }>()
+const props = defineProps<{
+  /** The overlay's path, e.g. `/overlay/chat/`; a leaderboard's carries its board and period. */
+  overlay: string
+  /** Names the overlay, where a page has more than one. */
+  label?: string
+}>()
 const { t } = useI18n()
 const data = useObsSources()
 

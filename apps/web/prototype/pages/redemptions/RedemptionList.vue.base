@@ -19,7 +19,7 @@
   </ul>
   <!-- The full page: one row a record (prototype); narrow, each row is a card (style.css, data-label). -->
   <div v-else-if="layout === 'table'" class="tbl-wrap">
-    <table class="table" :data-list="listId">
+    <table class="fixed-cols table" :data-list="listId">
       <thead>
         <tr>
           <template v-for="c in COLUMNS" :key="c">
@@ -34,13 +34,13 @@
           <td class="when" :data-label="t('redemption.cols.time')"><time :datetime="r.redeemed_at">{{ formatTime(r.redeemed_at) }}</time></td>
           <td :data-label="t('redemption.cols.viewer')"><span class="who"><ViewerAvatar :name="r.user_name" /><span class="name">{{ r.user_name }}</span></span></td>
           <td class="wrap" :data-label="t('redemption.cols.reward')">{{ r.reward_title }}</td>
-          <td class="num" :data-label="t('redemption.cols.cost')">{{ t('redemption.cost', { n: r.reward_cost }) }}</td>
+          <td class="num" :data-label="t('redemption.cols.cost')">{{ t('redemption.cost', { n: formatNumber(r.reward_cost) }) }}</td>
           <td class="note wrap" :data-label="t('redemption.cols.input')">{{ r.user_input }}</td>
           <td :data-label="t('redemption.cols.played')">
             <div class="parts">
               <template v-if="r.played?.length">
                 <span v-for="(p, i) in r.played" :key="i" class="pill" :class="RESULT_TONE[p.result]">
-                  <i :class="TONE_ICONS[RESULT_TONE[p.result]]" aria-hidden="true" />{{ playedEntry(p) }}
+                  <i :class="TONE_ICONS[RESULT_TONE[p.result]]" aria-hidden="true" />{{ tableEntry(p) }}
                 </span>
               </template>
               <span v-else class="muted">{{ playedText(r) }}</span>
@@ -109,7 +109,7 @@ import { requestScopes } from './scopes'
 import RedemptionActions from './RedemptionActions.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { SCOPES } from './twitch'
-import { formatList } from '../format'
+import { formatList, formatNumber } from '../format'
 
 
 const props = defineProps<{
@@ -272,6 +272,9 @@ const RESULT_TONE: Record<Played['result'], 'ok' | 'bad' | 'off'> = {
 }
 const TONE_ICONS = { ok: 'pi pi-check', bad: 'pi pi-times', off: 'pi pi-minus' }
 
+// The table's chips name only what played; one that did not says why.
+const tableEntry = (p: Played) =>
+  p.result === 'played' ? (p.what === 'media' ? t('redemption.played.videoShort') : t(`redemption.played.what.${p.what}`)) : playedEntry(p)
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 </script>
@@ -484,5 +487,52 @@ time {
   align-items: baseline;
   margin: 0.25rem 0 0;
   font-size: 0.875rem;
+}
+
+@media (min-width: 640px) {
+  .table .when {
+    white-space: nowrap;
+  }
+}
+
+/* 完成 and 退還 keep their words in a narrow row. */
+.table td :deep(.p-button:has(.p-button-icon) .p-button-label) {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+/* A narrow page: each record is a card of four or five lines, so the values carry no column names (the page's header
+   row is gone, and the values explain themselves); 50 records stay a few screens, not twenty. */
+@container view (max-width: 45rem) {
+  .table td[data-label]::before {
+    display: none;
+  }
+}
+
+.fixed-cols thead th:nth-child(1) {
+  width: 10rem;
+}
+
+.fixed-cols thead th:nth-child(2) {
+  width: 10rem;
+}
+
+.fixed-cols thead th:nth-child(4) {
+  width: 5rem;
+}
+
+.fixed-cols thead th:nth-child(6) {
+  width: 10rem;
+}
+
+.fixed-cols thead th:nth-child(7) {
+  width: 7rem;
+}
+
+.fixed-cols thead th:nth-child(8) {
+  width: 9rem;
 }
 </style>

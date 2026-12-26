@@ -3,8 +3,8 @@
        on the sound and media pages. -->
   <FullPage>
     <div class="sources">
-      <span v-if="showSounds">{{ t('rewardPlayback.soundOverlay') }}<ObsStatusLink overlay="/overlay/sound/" /></span>
-      <span v-if="showMedia">{{ t('rewardPlayback.mediaOverlay') }}<ObsStatusLink overlay="/overlay/alerts/" /></span>
+      <ObsStatusLink v-if="showSounds" :label="t('rewardPlayback.soundSource')" overlay="/overlay/sound/" />
+      <ObsStatusLink v-if="showMedia" :label="t('rewardPlayback.mediaSource')" overlay="/overlay/alerts/" />
       <!-- Applies to redemptions that arrive from now on. -->
       <span v-if="autoSettle !== undefined" class="settle">
         <ToggleSwitch :model-value="autoSettle" input-id="auto-settle" @update:model-value="setAutoSettle" />
@@ -18,23 +18,28 @@
 
     <div v-if="rows.length" class="tbl-wrap">
       <ShownList skip v-slot="{ items }" :items="rows" head-class="tbl-top" :label="t('shownList.search.rewardPlayback')" :text="(row) => row.title">
-      <table class="table playback-table">
+      <table class="fixed-cols table playback-table">
         <thead>
           <tr>
-            <th scope="col">{{ t('screenTools.rules.reward') }}</th>
-            <th v-if="showSounds" scope="col">{{ t('rewardPlayback.sound') }}</th>
-            <th v-if="showMedia" scope="col">{{ t('screenTools.rules.media') }}</th>
-            <th v-if="showMedia" scope="col">{{ t('screenTools.rules.position') }}</th>
-            <th v-if="showMedia" scope="col">{{ t('rewardPlayback.videoVolume') }}</th>
-            <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
+            <th scope="col" class="w-reward">{{ t('screenTools.rules.reward') }}</th>
+            <th v-if="showSounds" scope="col" class="w-pick">{{ t('rewardPlayback.sound') }}</th>
+            <th v-if="showMedia" scope="col">{{ t('rewardPlayback.media') }}</th>
+            <th v-if="showMedia" scope="col" class="w-pos">{{ t('screenTools.rules.position') }}</th>
+            <th v-if="showMedia" scope="col" class="w-vol">{{ t('rewardPlayback.videoVolume') }}</th>
+            <th scope="col" class="w-act"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="row in items" :key="row.id" :data-reward="row.id">
-            <th :id="`reward-name-${row.id}`" scope="row">
-              <span v-if="row.color" class="swatch" :style="{ background: row.color }" aria-hidden="true"></span>{{ row.title }}
-              <div v-if="row.isCheckin && canTest(row.id)" class="muted checkin-note">{{ t('rewardPlayback.checkinManaged') }}</div>
-              <div v-else-if="settleNote(row.id)" class="muted checkin-note">{{ t(settleNote(row.id)!) }}</div>
+            <th :id="`reward-name-${row.id}`" scope="row" :data-label="t('screenTools.rules.reward')">
+              <span class="rw-name">
+                <span v-if="row.color" class="swatch" :style="{ background: row.color }" aria-hidden="true"></span>
+                <span>
+                  {{ row.title }}
+                  <span v-if="row.isCheckin && canTest(row.id)" class="muted checkin-note">{{ t('rewardPlayback.checkinManaged') }}</span>
+                  <span v-else-if="settleNote(row.id)" class="muted checkin-note">{{ t(settleNote(row.id)!) }}</span>
+                </span>
+              </span>
             </th>
             <template v-if="row.isCheckin && !canTest(row.id)">
               <td :colspan="controlCols"><span class="muted">{{ t('rewardPlayback.checkinManaged') }}</span></td>
@@ -42,34 +47,37 @@
             </template>
             <template v-else>
               <td :data-label="t('rewardPlayback.sound')" v-if="showSounds">
-                <!-- Several sounds: one is picked at random for each redemption, never the same twice in a row. -->
+                <!-- Several sounds: one is picked at random for each redemption, never the same twice in a row. One
+                     sound reads as a plain menu and several as chips with a ＋. -->
                 <MultiSelect
+                  :class="{ random: soundsOf(row.id).length > 1 }"
+                  :dropdown-icon="soundsOf(row.id).length > 1 ? 'pi pi-plus' : undefined"
                   :model-value="soundsOf(row.id)"
                   :options="soundOptions"
                   :filter="soundOptions.length > 15"
                   option-label="label"
                   option-value="value"
-                  display="chip"
+                  :display="soundsOf(row.id).length > 1 ? 'chip' : 'comma'"
                   :placeholder="t('sound.silent')"
                   :max-selected-labels="3"
-                  :aria-labelledby="`reward-name-${row.id}`"
+                  :show-toggle-all="false"
+                  :aria-label="t('rewardPlayback.soundFor', { reward: row.title })"
                   @update:model-value="(ids: string[]) => setSounds(row.id, ids)"
                 />
               </td>
-              <td :data-label="t('screenTools.rules.media')" class="media-cell" v-if="showMedia">
+              <td :data-label="t('rewardPlayback.media')" class="media-cell" v-if="showMedia">
                 <Select
-                  :model-value="ruleOf(row.id)?.media_id ?? null"
-                  :options="media"
+                  :model-value="ruleOf(row.id)?.media_id ?? ''"
+                  :options="[{ id: '', title: t('screenTools.rules.none') }, ...media]"
                   :filter="media.length > 15"
                   option-label="title"
                   option-value="id"
                   :placeholder="t('screenTools.rules.none')"
-                  :aria-label="t('screenTools.rules.mediaFor', { reward: row.title })"
-                  show-clear
-                  @update:model-value="(id: string | null) => setMedia(row.id, id)"
+                  :aria-label="t('rewardPlayback.mediaFor', { reward: row.title })"
+                  @update:model-value="(id: string) => setMedia(row.id, id || null)"
                 />
               </td>
-              <td :data-label="t('screenTools.rules.position')" v-if="showMedia">
+              <td :data-label="t('screenTools.rules.position')" class="position-cell" v-if="showMedia">
                 <Select
                   :model-value="ruleOf(row.id)?.position ?? 'bottom_right'"
                   :options="POSITIONS"
@@ -90,21 +98,23 @@
                     @update:model-value="(follow: boolean) => saveRule(row.id, { volume: follow ? null : 100 })"
                   />
                   <label :for="`follow-${row.id}`">{{ t('screenTools.rules.followMaster') }}</label>
-                  <NumberBox
-                    v-if="ruleOf(row.id)!.volume != null"
-                    :model-value="ruleOf(row.id)!.volume!"
-                    :min="0"
-                    :max="100"
-                    :max-fraction-digits="0"
-                    suffix="%"
-                    :aria-label="t('screenTools.rules.volumeFor', { reward: row.title })"
-                    :save="(v: number) => saveRule(row.id, { volume: v })"
-                  />
+                  <span v-if="ruleOf(row.id)!.volume != null" class="slider">
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      :value="dragged[row.id] ?? ruleOf(row.id)!.volume!"
+                      :aria-label="t('rewardPlayback.volumeFor', { reward: row.title })"
+                      @input="dragged[row.id] = Number(($event.target as HTMLInputElement).value)"
+                      @change="saveVolume(row.id)"
+                    />
+                    <output>{{ dragged[row.id] ?? ruleOf(row.id)!.volume }}%</output>
+                  </span>
                 </span>
               </td>
               <td class="end">
                 <Button
-                  :label="t(testing === row.id ? 'sound.stopInObs' : 'sound.playInObs')"
+                  :label="t(testing === row.id ? 'sound.stopInObs' : 'rewardPlayback.test')"
                   :icon="testing === row.id ? 'pi pi-stop' : 'pi pi-play'"
                   text
                   :aria-describedby="`reward-name-${row.id}`"
@@ -116,10 +126,10 @@
           </tr>
         </tbody>
       </table>
-      </ShownList>
       <div class="tbl-foot">
         <span class="muted">{{ t('rewardPlayback.filesHint') }}</span>
       </div>
+      </ShownList>
     </div>
   </FullPage>
 </template>
@@ -131,7 +141,7 @@ import MultiSelect from 'openvue/multiselect'
 import Select from 'openvue/select'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
@@ -139,8 +149,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { soundLabel } from './combo'
 import { useModules } from './features'
 import FullPage from './FullPage.vue'
-import NumberBox from './NumberBox.vue'
-import { errorToast, successToast } from './toasts'
+import { errorToast, infoToast } from './toasts'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { EMPTY } from './units'
 import { slotSounds } from './sounds'
@@ -199,6 +208,15 @@ const rows = computed(() => {
 
 const canTest = (rewardId: string) =>
   (showSounds.value && soundsOf(rewardId).length > 0) || (showMedia.value && Boolean(ruleOf(rewardId)))
+
+// The slider shows where it is while dragged and saves once when let go.
+const dragged = reactive<Record<string, number>>({})
+async function saveVolume(rewardId: string) {
+  const volume = dragged[rewardId]!
+  await saveRule(rewardId, { volume })
+  // Moved again meanwhile: that move has its own save. Else it shows what is saved, also when this was refused.
+  if (dragged[rewardId] === volume) delete dragged[rewardId]
+}
 
 // Settling redemptions by what they played: on unless turned off; Twitch lets only the toolkit's own rewards, and
 // only ones whose redemptions wait in the queue, be settled.
@@ -301,7 +319,7 @@ async function testRow(rewardId: string) {
     if (hasMedia) {
       await api(client.POST('/api/admin/screen-tools/media-rules/{reward_id}/test', { params: { path: { reward_id: rewardId } } }))
     }
-    if (hasSound || hasMedia) toast.add(successToast(t('sound.playedInObs')))
+    if (hasSound || hasMedia) toast.add(infoToast(t('rewardPlayback.tested')))
   } catch (e) {
     report(e)
   }
@@ -338,21 +356,52 @@ if (showMedia.value) {
 </script>
 
 <style scoped>
+.w-reward {
+  width: 13rem;
+}
+
+.w-pick {
+  width: 12rem;
+}
+
+.w-pos,
+.w-vol {
+  width: 9rem;
+}
+
+.w-act {
+  width: 7rem;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.slider input {
+  width: 7rem;
+  min-width: 0;
+  flex-shrink: 1;
+  accent-color: var(--p-primary-color);
+}
+
+.slider output {
+  min-width: 2.5rem;
+}
+
 .sources {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  align-items: center;
-}
-
-.sources span {
-  display: inline-flex;
   gap: 0.5rem;
   align-items: center;
 }
 
 .settle {
-  margin-inline-start: auto;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: auto;
 }
 
 .muted {
@@ -361,22 +410,78 @@ if (showMedia.value) {
 }
 
 .checkin-note {
+  display: block;
   font-weight: 400;
   font-size: 0.75rem;
 }
 
+.rw-name {
+  display: inline-flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
 .swatch {
-  display: inline-block;
-  width: 0.875rem;
-  height: 0.875rem;
-  margin-inline-end: 0.5rem;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
   border-radius: 0.25rem;
-  vertical-align: -0.125rem;
+}
+
+/* The random list: chips without the box. */
+.random {
+  border-color: transparent;
+  background: none;
+}
+
+.random :deep(.p-chip-remove-icon) {
+  display: none;
+}
+
+.playback-table :deep(.p-multiselect) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.playback-table .end :deep(.p-button .p-button-label) {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+/* Narrow: the reward is one value among the others, under its column's name. */
+@container view (max-width: 45rem) {
+  .table.playback-table tbody td:has(.random) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .table.playback-table tbody td:has(.random)::before {
+    grid-column: 1 / -1;
+  }
+
+  .table:has(th[data-label]) tbody tr > th[data-label] {
+    grid-column: auto;
+  }
+
+  .table th[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
 }
 
 .playback-table :deep(.p-select) {
   min-width: 0;
-  max-width: 14rem;
+  max-width: 10.5rem;
+}
+
+/* One width for every position, whatever its label, so the column lines up. */
+.playback-table td.position-cell :deep(.p-select) {
+  width: 7.5rem;
 }
 
 /* A video's name carries its file name: the select takes what the other columns leave, and its value never widens
@@ -399,11 +504,53 @@ if (showMedia.value) {
   }
 }
 
+@container view (min-width: 60rem) {
+  .volume {
+    min-width: 9rem;
+  }
+}
+
+/* The reward's column keeps its width whether or not a row carries the settle note, so the switch at the top does not
+   move the columns. */
+@container view (min-width: 45.01rem) {
+  .playback-table tbody th[scope='row'] {
+    width: 13rem;
+  }
+}
+
+.playback-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
 .volume {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: grid;
+  min-width: 7rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 0.8125rem;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem 0.5rem;
+}
+
+.volume .slider {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.volume .slider input {
+  width: 100%;
+  max-width: 7rem;
+}
+
+.playback-table :is(th, td) {
+  padding-inline: 0.375rem;
+}
+
+.playback-table .random :deep(.p-multiselect-label) {
+  padding-inline: 0;
+}
+
+.playback-table .random :deep(.p-multiselect-dropdown) {
+  width: 1.75rem;
 }
 
 .volume :deep(.p-inputnumber-input) {
@@ -419,21 +566,63 @@ if (showMedia.value) {
   white-space: normal;
 }
 
-/* Six columns of controls: closer together, with the play button's words on two lines, before the card scrolls. */
-@container view (max-width: 60rem) {
+/* Six columns of controls between the cards and a wide page: set widths, the video's name takes the rest, the
+   follow box's words in small type on its line, and the play button keeps only its icon. */
+@container view (min-width: 45.0625rem) and (max-width: 60rem) {
+  .playback-table.fixed-cols {
+    table-layout: fixed;
+  }
+
+  .w-reward {
+    width: 7.5rem;
+  }
+
+  .w-pick {
+    width: 9.5rem;
+  }
+
+  .w-pos {
+    width: 8rem;
+  }
+
+  .w-vol {
+    width: 8rem;
+  }
+
+  .w-act {
+    width: 3rem;
+  }
+
   .tbl-wrap > .playback-table thead th,
   .tbl-wrap > .playback-table tbody :is(th, td) {
     padding-inline: 0.25rem;
   }
 
+  .playback-table tbody th[scope='row'] {
+    width: auto;
+  }
+
   .playback-table td.media-cell {
+    width: auto;
     min-width: 0;
   }
 
-  .playback-table .end :deep(.p-button) {
-    max-width: 6.5rem;
-    padding-inline: 0.375rem;
-    white-space: normal;
+  .playback-table td.position-cell :deep(.p-select) {
+    width: 100%;
+  }
+
+  .volume label {
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .playback-table .end :deep(.p-button .p-button-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 </style>

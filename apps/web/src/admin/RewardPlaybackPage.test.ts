@@ -130,22 +130,30 @@ it('shows one table with check-in note, gone rewards, and unified OBS testing', 
     body: { media_id: 'v1', position: 'full', volume: 100 },
   })
 
-  // Cleared, the volume goes back to the number saved.
+  // Dragged, the number follows the slider and nothing is saved until it is let go.
   put.mockClear()
-  const volume = () => wrapper.get<HTMLInputElement>('[data-reward="r2"] .volume input.p-inputnumber-input')
-  await volume().setValue('')
-  await volume().trigger('blur')
-  await flushPromises()
-  expect(volume().element.value).toBe('100%')
+  const volume = () => wrapper.get<HTMLInputElement>('[data-reward="r2"] .volume input[type="range"]')
+  const said = () => wrapper.get('[data-reward="r2"] .volume output').text()
+  volume().element.value = '40'
+  await volume().trigger('input')
+  expect([volume().element.value, said()]).toEqual(['40', '40%'])
   expect(put).not.toHaveBeenCalled()
+  await volume().trigger('change')
+  await flushPromises()
+  expect(put).toHaveBeenLastCalledWith('/api/admin/screen-tools/media-rules/{reward_id}', {
+    params: { path: { reward_id: 'r2' } },
+    body: { media_id: 'v1', position: 'full', volume: 40 },
+  })
+  put.mockClear()
 
-  // Refused, too.
+  // Refused, it goes back to the volume saved.
   put.mockImplementationOnce(() => Promise.resolve({ error: { code: 'media.not_found' }, response: new Response(null, { status: 404 }) }))
-  await volume().setValue('80')
-  await volume().trigger('blur')
+  volume().element.value = '80'
+  await volume().trigger('input')
+  await volume().trigger('change')
   await flushPromises()
   expect(put).toHaveBeenCalledTimes(1)
-  expect(volume().element.value).toBe('100%')
+  expect([volume().element.value, said()]).toEqual(['40', '40%'])
 })
 
 it('serializes back-to-back media rule updates and still exposes legacy rules on the check-in reward', async () => {

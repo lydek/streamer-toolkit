@@ -6,7 +6,7 @@
     <p>{{ t('rewards.takeover.text') }}</p>
     <form id="tk-form" @submit.prevent="takeOver">
       <label for="tk-name" class="label">{{ t('rewards.takeover.name') }}</label>
-      <InputText id="tk-name" v-model="title" v-filled="problem" :maxlength="limits.rewards.titleMax" :invalid="!!problem" aria-describedby="tk-help" />
+      <InputText id="tk-name" v-model="title" v-filled="taken ? t('rewards.takeover.sameName') : ''" :maxlength="limits.rewards.titleMax" :invalid="!!problem" aria-describedby="tk-help" @input="edited = true" />
       <p id="tk-help" class="help">{{ problem || t('rewards.takeover.help') }}</p>
     </form>
     <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -41,16 +41,18 @@ const title = ref('')
 const busy = ref(false)
 const failed = ref('')
 
+// The box opens with the original's title to build on; it is flagged only once it is typed in (the button waits).
+const edited = ref(false)
 // Twitch refuses a second reward with the same title (the original's included), ignoring case.
-const problem = computed(() =>
-  titles.value.includes(title.value.trim().toLowerCase()) ? t('rewards.takeover.sameName') : '',
-)
+const taken = computed(() => titles.value.includes(title.value.trim().toLowerCase()))
+const problem = computed(() => (edited.value && taken.value ? t('rewards.takeover.sameName') : ''))
 
 /** `all`: every reward's title on the channel, the original's included. */
 function open(reward: Schemas['ChannelReward'], all: string[]) {
   original.value = reward
   titles.value = all.map((x) => x.trim().toLowerCase())
   title.value = reward.title
+  edited.value = false
   failed.value = ''
   dialog.value!.open()
 }
@@ -58,7 +60,7 @@ defineExpose({ open })
 
 async function takeOver() {
   const reward = original.value
-  if (!reward || problem.value) return
+  if (!reward || taken.value) return
   busy.value = true
   failed.value = ''
   const same = dialog.value!.session()

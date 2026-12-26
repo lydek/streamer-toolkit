@@ -106,8 +106,8 @@ type State = 'on' | 'paused' | 'off'
 const STATES: State[] = ['on', 'paused', 'off']
 const stateOf = (r: Reward): State => (!r.is_enabled ? 'off' : r.is_paused ? 'paused' : 'on')
 
-// `saving`: the id of the reward whose state is being saved, if any.
-const props = defineProps<{ rewards: Reward[]; store: Bindings; catalog: Catalog; saving?: string }>()
+// `saving`: the ids of the rewards whose state is being saved.
+const props = defineProps<{ rewards: Reward[]; store: Bindings; catalog: Catalog; saving: Set<string> }>()
 const emit = defineEmits<{ state: [reward: Reward, state: State]; edit: [reward: Reward] }>()
 
 const { t, n } = useI18n()
@@ -125,9 +125,9 @@ watch(reward, (r) => {
 const state = ref<State>()
 watch(reward, (r) => (state.value = r && stateOf(r)), { immediate: true })
 watch(
-  () => props.saving,
-  (now, before) => {
-    if (before === shown.value && now === undefined) state.value = reward.value && stateOf(reward.value)
+  () => !!shown.value && props.saving.has(shown.value),
+  (on) => {
+    if (!on) state.value = reward.value && stateOf(reward.value)
   },
 )
 function setState(r: Reward, s: State) {

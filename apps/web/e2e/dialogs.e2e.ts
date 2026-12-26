@@ -72,7 +72,8 @@ test('toasts stay above an open dialog, whether they come before or after it', a
   const dialog = page.locator('dialog.reward-dialog')
   const flip = async () => {
     const sent = page.waitForRequest('**/api/admin/rewards/*')
-    await page.getByRole('switch').first().click()
+    await page.getByRole('combobox', { name: zh.rewards.state.label.replace('{name}', reward.title) }).click()
+    await page.getByRole('option', { name: zh.rewards.state.off, exact: true }).click()
     await sent
   }
 

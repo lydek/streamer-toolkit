@@ -9,6 +9,7 @@
   },
   "redemption": {
     "fulfil": "標成完成",
+    "fulfilShort": "完成",
     "line": "{name}・{reward}",
     "lineWithInput": "{name}・{reward}「{input}」",
     "handleOnTwitch": "到 Twitch 後台處理",
@@ -25,6 +26,7 @@
       "actions": "動作"
     },
     "refund": "退還點數",
+    "refundShort": "退還",
     "grant": "授權處理",
     "notOurs": "這個獎勵在 Twitch 後台建立，兌換只能到 Twitch 處理（或先在獎勵頁接管）。",
     "refundTitle": "退還 {name} 兌換「{reward}」的點數？",
@@ -38,6 +40,7 @@
       "untracked": "沒有紀錄",
       "entry": "{what}{result}",
       "what": { "card": "集點卡", "sound": "音效", "media": "影片或 GIF" },
+      "videoShort": "影片",
       "result": {
         "played": "已播",
         "sound_missing": "已播，但音效檔案不見了",
@@ -305,8 +308,14 @@
     }
   },
   "rewardPlayback": {
-    "soundOverlay": "音效：",
-    "mediaOverlay": "影片與 GIF：",
+    "soundSource": "音效：兌換音效 Overlay",
+    "mediaSource": "影片與 GIF：特效 Overlay",
+    "media": "影片或 GIF",
+    "soundFor": "「{reward}」的音效",
+    "mediaFor": "「{reward}」的影片或 GIF",
+    "volumeFor": "「{reward}」的影片音量",
+    "test": "試播",
+    "tested": "已送出試播。",
     "sound": "音效",
     "videoVolume": "影片音量",
     "gifNoAudio": "GIF 沒有聲音",
@@ -319,16 +328,12 @@
   "rewards": {
     "heading": "獎勵",
     "summary": "{on} 個獎勵啟用中 · {paused} 個暫停",
-    "count": "{count} / {max} 個獎勵 · {own} 個由本工具管理",
     "empty": "還沒有頻道點數獎勵。",
     "reward": "獎勵",
     "cost": "點數",
     "cooldown": "冷卻",
     "usedBy": "用在",
-    "enabled": "啟用",
-    "paused": "暫停",
-    "enableLabel": "啟用：{name}",
-    "pauseLabel": "暫停：{name}",
+    "state": { "heading": "狀態", "label": "{name}的狀態", "on": "啟用", "paused": "暫停", "off": "停用" },
     "openLabel": "開放兌換：{name}",
     "pausedTag": "已暫停",
     "seconds": "{n} 秒",
