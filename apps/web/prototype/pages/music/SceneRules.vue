@@ -174,6 +174,7 @@ import { beforeSwitch } from '../../../src/admin/profiles'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { useRowRefs } from '../../../src/admin/rowRefs'
 import { useI18n } from 'vue-i18n'
+import { formatList } from '../../../src/format'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import limits from '../../../src/api/limits.json'
 
@@ -243,7 +244,7 @@ const unmapped = computed(() => {
 // The first few by name, the rest as a count, so a long scene list stays one short note.
 const UNMAPPED_SHOWN = 3
 const unmappedText = computed(() => {
-  const names = unmapped.value.slice(0, UNMAPPED_SHOWN).join('、')
+  const names = formatList(unmapped.value.slice(0, UNMAPPED_SHOWN))
   return unmapped.value.length > UNMAPPED_SHOWN ? t('music.rules.unmappedMore', { scenes: names, n: unmapped.value.length }) : names
 })
 

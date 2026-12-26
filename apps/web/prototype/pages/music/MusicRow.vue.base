@@ -24,6 +24,15 @@
         <span v-if="track.missing" class="missing">{{ t('music.missing') }}</span>
         <template v-else>{{ track.duration_ms === null ? '' : formatLength(track.duration_ms) }}</template>
       </span>
+      <Button
+        ref="deleteButton"
+        :aria-label="t('music.deleteFor', { name: title.value.value })"
+        icon="pi pi-trash"
+        severity="secondary"
+        text
+        size="small"
+        @click="ask"
+      />
       <MultiSelect
         :model-value="inPlaylists"
         class="playlists"
@@ -38,15 +47,6 @@
         :aria-label="t('music.playlists')"
         :disabled="playlists.length === 0"
         @update:model-value="choose"
-      />
-      <Button
-        ref="deleteButton"
-        :label="t('music.delete')"
-        icon="pi pi-trash"
-        severity="danger"
-        text
-        size="small"
-        @click="ask"
       />
     </div>
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('music.delete')" @keydown.esc.prevent.stop="cancel">
@@ -152,20 +152,24 @@ async function remove() {
   border-top: 1px solid var(--p-surface-800);
 }
 
+/* Play, name, length, delete; the playlists on a second line under the name. */
 .sound-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  /* The length takes the slack, so play and name stay together and delete ends the row. */
+  grid-template-columns: auto minmax(0, 20rem) minmax(3.5rem, 1fr) auto;
   align-items: center;
-  gap: 0.5rem 0.875rem;
+  gap: 0.25rem 0.875rem;
 }
 
 .title-input {
-  flex: 1 1 12rem;
   min-width: 0;
+  width: 100%;
 }
 
 .playlists {
-  flex: 1 1 12rem;
+  grid-column: 2 / -1;
+  justify-self: start;
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -174,6 +178,23 @@ async function remove() {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* A small phone, or large text: the name has the first line to itself beside the play button, the length and delete the
+   second, the playlists the third. */
+@container view (max-width: 20rem) {
+  .sound-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .title-input,
+  .playlists {
+    grid-column: 2 / -1;
+  }
+
+  .length {
+    grid-column: 2;
+  }
 }
 
 .missing {

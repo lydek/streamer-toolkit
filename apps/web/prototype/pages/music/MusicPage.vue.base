@@ -2,14 +2,14 @@
   <!-- The background music pages, one part each: 播放 (player and scene rules), 音樂歌單, 音樂庫. -->
   <FullPage tile="bgm" :overlay="part === 'player' ? 'bgm' : undefined" :without-obs="part !== 'player'" :status="part === 'player' ? t('music.summary') : undefined">
     <!-- The scene on air, which the scene rules follow; OBS names are text only. -->
-    <template v-if="live.obsState?.scene" #actions>
+    <template v-if="part === 'player' && live.obsState?.scene" #actions>
       <span class="scene-pill"><span class="dot" aria-hidden="true"></span><span class="scene-name">{{ t('music.currentScene', { scene: live.obsState.scene }) }}</span></span>
     </template>
     <p v-if="part === 'player' && notInScene" role="alert" class="banner warn page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-      <span>{{ t('obsSources.problems.bgmNotInScene', { scene: obsSources?.live_scene }) }}</span>
+      <span>{{ t('music.notInScene', { scene: obsSources?.live_scene }) }}</span>
       <Button
-        :label="t('music.addToScene')"
+        :label="t('music.addTo', { scene: obsSources?.live_scene })"
         size="small"
         :disabled="!obsSources?.local || adding"
         :title="obsSources?.local ? undefined : t('obsSources.notLocal')"
@@ -24,6 +24,7 @@
     </section>
 
     <section v-if="part === 'player'" class="section rules-section" aria-labelledby="music-rules">
+      <h2 id="music-rules" class="sr-only">{{ t('music.rules.heading') }}</h2>
       <!-- Not editable while a switch is on its way, or before the new profile's rules are here. -->
       <SceneRules
         v-if="library"
@@ -35,7 +36,6 @@
         @saved="load"
         @error="report"
       >
-        <h2 id="music-rules">{{ t('music.rules.heading') }}</h2>
         <span class="muted">{{ t('music.rules.hint') }}</span>
       </SceneRules>
     </section>
@@ -220,6 +220,7 @@ async function addToScene() {
   adding.value = true
   try {
     await addOverlay(scene, row, t)
+    toast.add(successToast(t('music.addedTo', { scene })))
   } catch (e) {
     report(e)
   } finally {

@@ -13,7 +13,7 @@
     <p v-if="!obsScenes.length" class="muted notice">{{ t('scene.notConnected') }}</p>
 
     <div v-if="draft.length" class="tbl-wrap">
-      <table class="table">
+      <table class="act-beside table">
         <thead>
           <tr>
             <th scope="col">{{ t('music.rules.name') }}</th>
@@ -29,14 +29,14 @@
         </thead>
         <tbody v-for="{ rule, i } in indexed(items)" :key="rule.id || i" class="rule-group">
           <tr>
-            <th scope="row">
+            <th scope="row" :data-label="t('music.rules.name')">
               <!-- One box, so the narrow layout does not stretch the tag across the card. -->
               <span>
                 <b>{{ rule.name }}</b>
                 <Tag v-if="rule.id === playingRule" class="playing" :value="t('music.rules.playing')" severity="success" />
               </span>
             </th>
-            <td :data-label="t('music.rules.scenes')">
+            <td :data-label="t('music.rules.scenes')" class="to-end">
               <span v-if="rule.scenes.length" class="chips">
                 <Tag v-for="s in rule.scenes" :key="s" :value="s" severity="secondary" />
               </span>
@@ -46,9 +46,9 @@
               <span v-if="!rule.playlist" class="gone">{{ t('music.rules.playlistGone') }}</span>
               <span v-else>{{ playlistLabel(rule.playlist) }}</span>
             </td>
-            <td :data-label="t('music.rules.order')">{{ t(rule.shuffle ? 'music.rules.shuffle' : 'music.rules.inOrder') }}</td>
+            <td :data-label="t('music.rules.order')" class="to-end">{{ t(rule.shuffle ? 'music.rules.shuffle' : 'music.rules.inOrder') }}</td>
             <td :data-label="t('music.rules.volume')" class="num">{{ rule.volume }}%</td>
-            <td :data-label="t('music.rules.autoplay')">
+            <td :data-label="t('music.rules.autoplay')" class="to-end">
               <ToggleSwitch
                 v-model="rule.autoplay"
                 :input-id="`rule-autoplay-${i}`"
@@ -96,7 +96,8 @@
                   <label :for="`rule-scenes-${i}`">{{ t('music.rules.scenes') }}</label>
                   <MultiSelect
                     v-model="rule.scenes"
-                    :input-id="`rule-scenes-${i}`" :aria-label="t('music.rules.scenes')"
+                    :input-id="`rule-scenes-${i}`"
+                    :aria-label="t('music.rules.scenes')"
                     :options="sceneOptions"
                     :filter="sceneOptions.length > 15"
                     display="chip"
@@ -107,7 +108,8 @@
                   <label :for="`rule-playlist-${i}`">{{ t('music.rules.playlist') }}</label>
                   <Select
                     v-model="rule.playlist"
-                    :input-id="`rule-playlist-${i}`" :aria-label="t('music.rules.playlist')"
+                    :input-id="`rule-playlist-${i}`"
+                    :aria-label="t('music.rules.playlist')"
                     :options="playlists"
                     :filter="playlists.length > 15"
                     option-label="name"
@@ -149,7 +151,7 @@
       </table>
 
       <div v-if="draft.length && unmapped.length" class="tbl-foot">
-        <span class="muted">{{ unmapped.map((scene) => t('music.rules.unmapped', { scene })).join(' · ') }}</span>
+        <span class="muted">{{ t('music.rules.unmappedList', { scenes: unmappedText }) }}</span>
       </div>
     </div>
     </template>
@@ -172,6 +174,7 @@ import { beforeSwitch } from './profiles'
 import { revealFocus } from './revealFocus'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
+import { formatList } from '../format'
 import { type Schemas, api, client } from './api'
 import limits from '../api/limits.json'
 
@@ -237,6 +240,12 @@ const sceneOptions = computed(() => {
 const unmapped = computed(() => {
   const mapped = new Set(props.rules.filter((r) => r.enabled && r.playlist).flatMap((r) => r.scenes.map(lower)))
   return props.obsScenes.filter((s) => !mapped.has(lower(s)))
+})
+// The first few by name, the rest as a count, so a long scene list stays one short note.
+const UNMAPPED_SHOWN = 3
+const unmappedText = computed(() => {
+  const names = formatList(unmapped.value.slice(0, UNMAPPED_SHOWN))
+  return unmapped.value.length > UNMAPPED_SHOWN ? t('music.rules.unmappedMore', { scenes: names, n: unmapped.value.length }) : names
 })
 
 /** Saves every rule one at a time so rapid switches never overwrite newer changes. */
@@ -316,25 +325,6 @@ function remove(i: number) {
   gap: 0.25rem;
 }
 
-/* A wide table never gets wider than its card, so the column names stay pinned: long names wrap. */
-@container view (min-width: 45.0625rem) {
-  .table thead th,
-  .table tbody tr:not(.edit-row) > * {
-    padding-inline: 0.375rem;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .chips,
-  .chips :deep(.p-tag),
-  .chips :deep(.p-tag-label) {
-    min-width: 0;
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -376,5 +366,55 @@ function remove(i: number) {
 
 .slider input {
   accent-color: var(--p-primary-color);
+}
+
+/* A narrow page: each rule is a card of labelled fields, the name among them. */
+@container view (max-width: 45rem) {
+  .table tbody tr:not(.edit-row) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
+    align-items: start;
+    gap: 0.5rem 1rem;
+  }
+
+  /* The first cell takes one column like the others (outweighs the shared labelled-card rule). */
+  .table.table.table tbody tr > th {
+    grid-column: auto;
+  }
+
+  .table tbody th::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  .num {
+    text-align: start;
+  }
+
+  .end {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A wide table never gets wider than its card, so the column names stay pinned: long names wrap. */
+@container view (min-width: 45.0625rem) {
+  .table thead th,
+  .table tbody tr:not(.edit-row) > * {
+    padding-inline: 0.375rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .chips,
+  .chips :deep(.p-tag),
+  .chips :deep(.p-tag-label) {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 </style>

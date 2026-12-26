@@ -1,9 +1,5 @@
 {
   "music": {
-    "notInScene": "「{scene}」有對應的歌單，但背景音樂 Overlay 不在這個場景，直播聽不到音樂。",
-    "addTo": "加進「{scene}」",
-    "addedTo": "已把背景音樂 Overlay 加進「{scene}」。",
-    "deleteFor": "刪除 {name}",
     "title": "名稱",
     "play": "試聽 {title}",
     "stop": "停止試聽 {title}",
@@ -18,10 +14,6 @@
       "mark": "YouTube 影片",
       "blocked": "YouTube 不允許嵌入",
       "deleteNote": "這首歌會從音樂庫和所有歌單移除。"
-    },
-    "rules": {
-      "unmappedList": "沒有對應的場景：{scenes}",
-      "unmappedMore": "{scenes}等 {n} 個"
     }
   }
 }

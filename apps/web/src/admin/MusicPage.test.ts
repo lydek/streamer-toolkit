@@ -268,10 +268,12 @@ describe('MusicPage player', () => {
 
     const track = { id: 't1', title: 'Lo-fi Morning', url: '/music/t1', durationMs: 188_000 }
     await receive({ ...player({ state: 'playing', playlist: 'p1', track, positionMs: 65_000 }), seq: 2 })
-    expect(wrapper.text()).toContain(t('music.player.playing', { title: 'Lo-fi Morning' }))
-    expect(wrapper.get('output[for="player-position"]').text()).toBe('1:05 / 3:08')
+    // The pause button already says it plays, so the line is the title alone.
+    expect(wrapper.get('.player .now').text()).toBe('Lo-fi Morning')
+    expect(wrapper.findAll('.prog .time').map((x) => x.text())).toEqual(['1:05', '3:08'])
+    expect(wrapper.get('#player-position').attributes('aria-valuetext')).toBe('1:05 / 3:08')
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    // The one big play button (the prototype's yellow one) becomes 暫停 while playing.
+    // The one big play button becomes 暫停 while playing.
     expect(control(wrapper, 'pause').classes()).toContain('play-big')
     await control(wrapper, 'pause').trigger('click')
     expect(post).toHaveBeenLastCalledWith('/api/admin/music/player', { body: { action: 'pause' } })
@@ -285,7 +287,7 @@ describe('MusicPage player', () => {
     // Not pretending: without a music overlay it says so instead of the track.
     await receive({ ...player({ state: 'playing', playlist: 'p1', track, onAir: false }), seq: 3 })
     expect(wrapper.get('[role="status"]').text()).toBe(t('music.player.offAir'))
-    expect(wrapper.text()).not.toContain(t('music.player.playing', { title: 'Lo-fi Morning' }))
+    expect(wrapper.get('.player .now').text()).not.toContain('Lo-fi Morning')
   })
 
   it('names the rule that started the music, the track place, and marks that rule by id', async () => {
@@ -450,8 +452,13 @@ describe('MusicPage scene rules', () => {
     const wrapper = await page()
     socket.onmessage!({ data: JSON.stringify(obsSnapshot(['Chat', 'Singing'])) })
     await flushPromises()
-    expect(wrapper.text()).toContain(t('music.rules.unmapped', { scene: 'Singing' }))
-    expect(wrapper.text()).not.toContain(t('music.rules.unmapped', { scene: 'Chat' }))
+    expect(wrapper.text()).toContain(t('music.rules.unmappedList', { scenes: 'Singing' }))
+    // Three by name, then how many there are.
+    socket.onmessage!({ data: JSON.stringify(obsSnapshot(['Chat', 'Singing', 'B', 'C', 'D'])) })
+    await flushPromises()
+    expect(wrapper.text()).toContain(t('music.rules.unmappedList', { scenes: t('music.rules.unmappedMore', { scenes: 'Singing、B、C', n: 4 }) }))
+    socket.onmessage!({ data: JSON.stringify(obsSnapshot(['Chat', 'Singing'])) })
+    await flushPromises()
 
     await edit(wrapper)
     const volume = wrapper.get<HTMLInputElement>('#rule-volume-0')
@@ -485,7 +492,7 @@ describe('MusicPage scene rules', () => {
     library.tracks[0].used_by = ['聊天']
     const playlists = await page('playlists')
     const deleteIn = (wrapper: typeof playlists, row: string) =>
-      wrapper.get(row).findAll('button').find((b) => b.text() === t('music.delete'))!.trigger('click')
+      wrapper.get(row).findAll('button').find((b) => b.find('.pi-trash').exists())!.trigger('click')
     await deleteIn(playlists, 'tbody.playlist')
     expect(playlists.get('tbody.playlist').text()).toContain(t('music.playlistUsedBy'))
     expect(playlists.get('tbody.playlist .confirm li').text()).toBe('聊天')

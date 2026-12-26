@@ -1,7 +1,7 @@
 <template>
   <tbody class="playlist">
     <tr>
-      <th scope="row">
+      <th scope="row" :data-label="t('music.playlists')">
         <b>{{ name.value.value }}</b>
       </th>
       <td :data-label="t('music.songsCol')" class="count">{{ t('music.count', { n: playlist.tracks.length }) }}</td>
@@ -24,7 +24,7 @@
           />
           <Button
             ref="deleteButton"
-            :label="t('music.delete')"
+            :aria-label="t('music.deleteFor', { name: name.value.value })"
             icon="pi pi-trash"
             severity="danger"
             text
@@ -187,5 +187,20 @@ async function remove() {
 .confirm p,
 .confirm ul {
   margin: 0 0 0.5rem;
+}
+
+/* Narrow: the name is a labelled cell beside the count. */
+@container view (max-width: 45rem) {
+  .table.table.table tbody tr > th {
+    grid-column: auto;
+  }
+
+  th::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
 }
 </style>
