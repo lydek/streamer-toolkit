@@ -324,6 +324,7 @@
       "name": "聊天過濾",
       "desc": "擋下關鍵字、連結和洗版訊息。"
     },
+    "chatFilterLog": { "name": "過濾紀錄" },
     "chatTemplates": {
       "name": "Overlay 樣板",
       "desc": "選擇聊天室在 OBS 顯示的樣式。"

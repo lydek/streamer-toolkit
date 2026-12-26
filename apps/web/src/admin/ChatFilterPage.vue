@@ -1,12 +1,15 @@
 <template>
-  <!-- 聊天過濾: rules that delete, time out or ban, and the record of what was done (docs/modules/chat-filter.md).
-       who is exempt, and a link to Twitch AutoMod. -->
+  <!-- 聊天過濾, two pages of one component: the rules (that delete, time out or ban, who is exempt, a link to Twitch
+       AutoMod) and the record of what was done (docs/modules/chat-filter.md). -->
   <FullPage>
     <template #under-title>
-      <button v-if="record" type="button" class="title-link" @click="jump">{{ t('chatFilter.handledToday', { n: record.today }) }} <i class="pi pi-arrow-down" aria-hidden="true"></i></button>
+      <template v-if="record">
+        <RouterLink v-if="part === 'rules'" class="title-link" to="/chat-filter-log">{{ t('chatFilter.handledToday', { n: record.today }) }} <i class="pi pi-arrow-right" aria-hidden="true"></i></RouterLink>
+        <span v-else class="title-note">{{ t('chatFilter.handledToday', { n: record.today }) }}</span>
+      </template>
     </template>
-    <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
-    <div v-else-if="s" class="chat-filter">
+    <LoadFailed v-if="part === 'rules' && loadFailed" :message="loadFailed" @retry="retry" />
+    <div v-else-if="part === 'rules' && s" class="chat-filter">
       <div class="split">
         <FormPanel :heading="t('chatFilter.rules')">
           <div v-for="r in RULES" :key="r" class="cf-row" :data-rule="r">
@@ -68,79 +71,104 @@
           </div>
         </FormPanel>
 
+        <!-- One card, a tab per list; beside the rules it is as tall as they are and its rows scroll inside. -->
         <div class="side">
-          <section v-for="list in lists" :key="list.id" class="tbl-wrap" :aria-labelledby="`cf-${list.id}`">
-            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" :items="s[list.field]" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
-              <template #head>
-                <h3 :id="`cf-${list.id}`" class="tbl-head">{{ t(`chatFilter.${list.id}`) }}</h3>
-              </template>
-              <template #default="{ items: rows }">
-                <p v-if="s[list.field].length" class="chips">
-                  <span v-for="item in rows" :key="item" class="chip" tabindex="-1">
-                    {{ item }}
-                    <button type="button" :aria-label="t('chatFilter.removeItem', { item })" @click="secondPress($event) || remove(list, item, $event)">×</button>
-                  </span>
-                </p>
-                <p v-else class="empty-cell">{{ t(list.empty) }}</p>
-              </template>
-            </ShownList>
-            <form class="cf-add" @submit.prevent="add(list)">
-              <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
-              <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
-            </form>
-            <p v-if="list.note" class="note below">{{ t(list.note) }}</p>
-          </section>
+          <Tabs v-model:value="listTab" class="tbl-wrap lists">
+            <TabList>
+              <Tab v-for="list in lists" :key="list.id" :value="list.id">{{ t(`chatFilter.${list.id}`) }}</Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel v-for="list in lists" :key="list.id" :value="list.id">
+                <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" whole unpin :items="sorted(list)" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
+                  <template #default="{ items: rows }">
+                    <!-- Above the rows: adding does not mean going past them first. -->
+                    <form class="cf-add" @submit.prevent="add(list)">
+                      <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
+                      <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
+                    </form>
+                    <!-- A narrow list has no column heading to sort by. -->
+                    <TablePager class="list-sort" :page="0" :size="rows.length" :total="rows.length" :sizes="[rows.length]" :sort="sortOf(list)" :columns="sortColumns(list)" @sort="(next) => (sorts[list.id] = next)" />
+                    <div v-if="s[list.field].length" class="list-box" :data-list="list.id">
+                      <table class="fixed-cols table">
+                        <thead>
+                          <tr>
+                            <SortTh column="item" :sort="sortOf(list)" @sort="(next) => pressed(list, next)">{{ t(`chatFilter.column.${list.id}`) }}</SortTh>
+                            <th scope="col" class="w-remove"><span class="sr-only">{{ t('chatFilter.remove') }}</span></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="item in rows" :key="item" :data-item="item" tabindex="-1">
+                            <td>{{ item }}</td>
+                            <td class="end">
+                              <Button icon="pi pi-times" text rounded size="small" :aria-label="t('chatFilter.removeItem', { item })" @click="secondPress($event) || remove(list, item, $event)" />
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p v-else class="empty-cell">{{ t(list.empty) }}</p>
+                    <p v-if="list.note" class="note below">{{ t(list.note) }}</p>
+                  </template>
+                </ShownList>
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
         </div>
       </div>
+    </div>
 
-      <h2 id="cf-recent" ref="logHead" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
-      <p v-if="record?.failed_writes" role="alert" class="banner error page">
-        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-        <span>{{ t('chatFilter.writeFailed', { n: record.failed_writes }) }}</span>
-      </p>
-      <section class="tbl-wrap" aria-labelledby="cf-recent">
-        <p v-if="recordFailed" role="alert" class="empty-cell">{{ recordFailed }}</p>
-        <ShownList v-else-if="record?.items.length" v-slot="{ items: rows }" :items="record.items" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(row) => `${row.user_name} ${row.message}`">
-        <table class="table">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('chatFilter.time') }}</th>
-              <th scope="col">{{ t('chatFilter.viewer') }}</th>
-              <th scope="col">{{ t('chatFilter.message') }}</th>
-              <th scope="col">{{ t('chatFilter.ruleColumn') }}</th>
-              <th scope="col">{{ t('chatFilter.actionColumn') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('chatFilter.revoke') }}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in rows" :key="row.id">
-              <td :data-label="t('chatFilter.time')" class="muted">{{ formatDayClock(row.at) }}</td>
-              <td :data-label="t('chatFilter.viewer')">{{ row.user_name }}</td>
-              <td class="msg" :data-label="t('chatFilter.message')">{{ row.message }}</td>
-              <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${row.rule}.name`) }}</td>
-              <td :data-label="t('chatFilter.actionColumn')">
-                {{ actionText(row) }} <span v-if="row.failed" class="failed">{{ t('chatFilter.failed') }}</span>
-              </td>
-              <td class="end" tabindex="-1">
-                <span v-if="row.undone" class="muted">{{ t('chatFilter.undone') }}</span>
-                <span v-else-if="newer.has(row.id)" class="muted">{{ t('chatFilter.newer') }}</span>
-                <Button
-                  v-else-if="row.action !== 'delete' && !row.failed"
-                  :label="t('chatFilter.revoke')"
-                  :aria-label="t('chatFilter.revokeLabel', { name: row.user_name, action: t(`chatFilter.short.${row.action}`) })"
-                  :title="t('chatFilter.revokeLabel', { name: row.user_name, action: t(`chatFilter.short.${row.action}`) })"
-                  :loading="undoing.has(row.id)"
-                  text
-                  size="small"
-                  @click="undo(row, $event)"
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        </ShownList>
-        <div v-else-if="record" class="empty"><i class="pi pi-shield" aria-hidden="true"></i><b>{{ t('chatFilter.noRecent') }}</b></div>
-      </section>
+    <!-- What was handled is its own page: the rules are set once, the record is read, and undone, while live. -->
+    <div v-else-if="part === 'log'" class="chat-filter">
+      <div class="log">
+        <h2 id="cf-recent" class="sr-only">{{ t('chatFilter.recent') }}</h2>
+        <p v-if="record?.failed_writes" role="alert" class="banner error page">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span>{{ t('chatFilter.writeFailed', { n: record.failed_writes }) }}</span>
+        </p>
+        <section class="tbl-wrap" aria-labelledby="cf-recent">
+          <p v-if="recordFailed" role="alert" class="empty-cell">{{ recordFailed }}</p>
+          <ShownList v-else-if="record?.items.length" v-slot="{ items: rows }" :items="record.items" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(row) => `${row.user_name} ${row.message}`">
+          <table class="fixed-cols act-beside table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('chatFilter.time') }}</th>
+                <th scope="col">{{ t('chatFilter.viewer') }}</th>
+                <th scope="col">{{ t('chatFilter.message') }}</th>
+                <th scope="col">{{ t('chatFilter.ruleColumn') }}</th>
+                <th scope="col">{{ t('chatFilter.actionColumn') }}</th>
+                <th scope="col"><span class="sr-only">{{ t('chatFilter.revoke') }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.id">
+                <td :data-label="t('chatFilter.time')" class="muted">{{ formatDayClock(row.at) }}</td>
+                <td :data-label="t('chatFilter.viewer')" class="to-end" :title="row.user_name">{{ row.user_name }}</td>
+                <td class="msg" :data-label="t('chatFilter.message')" :title="row.message"><span v-focus-if-clipped class="clamp">{{ row.message }}</span></td>
+                <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${row.rule}.name`) }}</td>
+                <td :data-label="t('chatFilter.actionColumn')">
+                  {{ actionText(row) }} <span v-if="row.failed" class="failed">{{ t('chatFilter.failed') }}</span>
+                </td>
+                <td class="end" tabindex="-1">
+                  <span v-if="row.undone" class="muted">{{ t('chatFilter.undone') }}</span>
+                  <span v-else-if="newer.has(row.id)" class="muted">{{ t('chatFilter.newer') }}</span>
+                  <Button
+                    v-else-if="row.action !== 'delete' && !row.failed"
+                    :label="t('chatFilter.revoke')"
+                    :aria-label="t('chatFilter.revokeLabel', { name: row.user_name, action: t(`chatFilter.short.${row.action}`) })"
+                    :title="t('chatFilter.revokeLabel', { name: row.user_name, action: t(`chatFilter.short.${row.action}`) })"
+                    :loading="undoing.has(row.id)"
+                    text
+                    size="small"
+                    @click="undo(row, $event)"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          </ShownList>
+          <div v-else-if="record" class="empty"><i class="pi pi-shield" aria-hidden="true"></i><b>{{ t('chatFilter.noRecent') }}</b></div>
+        </section>
+      </div>
     </div>
 
     <AppDialog ref="exemptDialog" class="sheet" aria-labelledby="cf-exempt-title">
@@ -170,12 +198,19 @@ import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
+import Tab from 'openvue/tab'
+import TabList from 'openvue/tablist'
+import TabPanel from 'openvue/tabpanel'
+import TabPanels from 'openvue/tabpanels'
+import Tabs from 'openvue/tabs'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
+import SortTh from './SortTh.vue'
+import TablePager from './TablePager.vue'
 import { api, ApiError, client, type Schemas } from './api'
 import limits from '../api/limits.json'
 import { errorMessage } from '../i18n'
@@ -186,6 +221,7 @@ import FullPage from './FullPage.vue'
 import NumberBox from './NumberBox.vue'
 import { useLiveEvents } from './liveState'
 import { twitchOverview } from './status'
+import type { SortColumn, TableSort } from './tableSort'
 import { errorToast, infoToast, successToast } from './toasts'
 import { formatDayClock, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
@@ -214,6 +250,8 @@ const LIMITS: Record<Rule, { key: string; min: number; max: number }[]> = {
   chars: [{ key: 'count', min: limits.chatFilter.charsCountMin, max: limits.chatFilter.charsCountMax }],
 }
 
+// The rules (/chat-filter) or what was handled (/chat-filter-log). One instance serves both, so both read everything.
+withDefaults(defineProps<{ part?: 'rules' | 'log' }>(), { part: 'rules' })
 const { t } = useI18n()
 const toast = useToast()
 const s = ref<Settings>()
@@ -389,10 +427,20 @@ async function undo(row: Row, event: Event) {
   }
 }
 
-const logHead = ref<HTMLElement>()
-function jump() {
-  logHead.value?.scrollIntoView({ block: 'start' })
-  logHead.value?.focus({ preventScroll: true })
+// A message cut off by the two-line clamp takes a Tab stop, to be read in full; one shown whole does not.
+const clipped = new WeakMap<Element, ResizeObserver>()
+const vFocusIfClipped = {
+  mounted(el: HTMLElement) {
+    const observer = new ResizeObserver(() => {
+      // Focused it is shown whole, which is no reason to take the focus from it.
+      if (el === document.activeElement) return
+      if (el.scrollHeight > el.clientHeight + 1) el.tabIndex = 0
+      else el.removeAttribute('tabindex')
+    })
+    observer.observe(el)
+    clipped.set(el, observer)
+  },
+  unmounted: (el: HTMLElement) => clipped.get(el)?.disconnect(),
 }
 
 // The snapshot covers what changed while the socket was down.
@@ -401,7 +449,7 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 })
 void loadRecord()
 
-// 封鎖字詞 and 允許的網址: removable tags with a box under them.
+// 封鎖字詞 and 允許的網址: a tab each, a box to add from over a table of rows.
 const lists = reactive([
   { id: 'terms', field: 'blocked_terms' as const, typed: '', empty: 'chatFilter.noTerms', hint: 'chatFilter.termHint', label: 'chatFilter.addTerm', note: '', added: 'chatFilter.termAdded', removed: 'chatFilter.termRemoved' },
   { id: 'urls', field: 'allowed_urls' as const, typed: '', empty: 'chatFilter.noUrls', hint: 'chatFilter.urlHint', label: 'chatFilter.addUrl', note: 'chatFilter.urlNote', added: 'chatFilter.urlAdded', removed: 'chatFilter.urlRemoved' },
@@ -409,6 +457,26 @@ const lists = reactive([
 type List = (typeof lists)[number]
 type Revealer = { reveal: (match: (item: string) => boolean) => void } | null
 const shownLists: Record<string, Revealer> = {}
+// In the order they were added until the column is pressed, then by their text.
+const listTab = ref<string | number>(lists[0]!.id)
+const sorts = reactive<Record<string, TableSort<'added' | 'item'>>>({})
+const sortOf = (list: List): TableSort<'added' | 'item'> => sorts[list.id] ?? { by: 'added', order: 'asc' }
+/** The heading's third press goes back to the order they were added in: it has no heading of its own. */
+function pressed(list: List, next: TableSort<'added' | 'item'>) {
+  const now = sortOf(list)
+  if (now.by === 'item' && now.order === 'desc') delete sorts[list.id]
+  else sorts[list.id] = next
+}
+const sortColumns = (list: List): SortColumn<'added' | 'item'>[] => [
+  { value: 'added', label: t('chatFilter.column.added'), first: 'asc' },
+  { value: 'item', label: t(`chatFilter.column.${list.id}`), first: 'asc' },
+]
+const byText = new Intl.Collator('zh-TW', { numeric: true }).compare
+function sorted(list: List) {
+  const sort = sortOf(list)
+  const rows = sort.by === 'added' ? [...s.value![list.field]] : [...s.value![list.field]].sort(byText)
+  return sort.order === 'asc' ? rows : rows.reverse()
+}
 
 async function add(to: List) {
   const item = to.typed.trim()
@@ -423,14 +491,19 @@ async function add(to: List) {
   // The Host keeps one of each.
   const added = s.value[to.field].length > before
   toast.add(added ? successToast(t(to.added, { item: s.value[to.field].at(-1) })) : infoToast(t('chatFilter.listed', { item })))
-  if (added) shownLists[to.id]?.reveal((x) => x === s.value![to.field].at(-1))
+  if (!added) return
+  const newest = s.value[to.field].at(-1)!
+  shownLists[to.id]?.reveal((x) => x === newest)
+  // Sorted or not, it can be anywhere in the box: scrolled into sight.
+  await nextTick()
+  document.querySelector(`.list-box[data-list="${to.id}"] tr[data-item="${CSS.escape(newest)}"]`)?.scrollIntoView?.({ block: 'nearest' })
 }
 
-// Focus goes to the tag that took its place, not to its button (the same key would remove it too), else to the card's input.
+// Focus goes to the row that took its place, not to its button (the same key would remove it too), else to the card's input.
 async function remove(from: List, item: string, event: Event) {
   const button = event.currentTarget as HTMLElement
-  const card = button.closest('section')!
-  const next = nextRow('.chip', button.closest('.chip'), card)
+  const card = button.closest('[role="tabpanel"]')!
+  const next = nextRow('[data-item]', button.closest('tr'), card)
   if (!(await put((now) => ({ [from.field]: now[from.field].filter((x) => x !== item) })))) return
   toast.add(infoToast(t(from.removed, { item })))
   await keepFocus(() => next() ?? card.querySelector<HTMLElement>('.cf-add input'))
@@ -460,85 +533,90 @@ api(client.GET('/api/admin/viewers/groups'))
   font-size: 0.875rem;
 }
 
+/* Columns of ticks, as many as fit; a long list of groups scrolls in its own box, under the search. */
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  gap: 0.5rem 1.5rem;
+  max-height: min(24rem, 50vh);
+  overflow-y: auto;
+  margin: 0 0 0.75rem;
+  padding-block: 0.25rem;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.pick label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .chat-filter {
   display: grid;
   gap: 1rem;
 }
 
+.chat-filter .muted,
 .chat-filter small,
 .note {
   color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 
 .chat-filter .tbl-wrap {
   margin-top: 0;
 }
 
-h2#cf-recent {
-  margin: 0;
-  font-size: 1.125rem;
-  scroll-margin-top: 10rem;
+.split {
+  display: grid;
+  /* The rules' least width keeps every hint, number boxes and all, on one line; the lists take what is left first. */
+  grid-template-columns: minmax(45rem, 1fr) minmax(18rem, 24rem);
+  grid-template-areas: 'rules side';
+  gap: 1rem;
+  align-items: start;
 }
 
-.title-link {
-  align-self: flex-start;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--p-primary-color);
-  font: inherit;
-  font-size: 0.875rem;
-  text-align: start;
-  cursor: pointer;
+.split > :first-child {
+  grid-area: rules;
 }
 
-.muted {
-  color: var(--p-text-muted-color);
+.log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  container: view / inline-size;
+}
+
+@container view (max-width: 64rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'rules' 'side';
+  }
+}
+
+.side {
+  grid-area: side;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
 }
 
 .failed {
   color: var(--p-red-400);
 }
 
-td.msg {
-  overflow-wrap: anywhere;
-}
-
-td.end {
-  text-align: end;
-}
-
-@container view (max-width: 45rem) {
-  td.msg {
-    grid-column: 1 / -1;
-  }
-}
-
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-  gap: 1rem;
-  align-items: start;
-}
-
-/* Side by side only where a rule's hint, number boxes and all, keeps to one line. */
-@container view (max-width: 70rem) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.side {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-}
-
 /* Name over its explanation on the left, the action and switch on the right. */
 .cf-row {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) auto auto;
+  /* The narrowest that still fits beside the lists. */
+  grid-template-columns: minmax(10.5rem, 1fr) auto auto;
   align-items: center;
   gap: 0.5rem 1rem;
   padding: 0.75rem 0;
@@ -572,26 +650,78 @@ td.end {
   justify-self: end;
 }
 
-/* The duration's room is kept on every row, so the action pickers line up. */
-.action {
-  display: grid;
-  grid-template-columns: 11rem 10.25rem;
-  align-items: center;
-  gap: 0.375rem;
+@media (max-width: 600px) {
+  .cf-row > .end {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
-.action > .p-select {
-  width: 11rem;
+/* The line under the title, a link on the rules and plain on the log: the same size on both. */
+.title-note {
+  min-height: 24px;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 
-.dur {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+.title-link {
+  align-self: flex-start;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-primary-color);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The time, viewer and rule stay on one line, so a page of rows is nearly as tall as the next while the log is paged. */
+@container view (min-width: 45rem) {
+  .chat-filter .log td {
+    white-space: nowrap;
+  }
+
+  .chat-filter .log td:nth-child(2) {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The message is what is read here: two lines of it, the rest under the mouse (title) or by focus (a tab or a tap). */
+  .chat-filter .log td.msg {
+    width: 100%;
+    max-width: 0;
+  }
+
+  .chat-filter .log .clamp {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .chat-filter .log .clamp:focus {
+    display: block;
+  }
+}
+
+@container view (max-width: 45rem) {
+  .chat-filter td.msg {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Narrow: the switch stays beside the name, the action goes under both. */
 @container view (max-width: 45rem) {
+  .cf-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
   .cf-row > .action {
     display: flex;
     flex-wrap: wrap;
@@ -612,36 +742,139 @@ td.end {
   gap: 0.375rem;
 }
 
+/* The duration's room is kept on every row, so the action pickers line up. */
+.action {
+  display: grid;
+  grid-template-columns: 11rem 10.25rem;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.action > .p-select {
+  width: 11rem;
+}
+
+.dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .chat-filter :deep(.num-input) {
   width: 4rem;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  max-width: none;
-  margin: 0;
-  padding: 0.75rem 1.25rem 0;
+/* Its table never scrolls sideways (it scrolls down, in .list-box), so the card is no scroll box: a pinned heading would bind
+   to the card and sit pushed down over the add form (ShownList's rule for cards without a table). */
+.side .tbl-wrap {
+  overflow-x: clip;
 }
 
-.picks {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.75rem 0;
+/* In line with the box to add from, above it. */
+.lists .list-sort.pager {
+  width: auto;
+  margin: 0.75rem 1.25rem 0;
 }
 
-.pick {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+/* Every row, in a box of its own height: a long list scrolls instead of running down the page. */
+.list-box {
+  max-height: 15rem;
+  overflow-y: auto;
+  margin: 0.75rem 0 1rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+/* The tabs are the card's heading: the size of the rules card's. */
+.lists :deep(.p-tab) {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.lists :deep(.p-tabpanels) {
+  padding: 0;
+  background: none;
+}
+
+/* Beside the rules the card is as tall as they are and adds no height of its own; the rows fill what is left and scroll. */
+@container view (min-width: 64.02rem) {
+  .split {
+    align-items: stretch;
+  }
+
+  .side {
+    position: relative;
+  }
+
+  .lists {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lists :deep(.p-tabpanels),
+  .lists :deep(.p-tabpanel) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .list-box {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+/* The column name stays at the top of the box while its rows scroll. */
+.list-box .table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  background: var(--p-surface-900);
+  box-shadow: inset 0 -1px 0 var(--p-content-border-color);
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.list-box .table td {
+  padding: 0.25rem 0.5rem 0.25rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.list-box .table td.end {
+  width: 1%;
+  padding-inline: 0 0.75rem;
+}
+
+/* A narrow page turns table rows into lines (style.css); the remove button stays on the item's line. */
+.list-box .table tbody tr {
+  flex-wrap: nowrap;
+}
+
+.list-box .table tbody tr > td:first-child {
+  flex: 1 1 0;
+}
+
+@container view (max-width: 45rem) {
+  .list-box .table td.end {
+    flex: none;
+    width: auto;
+  }
+}
+
+.list-box .table tr:last-child td {
+  border-bottom: 0;
 }
 
 .cf-add {
   display: flex;
   flex-direction: row;
   gap: 0.5rem;
-  padding: 0.75rem 1.25rem 1rem;
+  padding: 0.75rem 1.25rem 0;
 }
 
 .cf-add .p-inputtext {
@@ -649,35 +882,43 @@ td.end {
   min-width: 0;
 }
 
-.note {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
 .note.below {
+  margin: 0;
   padding: 0 1.25rem 1rem;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.375rem 0.125rem 0.625rem;
-  border-radius: 999px;
-  background: var(--p-surface-800);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
+.end {
+  text-align: end;
 }
 
-.chip button {
-  min-width: 1.5rem;
-  min-height: 1.5rem;
-  margin: -0.125rem -0.25rem -0.125rem 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--p-surface-400);
-  font: inherit;
-  cursor: pointer;
+.fixed-cols thead th.w-remove {
+  width: 3.5rem;
+}
+
+.act-beside thead th:nth-child(1) {
+  width: 6.5rem;
+}
+
+.act-beside thead th:nth-child(2) {
+  width: 10rem;
+}
+
+.act-beside thead th:nth-child(4) {
+  width: 8rem;
+}
+
+.act-beside thead th:nth-child(5) {
+  width: 9rem;
+}
+
+/* Why a row cannot be undone, on two lines. */
+.act-beside .end .muted {
+  display: inline-block;
+  min-width: 7rem;
+  white-space: normal;
+}
+
+.act-beside thead th:nth-child(6) {
+  width: 8rem;
 }
 </style>

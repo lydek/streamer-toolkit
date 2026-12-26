@@ -379,6 +379,8 @@
     "termsCount": "清單裡的 {n} 個字詞",
     "actionFor": "{name}的處理",
     "removeItem": "移除 {item}",
+    "remove": "移除",
+    "column": { "added": "加入順序", "terms": "字詞", "urls": "網址" },
     "termHint": "例如 *爆雷*",
     "addTerm": "新增封鎖字詞",
     "termAdded": "已封鎖「{item}」。",
