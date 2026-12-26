@@ -78,7 +78,7 @@ for (let tick = 1; tick <= 30; tick++) {
   const name = PANEL[(tick - 1) % PANEL.length]!
   if (tick % 7 === 0) {
     const kind = (['resubscribe', 'cheer', 'redemption', 'raid'] as const)[(tick / 7) % 4]!
-    panelEvents.push(event(kind, kind === 'raid' ? 'nightowl_tw' : name, turnAt(tick), { months: 6, bits: 100, reward: '喝水提醒', viewers: 12 }, `dock-${tick}`))
+    panelEvents.push(event(kind, kind === 'raid' ? 'nightowl_tw' : name, turnAt(tick), { months: 6, bits: 100, viewers: 12, ...(kind === 'redemption' ? { reward: '喝水提醒', cost: 200 } : {}) }, `dock-${tick}`))
     continue
   }
   const text = tick % 9 === 0 ? '@streamer_demo 可以點晴天嗎' : tick % 11 === 0 ? '!打卡' : LINES[(tick * 7) % LINES.length]!
@@ -119,7 +119,7 @@ let history = [
 ].sort((a, b) => a.sentAt.localeCompare(b.sentAt))
 history = grow(history, Infinity, (i) => message(person(i % 60), line(i), at(20 + (i % 3), i % 60, 16, i % 59), { demo: 'earlier' })).sort((a, b) => a.sentAt.localeCompare(b.sentAt))
 
-function event(kind: Schemas['LogEvent']['kind'], userName: string, sentAt: string, extra: Partial<Schemas['LogEvent']> & { cost?: number }, id = `ev-${kind}`) {
+function event(kind: Schemas['LogEvent']['kind'], userName: string, sentAt: string, extra: Partial<Schemas['LogEvent']>, id = `ev-${kind}`) {
   return { id, kind, userName, at: sentAt, ...extra }
 }
 const events = [
@@ -147,7 +147,7 @@ export const flow = {
     const sent = message(person(i % 200), line(i), now, { color: pick(FLOW_COLORS, i), firstChat: i % 40 === 0, highlighted: i % 25 === 0 })
     history = [...history, sent].slice(-2000)
     publish('chat.message', sent.payload satisfies Schemas['ChatMessagePayload'], { id: sent.id })
-    if (i % 12 === 0) events.push(event(pick(FLOW_EVENTS, i / 12), person(i), now, { reward: '喝水提醒', bits: 100, months: 6 }, `ev-flow${i}`))
+    if (i % 12 === 0) events.push(event(pick(FLOW_EVENTS, i / 12), person(i), now, { bits: 100, months: 6, ...(i % 36 === 0 ? { reward: '喝水提醒', cost: 200 } : {}) }, `ev-flow${i}`))
     if (events.length > FLOW_KEPT) events.shift()
     if (i % 60 === 0) {
       const gone = history.at(-10)!

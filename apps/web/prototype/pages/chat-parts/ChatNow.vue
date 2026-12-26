@@ -34,7 +34,8 @@
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. Alerts sit among the lines by time. -->
       <template v-for="r in rows" :key="r.id">
         <p v-if="r.alert" class="msg alert" :class="[r.alert.kind, `style-${chatDisplay.style}`]" data-alert>
-          <i :class="EVENT_ICONS[r.alert.kind ?? ''] ?? 'pi pi-bolt'" aria-hidden="true"></i>{{ r.alert.title }}
+          <i :class="EVENT_ICONS[r.alert.kind] ?? 'pi pi-bolt'" aria-hidden="true"></i>{{ r.alert.title }}
+          <span v-if="r.alert.cost != null" class="cost">{{ t('chatLog.cost', { n: formatNumber(r.alert.cost) }) }}</span>
           <span v-if="r.alert.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </p>
         <ChatLine
@@ -64,9 +65,9 @@ import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, trimOldest, w
 import ChatDisplayMenu from '../../../src/admin/ChatDisplayMenu.vue'
 import ChatLine from '../../../src/admin/ChatLine.vue'
 import { paintedTheme } from '../../../src/admin/theme'
-import type { FeedAlert } from './alertFeed'
+import type { FeedAlert } from '../../../src/admin/alertFeed'
 import { type ChatLog, type LoggedChat, type Rgb, backgroundOf, nameColor, pause, resume } from '../../../src/admin/chatLog'
-import { formatList } from '../../../src/format'
+import { formatList, formatNumber } from '../../../src/format'
 
 /** `dockSide`: shown in the docked panel, whose display menu also picks the panel's side.
  * `inDock`: header owns pause/display controls; list fills the panel unboxed with a floating new-messages pill. */
@@ -99,7 +100,7 @@ const EVENT_ICONS: Record<string, string> = { resubscribe: 'pi pi-star-fill', ch
 type Row = { id: string; at: string; message?: LoggedChat; alert?: FeedAlert }
 const rows = computed(() => {
   const messages: Row[] = shownMessages.value.map((m) => ({ id: m.id, at: m.occurredAt, message: m }))
-  const alerts: Row[] = (props.alerts ?? []).map((a) => ({ id: `alert-${a.id}`, at: a.occurredAt, alert: a }))
+  const alerts: Row[] = (props.alerts ?? []).map((a) => ({ id: `alert-${a.id}`, at: a.at, alert: a }))
   return alerts.length ? [...messages, ...alerts].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) : messages
 })
 
@@ -335,6 +336,10 @@ defineExpose({ jump })
 }
 
 .log .cmd {
+  color: var(--p-text-muted-color);
+}
+
+.log .alert .cost {
   color: var(--p-text-muted-color);
 }
 

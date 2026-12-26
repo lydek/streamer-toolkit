@@ -88,10 +88,11 @@
     <ChatPinnedBar :pinned="pinned" />
     <div class="body">
       <ul v-if="filter === 'events'" class="events" role="log" aria-live="off" :aria-label="t('dock.filter.events')">
-        <li v-if="!shownEvents.length">{{ t('alerts.empty') }}</li>
+        <li v-if="!shownEvents.length">{{ t('feed.empty') }}</li>
         <!-- Viewer input only ever goes in as text. -->
         <li v-for="e in shownEvents" :key="e.id">
           <i :class="EVENT_LOOKS[e.kind].icon" aria-hidden="true"></i>{{ e.title }}
+          <span v-if="e.cost != null" class="cost">{{ t('chatLog.cost', { n: formatNumber(e.cost) }) }}</span>
           <span v-if="e.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </li>
       </ul>
@@ -122,6 +123,7 @@ import ChatComposer from './ChatComposer.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { formatNumber } from '../format'
 import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import { type FeedAlert, alertFeed, alertHistoryFailed } from './alertFeed'
@@ -465,6 +467,11 @@ onBeforeUnmount(() => {
   gap: 0.5rem;
   padding: 0.25rem 0;
   overflow-wrap: anywhere;
+}
+
+.events .cost {
+  flex: none;
+  color: var(--p-text-muted-color);
 }
 
 .events i {

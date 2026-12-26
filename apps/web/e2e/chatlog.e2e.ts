@@ -45,7 +45,7 @@ async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] =
           stored('m3', '2026-11-16T12:05:00.000Z', 'Kai', '!打卡', { badges: ['moderator'], userId: '77' }),
           stored('m4', '2026-11-16T12:06:00.000Z', 'Newbie', '第一次來', { firstChat: true }),
         ],
-        events: [{ at: '2026-11-16T12:02:00.000Z', kind: 'redemption', userName: 'Berry', reward: '喝水提醒' }],
+        events: [{ id: 'r1', at: '2026-11-16T12:02:00.000Z', kind: 'redemption', userName: 'Berry', reward: '喝水提醒', cost: 200 }],
         truncated: false,
       },
     })
@@ -81,7 +81,7 @@ test('即時 shows chat from before the page opened; a past stream shows its mes
   await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
   // Nightbot's line is hidden by default.
   await expect(lines(page)).toHaveCount(4)
-  await expect(lines(page).nth(1)).toContainText('Berry 兌換了「喝水提醒」')
+  await expect(lines(page).nth(1)).toContainText('Berry 兌換了「喝水提醒」 200 點')
   expect(queries).toEqual(['?from=2026-11-16T12%3A00%3A00.000Z&to=2026-11-16T15%3A00%3A00.000Z'])
 })
 

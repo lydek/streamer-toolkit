@@ -187,6 +187,43 @@ test('events lists every alert that arrived, even one no OBS overlay plays', asy
   await expect(panel(page).getByText(/Fan/)).toBeVisible()
 })
 
+test('redemptions are listed with their points, in the panel and on the log page, from before and as they come in', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))
+  await page.route('**/api/admin/chat/log?*', (r) =>
+    r.fulfill({ json: { messages: [], truncated: false, events: [{ id: 'r1', at: '2026-11-19T10:00:00.000Z', kind: 'redemption', userName: 'Kai', reward: '喝水提醒', cost: 200 }] } }),
+  )
+  const records: object[] = []
+  await page.route('**/api/admin/redemptions?*', (r) => r.fulfill({ json: { items: records, total: records.length, failed_writes: 0 } }))
+  const sockets: { send: (m: string) => void }[] = []
+  const event = (type: string, payload: object) => ({ id: type, type, version: 1, seq: 2, occurredAt: '', source: 'twitch', payload })
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
+    sockets.push(ws)
+    ws.send(
+      JSON.stringify({
+        type: 'snapshot',
+        version: 1,
+        seq: 1,
+        payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [event('stream.status', { state: 'offline', startedAt: null, viewers: null })], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] },
+      }),
+    )
+  })
+  await page.goto('/admin/')
+  const alerts = panel(page).locator('[data-alert]')
+  await expect(alerts).toHaveText(/Kai 兌換了「喝水提醒」\s*200 點/)
+  records.push({ id: 'r2', twitch_id: 't2', redeemed_at: '2026-11-19T10:05:00.000Z', updated_at: '', user_name: 'Rain', user_login: 'rain', reward_id: 's', reward_title: '點歌', reward_cost: 1500, user_input: '晴天', status: 'unfulfilled', played: [], settle_error: null })
+  sockets.forEach((ws) => ws.send(JSON.stringify(event('redemption.changed', { id: 'r2' }))))
+  await expect(alerts.last()).toHaveText(/Rain 兌換了「點歌」\s*1,500 點/)
+  // 事件 lists the newest first.
+  await panel(page).getByRole('button', { name: zh.dock.filter.events }).click()
+  await expect(panel(page).getByRole('log').getByRole('listitem').first()).toHaveText(/Rain 兌換了「點歌」\s*1,500 點/)
+  // The log page lists the same ones, those from before it opened too, with what the viewer wrote.
+  await panel(page).getByRole('button', { name: zh.dock.openFullPage }).click()
+  const log = page.getByRole('list', { name: zh.chatLog.lines }).getByRole('listitem')
+  await expect(log).toHaveText([/Kai 兌換了「喝水提醒」 200 點/, /Rain 兌換了「點歌」「晴天」 1,500 點/])
+})
+
 test('chat from before a restart shows first, and a message a moderator deletes keeps a marker', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
