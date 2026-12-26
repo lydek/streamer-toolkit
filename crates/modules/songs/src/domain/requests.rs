@@ -59,6 +59,8 @@ impl RequestState {
 pub struct Redemption {
     pub(crate) id: String,
     pub(crate) reward_id: String,
+    /// Channel points spent; `None` when not known (a settlement, or a request from before this was kept).
+    pub(crate) cost: Option<u32>,
 }
 
 /// A redemption to settle on Twitch: fulfilled once its song was sung, refunded on every other way out.
@@ -91,6 +93,8 @@ pub struct Request {
     /// Order among the queued ones, smallest first.
     pub(crate) position: i64,
     pub(crate) requested_at: Timestamp,
+    /// When it began to be sung.
+    pub(crate) started_at: Option<Timestamp>,
     /// When it was sung or removed.
     pub(crate) finished_at: Option<Timestamp>,
     /// Picked at random (隨機點歌).
@@ -125,8 +129,10 @@ impl Request {
             return false;
         }
         self.state = next;
-        if matches!(next, RequestState::Sung | RequestState::Removed) {
-            self.finished_at = Some(now);
+        match next {
+            RequestState::Singing => self.started_at = Some(now),
+            RequestState::Sung | RequestState::Removed => self.finished_at = Some(now),
+            RequestState::Queued => {}
         }
         true
     }

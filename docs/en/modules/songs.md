@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: ae5ad7cb9b68a2ae841f2c88ea9f032c1db24fe9e998409eded1bcce18ad5362 -->
+<!-- source: docs/modules/songs.md source-sha256: 8f3ec4bbd0b9f87b9a73e54e2a3025370eb056e32d94a6d10f675bf2ad69c80b -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -117,6 +117,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Illegal transitions are refused, and the record stays as it was.
 - The queue can be reordered by dragging; removing or starting a song leaves the others' order as it was.
 - The sung list shows the latest sung first.
+- The 正在演唱 (now singing) card shows how long the song has been sung, who requested it, how many channel points it cost, whether it was picked at random, and how many days ago it was last sung. When it was started and what it cost are kept on the request (the cost already while it waits for review), so the count goes on after a restart; an older record without them shows no time, and only "channel points" without the number. "Last sung" comes from the song list and changes only once a song is finished, so while a song is being sung it shows the time before. These go to the admin window only, not to the overlay.
 - The 點歌 page's three 今天 (today) tiles: 今天唱了 (sung today) and 觀眾點的 (requested by viewers, leaving out the streamer's own) count only songs finished on today's local date, from the latest 50 sung; when all 50 are from today both get a "+" for "at least". 隨機冷卻 (random cooldown) is the request rules' days, "不限" (no limit) for 0 and "—" when it cannot be read. Left open past midnight, the page counts again within a minute. 上次唱 (last sung) in the add results counts the last 24 hours as today (as on the song list page), unlike the calendar day here: a song sung at 23:50 last night shows 今天 there at 00:10, but is not counted here.
 
 ## Replies

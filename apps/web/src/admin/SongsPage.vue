@@ -21,6 +21,7 @@
         <section ref="stage" class="stage" aria-labelledby="song-now" tabindex="-1">
           <p class="st-top">
             <span id="song-now" class="st-live"><span class="dot" aria-hidden="true"></span>{{ t('songs.now') }}</span>
+            <SongElapsed v-if="board.singing?.started_at" :key="board.singing.id" :since="board.singing.started_at" />
           </p>
           <div v-if="board.singing" class="st-song" data-singing>
             <div class="st-body">
@@ -337,13 +338,14 @@ import ViewerAvatar from './ViewerAvatar.vue'
 import FullPage from './FullPage.vue'
 import { keepFocus, keepFocusWhile, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
+import SongElapsed from './SongElapsed.vue'
 import { keyShift, preparable, useSingingBooth } from './singingBooth'
 import { errorToast, infoToast, successToast } from './toasts'
 import { lastSungText } from './lastSung'
 import { useLiveEvents } from './liveState'
 import { useSteadyRows } from './steadyRows'
 import { filled, vFilled } from './validity'
-import { formatClock, formatList } from '../format'
+import { formatClock, formatList, formatNumber } from '../format'
 import { EMPTY } from './units'
 import { WS_RETRY_MS } from '../overlay/socket'
 import limits from '../api/limits.json'
@@ -408,13 +410,18 @@ const today = computed(() => {
 // 隨機冷卻 from the request rules; undefined while unread or when reading failed (the rest of the page goes on).
 const randomDays = ref<number>()
 
-// Who asked and how, each shown on its own: a channel point request can also be a random one.
+// Who asked and how, each shown on its own: a channel point request can also be a random one. Then when it was last
+// sung before, from the song list: the Host moves that on only once the song is finished.
 const singingMeta = computed(() => {
   const r = board.value.singing
   if (!r) return []
-  return [r.viewer && t('songs.by', { viewer: r.viewer }), r.points && t('songs.points'), r.random && t('songs.random')].filter(
-    (m): m is string => !!m,
-  )
+  const last = songs.value.find((s) => s.id === r.song_id)?.last_sung_at
+  return [
+    r.viewer && t('songs.by', { viewer: r.viewer }),
+    r.points && (r.cost ? t('songs.pointsCost', { n: formatNumber(r.cost) }) : t('songs.points')),
+    r.random && t('songs.random'),
+    last && t('songs.lastWas', { when: lastSungText(last, now.value) }),
+  ].filter((m): m is string => !!m)
 })
 
 /** Sung in the last 24 hours: marked in the results, and still open to be requested again. */
@@ -798,6 +805,10 @@ p {
 }
 
 .st-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
   font-size: 0.8125rem;
 }
 

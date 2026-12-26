@@ -21,7 +21,7 @@
         <section ref="stage" class="stage" aria-labelledby="song-now" tabindex="-1">
           <p class="st-top">
             <span id="song-now" class="st-live"><span class="dot" aria-hidden="true"></span>{{ t('songs.now') }}</span>
-            <span v-if="elapsed" class="muted">{{ t('songs.elapsed', { time: elapsed }) }}</span>
+            <SongElapsed v-if="board.singing?.started_at" :key="board.singing.id" :since="board.singing.started_at" />
           </p>
           <div v-if="board.singing" class="st-song" data-singing>
             <div class="st-body">
@@ -345,13 +345,14 @@ import type { Board, Library, Request, Song } from './extra'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { keepFocus, keepFocusWhile, nextRow, secondPress } from '../../../src/admin/page'
 import ShownList from '../../../src/admin/ShownList.vue'
+import SongElapsed from '../../../src/admin/SongElapsed.vue'
 import { keyShift, preparable, useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { lastSungText } from '../../../src/admin/lastSung'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { useSteadyRows } from '../../../src/admin/steadyRows'
 import { filled, vFilled } from '../../../src/admin/validity'
-import { formatClock, formatList } from '../../../src/format'
+import { formatClock, formatList, formatNumber } from '../../../src/format'
 import { EMPTY } from '../../../src/admin/units'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
 import limits from '../../../src/api/limits.json'
@@ -417,26 +418,18 @@ const today = computed(() => {
 // 隨機冷卻 from the request rules; undefined while unread or when reading failed (the rest of the page goes on).
 const randomDays = ref<number>()
 
-// Who asked and how, each shown on its own: a channel point request can also be a random one.
+// Who asked and how, each shown on its own: a channel point request can also be a random one. Then when it was last
+// sung before, from the song list: the Host moves that on only once the song is finished.
 const singingMeta = computed(() => {
   const r = board.value.singing
   if (!r) return []
+  const last = songs.value.find((s) => s.id === r.song_id)?.last_sung_at
   return [
     r.viewer && t('songs.by', { viewer: r.viewer }),
-    r.points && (r.cost ? t('songs.pointsCost', { n: r.cost }) : t('songs.points')),
+    r.points && (r.cost ? t('songs.pointsCost', { n: formatNumber(r.cost) }) : t('songs.points')),
     r.random && t('songs.random'),
-    r.last_sung_at && t('songs.lastWas', { when: lastSungText(r.last_sung_at) }),
+    last && t('songs.lastWas', { when: lastSungText(last, now.value) }),
   ].filter((m): m is string => !!m)
-})
-// 唱了 m:ss, ticking.
-const second = ref(Date.now())
-const secondTimer = window.setInterval(() => (second.value = Date.now()), 1000)
-onBeforeUnmount(() => window.clearInterval(secondTimer))
-const elapsed = computed(() => {
-  const at = board.value.singing?.started_at
-  if (!at) return ''
-  const s = Math.max(0, Math.floor((second.value - Date.parse(at)) / 1000))
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 })
 const total = computed(() => board.value.queued.at(-1)?.eta_min ?? 0)
 

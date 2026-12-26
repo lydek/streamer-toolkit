@@ -14,6 +14,7 @@ use toolkit_core::{
     commands::CommandTable,
     events::{ChannelPointsRedemption, ChatMessage, RedemptionChange, RedemptionStatus, Source},
     modules::{self, Modules},
+    time::Timestamp,
 };
 use tower::ServiceExt;
 
@@ -1158,6 +1159,44 @@ async fn channel_point_requests_queue_and_are_refunded_on_every_way_out_but_sung
         b.queued[0].redemption.as_ref().map(|x| x.id.as_str()),
         Some("r7")
     );
+}
+
+#[tokio::test]
+async fn the_song_being_sung_tells_since_when_and_what_it_cost() {
+    let f = fixture().await;
+    f.use_rewards();
+    f.song("A", "", None).await;
+    let by_hand = f.song("B", "", None).await;
+    let fish = ("7", "fish", "小魚");
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    f.replies(1).await;
+    // The cost is kept through a review too.
+    assert!(f.redeem(fish, "r2", SONG_REWARD, "新的歌", Source::Twitch));
+    f.replies(2).await;
+    let review = f.review_ids().await;
+    f.requests
+        .accept_review(&review[0], "新的歌", "")
+        .await
+        .unwrap();
+    f.requests.request_by_hand(&by_hand, None).await.unwrap();
+
+    let view = async || {
+        let r = f.requests.board().await.unwrap().singing.unwrap();
+        serde_json::to_value(RequestView::from(r)).unwrap()
+    };
+    let queued = f.requests.board().await.unwrap().queued;
+    assert!(queued.iter().all(|r| r.started_at.is_none()));
+    let before = Timestamp::now();
+    f.requests.start(&queued[0].id).await.unwrap();
+    for (title, cost) in [("A", Some(100)), ("新的歌", Some(100)), ("B", None)] {
+        let r = view().await;
+        assert_eq!(r["title"], title);
+        assert_eq!(r["cost"], serde_json::json!(cost), "{title}");
+        // 唱完了 starts the next one, which counts from then.
+        let started: Timestamp = r["started_at"].as_str().unwrap().parse().unwrap();
+        assert!(started >= before && started <= Timestamp::now(), "{title}");
+        f.finish().await.unwrap();
+    }
 }
 
 #[tokio::test]

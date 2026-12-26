@@ -208,18 +208,25 @@ struct RequestRow {
     state: String,
     position: i64,
     requested_at: String,
+    started_at: Option<String>,
     finished_at: Option<String>,
     random: bool,
     redemption_id: Option<String>,
     reward_id: Option<String>,
+    redemption_cost: Option<u32>,
     key_shift: i8,
 }
 
-/// The redemption stored as its two IDs.
-fn redemption(id: Option<String>, reward_id: Option<String>) -> Option<Redemption> {
+/// The redemption stored as its two IDs and what it cost.
+fn redemption(
+    id: Option<String>,
+    reward_id: Option<String>,
+    cost: Option<u32>,
+) -> Option<Redemption> {
     Some(Redemption {
         id: id?,
         reward_id: reward_id?,
+        cost,
     })
 }
 
@@ -234,6 +241,7 @@ impl TryFrom<RequestRow> for Request {
         Ok(Request {
             state: RequestState::parse(&r.state).ok_or_else(bad)?,
             requested_at: parse_time(&r.requested_at).ok_or_else(bad)?,
+            started_at: r.started_at.as_deref().and_then(parse_time),
             finished_at: r.finished_at.as_deref().and_then(parse_time),
             id: r.id,
             song_id: r.song_id,
@@ -244,7 +252,7 @@ impl TryFrom<RequestRow> for Request {
             by_hand: r.by_hand,
             position: r.position,
             random: r.random,
-            redemption: redemption(r.redemption_id, r.reward_id),
+            redemption: redemption(r.redemption_id, r.reward_id, r.redemption_cost),
             key_shift: r.key_shift,
         })
     }
@@ -253,8 +261,8 @@ impl TryFrom<RequestRow> for Request {
 /// The columns of `songs_requests`, in `RequestRow` order (a macro, so queries stay static strings).
 macro_rules! request_columns {
     () => {
-        "id, song_id, title, artist, viewer_id, viewer_name, by_hand, state, position, requested_at, finished_at, \
-         random, redemption_id, reward_id, key_shift"
+        "id, song_id, title, artist, viewer_id, viewer_name, by_hand, state, position, requested_at, started_at, \
+         finished_at, random, redemption_id, reward_id, redemption_cost, key_shift"
     };
 }
 
@@ -375,10 +383,11 @@ impl RequestRepository for SqliteSongs {
         }
         for r in rs {
             sqlx::query(
-                "UPDATE songs_requests SET state = ?, position = ?, finished_at = ? WHERE id = ?",
+                "UPDATE songs_requests SET state = ?, position = ?, started_at = ?, finished_at = ? WHERE id = ?",
             )
             .bind(r.state.as_str())
             .bind(r.position)
+            .bind(r.started_at.map(time))
             .bind(r.finished_at.map(time))
             .bind(&r.id)
             .execute(&mut *tx)
@@ -399,8 +408,8 @@ impl RequestRepository for SqliteSongs {
 
     async fn reviews(&self) -> Result<Vec<Review>, RepositoryError> {
         let rows: Vec<ReviewRow> = sqlx::query_as(
-            "SELECT id, words, viewer_id, viewer_name, song_id, score, requested_at, redemption_id, reward_id \
-             FROM songs_reviews ORDER BY requested_at, id",
+            "SELECT id, words, viewer_id, viewer_name, song_id, score, requested_at, redemption_id, reward_id, \
+             redemption_cost FROM songs_reviews ORDER BY requested_at, id",
         )
         .fetch_all(&self.pool)
         .await
@@ -412,8 +421,8 @@ impl RequestRepository for SqliteSongs {
         let mut tx = self.pool.begin().await.map_err(storage)?;
         sqlx::query(
             "INSERT INTO songs_reviews \
-             (id, words, viewer_id, viewer_name, song_id, score, requested_at, redemption_id, reward_id) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (id, words, viewer_id, viewer_name, song_id, score, requested_at, redemption_id, reward_id, \
+             redemption_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&r.id)
         .bind(&r.words)
@@ -424,6 +433,7 @@ impl RequestRepository for SqliteSongs {
         .bind(time(r.requested_at))
         .bind(r.redemption.as_ref().map(|x| &x.id))
         .bind(r.redemption.as_ref().map(|x| &x.reward_id))
+        .bind(r.redemption.as_ref().and_then(|x| x.cost))
         .execute(&mut *tx)
         .await
         .map_err(storage)?;
@@ -530,7 +540,11 @@ impl RequestRepository for SqliteSongs {
         Ok(rows
             .into_iter()
             .map(|(id, reward_id, fulfil, viewer, asked)| Settlement {
-                redemption: Redemption { id, reward_id },
+                redemption: Redemption {
+                    id,
+                    reward_id,
+                    cost: None,
+                },
                 fulfil,
                 viewer,
                 asked,
@@ -676,6 +690,7 @@ struct ReviewRow {
     requested_at: String,
     redemption_id: Option<String>,
     reward_id: Option<String>,
+    redemption_cost: Option<u32>,
 }
 
 impl TryFrom<ReviewRow> for Review {
@@ -690,7 +705,7 @@ impl TryFrom<ReviewRow> for Review {
             viewer_id: r.viewer_id,
             viewer_name: r.viewer_name,
             song_id: r.song_id,
-            redemption: redemption(r.redemption_id, r.reward_id),
+            redemption: redemption(r.redemption_id, r.reward_id, r.redemption_cost),
         })
     }
 }
@@ -723,7 +738,7 @@ async fn insert_request(
     sqlx::query(concat!(
         "INSERT INTO songs_requests (",
         request_columns!(),
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ))
     .bind(&r.id)
     .bind(&r.song_id)
@@ -735,10 +750,12 @@ async fn insert_request(
     .bind(r.state.as_str())
     .bind(r.position)
     .bind(time(r.requested_at))
+    .bind(r.started_at.map(time))
     .bind(r.finished_at.map(time))
     .bind(r.random)
     .bind(r.redemption.as_ref().map(|x| &x.id))
     .bind(r.redemption.as_ref().map(|x| &x.reward_id))
+    .bind(r.redemption.as_ref().and_then(|x| x.cost))
     .bind(r.key_shift)
     .execute(&mut **tx)
     .await
