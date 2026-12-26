@@ -8,9 +8,8 @@
         <section class="tbl-wrap" aria-labelledby="polls-poll">
           <div class="tbl-top">
             <div class="title">
-              <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-chart-bar"></i></span>
               <div>
-                <h3 id="polls-poll" class="tbl-head">{{ t('polls.kinds.poll') }}</h3>
+                <h3 id="polls-poll" class="tbl-head" tabindex="-1">{{ t('polls.kinds.poll') }}</h3>
                 <span v-if="poll" class="sub" data-poll-state>
                   <span v-if="poll.status === 'active'" class="live-dot" aria-hidden="true"></span>{{ pollState }}
                 </span>
@@ -32,9 +31,8 @@
         <section class="tbl-wrap" aria-labelledby="polls-prediction">
           <div class="tbl-top">
             <div class="title">
-              <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-flag"></i></span>
               <div>
-                <h3 id="polls-prediction" class="tbl-head">{{ t('polls.kinds.prediction') }}</h3>
+                <h3 id="polls-prediction" class="tbl-head" tabindex="-1">{{ t('polls.kinds.prediction') }}</h3>
                 <span v-if="prediction" class="sub" data-prediction-state>
                   <span v-if="prediction.status === 'active'" class="live-dot" aria-hidden="true"></span>{{ predictionState }}
                 </span>
@@ -128,9 +126,10 @@
           <Select v-model="seconds" input-id="polls-duration" :aria-label="t(kind === 'poll' ? 'polls.duration' : 'polls.window')" :options="durations" option-label="label" option-value="value" />
         </FormRow>
         <template #foot>
+          <span v-if="startBlocked" class="sub">{{ startBlocked }}</span>
           <template v-if="kind === 'poll'">
             <Button :label="t('polls.save')" icon="pi pi-bookmark" text :disabled="busy || !templates" @click="filled($event) && save()" />
-            <Button :label="t('polls.start')" :disabled="busy || poll?.status === 'active'" @click="filled($event) && start(draft())" />
+            <Button :label="startLabel" :disabled="busy" @click="secondPress($event) || (filled($event) && start(draft()))" />
           </template>
           <Button v-else :label="t('polls.start')" :disabled="busy || predictionOn" @click="filled($event) && startPrediction()" />
         </template>
@@ -151,7 +150,7 @@
           <li v-for="(tpl, at) in shownTemplates" :key="savedKeys[templates.indexOf(tpl)]">
             <button type="button" class="link" :title="t('polls.fill')" @click="fill(tpl)">{{ tpl.title }}</button>
             <span class="sub">{{ tpl.choices.join(' / ') }} · {{ duration(tpl.seconds) }}</span>
-            <Button :label="t('polls.start')" size="small" severity="secondary" :disabled="busy || poll?.status === 'active'" @click="start(tpl)" />
+            <Button :label="startLabel" size="small" severity="secondary" :disabled="busy" :aria-label="t('polls.startNamed', { start: startLabel, title: tpl.title })" @click="secondPress($event) || start(tpl)" />
             <DeleteButton :label="t('polls.deleteSaved', { name: tpl.title })" :disabled="busy" @delete="remove(templates.indexOf(tpl), at)" />
           </li>
         </ul>
@@ -176,7 +175,7 @@ import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import { useToast } from 'openvue/usetoast'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import LoadFailed from './LoadFailed.vue'
@@ -188,13 +187,14 @@ import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { keepFocus } from './page'
+import { keepFocus, keepFocusWhile, secondPress } from './page'
 import { revealFocus } from './revealFocus'
 import ShownList from './ShownList.vue'
 import { shortClockText } from '../clock'
-import { errorToast, successToast } from './toasts'
+import { errorToast, infoToast, successToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import { filled, vFilled } from './validity'
+import { ReplaceFailed, startPoll } from './startPoll'
 
 type Template = Schemas['PollTemplate']
 type Kind = 'poll' | 'prediction'
@@ -224,6 +224,8 @@ const maxChoices = computed(() => (kind.value === 'poll' ? limits.polls.choicesM
 // Undefined until read: saving writes the whole list, so it waits for the saved one.
 const templates = ref<Template[]>()
 const busy = ref(false)
+// A refused start or end leaves its button there: it gets the focus back.
+keepFocusWhile(() => busy.value)
 const title = ref('')
 const choices = ref(['', ''])
 const seconds = ref(120)
@@ -231,7 +233,10 @@ const now = ref(Date.now())
 const ticker = setInterval(() => (now.value = Date.now()), 1000)
 onBeforeUnmount(() => clearInterval(ticker))
 
-const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+const message = (e: unknown): string => {
+  if (e instanceof ReplaceFailed) return t('polls.replaceFailed', { title: e.title, reason: message(e.cause) })
+  return e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+}
 const duration = (s: number) => (s % 60 ? t('polls.seconds', { n: s }) : t('polls.minutes', { n: s / 60 }))
 const durations = computed(() => (kind.value === 'poll' ? DURATIONS : WINDOWS).map((value) => ({ value, label: duration(value) })))
 // A prediction takes up to 10 outcomes and stays open 30 s at least; switching keeps what still fits.
@@ -275,6 +280,19 @@ function setTemplates(list: typeof templates.value) {
   templates.value = list
 }
 
+// Twitch runs one poll at a time: starting one ends the one still running, and the button says so.
+const startLabel = computed(() => t(poll.value?.status === 'active' ? 'polls.replace' : 'polls.start'))
+// Why 開始 is grey for a prediction: the running one has points at stake, so it is settled or cancelled first.
+const startBlocked = computed(() => (kind.value === 'prediction' && predictionOn.value ? t('polls.predictionOn') : ''))
+// A button that ends, starts or deletes goes away or turns grey: its section heading takes the focus so it is not lost to the page.
+// Only when the focus was lost: a user who already moved on keeps theirs.
+const focusHead = (id: string) =>
+  nextTick(() => {
+    const now = document.activeElement as HTMLButtonElement | null
+    // The page heading is where a closing dialog leaves the focus when its opener is already grey (AppDialog).
+    if (!now || now === document.body || !now.isConnected || now.disabled || now.matches('main h1')) document.getElementById(id)?.focus()
+  })
+
 const draft = (): Template => ({
   title: title.value.trim(),
   choices: choices.value.map((c) => c.trim()).filter(Boolean),
@@ -300,8 +318,9 @@ async function run(action: () => Promise<void>) {
 
 const start = (tpl: Template) =>
   run(async () => {
-    setContest(await api(client.POST('/api/admin/polls', { body: tpl })))
+    await startPoll(tpl, poll.value, setContest)
     toast.add(successToast(t('polls.started')))
+    void focusHead('polls-poll')
   })
 
 const startPrediction = () =>
@@ -309,12 +328,17 @@ const startPrediction = () =>
     const d = draft()
     setContest(await api(client.POST('/api/admin/predictions', { body: { title: d.title, outcomes: d.choices, seconds: d.seconds } })))
     toast.add(successToast(t('polls.predictionStarted')))
+    void focusHead('polls-prediction')
   })
 
 const endPrediction = (body: PredictionEnd) =>
   run(async () => {
     const id = prediction.value!.id
+    const winner = body.action === 'resolve' ? prediction.value!.outcomes.find((o) => o.id === body.winning_outcome_id)?.title : undefined
     setContest(await api(client.POST('/api/admin/predictions/{id}/end', { params: { path: { id } }, body })))
+    if (winner) toast.add(successToast(t('polls.won', { name: winner })))
+    else if (body.action === 'cancel') toast.add(infoToast(t('polls.canceledDone')))
+    void focusHead('polls-prediction')
   })
 
 // Resolving pays out and canceling refunds, on Twitch and for good: each is confirmed first.
@@ -333,6 +357,8 @@ const endPoll = () =>
   run(async () => {
     const id = poll.value!.id
     setContest(await api(client.POST('/api/admin/polls/{id}/end', { params: { path: { id } } })))
+    // No toast: the card says so, and a toast would lie over the form the next poll is written in.
+    void focusHead('polls-poll')
   })
 
 const savedList = ref<{ reveal: (match: (tpl: Template) => boolean) => void }>()
@@ -342,9 +368,10 @@ const savedKeys = computed(() => {
   return all.map((key, i) => `${all.slice(0, i).filter((k) => k === key).length} ${key}`)
 })
 const savedText = (tpl: Template) => [tpl.title, ...tpl.choices].join(' ')
-const saveTemplates = (next: Template[]) =>
+const saveTemplates = (next: Template[], done?: string) =>
   run(async () => {
     setTemplates(await api(client.PUT('/api/admin/polls/templates', { body: next })))
+    if (done) toast.add(successToast(done))
   })
 // A new one goes last, past the rows the list draws.
 function showSaved(had: number) {
@@ -355,7 +382,7 @@ function showSaved(had: number) {
 }
 const save = async () => {
   const had = templates.value!.length
-  await saveTemplates([...templates.value!, draft()])
+  await saveTemplates([...templates.value!, draft()], t('polls.savedDone'))
   showSaved(had)
 }
 /** `at`: its place among the rows shown. The row that takes it gets the focus, or the heading once none is left. */
@@ -372,17 +399,25 @@ const remove = async (i: number, at: number) => {
 .polls {
   display: grid;
   gap: 1rem;
-  max-width: 72rem;
 }
 
-.new {
-  max-width: 52rem;
+#polls-question {
+  width: 20rem;
+  max-width: 100%;
 }
 
 .current {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+
+/* Side by side once the page is wide enough. */
+@container view (min-width: 45.02rem) {
+  .current {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
 }
 
 .current .tbl-wrap {
@@ -416,11 +451,15 @@ const remove = async (i: number, at: number) => {
 .track i {
   display: block;
   height: 100%;
-  background: var(--p-primary-color);
+  background: var(--p-blue-400);
 }
 
 .bar b {
   text-align: end;
+}
+
+.tbl-head:focus {
+  outline: none;
 }
 
 .sub {
@@ -480,7 +519,7 @@ const remove = async (i: number, at: number) => {
 }
 
 /* A phone has no room for the question beside its two buttons: they go under it. */
-@media (max-width: 600px) {
+@container view (max-width: 37.5rem) {
   .saved li {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -488,10 +527,6 @@ const remove = async (i: number, at: number) => {
   .saved .link {
     grid-column: 1 / -1;
   }
-}
-
-.saved li + li {
-  border-top: 1px solid var(--p-surface-800);
 }
 
 .outcomes {
@@ -505,16 +540,6 @@ const remove = async (i: number, at: number) => {
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-}
-
-.badge-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 6px;
-  font-size: 1.125rem;
 }
 
 .live-dot {

@@ -66,7 +66,7 @@ import { useContest } from './contest'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { keepFocus, keepFocusWhile, secondPress } from './page'
-import { startPoll } from './startPoll'
+import { ReplaceFailed, startPoll } from './startPoll'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import { vFilled } from './validity'
 
@@ -93,19 +93,12 @@ const { failed: templatesFailed } = useReloadOnTwitchReady(
 
 const start = (body: Schemas['PollTemplate'], done?: () => void) =>
   run(async () => {
-    const replaced = active.value ? poll.value : undefined
-    // From the answers, not from what is shown: another poll can come on live before the new one fails.
-    let ended = false
     try {
-      await startPoll(body, poll.value ?? null, (c) => {
-        ended = true
-        show(c)
-      })
+      await startPoll(body, poll.value ?? null, show)
     } catch (e) {
-      // The running poll was ended for good before the new one failed: say both.
-      if (!replaced || !ended) throw e
-      const reason = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
-      return notify(t('polls.replaceFailed', { title: replaced.title, reason }), true)
+      if (!(e instanceof ReplaceFailed)) throw e
+      const reason = e.cause instanceof ApiError ? errorMessage(e.cause.code, e.cause.params) : String(e.cause)
+      return notify(t('polls.replaceFailed', { title: e.title, reason }), true)
     }
     done?.()
     // The button pressed now says 結束並開始, which the same key would press.

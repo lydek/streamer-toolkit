@@ -319,8 +319,10 @@ async function add() {
   if (busy.value) return
   busy.value = true
   await change(async () => {
-    await api(client.POST('/api/admin/clips', { body: { input: input.value.trim() } }))
-    input.value = ''
+    const sent = input.value
+    await api(client.POST('/api/admin/clips', { body: { input: sent.trim() } }))
+    // The next one may be in the box by now.
+    if (input.value === sent) input.value = ''
     toast.add(successToast(t('shoutouts.added')))
   })
   busy.value = false
@@ -641,5 +643,10 @@ void loadHistory()
 
 .history-cols thead th:nth-child(1) {
   width: 6rem;
+}
+
+/* The name keeps a gap to its tags. */
+.history-cols td > :is(b, .p-tag) {
+  margin-inline-end: 0.375rem;
 }
 </style>

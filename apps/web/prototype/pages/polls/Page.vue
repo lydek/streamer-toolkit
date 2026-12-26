@@ -188,7 +188,7 @@ import limits from '../../../src/api/limits.json'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
-import { keepFocus, secondPress } from '../../../src/admin/page'
+import { keepFocus, keepFocusWhile, secondPress } from '../../../src/admin/page'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { shortClockText } from '../../../src/clock'
@@ -217,6 +217,8 @@ const maxChoices = computed(() => (kind.value === 'poll' ? limits.polls.choicesM
 // Undefined until read: saving writes the whole list, so it waits for the saved one.
 const templates = ref<Template[]>()
 const busy = ref(false)
+// A refused start or end leaves its button there: it gets the focus back.
+keepFocusWhile(() => busy.value)
 const title = ref('')
 const choices = ref(['', ''])
 const seconds = ref(120)

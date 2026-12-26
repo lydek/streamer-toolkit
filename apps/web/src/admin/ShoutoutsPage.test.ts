@@ -54,6 +54,8 @@ const overview = (scopes: string[]) =>
   ({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes, status: { state: 'signed_in', user_id: '1', login: 'me' } }) as never
 
 beforeEach(() => {
+  // The tabs measure themselves; jsdom has no ResizeObserver.
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.useFakeTimers()
   current = queue()
   settings = { bufferSecs: 2, skipLabeled: true }
@@ -171,7 +173,7 @@ describe('ShoutoutsPage', () => {
     expect(wrapper.text()).toContain('<i>Clip 1</i>')
     expect(wrapper.text()).toContain('<i>Clip 2</i>')
     expect(wrapper.find('i:not([class])').exists()).toBe(false)
-    expect(wrapper.text()).toContain(t('shoutouts.queue', { n: 1 }))
+    expect(wrapper.get('[role="tab"] .count').text()).toBe('1')
     expect(wrapper.text()).not.toContain('成功')
 
     await vi.advanceTimersByTimeAsync(3000)
@@ -314,7 +316,7 @@ describe('ShoutoutsPage', () => {
     expect(row.text()).toContain('<b>nightowl</b>')
     expect(row.text()).toContain('<i>神操作</i> · 0:30')
     expect(row.text()).toContain(t('shoutouts.notSent'))
-    expect(row.find('b, i:not([class])').exists()).toBe(false)
+    expect(row.find('b b, i:not([class])').exists()).toBe(false)
     await row.get('button').trigger('click')
     await flushPromises()
     expect(client.POST).toHaveBeenCalledWith('/api/admin/shoutouts/{id}/replay', { params: { path: { id: 'so1' } } })

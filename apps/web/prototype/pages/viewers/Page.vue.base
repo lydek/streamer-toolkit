@@ -31,7 +31,7 @@
     <div ref="box" class="tbl-wrap" tabindex="-1">
       <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <template v-else-if="list?.matching">
-        <table class="table">
+        <table class="fixed-cols table">
           <thead>
             <tr>
               <SortTh column="viewer" :sort="sort" @sort="resort">{{ t('viewers.viewer') }}</SortTh>
@@ -353,11 +353,16 @@ void load()
   }
 }
 
-/* A phone: 詳細 on its own line in every row, not only where the numbers leave no room. */
-@container view (max-width: 28rem) {
+/* Large text on a phone: 詳細 on its own line in every row, not only where the numbers leave no room. */
+@container view (max-width: 17rem) {
   .table.table tbody tr > td:last-child {
     flex-basis: 100%;
     justify-content: flex-end;
   }
+}
+
+/* The numbers (without 打卡 when check-in is off) and 詳細. */
+.fixed-cols thead th:nth-child(n + 3) {
+  width: 7rem;
 }
 </style>
