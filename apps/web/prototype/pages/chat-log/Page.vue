@@ -100,9 +100,10 @@
             :broadcaster-id="broadcasterId"
             pinnable
             moderate
-            @pin="pin"
             :expired="periodKey !== LIVE && tooOldToDelete(e.message)"
-            @act="act($event, e.message)"
+            @pin="pin"
+            @reply="reply"
+            @act="act"
           />
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
@@ -131,6 +132,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import type { Incoming } from '../../../src/overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -153,14 +155,16 @@ import {
 import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, wantAvatars } from '../../../src/admin/chatDisplay'
 import ChatDisplayMenu from '../chat-parts/ChatDisplayMenu.vue'
 import ChatLine from '../chat-parts/ChatLine.vue'
-import type { ChatUpdate, LoggedChat } from '../../../src/admin/chatLog'
+import type { LoggedChat } from '../../../src/admin/chatLog'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import ChatPinnedBar from '../../../src/admin/ChatPinnedBar.vue'
 import { useChatPin } from '../../../src/admin/chatPin'
 import ConfirmDialog from '../../../src/admin/ConfirmDialog.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
+import { requestScopes } from '../../../src/admin/scopes'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { twitchOverview } from '../../../src/admin/status'
+import { SCOPES } from '../../../src/admin/twitch'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { formatList, formatNumber } from '../../../src/format'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
@@ -216,33 +220,45 @@ void api(client.GET('/api/admin/chat/log'))
 const DELETABLE_MS = 6 * 60 * 60_000
 const tooOldToDelete = (m: LoggedChat) => Date.now() - Date.parse(m.occurredAt) >= DELETABLE_MS
 const replyTo = ref('')
+function reply(userName: string) {
+  replyTo.value = ''
+  void nextTick(() => (replyTo.value = `@${userName}`))
+}
+const router = useRouter()
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
-// No contract for these three yet: the line is marked or the action only announced.
-function act(action: 'reply' | 'delete' | 'timeout' | 'ban', message: LoggedChat) {
-  const { userName } = message.payload
-  if (action === 'reply') {
-    replyTo.value = ''
-    void nextTick(() => (replyTo.value = `@${userName}`))
-    return
+const ban = (m: LoggedChat, seconds?: number) => api(client.POST('/api/admin/chat/bans', { body: { user_id: m.payload.userId, seconds } }))
+const ACTIONS = {
+  delete: { scope: SCOPES.chatMessages, send: (m: LoggedChat) => api(client.DELETE('/api/admin/chat/messages/{message_id}', { params: { path: { message_id: m.id } } })) },
+  timeout: { scope: SCOPES.bannedUsers, send: (m: LoggedChat) => ban(m, 600) },
+  ban: { scope: SCOPES.bannedUsers, send: (m: LoggedChat) => ban(m) },
+}
+const refused = (e: unknown) => void toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+/** Hard to take back, so asked first. What Twitch removed arrives as `chat.removed`; nothing here marks a line. */
+async function act(action: keyof typeof ACTIONS, message: LoggedChat) {
+  const { scope, send } = ACTIONS[action]
+  const overview = twitchOverview.value
+  try {
+    // Signed in without the permission: ask for it and send nothing.
+    if (overview?.status.state === 'signed_in' && !overview.scopes?.includes(scope)) return await requestScopes([scope], router)
+  } catch (e) {
+    return refused(e)
   }
-  // Hard to take back: asked first, as the app asks before a switch takes things along.
+  const name = message.payload.userName
   confirm.value?.ask({
-    title: t(`chat.confirm.${action}.title`, { name: userName }),
-    text: t(`chat.confirm.${action}.text`, { name: userName }),
+    title: t(`chat.confirm.${action}.title`, { name }),
+    text: t(`chat.confirm.${action}.text`, { name }),
     ok: t(`chat.confirm.${action}.ok`),
-    then: () => {
-      if (action === 'delete') {
-        // Newer than every line shown, so the log applies it whatever the line's own number.
-        const removed: ChatUpdate = {
-          type: 'chat.removed', id: crypto.randomUUID(), version: 1, seq: Number.MAX_SAFE_INTEGER,
-          occurredAt: new Date().toISOString(), source: 'system', payload: { messageId: message.id },
-        }
-        accept(removed)
-        updatePast(removed)
-        // The row's buttons go with the message, and the focus the dialog gave back to them with it.
-        void nextTick(() => linesEl.value?.focus())
+    then: async () => {
+      try {
+        await send(message)
+      } catch (e) {
+        return refused(e)
       }
-      toast.add(successToast(t(`chat.done.${action}`, { name: userName })))
+      toast.add(successToast(t(`chat.done.${action}`, { name })))
+      // The button pressed can go with its message, and the focus the dialog gave back to it: keep it in the list.
+      await nextTick()
+      const at = document.activeElement
+      if (!at || at === document.body || linesEl.value?.contains(at)) linesEl.value?.focus({ preventScroll: true })
     },
   })
 }

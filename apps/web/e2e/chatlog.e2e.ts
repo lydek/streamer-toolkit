@@ -1,7 +1,7 @@
 // The chat log page: 即時 and past periods, filters, search, hiding bots and 在 Twitch 開啟 (API, IPC and
 // `/ws/admin` mocked).
-import { type Page, type WebSocketRoute, expect, test } from '@playwright/test'
-import { invokes, mockAdmin, zh } from './fixtures'
+import { type Page, type Route, type WebSocketRoute, expect, test } from '@playwright/test'
+import { invokes, mockAdmin, twitchStatus, zh, zhError } from './fixtures'
 
 const payload = (userName: string, text: string, over: object = {}) => ({
   userId: userName.toLowerCase(),
@@ -21,8 +21,9 @@ const stored = (id: string, sentAt: string, userName: string, text: string, over
   payload: payload(userName, text, over),
 })
 
-async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] = [], messages: object[] = [], more?: (page: Page) => Promise<void>) {
-  await mockAdmin(page, { overview: { client_id: 'cid', scopes: ['user:write:chat'], status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] = [], messages: object[] = [], more?: (page: Page) => Promise<void>, scopes = ['user:write:chat']) {
+  const overview = { client_id: 'cid', scopes, status: { state: 'signed_in' as const, user_id: '42', login: 'me' } }
+  await mockAdmin(page, { overview })
   // The Host's list of known bots, which 隱藏機器人 hides.
   await page.route('**/api/admin/chat/bots', (r) => r.fulfill({ json: ['nightbot', 'streamelements'] }))
   await page.route('**/api/admin/chat/messages', (r) => r.fulfill({ json: [stored('l1', '2026-11-19T12:00:00.000Z', 'Now', 'live hello')] }))
@@ -54,7 +55,7 @@ async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] =
     await page.routeWebSocket('**/ws/admin', ws => {
       sockets.push(ws)
       ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 10, payload: {
-        'chat.message': messages, 'chat.removed': removals, 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [],
+        'twitch.status': [twitchStatus(overview)], 'chat.message': messages, 'chat.removed': removals, 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [],
       } }))
     })
   }
@@ -182,6 +183,81 @@ test('回覆 on a line starts the message with that name, in place of another na
   await line.getByRole('button', { name: zh.chat.reply, exact: true }).click()
   await expect(box).toHaveValue('@Fish hello there')
   await expect(box).toBeFocused()
+})
+
+const DELETE = 'moderator:manage:chat_messages'
+const BAN = 'moderator:manage:banned_users'
+/** The live view with two lines by Fish and one by Kai, and what the Host was asked to do about them. */
+async function moderated(page: Page, scopes: string[], refuse?: { status: number; code: string }) {
+  const sent: string[] = []
+  const sockets: WebSocketRoute[] = []
+  const said = (n: number, userName: string, text: string) => ({
+    id: `x${n}`, type: 'chat.message', version: 1, seq: n, occurredAt: new Date().toISOString(), source: 'twitch', payload: payload(userName, text),
+  })
+  const take = (r: Route) => {
+    const req = r.request()
+    sent.push(`${req.method()} ${new URL(req.url()).pathname} ${req.postData() ?? ''}`.trim())
+    return refuse ? r.fulfill({ status: refuse.status, json: { code: refuse.code } }) : r.fulfill({ status: 204 })
+  }
+  await open(page, sockets, [], [said(1, 'Fish', 'first line'), said(2, 'Fish', 'second line'), said(3, 'Kai', 'good evening')], async (p) => {
+    await p.route('**/api/admin/chat/messages/*', take)
+    await p.route('**/api/admin/chat/bans', take)
+  }, scopes)
+  const press = async (text: string, button: string) => {
+    const line = lines(page).filter({ hasText: text })
+    await line.hover()
+    await line.getByRole('button', { name: button, exact: true }).click()
+  }
+  const removed = (messageId: string) =>
+    sockets.at(-1)!.send(JSON.stringify({ id: `r-${messageId}`, type: 'chat.removed', version: 1, seq: 20, occurredAt: new Date().toISOString(), source: 'twitch', payload: { messageId } }))
+  return { sent, press, removed }
+}
+
+test('刪除訊息 asks first, and the line changes only once Twitch says it is gone', async ({ page }) => {
+  const { sent, press, removed } = await moderated(page, [DELETE])
+  await press('first line', zh.chat.deleteMessage)
+  const dialog = page.getByRole('dialog', { name: zh.chat.confirm.delete.title.replace('{name}', 'Fish') })
+  await dialog.getByRole('button', { name: zh.features.cancel }).click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toEqual([])
+
+  await press('first line', zh.chat.deleteMessage)
+  await dialog.getByRole('button', { name: zh.chat.confirm.delete.ok, exact: true }).click()
+  await expect(page.getByText(zh.chat.done.delete.replace('{name}', 'Fish'))).toBeVisible()
+  expect(sent).toEqual(['DELETE /api/admin/chat/messages/x1'])
+  await expect(lines(page).filter({ hasText: zh.chat.deleted })).toHaveCount(0)
+  // The line's buttons go with the message; the focus stays in the list.
+  await expect(page.getByRole('list', { name: zh.chatLog.lines })).toBeFocused()
+  removed('x1')
+  await expect(lines(page).filter({ hasText: zh.chat.deleted })).toHaveCount(1)
+  await expect(lines(page).filter({ hasText: 'second line' })).toBeVisible()
+})
+
+test('禁言 and 封鎖 ask first and name the viewer', async ({ page }) => {
+  const { sent, press } = await moderated(page, [BAN])
+  for (const action of ['timeout', 'ban'] as const) {
+    await press('good evening', zh.chat[action])
+    await page.getByRole('dialog').getByRole('button', { name: zh.chat.confirm[action].ok, exact: true }).click()
+    await expect(page.getByText(zh.chat.done[action].replace('{name}', 'Kai'))).toBeVisible()
+  }
+  expect(sent).toEqual(['POST /api/admin/chat/bans {"user_id":"kai","seconds":600}', 'POST /api/admin/chat/bans {"user_id":"kai"}'])
+})
+
+test('a refused 封鎖 says why and nothing as done', async ({ page }) => {
+  const { sent, press } = await moderated(page, [BAN], { status: 400, code: 'chat.ban_refused' })
+  await press('good evening', zh.chat.ban)
+  await page.getByRole('dialog').getByRole('button', { name: zh.chat.confirm.ban.ok, exact: true }).click()
+  await expect(page.getByText(zhError('chat.ban_refused'))).toBeVisible()
+  await expect(page.getByText(zh.chat.done.ban.replace('{name}', 'Kai'))).toHaveCount(0)
+  expect(sent).toHaveLength(1)
+})
+
+test('without its permission 刪除訊息 asks for that one and sends nothing', async ({ page }) => {
+  const { sent, press } = await moderated(page, [BAN])
+  await press('good evening', zh.chat.deleteMessage)
+  const list = page.getByRole('dialog', { name: zh.features.scopes.pickTitle })
+  await expect(list.getByRole('checkbox', { name: new RegExp(zh.features.chatPin.name) })).toBeChecked()
+  expect(sent).toEqual([])
 })
 
 test('在 Twitch 開啟 hands only the login to the desktop', async ({ page }) => {

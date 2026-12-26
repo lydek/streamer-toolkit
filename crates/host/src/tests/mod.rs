@@ -5,6 +5,7 @@ use tower::ServiceExt;
 mod backup_routes;
 mod bot_account;
 mod chat_filter_routes;
+mod chat_moderation;
 mod chat_pin;
 mod chat_routes;
 mod console;

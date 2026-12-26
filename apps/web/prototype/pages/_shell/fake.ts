@@ -31,7 +31,7 @@ const twitch: Schemas['Overview'] = {
   scopes: [
     'user:read:chat', 'moderator:read:followers', 'channel:read:subscriptions', 'channel:read:redemptions', 'bits:read',
     'channel:manage:broadcast', 'channel:manage:polls', 'channel:manage:predictions',
-    'channel:manage:redemptions', 'channel:read:vips', 'moderation:read', 'moderator:manage:chat_messages',
+    'channel:manage:redemptions', 'channel:read:vips', 'moderation:read', 'moderator:manage:banned_users', 'moderator:manage:chat_messages',
     'moderator:manage:shoutouts', 'user:read:follows', 'user:write:chat',
   ],
   chat_missed_writes: null,

@@ -169,7 +169,13 @@
       "pin_invalid": "訊息 ID 格式不正確。",
       "pin_not_found": "找不到這則訊息，或它已經不是置頂訊息。",
       "pin_already": "這則訊息已經置頂了。",
-      "pin_refused": "Twitch 拒絕了這個置頂操作，請稍後再試。"
+      "pin_refused": "Twitch 拒絕了這個置頂操作，請稍後再試。",
+      "delete_refused": "Twitch 不讓你刪除這則訊息：自己和管理員的訊息刪不掉。",
+      "delete_not_found": "找不到這則訊息：它已經被刪除，或送出超過 6 小時。",
+      "ban_refused": "Twitch 沒有接受：這位觀眾已經被封鎖，或不能被禁言、封鎖。",
+      "ban_busy": "有人正在改這位觀眾的禁言或封鎖，請再試一次。",
+      "moderation_invalid": "訊息、觀眾或禁言時間的格式不正確。",
+      "moderation_refused": "Twitch 拒絕了這個操作，請稍後再試。"
     },
     "chat_log": {
       "invalid_time": "時間格式不正確。"

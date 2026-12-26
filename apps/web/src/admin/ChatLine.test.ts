@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { i18n } from '../i18n'
 import ChatLine from './ChatLine.vue'
 import { DEFAULT_DISPLAY, seedChatState, sharedChannels } from './chatDisplay'
@@ -93,5 +94,49 @@ describe('ChatLine pin button', () => {
     const w = mount(ChatLine, { props: { message: msg(), pinnable: true }, global: { plugins: [i18n] } })
     await w.find('button').trigger('click')
     expect(w.emitted('pin')).toEqual([['c1']])
+  })
+})
+
+describe('ChatLine moderation buttons', () => {
+  const labels = (m: LoggedChat, over: object = {}) =>
+    mount(ChatLine, { props: { message: m, broadcasterId: '42', moderate: true, ...over }, global: { plugins: [i18n] } })
+      .findAll('.acts button')
+      .map((b) => b.attributes('aria-label'))
+  const [reply, remove, timeout, ban] = ['reply', 'deleteMessage', 'timeout', 'ban'].map((k) => t(`chat.${k}`))
+  const badge = (setId: string) => msg({ twitchBadges: [{ setId, id: '1', info: '' }] })
+
+  it('offers only what Twitch takes for that message', () => {
+    expect(labels(msg())).toEqual([reply, remove, timeout, ban])
+    expect(labels(msg(), { expired: true })).toEqual([reply, timeout, ban])
+    // A moderator's message stays, the moderator can still be timed out; nothing is done to the broadcaster.
+    expect(labels(badge('moderator'))).toEqual([reply, timeout, ban])
+    expect(labels(badge('lead_moderator'))).toEqual([reply, timeout, ban])
+    expect(labels(badge('broadcaster'))).toEqual([reply])
+    expect(labels(msg({ userId: '42' }))).toEqual([reply])
+    // A deleted message leaves only its viewer to act on.
+    expect(labels(msg({}, true), { pinnable: true })).toEqual([timeout, ban])
+    expect(labels(msg({ userId: '42' }, true), { pinnable: true })).toEqual([])
+    expect(labels({ ...msg(), source: 'simulation' })).toEqual([])
+    expect(labels(msg({ sharedFrom: { userId: '9', userLogin: 'kai', userName: 'Kai' } }))).toEqual([])
+  })
+
+  it('keeps the focus on the line when the message, and the button that had it, goes', async () => {
+    const w = mount(ChatLine, { props: { message: msg(), broadcasterId: '42', moderate: true }, global: { plugins: [i18n] }, attachTo: document.body })
+    const button = (label: string) => w.get<HTMLElement>(`button[aria-label="${label}"]`).element
+    button(remove!).focus()
+    await w.setProps({ message: msg({}, true) })
+    await nextTick()
+    expect(document.activeElement).toBe(w.get('.line').element)
+    // One that is still there keeps it.
+    await w.setProps({ message: msg() })
+    button(ban!).focus()
+    await w.setProps({ message: msg({}, true) })
+    await nextTick()
+    expect(document.activeElement).toBe(button(ban!))
+    w.unmount()
+  })
+
+  it('has none of them where only 置頂 is offered', () => {
+    expect(labels(msg(), { moderate: false, pinnable: true })).toEqual([t('chat.pin')])
   })
 })

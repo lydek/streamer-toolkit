@@ -2,7 +2,7 @@
   <!-- One chat message as the admin UI shows it (chat log page, docked panel); the display settings decide what shows.
        Viewer input only ever goes in as text ({{ }}) or as an attribute, never as markup. -->
   <!-- Focusable by a tap (not by Tab), so a touch screen shows the line's buttons only for the tapped line. -->
-  <div class="line" tabindex="-1" :class="[`style-${display.style}`, { highlighted: p.highlighted, 'from-shared': p.sharedFrom }]">
+  <div ref="line" class="line" tabindex="-1" :class="[`style-${display.style}`, { highlighted: p.highlighted, 'from-shared': p.sharedFrom }]">
     <time v-if="display.time" :datetime="message.occurredAt">{{ clockText(message.occurredAt) }}</time>
     <!-- Shared chat: the channel the line came from, ahead of the viewer. -->
     <span v-if="p.sharedFrom" class="tag from" :title="t('chat.sharedFrom', { channel: p.sharedFrom.userName })">
@@ -44,35 +44,61 @@
           :title="part.text"
           @error="brokenEmotes = new Set([...brokenEmotes, part.image])" /><template v-else>{{ part.text }}</template></template
     ></template>
-    <!-- Twitch can pin only its own channel's messages: not simulated, shared-chat or deleted ones. -->
-    <span v-if="(pinnable || replyable) && message.source === 'twitch' && !p.sharedFrom && !message.deleted" class="acts">
-      <button v-if="replyable" type="button" :aria-label="t('chat.reply')" :title="t('chat.reply')" @click="emit('reply', p.userName)">
+    <span v-if="(onMessage && (pinnable || moderate)) || onViewer" class="acts">
+      <button v-if="onMessage && moderate" type="button" :aria-label="t('chat.reply')" :title="t('chat.reply')" @click="emit('reply', p.userName)">
         <i class="pi pi-reply" aria-hidden="true"></i>
       </button>
-      <button v-if="pinnable" type="button" :aria-label="t('chat.pin')" :title="t('chat.pin')" @click="emit('pin', message.id)">
+      <button v-if="onMessage && pinnable" type="button" :aria-label="t('chat.pin')" :title="t('chat.pin')" @click="emit('pin', message.id)">
         <i class="pi pi-thumbtack" aria-hidden="true"></i>
       </button>
+      <button v-if="deletable" type="button" class="remove" :aria-label="t('chat.deleteMessage')" :title="t('chat.deleteMessage')" @click="emit('act', 'delete', message)">
+        <i class="pi pi-trash" aria-hidden="true"></i>
+      </button>
+      <template v-if="onViewer">
+        <button type="button" :aria-label="t('chat.timeout')" :title="t('chat.timeout')" @click="emit('act', 'timeout', message)">
+          <i class="pi pi-clock" aria-hidden="true"></i>
+        </button>
+        <button type="button" :aria-label="t('chat.ban')" :title="t('chat.ban')" @click="emit('act', 'ban', message)">
+          <i class="pi pi-ban" aria-hidden="true"></i>
+        </button>
+      </template>
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { avatars, badgeImages, chatDisplay as display } from './chatDisplay'
 import type { LoggedChat } from './chatLog'
 import { clockText } from './chatLogView'
+import { keepFocus } from './page'
 import RoleChip from './RoleChip.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { emoteUrl } from '../emote'
 import { formatList } from '../format'
 import { ROLES_SHOWN } from '../overlay/chat/chat'
 
-const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean; replyable?: boolean }>()
-const emit = defineEmits<{ pin: [messageId: string]; reply: [userName: string] }>()
+const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean; moderate?: boolean; expired?: boolean }>()
+const emit = defineEmits<{ pin: [messageId: string]; reply: [userName: string]; act: [action: 'delete' | 'timeout' | 'ban', message: LoggedChat] }>()
 const { t } = useI18n()
 
 const p = computed(() => props.message.payload)
+const hasBadge = (id: string) => !!p.value.twitchBadges?.some((b) => b.setId === id)
+// Twitch acts on neither the broadcaster nor their messages, and refuses to delete a moderator's; the broadcaster may still
+// time out or ban a moderator.
+const own = computed(() => (!!props.broadcasterId && p.value.userId === props.broadcasterId) || hasBadge('broadcaster'))
+// Twitch can act only on its own channel's chat, not on simulated or shared-chat messages; once one is deleted, only on its
+// viewer.
+const ours = computed(() => props.message.source === 'twitch' && !p.value.sharedFrom)
+const onMessage = computed(() => ours.value && !props.message.deleted)
+const onViewer = computed(() => ours.value && props.moderate && !own.value)
+const deletable = computed(() => props.moderate && onMessage.value && !props.expired && !own.value && !hasBadge('moderator') && !hasBadge('lead_moderator'))
+// A button can go while it has the focus (another moderator deletes the message): the focus stays on the line.
+const line = useTemplateRef<HTMLElement>('line')
+watch([onMessage, deletable], () => {
+  if (line.value?.contains(document.activeElement)) void keepFocus(() => line.value)
+})
 const avatar = computed(() => avatars.value.get(p.value.userId))
 // Only badges whose image Twitch gave us (from its CDN); the rest show nothing.
 const badges = computed(() =>
@@ -156,6 +182,11 @@ const ownBadge = computed(
   color: inherit;
   cursor: pointer;
   opacity: 0;
+}
+
+/* The button that removes the message keeps 12px clear of the ones beside it. */
+.acts button.remove {
+  margin-inline: 0.625rem;
 }
 
 /* Not every focus: a button pressed with the mouse keeps it, and would stay up. Not :has() either, to show the one beside

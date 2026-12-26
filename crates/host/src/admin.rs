@@ -72,6 +72,7 @@ fn channel_path(broadcaster_id: &str) -> String {
 }
 
 pub(super) mod bot_account;
+pub(super) mod chat_moderation;
 pub(super) mod chat_pin;
 pub(super) mod chat_send;
 pub(super) mod checkin_admin;
@@ -90,6 +91,7 @@ pub(super) mod viewer_list;
 
 use self::raids::{cancel_raid, live_channels, raid_settings, set_raid_settings, start_raid};
 use bot_account::{bot_cancel, bot_login, bot_logout};
+use chat_moderation::{ban_chatter, delete_chat_message};
 use chat_pin::{pin_chat, unpin_chat};
 use chat_send::chat_send;
 use checkin_admin::{checkin_outbox, checkin_rewards, retry_dead_letter, skip_dead_letter};
@@ -112,6 +114,7 @@ use twitch_account::{login, logout, set_client_id, twitch_overview};
 pub(crate) use bot_account::{
     BotAccountPorts, BotAccountStatus, BotRefusal, BotRefusals, BotUser, bot_id, watch_bot_account,
 };
+pub(crate) use chat_moderation::{ban_user, delete_message};
 pub(crate) use chat_pin::{ChatPinnedEvent, publish_chat_pin};
 pub(crate) use checkin_admin::{CheckinOutboxEvent, publish_checkin_outbox};
 pub(crate) use clip_lookup::TwitchClips;
@@ -514,6 +517,11 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
         )
         .route("/api/admin/stream-info/categories", get(search_categories))
         .route("/api/admin/chat/send", post(chat_send))
+        .route(
+            "/api/admin/chat/messages/{message_id}",
+            delete(delete_chat_message),
+        )
+        .route("/api/admin/chat/bans", post(ban_chatter))
         .route("/api/admin/chat/pin", put(pin_chat))
         .route("/api/admin/chat/pin/{message_id}", delete(unpin_chat))
         .route("/api/admin/rewards", get(list_rewards).post(create_reward))

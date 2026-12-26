@@ -22,7 +22,7 @@ use toolkit_core::{
 };
 use utoipa::ToSchema;
 
-use crate::admin::{BotUser, bot_id};
+use crate::admin::{BotUser, ban_user, bot_id, delete_message};
 
 use toolkit_core::twitch::scopes;
 const DELETE_SCOPE: &str = scopes::MODERATOR_MANAGE_CHAT_MESSAGES;
@@ -169,10 +169,7 @@ impl Moderation for HelixModeration {
                 return Err(refused("chat.invalid_message_id"));
             }
             let (helix, id) = client.await?;
-            helix
-                .delete(&format!(
-                    "/moderation/chat?broadcaster_id={id}&moderator_id={id}&message_id={message_id}"
-                ))
+            delete_message(&helix, &id, &message_id)
                 .await
                 .map_err(failed)
         })
@@ -186,15 +183,7 @@ impl Moderation for HelixModeration {
         let client = self.client(BAN_SCOPE);
         Box::pin(async move {
             let (helix, id) = client.await?;
-            let mut data = json!({ "user_id": user_id });
-            if let Some(seconds) = seconds {
-                data["duration"] = seconds.into();
-            }
-            let body = helix
-                .post_json_read(
-                    &format!("/moderation/bans?broadcaster_id={id}&moderator_id={id}"),
-                    &json!({ "data": data }),
-                )
+            let body = ban_user(&helix, &id, &user_id, seconds)
                 .await
                 .map_err(failed)?;
             ban_in(&body, "end_time").ok_or_else(|| refused("twitch.invalid_response"))

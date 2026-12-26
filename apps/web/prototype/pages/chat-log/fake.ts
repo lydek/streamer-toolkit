@@ -137,6 +137,12 @@ const pin = (next: Schemas['PinnedMessage'] | null) => {
   publish('chat.pinned', { pinned })
 }
 
+/** Marks the lines and says so, as the Host does once Twitch reports them gone. */
+function remove(gone: Schemas['ChatRemovedPayload']) {
+  for (const m of history) if (m.id === gone.messageId || (m.payload.userId === gone.userId && !m.payload.sharedFrom)) m.deleted = true
+  publish('chat.removed', gone)
+}
+
 const FLOW_EVENTS = ['redemption', 'cheer', 'resubscribe'] as const
 const FLOW_COLORS = ['#7dd3fc', '#86efac', '#f9a8d4', '#fdba74', '#1e3a8a', null]
 /** A chat line on every beat, one of the names too dark to read as it is; now and then a first message, an event or a removal. */
@@ -150,9 +156,7 @@ export const flow = {
     if (i % 12 === 0) events.push(event(pick(FLOW_EVENTS, i / 12), person(i), now, { bits: 100, months: 6, ...(i % 36 === 0 ? { reward: '喝水提醒', cost: 200 } : {}) }, `ev-flow${i}`))
     if (events.length > FLOW_KEPT) events.shift()
     if (i % 60 === 0) {
-      const gone = history.at(-10)!
-      gone.deleted = true
-      publish('chat.removed', { messageId: gone.id } satisfies Schemas['ChatRemovedPayload'])
+      remove({ messageId: history.at(-10)!.id })
     }
   },
 }
@@ -198,4 +202,7 @@ export default {
     },
   },
   '/api/admin/chat/pin/{message_id}': { delete: () => pin(null) },
+  '/api/admin/chat/messages/{message_id}': { delete: (messageId) => remove({ messageId }) },
+  // Twitch clears what a viewer said when they are timed out or banned.
+  '/api/admin/chat/bans': { post: (_, body) => remove({ userId: body.user_id }) },
 } satisfies Handlers

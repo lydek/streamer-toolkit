@@ -39,7 +39,7 @@ export const FEATURES: Feature[] = [
   { id: 'songs', group: 'song', icon: 'pi pi-microphone', pages: ['/songs', '/song-list', '/song-rules'], module: 'songs' },
   { id: 'singingBooth', group: 'song', icon: 'pi pi-headphones', pages: ['/singing-booth'], module: 'singing-booth', needs: 'program', requires: ['songs'] },
   { id: 'chat', group: 'chat', icon: 'pi pi-comments', pages: ['/chat-log', '/chat', '/chat-window'], module: 'chat' },
-  { id: 'chatFilter', group: 'chat', icon: 'pi pi-filter', pages: ['/chat-filter', '/chat-filter-log'], module: 'chat-filter', scopes: [SCOPES.chatMessages, 'moderator:manage:banned_users'] },
+  { id: 'chatFilter', group: 'chat', icon: 'pi pi-filter', pages: ['/chat-filter', '/chat-filter-log'], module: 'chat-filter', scopes: [SCOPES.chatMessages, SCOPES.bannedUsers] },
   { id: 'bot', group: 'chat', icon: 'pi pi-reply', pages: ['/commands', '/commands-other', '/timers', '/greetings'], module: 'bot', scopes: [SCOPES.chatWrite] },
   { id: 'alerts', group: 'interact', icon: 'pi pi-bell', pages: ['/alerts', '/alert-events', '/alert-log'], module: 'alerts' },
   { id: 'checkin', group: 'interact', icon: 'pi pi-check-square', pages: ['/checkin', '/card-style', '/checkin-rules'], module: 'checkin', rules: '/checkin-rules' },
@@ -83,11 +83,13 @@ export interface ScopeRow {
   optional?: true
 }
 
-/** 置頂 asks for it when first used; chat works without it. */
+/** 置頂 and deleting a message ask for it when first used; chat works without it. */
 const CHAT_PIN: ScopeRow = { id: 'chatPin', scopes: [SCOPES.chatMessages], optional: true }
 
 export const SCOPE_ROWS: ScopeRow[] = [
   CHAT_PIN,
+  // The same for timing out and banning from the chat log.
+  { id: 'chatBan', scopes: [SCOPES.bannedUsers], optional: true },
   ...FEATURES.flatMap((f) => (f.scopes?.length ? [{ ...f, scopes: f.scopes }] : [])),
 ]
 
