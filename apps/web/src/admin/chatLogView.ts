@@ -54,6 +54,9 @@ export function merge(messages: LoggedChat[], events: LogEvent[]): Entry[] {
 
 const ALERTS = new Set<LogEvent['kind']>(['follow', 'subscribe', 'resubscribe', 'gift', 'raid'])
 
+/** Finds `@login` in a message, for 提到我; nothing to find while signed out. */
+export const mentionOf = (login?: string) => (login ? new RegExp(`@${login}\\b`, 'i') : undefined)
+
 /** Whether message `m` passes `filter`; the chat panel uses the same rules as the chat log page. */
 export function messageMatches(m: LoggedChat, filter: LogFilter, mention: RegExp | undefined): boolean {
   const p = m.payload
@@ -104,7 +107,7 @@ export function filterEntries(
   login?: string,
 ): Entry[] {
   const q = query.trim().toLowerCase()
-  const mention = login ? new RegExp(`@${login}\\b`, 'i') : undefined
+  const mention = mentionOf(login)
   return entries.filter((e) => {
     if (e.kind === 'message') {
       const p = e.message.payload

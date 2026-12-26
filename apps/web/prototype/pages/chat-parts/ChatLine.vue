@@ -169,16 +169,18 @@ const ownBadge = computed(
 
 .acts {
   position: absolute;
-  top: 50%;
+  /* No transform to centre it, and contained: with 1000 lines, either one slows every new message by a fifth. */
+  inset-block: 0;
   right: 0.25rem;
   display: flex;
+  align-items: center;
   gap: 0.125rem;
+  contain: layout style;
   padding: 0.125rem;
   border-radius: 6px;
   background: var(--p-surface-700);
   opacity: 0;
   pointer-events: none;
-  transform: translateY(-50%);
 }
 
 /* Not every focus inside: a button pressed with the mouse keeps it, and would keep its line's buttons up. Not :has() on
@@ -224,7 +226,6 @@ const ownBadge = computed(
     position: static;
     display: inline-flex;
     margin-left: 0.375rem;
-    transform: none;
     vertical-align: middle;
   }
 }

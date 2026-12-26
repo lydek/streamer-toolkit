@@ -1,26 +1,33 @@
 <template>
   <!-- One chat message as the admin UI shows it (chat log page, docked panel); the display settings decide what shows.
        Viewer input only ever goes in as text ({{ }}) or as an attribute, never as markup. -->
-  <div class="line" :class="[`style-${display.style}`, { highlighted: p.highlighted, 'from-shared': p.sharedFrom }]">
+  <!-- Focusable by a tap (not by Tab), so a touch screen shows the line's buttons only for the tapped line. -->
+  <div class="line" tabindex="-1" :class="[`style-${display.style}`, { highlighted: p.highlighted, 'from-shared': p.sharedFrom }]">
     <time v-if="display.time" :datetime="message.occurredAt">{{ clockText(message.occurredAt) }}</time>
-    <ViewerAvatar v-if="display.avatars" class="avatar" :name="p.userName" :url="avatar" :color="nameColor" />
+    <!-- Shared chat: the channel the line came from, ahead of the viewer. -->
+    <span v-if="p.sharedFrom" class="tag from" :title="t('chat.sharedFrom', { channel: p.sharedFrom.userName })">
+      <ViewerAvatar class="from-avatar" :name="p.sharedFrom.userName" /><span aria-hidden="true">{{ p.sharedFrom.userName }}</span
+      ><span class="sr-only">{{ t('chat.sharedFrom', { channel: p.sharedFrom.userName }) }}</span>
+    </span>
+    <ViewerAvatar v-if="display.avatars && !message.deleted" class="avatar" :name="p.userName" :url="avatar" :color="nameColor" />
     <!-- Twitch's badge images; one that fails to load (no network) shows its name instead. -->
     <template v-if="display.badges">
       <template v-for="b in badges" :key="`${b.setId}/${b.id}`">
         <span v-if="brokenBadges.has(b.url)" class="badge">{{ b.title }}</span>
         <img v-else class="badge-img" loading="lazy" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
       </template>
-      <RoleChip v-for="role in p.customRoles?.slice(0, ROLES_SHOWN)" :key="role.id" class="custom-role" :name="role.name" :color="role.color" />
-      <span v-if="p.customRoles && p.customRoles.length > ROLES_SHOWN" class="more-roles" :title="formatList(p.customRoles.slice(ROLES_SHOWN).map((g) => g.name))"><span aria-hidden="true">+{{ p.customRoles.length - ROLES_SHOWN }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: p.customRoles.length - ROLES_SHOWN }) }}</span></span>
     </template>
     <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
     <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
+    <template v-if="display.badges">
+      <RoleChip v-for="g in p.customRoles?.slice(0, ROLES_SHOWN)" :key="g.id" class="custom-role" :name="g.name" :color="g.color" />
+      <span v-if="p.customRoles && p.customRoles.length > ROLES_SHOWN" class="more-roles" :title="formatList(p.customRoles.slice(ROLES_SHOWN).map((g) => g.name))"><span aria-hidden="true">+{{ p.customRoles.length - ROLES_SHOWN }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: p.customRoles.length - ROLES_SHOWN }) }}</span></span>
+    </template>
     <span v-if="message.source === 'simulation'" class="tag" data-simulated>{{ t('chat.simulated') }}</span>
     <span v-if="p.firstChat" class="tag first">{{ t('chat.firstChat') }}</span>
     <span v-if="message.returningDays !== undefined" class="tag first" data-returning>{{ t('chat.returning', { n: message.returningDays }) }}</span>
-    <span v-if="p.sharedFrom" class="tag">{{ t('chat.sharedFrom', { channel: p.sharedFrom.userName }) }}</span>
     <span v-if="p.reply" class="tag">{{ t('chat.replyTo', { name: p.reply.userName }) }}</span>
-    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }) }}</span>{{ t('app.colon') }}<span
+    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }) }}</span><span class="gap">{{ ' ' }}</span><span
       v-if="message.deleted"
       class="deleted"
       >{{ t('chat.deleted') }}</span
@@ -38,16 +45,14 @@
           @error="brokenEmotes = new Set([...brokenEmotes, part.image])" /><template v-else>{{ part.text }}</template></template
     ></template>
     <!-- Twitch can pin only its own channel's messages: not simulated, shared-chat or deleted ones. -->
-    <button
-      v-if="pinnable && message.source === 'twitch' && !p.sharedFrom && !message.deleted"
-      type="button"
-      class="pin"
-      :aria-label="t('chat.pin')"
-      :title="t('chat.pin')"
-      @click="emit('pin', message.id)"
-    >
-      <i class="pi pi-thumbtack" aria-hidden="true"></i>
-    </button>
+    <span v-if="(pinnable || replyable) && message.source === 'twitch' && !p.sharedFrom && !message.deleted" class="acts">
+      <button v-if="replyable" type="button" :aria-label="t('chat.reply')" :title="t('chat.reply')" @click="emit('reply', p.userName)">
+        <i class="pi pi-reply" aria-hidden="true"></i>
+      </button>
+      <button v-if="pinnable" type="button" :aria-label="t('chat.pin')" :title="t('chat.pin')" @click="emit('pin', message.id)">
+        <i class="pi pi-thumbtack" aria-hidden="true"></i>
+      </button>
+    </span>
   </div>
 </template>
 
@@ -63,8 +68,8 @@ import { emoteUrl } from '../emote'
 import { formatList } from '../format'
 import { ROLES_SHOWN } from '../overlay/chat/chat'
 
-const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean }>()
-const emit = defineEmits<{ pin: [messageId: string] }>()
+const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean; replyable?: boolean }>()
+const emit = defineEmits<{ pin: [messageId: string]; reply: [userName: string] }>()
 const { t } = useI18n()
 
 const p = computed(() => props.message.payload)
@@ -98,56 +103,94 @@ const ownBadge = computed(
   white-space: nowrap;
 }
 
+.from {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-end: 0.25rem;
+  vertical-align: middle;
+}
+
+.from-avatar {
+  --avatar-size: 1rem;
+}
+
 .line {
   position: relative;
   overflow-wrap: anywhere;
   line-height: 1.5;
 }
 
-/* Kept in the tab order so the keyboard can reach it; shown on hover or focus. */
-.pin {
+.custom-role {
+  margin-right: 0.375rem;
+  /* The chip's smaller text sits about 1.5px below the name's centre when both share a baseline. */
+  vertical-align: 0.125em;
+}
+
+/* Kept in the tab order so the keyboard can reach them; shown on hover or focus. */
+.acts {
   position: absolute;
-  top: 50%;
-  right: 0;
-  display: grid;
+  /* No transform to centre it, and contained: with 1000 lines, either one slows every new message by a fifth. */
+  inset-block: 0;
+  right: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  contain: layout style;
+  pointer-events: none;
+}
+
+.line:hover .acts {
+  pointer-events: auto;
+}
+
+.acts button {
+  display: inline-grid;
   place-items: center;
   width: 1.75rem;
   height: 1.75rem;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--p-surface-700);
-  color: var(--p-text-color);
-  font-size: 0.8125rem;
+  color: inherit;
   cursor: pointer;
   opacity: 0;
-  pointer-events: none;
-  transform: translateY(-50%);
 }
 
-/* Not every focus: a button pressed with the mouse keeps it, and would stay up. Not :has() on the line either: with up
-   to 1000 lines it makes each new one slow. */
-.line:hover .pin,
-.pin:focus-visible {
+/* Not every focus: a button pressed with the mouse keeps it, and would stay up. Not :has() either, to show the one beside
+   it too: with up to 1000 lines it makes each new one slow. */
+.line:hover .acts button,
+.acts button:focus-visible {
   opacity: 1;
-  pointer-events: auto;
 }
 
-.pin:focus-visible {
+.acts button:hover {
+  background: var(--p-surface-600);
+}
+
+.acts button:focus-visible {
   outline: 2px solid var(--p-primary-color);
 }
 
-/* Nothing hovers on a touch screen. */
+/* Nothing hovers on a touch screen: the tapped line shows its buttons after its text. Until then they are only
+   unseen, as with a mouse, so a keyboard or a screen reader still reaches them. */
 @media (hover: none) {
-  .pin {
-    position: static;
-    display: inline-grid;
-    margin-left: 0.375rem;
+  .line:focus-within .acts button {
     opacity: 1;
+  }
+
+  .line:focus-within .acts {
     pointer-events: auto;
-    transform: none;
+    position: static;
+    display: inline-flex;
+    margin-left: 0.375rem;
     vertical-align: middle;
   }
+}
+
+.line:focus {
+  outline: none;
 }
 
 .style-compact {
@@ -180,15 +223,6 @@ time {
 }
 
 .avatar,
-.custom-role {
-  margin-inline-end: 0.25rem;
-}
-
-/* The chip's smaller text sits about 1.5px below the name's centre when both share a baseline. */
-.custom-role {
-  vertical-align: 0.125em;
-}
-
 .badge-img {
   width: 1.125em;
   height: 1.125em;
@@ -219,6 +253,11 @@ time {
 
 .name {
   font-weight: 600;
+}
+
+/* The space between the name and the words, where the app has a colon. */
+.gap {
+  white-space: pre;
 }
 
 /* surface.950 on primary.400: 11:1. */

@@ -42,7 +42,7 @@
         icon="pi pi-search"
         text
         rounded
-        :aria-label="t('dock.search')"
+        :aria-label="t('dock.searchButton')"
         :aria-expanded="searchOpen"
         aria-controls="dock-search"
         @click="toggleSearch"
@@ -70,8 +70,8 @@
         v-model="query"
         type="search"
         size="small"
-        :placeholder="t('dock.search')"
-        :aria-label="t('dock.search')"
+        :placeholder="t('dock.searchHint')"
+        :aria-label="t('dock.searchInput')"
       />
       <div class="filters" role="group" :aria-label="t('dock.filters')">
         <button
@@ -91,7 +91,7 @@
         <li v-if="!shownEvents.length">{{ t('alerts.empty') }}</li>
         <!-- Viewer input only ever goes in as text. -->
         <li v-for="e in shownEvents" :key="e.id">
-          <i class="pi pi-bolt" aria-hidden="true"></i>{{ e.title }}
+          <i :class="EVENT_LOOKS[e.kind].icon" aria-hidden="true"></i>{{ e.title }}
           <span v-if="e.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </li>
       </ul>
@@ -101,6 +101,7 @@
         :log="shownLog"
         :alerts="filter === 'all' && chatDisplay.events !== false ? shownAlerts : undefined"
         :broadcaster-id="broadcaster?.id"
+        :mention="mention"
         :disconnected="live.status === 'failed'"
         in-dock
         @pin="pin"
@@ -131,7 +132,7 @@ import ChatNow from './ChatNow.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
 import { useChatPin } from './chatPin'
 import { pause, resume, useChatHistory } from './chatLog'
-import { DOCK_FILTERS as FILTERS, FILTER_ICONS, messageMatches } from './chatLogView'
+import { DOCK_FILTERS as FILTERS, EVENT_LOOKS, FILTER_ICONS, mentionOf, messageMatches } from './chatLogView'
 import { DOCK_MAX, DOCK_MIN, DOCK_WIDE_QUERY, clampWidth, focusChatToggle, saveDock, setDocked, setOpen, setSheet, setWidth, shownWidth, useDock } from './dock'
 import { followDrag } from './drag'
 import { useModules } from './features'
@@ -207,14 +208,13 @@ const broadcaster = computed(() => {
   const status = twitchOverview.value?.status
   return status?.state === 'signed_in' ? { id: status.user_id, login: status.login } : undefined
 })
+const mention = computed(() => mentionOf(broadcaster.value?.login))
 
 const matches = (text: string) => !query.value.trim() || text.toLowerCase().includes(query.value.trim().toLowerCase())
 const shownLog = computed(() => {
-  const login = broadcaster.value?.login.toLowerCase()
-  const mention = new RegExp(`@${login}\\b`, 'i')
   const f = filter.value === 'events' ? 'all' : filter.value
   const messages = log.value.messages.filter(
-    (m) => matches(`${m.payload.userName} ${m.payload.text}`) && messageMatches(m, f, login ? mention : undefined),
+    (m) => matches(`${m.payload.userName} ${m.payload.text}`) && messageMatches(m, f, mention.value),
   )
   return { ...log.value, messages }
 })
@@ -414,22 +414,28 @@ onBeforeUnmount(() => {
 .filters button {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.375rem;
   flex: none;
   padding: 0.125rem 0.625rem;
-  border: 1px solid var(--p-surface-500);
+  border: 1px solid var(--p-surface-700);
   border-radius: 999px;
   background: none;
   color: var(--p-text-muted-color);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   cursor: pointer;
 }
 
+.filters button .pi {
+  font-size: inherit;
+}
+
 .filters button[aria-pressed='true'] {
   border-color: var(--p-primary-color);
-  color: var(--p-primary-color);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-weight: 600;
 }
 
 .filters button:disabled {

@@ -2,8 +2,9 @@
   <!-- Next to the chat box: the channel's rewards, each with 播放效果 (only the local effect it is set to play:
        its sound and its video or GIF) and 模擬兌換 (that effect, plus the check-in stamp card when it is the check-in
        reward, all as `source=simulation`). No points are spent and nothing is recorded. -->
-  <div class="reward-picker">
+  <div ref="root" class="reward-picker" @keydown.esc="close">
     <Button
+      ref="button"
       icon="pi pi-star"
       text
       rounded
@@ -12,34 +13,37 @@
       :aria-controls="panelId"
       @click="toggle"
     />
-    <div v-if="open" :id="panelId" ref="panel" class="panel" :style="{ left: `${shift}px` }" role="group" :aria-label="t('dock.rewards.title')">
+    <div v-if="open" :id="panelId" class="panel" role="group" :aria-label="t('dock.rewards.title')">
       <p v-if="failed" role="alert">{{ t('dock.rewards.loadFailed') }}</p>
       <p v-else-if="!rewards">{{ t('app.loading') }}</p>
       <p v-else-if="!rewards.length">{{ t('dock.rewards.empty') }}</p>
       <template v-else>
-      <label :for="`${panelId}-viewer`" class="viewer-label">{{ t('dock.rewards.viewer') }}</label>
-      <InputText :id="`${panelId}-viewer`" v-model="viewer" size="small" :maxlength="limits.twitch.loginMax" :placeholder="t('dock.rewards.viewerHint')" class="viewer" />
-      <ul class="list">
-        <li v-for="r in rewards" :key="r.id">
-          <span class="title">{{ r.title }}</span>
-          <Button
-            :label="t('dock.rewards.play')"
-            :aria-label="t('dock.rewards.playLabel', { title: r.title })"
-            size="small"
-            severity="secondary"
-            :disabled="busy"
-            @click="play(r)"
-          />
-          <Button
-            :label="t('dock.rewards.simulate')"
-            :aria-label="t('dock.rewards.simulateLabel', { title: r.title })"
-            size="small"
-            text
-            :disabled="busy"
-            @click="simulate(r)"
-          />
-        </li>
-      </ul>
+        <div class="head">
+          <b>{{ t('dock.rewards.title') }}</b>
+          <InputText v-model="viewer" size="small" :maxlength="limits.twitch.loginMax" :placeholder="t('dock.rewards.viewerHint')" :aria-label="t('dock.rewards.viewer')" />
+        </div>
+        <ul class="list">
+          <li v-for="r in rewards" :key="r.id">
+            <span class="name"><b>{{ r.title }}</b><small>{{ r.cost }}</small></span>
+            <Button
+              :label="t('dock.rewards.play')"
+              :aria-label="t('dock.rewards.playLabel', { title: r.title })"
+              size="small"
+              text
+              :disabled="busy"
+              @click="play(r)"
+            />
+            <Button
+              :label="t('dock.rewards.simulate')"
+              :aria-label="t('dock.rewards.simulateLabel', { title: r.title })"
+              size="small"
+              text
+              :disabled="busy"
+              @click="simulate(r)"
+            />
+          </li>
+        </ul>
+        <p class="note">{{ t('dock.rewards.note') }}</p>
       </template>
     </div>
   </div>
@@ -49,7 +53,7 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, ref, useId } from 'vue'
+import { onScopeDispose, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -63,43 +67,51 @@ const panelId = useId()
 const open = ref(false)
 const busy = ref(false)
 const failed = ref(false)
-const rewards = ref<Schemas['Reward'][]>()
+// Every reward of the channel, those made on Twitch too: playing or simulating one changes nothing there.
+const rewards = ref<Schemas['ChannelReward'][]>()
 const slots = ref<Schemas['SoundLibrary']['slots']>({})
 const viewer = ref('')
 // The check-in reward, while check-ins are on (a simulated redemption of it shows a stamp card).
 const checkinReward = ref<string | null>(null)
 
-// Read on every open: rewards, sound slots and the check-in reward change on other pages while the dock stays.
+// Read on every open: rewards, sound slots and the check-in reward change on other pages while the dock stays. Counted,
+// so what an earlier open still waits for changes nothing in this one.
+let opened = 0
 async function toggle() {
   open.value = !open.value
   if (!open.value) return
-  void keepInView()
+  const mine = ++opened
   failed.value = false
   try {
     const [list, library, modules, checkin] = await Promise.all([
-      api(client.GET('/api/admin/checkin/rewards')),
+      api(client.GET('/api/admin/rewards')),
       api(client.GET('/api/admin/sounds')),
       api(client.GET('/api/admin/modules')),
       api(client.GET('/api/admin/checkin/settings')).catch(() => null),
     ])
+    if (mine !== opened) return
     rewards.value = list
     slots.value = library.slots
     const checkinOn = modules.some((m) => m.id === 'checkin' && m.enabled)
     checkinReward.value = checkinOn ? (checkin?.reward_id ?? null) : null
   } catch {
-    failed.value = true
+    if (mine === opened) failed.value = true
   }
 }
 
-// The panel opens from the button's left edge; a narrow chat panel at the window's right edge moves it left to fit.
-const panel = ref<HTMLElement>()
-const shift = ref(0)
-async function keepInView() {
-  shift.value = 0
-  await nextTick()
-  const box = panel.value?.getBoundingClientRect()
-  if (box) shift.value = Math.min(0, window.innerWidth - 8 - box.right)
+// Esc, a click elsewhere and a reward's action close the panel.
+const root = ref<HTMLElement>()
+const button = ref<{ $el: HTMLElement }>()
+function close() {
+  if (!open.value) return
+  open.value = false
+  button.value?.$el.focus()
 }
+const outside = (e: Event) => {
+  if (!root.value?.contains(e.target as Node)) open.value = false
+}
+document.addEventListener('click', outside)
+onScopeDispose(() => document.removeEventListener('click', outside))
 
 /** Plays the reward's sound (when it has one) and its video or GIF (when it has a rule); whether anything played. */
 async function effect(r: Schemas['Reward']) {
@@ -122,9 +134,11 @@ async function effect(r: Schemas['Reward']) {
 
 async function act(r: Schemas['Reward'], run: () => Promise<string | null>) {
   busy.value = true
+  const mine = opened
   try {
     const done = await run()
     toast.add(done ? successToast(done) : { ...infoToast(t('dock.rewards.none', { title: r.title })), life: TOAST_MS.short })
+    if (mine === opened) close()
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   } finally {
@@ -147,18 +161,15 @@ const simulate = (r: Schemas['Reward']) =>
 </script>
 
 <style scoped>
-.reward-picker {
-  position: relative;
-}
-
+/* The panel spans the chat box's row: the row (`.composer`, ChatComposer.vue) is the positioned parent. */
 .panel {
   position: absolute;
-  left: 0;
+  left: 0.5rem;
+  right: 0.5rem;
   bottom: calc(100% + 0.375rem);
-  z-index: 3;
-  width: min(20rem, calc(100vw - 2rem));
-  max-height: 20rem;
-  overflow-y: auto;
+  z-index: 9;
+  display: grid;
+  gap: 0.5rem;
   padding: 0.75rem;
   border: 1px solid var(--p-surface-700);
   border-radius: 6px;
@@ -170,34 +181,78 @@ const simulate = (r: Schemas['Reward']) =>
   margin: 0;
 }
 
-.viewer-label {
-  display: block;
-  margin-bottom: 0.25rem;
-  font-size: 0.8125rem;
-  color: var(--p-text-muted-color);
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-.viewer {
-  width: 100%;
-  margin-bottom: 0.5rem;
+.head b {
+  flex: none;
+  font-size: 0.875rem;
+}
+
+.head :deep(.p-inputtext) {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3125rem 0.5rem;
+  font-size: 0.8125rem;
 }
 
 .list {
   display: grid;
-  gap: 0.375rem;
+  gap: 0.125rem;
+  max-height: 16rem;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 
 .list li {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: 4px;
+  font-size: 0.875rem;
 }
 
-.title {
-  flex: 1;
+.list li:hover {
+  background: var(--p-surface-800);
+}
+
+/* A long name wraps; its cost and the two buttons keep their width. */
+.name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 0.375rem;
   min-width: 0;
+  margin-right: auto;
+}
+
+.name b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name small {
+  flex: none;
+  color: var(--p-text-muted-color);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.list :deep(.p-button) {
+  flex: none;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.note {
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
 }
 </style>

@@ -113,13 +113,13 @@ test('filters and search narrow the messages; without the chat scope, sending of
   await expect(panel(page).getByText('hello everyone')).toHaveCount(0)
 
   await panel(page).getByRole('button', { name: zh.dock.filter.all }).click()
-  await panel(page).getByRole('button', { name: zh.dock.search }).click()
-  await panel(page).getByRole('searchbox', { name: zh.dock.search }).fill('hello')
+  await panel(page).getByRole('button', { name: zh.dock.searchButton, exact: true }).click()
+  await panel(page).getByRole('searchbox', { name: zh.dock.searchInput }).fill('hello')
   await expect(panel(page).getByText('hello everyone')).toBeVisible()
   await expect(panel(page).getByText('@me can you sing')).toHaveCount(0)
 
   // 管理員和 VIP, 第一次聊天 and !指令 work as on the chat log page; neither viewer here is any of them.
-  await panel(page).getByRole('searchbox', { name: zh.dock.search }).fill('')
+  await panel(page).getByRole('searchbox', { name: zh.dock.searchInput }).fill('')
   for (const f of [zh.dock.filter.mods, zh.dock.filter.first, zh.dock.filter.commands]) {
     await panel(page).getByRole('button', { name: f }).click()
     await expect(panel(page).getByText('hello everyone')).toHaveCount(0)
@@ -127,7 +127,7 @@ test('filters and search narrow the messages; without the chat scope, sending of
   await panel(page).getByRole('button', { name: zh.dock.filter.all }).click()
   await expect(panel(page).getByText('hello everyone')).toBeVisible()
   // Signed in without user:write:chat: the box is disabled and says why, beside a button to grant the scope.
-  const box = panel(page).getByRole('textbox', { name: zh.dock.send })
+  const box = panel(page).getByRole('textbox', { name: zh.dock.sendInChat })
   await expect(box).toBeDisabled()
   await expect(box).toHaveAttribute('placeholder', zh.dock.needsScope)
   await expect(panel(page).getByRole('button', { name: zh.dock.grant })).toBeVisible()
@@ -454,10 +454,10 @@ test('pausing keeps the alerts already shown after the last chat line', async ({
   await expect(log.locator('[data-alert]')).toHaveCount(1)
 
   // Still paused: the search and filters keep applying to the alerts kept.
-  await panel(page).getByRole('button', { name: zh.dock.search }).click()
-  await panel(page).getByRole('searchbox', { name: zh.dock.search }).fill('nobody')
+  await panel(page).getByRole('button', { name: zh.dock.searchButton, exact: true }).click()
+  await panel(page).getByRole('searchbox', { name: zh.dock.searchInput }).fill('nobody')
   await expect(log.locator('[data-alert]')).toHaveCount(0)
-  await panel(page).getByRole('searchbox', { name: zh.dock.search }).fill('')
+  await panel(page).getByRole('searchbox', { name: zh.dock.searchInput }).fill('')
   await expect(log.locator('[data-alert]')).toHaveCount(1)
   // Another filter, then back to 全部: the alerts are still there.
   await panel(page).getByRole('button', { name: zh.dock.filter.mentions }).click()

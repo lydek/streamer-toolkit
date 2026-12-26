@@ -18,7 +18,10 @@ beforeEach(() => {
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     ok(
       {
-        '/api/admin/checkin/rewards': [{ id: 'r1', title: '喝水' }, { id: 'r2', title: '跳舞' }],
+        '/api/admin/rewards': [
+          { id: 'r1', title: '喝水', cost: 100, manageable: true },
+          { id: 'r2', title: '跳舞', cost: 5000, manageable: false },
+        ],
         '/api/admin/sounds': { sounds: [], slots: { 'reward.r1': 's9', 'reward.r2': 'silent' }, volume: 100 },
         '/api/admin/modules': [{ id: 'checkin', enabled: checkinOn, closed: false }],
         '/api/admin/checkin/settings': { reward_id: 'r2', command: '打卡', reset_hour: 6, time_zone: 'Asia/Taipei', allowed: 'everyone' },
@@ -47,25 +50,61 @@ describe('RewardPicker', () => {
     // Nothing but the sound and the media test: no redemption or other record.
     expect(post.mock.calls.every(([path]) => path === '/api/admin/sounds/{id}/play' || path.includes('media-rules'))).toBe(true)
 
+    // It closes once done, and gives the focus back to its button.
+    expect(wrapper.find('.panel').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('button').element)
     post.mockClear()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
     await play('跳舞').trigger('click')
     await flushPromises()
     expect(post).not.toHaveBeenCalledWith('/api/admin/sounds/{id}/play', expect.anything())
     expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('dock.rewards.none', { title: '跳舞' }) }))
   })
 
-  it('moves the panel left when it would run past the window', async () => {
+  it('lists every reward with its cost, those made on Twitch too', async () => {
     const wrapper = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
-    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ right: window.innerWidth + 100 } as DOMRect)
     await wrapper.get('button').trigger('click')
     await flushPromises()
-    expect(wrapper.get('.panel').attributes('style')).toContain('left: -108px')
-    rect.mockRestore()
+    expect(wrapper.findAll('li .name').map((r) => r.text())).toEqual(['喝水100', '跳舞5000'])
+  })
+
+  it('Esc and a click elsewhere close it, a click inside does not', async () => {
+    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+    const open = async () => {
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+    }
+    await open()
+    await wrapper.get('input').trigger('click')
+    expect(wrapper.find('.panel').exists()).toBe(true)
+    await wrapper.get('input').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('.panel').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('button').element)
+    await open()
+    document.body.click()
+    await flushPromises()
+    expect(wrapper.find('.panel').exists()).toBe(false)
+  })
+
+  it('ignores what an earlier open was still reading', async () => {
+    const late: ((r: unknown) => void)[] = []
+    const get = vi.mocked(client.GET).getMockImplementation() as unknown as (path: string) => unknown
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      path === '/api/admin/rewards' && late.length < 2 ? new Promise((resolve) => late.push(resolve)) : get(path)) as never)
+    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+    for (let i = 0; i < 3; i++) await wrapper.get('button').trigger('click')
+    late[1]!(await ok([{ id: 'r1', title: '喝水', cost: 100, manageable: true }]))
+    await flushPromises()
+    late[0]!({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('.list li')).toHaveLength(1)
   })
 
   it('reads the rewards and their effects again each time it opens', async () => {
     const wrapper = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
-    const reads = () => vi.mocked(client.GET).mock.calls.filter((c) => (c[0] as string) === '/api/admin/checkin/rewards').length
+    const reads = () => vi.mocked(client.GET).mock.calls.filter((c) => (c[0] as string) === '/api/admin/rewards').length
     await wrapper.get('button').trigger('click')
     await flushPromises()
     await wrapper.get('button').trigger('click')

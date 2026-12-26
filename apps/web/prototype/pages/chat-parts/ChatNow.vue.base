@@ -33,13 +33,14 @@
       <p v-if="!rows.length">{{ t('home.chatEmpty') }}</p>
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. Alerts sit among the lines by time. -->
       <template v-for="r in rows" :key="r.id">
-        <p v-if="r.alert" class="msg alert" data-alert>
-          <i class="pi pi-bolt" aria-hidden="true"></i>{{ r.alert.title }}
+        <p v-if="r.alert" class="msg alert" :class="`style-${chatDisplay.style}`" :style="{ '--event-color': EVENT_LOOKS[r.alert.kind].color }" data-alert>
+          <i :class="EVENT_LOOKS[r.alert.kind].icon" aria-hidden="true"></i>{{ r.alert.title }}
           <span v-if="r.alert.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </p>
         <ChatLine
           v-else
           class="msg"
+          :class="{ mention: messageMatches(r.message!, 'mentions', mention), cmd: messageMatches(r.message!, 'commands', mention) }"
           :message="r.message!"
           :name-color="color(r.message!)"
           :broadcaster-id="broadcasterId"
@@ -58,13 +59,13 @@
 import Button from 'openvue/button'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { ChatEvent } from '../overlay/chat/chat'
-import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, trimOldest, wantAvatars } from './chatDisplay'
+import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, wantAvatars } from './chatDisplay'
 import ChatDisplayMenu from './ChatDisplayMenu.vue'
 import ChatLine from './ChatLine.vue'
-import { paintedTheme } from './theme'
 import type { FeedAlert } from './alertFeed'
-import { type ChatLog, type LoggedChat, type Rgb, backgroundOf, nameColor, pause, resume } from './chatLog'
+import { type ChatLog, type LoggedChat, pause, resume } from './chatLog'
+import { EVENT_LOOKS, messageMatches } from './chatLogView'
+import { useNameColors } from './nameColors'
 import { formatList } from '../format'
 
 /** `dockSide`: shown in the docked panel, whose display menu also picks the panel's side.
@@ -72,6 +73,8 @@ import { formatList } from '../format'
 const props = defineProps<{
   log: ChatLog
   broadcasterId?: string
+  /** Finds the broadcaster's name in a message (`mentionOf`), to mark that line. */
+  mention?: RegExp
   disconnected?: boolean
   dockSide?: boolean
   inDock?: boolean
@@ -99,24 +102,8 @@ const rows = computed(() => {
   return alerts.length ? [...messages, ...alerts].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) : messages
 })
 
-// Theme surface.900 until the real background is read on mount.
-const bg = ref<Rgb>([0x15, 0x17, 0x25])
-const colors = new Map<string, string>()
-// Well above the 1000 lines a paused panel holds; the oldest go first and are worked out again if they show up.
-const COLOR_LIMIT = 2000
+const color = useNameColors(el)
 let lastTop = 0
-
-function color(m: ChatEvent) {
-  // Read on every call, so the list redraws when the surface changes even if every color was cached.
-  const surface = bg.value
-  const key = `${m.payload.color}|${m.payload.userId}`
-  let c = colors.get(key)
-  if (!c) {
-    colors.set(key, (c = nameColor(m.payload.color, m.payload.userId, surface)))
-    trimOldest(colors, COLOR_LIMIT)
-  }
-  return c
-}
 
 const atBottom = (e: HTMLElement) => e.scrollHeight - e.scrollTop - e.clientHeight <= 2
 
@@ -177,15 +164,7 @@ watch(
   { flush: 'post', immediate: true },
 )
 
-// Name colors are fitted to the surface behind the list: read it on mount and after every theme switch.
-function fitColors() {
-  colors.clear()
-  bg.value = backgroundOf(el.value!, bg.value)
-}
-watch(paintedTheme, fitColors, { flush: 'post' })
-
 onMounted(() => {
-  fitColors()
   resized?.observe(el.value!)
   // A reopened drawer starts at the latest message; a paused dock stays where the reader left it.
   if (!props.inDock || !props.log.paused) void jump()
@@ -260,13 +239,24 @@ defineExpose({ jump })
   gap: 0.25rem 0.5rem;
   margin-block: 0.25rem;
   padding: 0.25rem 0.5rem;
-  border-left: 3px solid var(--p-yellow-400);
+  border-left: 3px solid var(--event-color);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--p-yellow-400) 12%, transparent);
+  background: color-mix(in srgb, var(--event-color) 12%, transparent);
+}
+
+/* Alerts follow the chat's style as messages do (ChatLine): tighter when compact, more room when comfortable. */
+.log .alert.style-compact {
+  margin-block: 0.125rem;
+  padding-block: 0;
+  line-height: 1.3;
+}
+
+.log .alert.style-comfortable {
+  padding-block: 0.375rem;
 }
 
 .log .alert .pi {
-  color: var(--p-yellow-400);
+  color: var(--event-color);
 }
 
 .chat-now.in-dock {
@@ -292,6 +282,38 @@ defineExpose({ jump })
   padding: 0.5rem 0.75rem;
   border: 0;
   border-radius: 0;
+}
+
+/* The panel shows a line's time only while the pointer is on it, beside the line's pin button and as that over the
+   words (ChatLine.vue). */
+.chat-now.in-dock .log :deep(.line time) {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 2.125rem;
+  /* Not laid out until then: 1000 hidden boxes slow every new message. */
+  display: none;
+  margin: 0;
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
+  background: var(--p-surface-700);
+  color: var(--p-text-color);
+  transform: translateY(-50%);
+}
+
+.chat-now.in-dock .log :deep(.line:hover time) {
+  display: block;
+}
+
+/* Its tint reaches a little past the messages' edges, so the stripe stays clear of the avatar. */
+.log .mention {
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  box-shadow: inset 3px 0 0 var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-color) 12%, transparent);
+}
+
+.log .cmd {
+  color: var(--p-text-muted-color);
 }
 
 .dock-new {

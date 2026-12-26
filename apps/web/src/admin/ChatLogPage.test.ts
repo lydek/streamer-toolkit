@@ -84,7 +84,7 @@ async function setup() {
   const wrapper = mount(ChatLogPage, {
     global: {
       plugins: [i18n, OpenVue, testRouter()],
-      stubs: { FullPage: { template: '<div><slot /></div>' }, ChatComposer: true, ChatDisplayMenu: true },
+      stubs: { FullPage: { template: '<div><slot /></div>' }, ChatComposer: true, ChatDisplayMenu: { template: '<div><slot name="checks" /></div>' } },
     },
   })
   await flushPromises()

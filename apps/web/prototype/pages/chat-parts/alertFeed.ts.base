@@ -2,10 +2,12 @@ import { computed, ref, shallowRef } from 'vue'
 import { alertTitle } from '../overlay/alerts/alerts'
 import type { Incoming } from '../overlay/chat/chat'
 import { type Schemas, api, client } from './api'
+import type { LogEvent } from './chatLogView'
 
 /** An alert (follow, sub, cheer, raid…) as the chat panel lists it. */
 export interface FeedAlert {
   id: string
+  kind: LogEvent['kind']
   title: string
   occurredAt: string
   simulated: boolean
@@ -45,7 +47,7 @@ async function seed(from: string) {
     // Redemptions are not alerts; an event without an ID cannot be told from one heard live.
     add(
       log.events.flatMap((e) =>
-        e.kind === 'redemption' || !e.id ? [] : [{ id: e.id, title: alertTitle({ ...e, kind: e.kind }), occurredAt: e.at, simulated: false }],
+        e.kind === 'redemption' || !e.id ? [] : [{ id: e.id, kind: e.kind, title: alertTitle({ ...e, kind: e.kind }), occurredAt: e.at, simulated: false }],
       ),
     )
     seeded = true
@@ -76,5 +78,5 @@ export function acceptAlert(msg: Incoming) {
   }
   if (msg.type === 'stream.status') return streamKnown(msg.payload)
   if (msg.type !== 'alert.received') return
-  add([{ id: msg.id, title: alertTitle(msg.payload), occurredAt: msg.occurredAt, simulated: msg.source === 'simulation' }])
+  add([{ id: msg.id, kind: msg.payload.kind, title: alertTitle(msg.payload), occurredAt: msg.occurredAt, simulated: msg.source === 'simulation' }])
 }
