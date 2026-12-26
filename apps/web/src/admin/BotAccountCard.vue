@@ -2,7 +2,6 @@
   <!-- A second Twitch account for the bot to speak with (設定 › 連線). -->
   <section ref="card" class="card conn-card" aria-labelledby="bot-account">
     <div class="card-head">
-      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-reply"></i></span>
       <div class="card-title">
         <h2 id="bot-account" tabindex="-1">{{ t('settings.bot.title') }}</h2>
         <span v-if="overview" class="sub">
@@ -172,5 +171,7 @@ async function copy(text: string, done: string) {
 
 .help {
   margin: 0 1.25rem 1.25rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
 }
 </style>

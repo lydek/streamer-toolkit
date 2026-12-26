@@ -455,6 +455,7 @@ defineExpose({
 .obs-form {
   /* A global `form` is a flex row, where `.obs-rows` (inline-size containment) would shrink to nothing. */
   display: block;
+  max-width: none;
   border-top: 1px solid var(--p-surface-800);
 }
 
@@ -479,6 +480,10 @@ defineExpose({
 
 .perm-table :is(th, td):first-child {
   padding-inline-start: 1.25rem;
+}
+
+.perm-table :is(th, td):last-child {
+  padding-inline-end: 1.25rem;
 }
 
 /* A feature name and its state stay on one line (兌換 never splits into 兌／換, nor 需要重新登入 in two). */

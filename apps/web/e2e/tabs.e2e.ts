@@ -163,7 +163,7 @@ test('away from home, a status light goes to its section of settings', async ({ 
   await expect(page).toHaveURL(/\/admin\/chat-log$/)
   await page.getByRole('button', { name: /^OBS：/ }).click()
   await expect(page).toHaveURL(/\/admin\/settings\/connections#obs$/)
-  await expect(page.getByRole('heading', { name: 'OBS' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: zh.settings.streamingSoftware })).toBeFocused()
 
   // Already in that section: Twitch, then OBS again, each lands on its own heading.
   await page.getByRole('button', { name: /^Twitch：/ }).click()
@@ -171,7 +171,7 @@ test('away from home, a status light goes to its section of settings', async ({ 
   await expect(page.getByRole('heading', { name: 'Twitch', exact: true })).toBeFocused()
   await page.getByRole('button', { name: /^OBS：/ }).click()
   await expect(page).toHaveURL(/#obs$/)
-  await expect(page.getByRole('heading', { name: 'OBS' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: zh.settings.streamingSoftware })).toBeFocused()
 })
 
 test('the app bar says what OBS is sending out, and says nothing while it is idle', async ({ page }) => {

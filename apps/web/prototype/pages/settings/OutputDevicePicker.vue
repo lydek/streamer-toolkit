@@ -6,6 +6,7 @@
         :model-value="outputDevice?.id ?? DEFAULT"
         input-id="preview-output"
         :aria-label="t('outputDevice.label')"
+        :pt="{ label: { 'aria-describedby': 'preview-output-hint' } }"
         :options="options"
         option-label="label"
         option-value="id"
@@ -13,7 +14,7 @@
       />
       <Button v-if="!named" :label="t('outputDevice.names')" text size="small" @click="load(true)" />
     </div>
-    <template #hint>{{ t('settings.audioHint') }}</template>
+    <template #hint><span id="preview-output-hint">{{ t('settings.audioHint') }}</span></template>
   </FormRow>
 </template>
 

@@ -63,7 +63,7 @@ const checkResult = ref<Schemas['ManualCheck']>()
 const checkText = (c: Schemas['ManualCheck']) =>
   c.result === 'available'
     ? t(c.skipped ? 'settings.checkNow.availableSkipped' : 'settings.checkNow.available', { version: c.version })
-    : t(`settings.checkNow.${c.result === 'up_to_date' ? 'upToDate' : c.result}`)
+    : t(`settings.checkNow.${c.result}`)
 async function checkNow() {
   checking.value = true
   checkResult.value = undefined

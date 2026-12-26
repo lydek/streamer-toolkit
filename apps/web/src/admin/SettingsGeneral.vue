@@ -24,6 +24,10 @@
           {{ t('settings.textSizePreview') }}
         </p>
       </FormRow>
+      <!-- English comes later: listed, not choosable. -->
+      <FormRow :label="t('settings.language')" input-id="language">
+        <Select input-id="language" :aria-label="t('settings.language')" :model-value="'zh-TW'" :options="LANGUAGES" option-label="label" option-value="value" option-disabled="later" />
+      </FormRow>
     </FormPanel>
     <p v-if="ask.value.value === undefined">{{ loadText }}</p>
     <!-- Each switch shows once its own setting has loaded, so one failing read does not hide the other. -->
@@ -64,6 +68,10 @@ const props = defineProps<{ shown: boolean; loadText: string }>()
 const emit = defineEmits<{ canCheck: [boolean] }>()
 const { t } = useI18n()
 const toast = useToast()
+const LANGUAGES = [
+  { value: 'zh-TW', label: '繁體中文', later: false },
+  { value: 'en', label: t('settings.languageEnLater'), later: true },
+]
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 
 const textSize = useTextSize()

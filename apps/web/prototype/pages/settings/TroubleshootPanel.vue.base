@@ -4,7 +4,7 @@
     <section class="stack card" aria-labelledby="ts-connections">
       <div class="head">
         <h3 id="ts-connections">{{ t('troubleshoot.connections') }}</h3>
-        <Button :label="t('troubleshoot.check')" icon="pi pi-refresh" text :disabled="checking" @click="check" />
+        <Button :label="t('troubleshoot.check')" icon="pi pi-refresh" severity="secondary" :disabled="checking" @click="recheck" />
       </div>
       <p v-if="!conn">{{ t('app.loading') }}</p>
       <dl v-else class="facts">
@@ -37,10 +37,10 @@
           </template>
           <RouterLink v-if="!conn.eventsub_connected" to="/settings/connections#twitch" class="fix">{{ t('troubleshoot.fix') }}</RouterLink>
         </dd>
-        <dt>OBS</dt>
+        <dt>OBS WebSocket</dt>
         <dd>
-          <span class="dot" :class="obsUp ? 'ok' : 'bad'" aria-hidden="true"></span>
-          {{ t(obsUp ? 'troubleshoot.connected' : 'troubleshoot.disconnected') }}
+          <span class="dot" :class="obsUp ? 'ok' : 'warn'" aria-hidden="true"></span>
+          {{ t(obsUp ? 'troubleshoot.obsUp' : 'troubleshoot.obsDown', { address }) }}
           <RouterLink v-if="!obsUp" to="/settings/connections#obs" class="fix">{{ t('troubleshoot.fix') }}</RouterLink>
         </dd>
       </dl>
@@ -64,16 +64,16 @@
       <ol v-else class="plain log copyable">
         <li v-for="(l, i) in lines" :key="i" :data-level="l.level">
           <time :datetime="l.at">{{ formatTime(l.at) }}</time>
-          <span class="level">{{ l.level }}</span>
+          <span class="level">{{ t(`troubleshoot.levelNames.${l.level.toLowerCase()}`) }}</span>
           <code v-if="l.code">{{ l.code }}</code>
           <span>{{ l.message }}</span>
         </li>
       </ol>
       <div class="actions">
-        <Button :label="t('troubleshoot.openFolder')" icon="pi pi-folder-open" severity="secondary" @click="openFolder" />
-        <Button :label="t('troubleshoot.export')" icon="pi pi-download" severity="secondary" @click="exportReport" />
+        <Button :label="t('troubleshoot.openFolder')" icon="pi pi-folder-open" text @click="openFolder" />
+        <Button :label="t('troubleshoot.export')" icon="pi pi-download" @click="exportReport" />
       </div>
-      <p v-if="notice" :role="notice.error ? 'alert' : 'status'">{{ notice.text }}</p>
+      <p v-if="notice" role="alert">{{ notice }}</p>
     </section>
   </div>
 </template>
@@ -82,10 +82,12 @@
 import { invoke } from '@tauri-apps/api/core'
 import Button from 'openvue/button'
 import Select from 'openvue/select'
+import { useToast } from 'openvue/usetoast'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
+import { errorToast, infoToast, successToast } from './toasts'
 import PerformancePanel from './PerformancePanel.vue'
 import { saveFile } from './save'
 import { obsConnected } from './status'
@@ -94,6 +96,8 @@ type Level = 'error' | 'warn' | 'info'
 const LEVELS: Level[] = ['error', 'warn', 'info']
 
 const { t, locale } = useI18n()
+const toast = useToast()
+const address = ref('')
 const conn = shallowRef<Schemas['Connections']>()
 // OBS follows the live state like every other OBS status; the read only covers the time it is unknown.
 const obsUp = computed(() => obsConnected.value ?? conn.value?.obs_connected)
@@ -101,22 +105,32 @@ const twitch = shallowRef<Schemas['Overview']>()
 const checking = ref(false)
 const level = ref<Level>('warn')
 const lines = shallowRef<Schemas['LogLine'][]>()
-const notice = ref<{ text: string; error: boolean }>()
-const formatTime = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'medium' })
+const notice = ref('')
+const formatTime = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'medium', hour12: false })
 
 async function check() {
   checking.value = true
   try {
-    // The first-chat source is part of the Twitch overview, not of the connection checks.
-    ;[conn.value, twitch.value] = await Promise.all([
+    // The first-chat source is part of the Twitch overview, and OBS's address of its settings, not of the connection checks.
+    const [connections, overview, obs] = await Promise.all([
       api(client.GET('/api/admin/diagnostics/connections')),
       api(client.GET('/api/admin/twitch')).catch(() => undefined),
+      api(client.GET('/api/admin/obs')).catch(() => undefined),
     ])
+    conn.value = connections
+    twitch.value = overview
+    if (obs) address.value = `${obs.host}:${obs.port}`
+    return true
   } catch {
     // The checks stay as they were; the next one tries again.
+    return false
   } finally {
     checking.value = false
   }
+}
+
+async function recheck() {
+  toast.add((await check()) ? infoToast(t('troubleshoot.checked')) : errorToast(t('home.loadFailed')))
 }
 
 async function loadLog() {
@@ -128,16 +142,17 @@ async function loadLog() {
 }
 
 async function openFolder() {
-  notice.value = undefined
+  notice.value = ''
   try {
     await invoke('open_logs_folder')
+    toast.add(successToast(t('troubleshoot.folderOpened')))
   } catch (e) {
-    notice.value = { text: errorMessage(String(e)), error: true }
+    notice.value = errorMessage(String(e))
   }
 }
 
 async function exportReport() {
-  notice.value = undefined
+  notice.value = ''
   const d = new Date()
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
   try {
@@ -149,9 +164,9 @@ async function exportReport() {
         return new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
       },
     )
-    if (saved) notice.value = { text: t('troubleshoot.exported'), error: false }
+    if (saved) toast.add(successToast(t('troubleshoot.exported')))
   } catch (e) {
-    notice.value = { text: String(e), error: true }
+    notice.value = String(e)
   }
 }
 
@@ -170,6 +185,10 @@ void loadLog()
 
 .dot.ok {
   background: var(--p-green-400);
+}
+
+.dot.warn {
+  background: var(--p-yellow-400);
 }
 
 .dot.bad {
@@ -206,15 +225,39 @@ void loadLog()
   margin-left: auto;
 }
 
+/* `.stack` would shrink these to their content. */
+.head,
+.facts,
+.log,
+.actions {
+  align-self: stretch;
+}
+
 .facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
+  grid-template-columns: minmax(8rem, 12rem) 1fr;
+  column-gap: 1.5rem;
   margin: 0;
 }
 
-.facts dd {
+.facts > * {
   margin: 0;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--p-surface-800);
+}
+
+.facts > :nth-child(-n + 2) {
+  border-top: 0;
+}
+
+/* The value and its link in the small size. */
+.facts dd {
+  font-size: 0.875rem;
+}
+
+.facts .fix {
+  font-weight: 600;
+  text-decoration: none;
 }
 
 /* A narrow settings column: each name above its value. */
@@ -224,22 +267,43 @@ void loadLog()
   }
 
   .facts dd {
-    margin-bottom: 0.5rem;
+    padding-top: 0;
+    border-top: 0;
   }
 }
 
 .log {
+  margin: 0;
+  padding: 0;
   max-height: 20rem;
   overflow-y: auto;
   font-size: 0.875rem;
 }
 
 .log li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 10rem 2rem 12rem minmax(0, 1fr);
   gap: 0.25rem 0.75rem;
-  padding: 0.25rem 0;
-  border-bottom: 1px solid var(--p-content-border-color);
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--p-surface-800);
+}
+
+/* A line without a code: the message takes its place. */
+.log .level + span {
+  grid-column: 3 / -1;
+}
+
+.log time {
+  color: var(--p-text-muted-color);
+}
+
+.log .level {
+  font-size: 0.75rem;
+}
+
+.log code {
+  color: var(--p-surface-300);
 }
 
 .log li[data-level='ERROR'] .level {
@@ -250,10 +314,25 @@ void loadLog()
   color: var(--p-yellow-400);
 }
 
+@container panel (max-width: 36rem) {
+  .log li {
+    grid-template-columns: 10rem 1fr;
+  }
+
+  .log li > :is(code, span:last-child) {
+    grid-column: 1 / -1;
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   gap: 0.5rem;
+}
+
+.actions > * {
+  min-width: 0;
 }
 
 .fix {

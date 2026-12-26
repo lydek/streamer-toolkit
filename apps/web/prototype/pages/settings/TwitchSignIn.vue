@@ -45,13 +45,15 @@
       <div class="client-id-body">
         <FormRow :label="t('twitch.clientId')" input-id="client-id">
           <form @submit.prevent="saveClientId">
-            <InputText id="client-id" v-model="clientIdInput" autocomplete="off" required />
+            <InputText id="client-id" v-model="clientIdInput" autocomplete="off" required aria-describedby="client-id-hint" />
             <Button type="submit" :label="t('twitch.save')" :disabled="busy" />
           </form>
           <template #hint>
-            <i18n-t keypath="settings.twitch.guide" tag="span" scope="global">
-              <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
-            </i18n-t>
+            <span id="client-id-hint">
+              <i18n-t keypath="settings.twitch.guide" scope="global">
+                <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
+              </i18n-t>
+            </span>
           </template>
         </FormRow>
       </div>

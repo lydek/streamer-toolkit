@@ -27,16 +27,6 @@
   }
 }
 
-.badge-icon {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 6px;
-  font-size: 1.125rem;
-  flex-shrink: 0;
-}
-
 /* The card's state (已連線, 2 台) sits on its title's line. */
 .card-title {
   display: flex;

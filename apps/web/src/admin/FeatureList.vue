@@ -10,9 +10,6 @@
     <!-- Not using Twitch or OBS at all: what needs it goes off and is locked, its tabs and tiles fold away. -->
     <div class="svc-use" role="group" :aria-label="t('settings.features')">
       <div v-for="s in SERVICES" :key="s" class="svc">
-        <span class="svc-icon kind-icon" aria-hidden="true">
-          <i :class="s === 'twitch' ? 'pi pi-twitch' : 'pi pi-desktop'"></i>
-        </span>
         <span class="svc-text">
           <label :for="`use-${s}`" class="name">{{ t('services.use', { service: SERVICE_NAMES[s] }) }}</label>
           <span :id="`use-${s}-desc`" class="desc">{{ t('services.useDesc', { service: SERVICE_NAMES[s] }) }}</span>
@@ -60,27 +57,32 @@
         <h4 v-if="s.id" class="feat-cat">{{ t(`nav.categories.${s.id}`) }}</h4>
         <ul class="feat-list">
           <li v-for="f in s.features" :id="`feat-${f.id}`" :key="f.id" class="feat" :class="{ off: !on(f) }" tabindex="-1">
-            <span class="feat-icon kind-icon" aria-hidden="true"><i :class="f.icon"></i></span>
             <span class="feat-text">
               <span class="name">{{ name(f) }}</span>
-              <span :id="`fd-${f.id}`" class="desc">{{ t(`features.${f.id}.desc`) }}</span>
+              <span :id="`fd-${f.id}`" class="desc">{{ f.id === 'checkin' && checkinNow ? checkinNow : t(`features.${f.id}.desc`) }}</span>
             </span>
             <span class="tags">
               <span v-for="s in blockedBy(f)" :key="`u-${s}`" class="tag unused">{{ t('services.unused', { service: SERVICE_NAMES[s] }) }}</span>
-              <span v-if="f.needs" class="tag">{{ t(`features.needs.${f.needs}`) }}</span>
-              <span v-for="s in servicesOf(f.id).filter((s) => servicesDown[s] && !services.unused.includes(s))" :key="s" class="tag down">
-                {{ t('services.down', { service: SERVICE_NAMES[s] }) }}
+              <span v-for="s in downOf(f).filter((s) => servicesDown[s] && !services.unused.includes(s))" :key="s" class="tag down">
+                {{ t('features.down', { service: SERVICE_NAMES[s] }) }}
               </span>
-              <span v-if="f.scopes && !on(f)" class="tag scope" :title="f.scopes.join(' ')">{{ t('features.needs.scopes') }}</span>
+              <span v-if="f.needs" class="tag">{{ t(`features.needs.${f.needs}`) }}</span>
+              <span v-if="f.scopes && missingScopes(f).length" class="tag scope" :title="f.scopes.join(' ')">{{ t('features.needs.scopes') }}</span>
               <span v-if="!f.module && !f.fixed" class="tag">{{ t('home.unbuilt') }}</span>
             </span>
-            <RouterLink v-if="f.rules && on(f)" :to="f.rules" class="open">
-              {{ t('features.rules') }}<span class="sr-only">{{ t('app.colon') }}{{ name(f) }}</span>
-            </RouterLink>
-            <span v-if="f.fixed" class="fixed"><i class="pi pi-lock" aria-hidden="true"></i>{{ t('features.alwaysOn') }}</span>
+            <template v-if="f.fixed">
+              <!-- 首頁 is where the list is reached from: no link of its own. -->
+              <RouterLink v-if="f.id !== 'home' && f.pages.length" :to="openPage(f)" class="open">
+                {{ t('features.open') }}<span class="sr-only">{{ t('app.colon') }}{{ name(f) }}</span>
+              </RouterLink>
+              <span class="fixed"><i class="pi pi-lock" aria-hidden="true"></i>{{ t('features.alwaysOn') }}</span>
+            </template>
             <template v-else>
               <RouterLink v-if="on(f) || (!f.module && showUnbuilt() && !blockedBy(f).length)" :to="openPage(f)" class="open">
                 {{ t('features.open') }}<span class="sr-only">{{ t('app.colon') }}{{ name(f) }}</span>
+              </RouterLink>
+              <RouterLink v-if="f.rules && on(f)" :to="f.rules" class="open">
+                {{ t('features.rules') }}<span class="sr-only">{{ t('app.colon') }}{{ name(f) }}</span>
               </RouterLink>
               <ToggleSwitch
                 :key="`${f.id}-${drawn}`"
@@ -115,12 +117,15 @@ import ConfirmDialog, { type Confirm } from './ConfirmDialog.vue'
 import { keepFocus } from './page'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
-import type { Schemas } from './api'
+import { useToast } from 'openvue/usetoast'
+import { type Schemas, api, client } from './api'
 import { FEATURES, type Feature, type Service, hiddenPages, isOn, servicesOf, turnOffPlan, turnOnPlan, unusedBy } from './features'
+import { missingScopes } from './scopes'
 import { servicesDown } from './status'
 import { useServices } from './services'
 import { scopesFor, turnOnSteps } from './turnOn'
 import { GROUPS, SOON_PAGES, showUnbuilt } from './tabs'
+import { infoToast, successToast } from './toasts'
 
 const props = defineProps<{ modules?: Schemas['ModuleState'][]; busy: boolean; loadText: string; withSettings?: string[] }>()
 /** `bulk`: a whole group's changes, confirmed once; the page applies them (and asks check-in's pause or close).
@@ -134,8 +139,14 @@ const emit = defineEmits<{
   scopes: [scopes: string[], changes: { id: string; enabled: boolean }[]]
 }>()
 const { t } = useI18n()
+const toast = useToast()
 
 const query = ref('')
+// Check-in's row says how it is set now: 「!打卡 · 10 格」.
+const checkinNow = ref('')
+void api(client.GET('/api/admin/checkin/settings'))
+  .then((s) => (checkinNow.value = t('features.checkin.now', { command: s.command, slots: s.card_slots })))
+  .catch(() => {})
 // A turned-off page's 前往設定 lands here with #feat-<id> (FeatureOffPage.vue): the search is cleared so the row
 // shows, and its switch takes the focus, or the row itself while the switch cannot be used. Once per arrival, after
 // the modules load.
@@ -211,8 +222,14 @@ const switches = useRowRefs()
 watch(
   () => props.busy,
   (busy) => {
-    if (!busy) drawn.value++
-    if (!busy) refocus()
+    if (busy) return
+    drawn.value++
+    refocus()
+    // Said once the switch is saved: a refused one (an error toast) says nothing here, and what goes off with a
+    // feature saves before it.
+    if (!saying || on(saying.f) !== (saying.key === 'on')) return
+    toast.add((saying.key === 'on' ? successToast : infoToast)(t(`features.said.${saying.key}`, { name: name(saying.f) })))
+    saying = undefined
   },
 )
 function refocus() {
@@ -221,6 +238,12 @@ function refocus() {
   lastSwitched.value = undefined
   void keepFocus(() => switches.get(id)?.$el.querySelector('input'))
 }
+// What a switch did, for a toast once it is saved. Check-in answers with its own pause or close dialog instead.
+let saying: { f: Feature; key: 'on' | 'off' | 'offHidden' } | undefined
+function flipAndSay(fs: Feature[], f: Feature, key: 'on' | 'off' | 'offHidden') {
+  saying = f.id === 'checkin' ? undefined : { f, key }
+  flip(fs)
+}
 const flip = (fs: Feature[]) => fs.forEach((f) => moduleOf(f) && emit('toggle', moduleOf(f)!))
 
 const SERVICES: Service[] = ['twitch', 'obs']
@@ -228,6 +251,8 @@ const SERVICE_NAMES: Record<Service, string> = { twitch: 'Twitch', obs: 'OBS' }
 const services = useServices()
 // Unused services a feature needs (itself or through what it requires): it is locked off.
 const blockedBy = (f: Feature) => unusedBy(f, services.unused)
+// A feature that needs OBS without a Host module of its own is not in the service map.
+const downOf = (f: Feature) => [...new Set([...servicesOf(f.id), ...(f.needs === 'obs' ? (['obs'] as const) : [])])]
 
 /** Not using a service lists the built features on that need it (confirmed); using it again restores them. */
 function switchService(s: Service, use: boolean) {
@@ -285,17 +310,17 @@ function toggle(f: Feature) {
   lastSwitched.value = f.module
   if (!on(f)) {
     const { features, scopes, confirm } = turnOnSteps(f, on, t)
-    const go = scopes.length ? () => emit('scopes', scopes, changes(features, true)) : () => flip(features)
+    const go = scopes.length ? () => emit('scopes', scopes, changes(features, true)) : () => flipAndSay(features, f, 'on')
     return confirm ? ask({ ...confirm, then: go }) : go()
   }
   const { dependents, affected } = turnOffPlan(f, on)
-  if (!dependents.length && !affected.length) return flip([f])
+  if (!dependents.length && !affected.length) return flipAndSay([f], f, 'offHidden')
   ask({
     title: t('features.confirm.offTitle', { name: name(f) }),
     text: t(dependents.length ? 'features.confirm.offDependents' : 'features.confirm.offAffected'),
     lines: [...dependents.map(name), ...affected.map(() => t(`features.${f.id}.affects`))],
-    ok: t('features.confirm.offOk'),
-    then: () => flip([...dependents, f]),
+    ok: t(dependents.length ? 'features.said.offAll' : 'features.confirm.offOk'),
+    then: () => flipAndSay([...dependents, f], f, 'off'),
   })
 }
 </script>
@@ -377,20 +402,6 @@ function toggle(f: Feature) {
   border-top: 1px solid var(--p-surface-800);
 }
 
-/* The prototype's tinted square per feature, in its home tile's colour. */
-.feat-icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 6px;
-}
-
-.feat.off .feat-icon {
-  opacity: 0.6;
-}
-
 /* Each group is a card, as the prototype. */
 .feat-group {
   margin-top: 1rem;
@@ -416,7 +427,7 @@ function toggle(f: Feature) {
 
 .desc {
   color: var(--p-text-muted-color);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .off .name {
@@ -434,24 +445,19 @@ function toggle(f: Feature) {
 @container panel (max-width: 36rem) {
   .feat {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.25rem 0.75rem;
   }
 
   .feat > * {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .feat > .feat-icon {
     grid-column: 1;
-    grid-row: 1;
+    justify-self: start;
   }
 
   .feat > .fixed,
   .feat > .p-toggleswitch {
-    grid-column: 3;
+    grid-column: 2;
     grid-row: 1;
     justify-self: end;
   }
@@ -469,12 +475,12 @@ function toggle(f: Feature) {
 /* Very narrow (a phone at a large text size): the switch goes under the text, which had no width left beside it. */
 @container panel (max-width: 20rem) {
   .feat {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .feat > .fixed,
   .feat > .p-toggleswitch {
-    grid-column: 2;
+    grid-column: 1;
     grid-row: auto;
     justify-self: start;
   }
@@ -504,7 +510,7 @@ function toggle(f: Feature) {
 /* yellow-400 on surface-800: well above 4.5:1. */
 .svc-use {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem 1.5rem;
   margin-bottom: 0.75rem;
   padding: 0.875rem 1rem;
@@ -517,15 +523,6 @@ function toggle(f: Feature) {
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-}
-
-.svc-icon {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 6px;
-  flex-shrink: 0;
 }
 
 .svc-text {

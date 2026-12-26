@@ -81,7 +81,7 @@ test('setup is a page of its own: no app bar or chat panel until it is done', as
     await expect(page.locator('#chat-dock')).toHaveCount(0)
     expect(await scrollsSideways(page), `${width}px`).toBe(false)
   }
-  await page.getByRole('button', { name: zh.setup.skip }).click()
+  await page.getByRole('button', { name: zh.setup.later }).click()
   await expect(page).toHaveURL(/\/admin\/$/)
   await expect(page.locator('header.app-bar')).toBeVisible()
 })
@@ -154,14 +154,14 @@ test('setup shows the app’s name, five step bars in one row, and each address 
   }
 })
 
-test('上一步 is hidden on the first step but keeps its place, so 略過設定 and 下一步 stay put', async ({ page }) => {
+test('上一步 is hidden on the first step but keeps its place, so 稍後再設定 and 下一步 stay put', async ({ page }) => {
   await mockAdmin(page)
   await page.route('**/api/admin/first-run', (r) => r.fulfill({ json: { done: false } }))
   await page.goto('/admin/setup')
   const back = page.getByRole('button', { name: zh.setup.back, includeHidden: true })
-  const skip = page.getByRole('button', { name: zh.setup.skip })
+  const later = page.getByRole('button', { name: zh.setup.later })
   const next = page.getByRole('button', { name: zh.setup.next })
-  const xs = async () => Promise.all([skip, next].map(async (b) => Math.round((await b.boundingBox())!.x)))
+  const xs = async () => Promise.all([later, next].map(async (b) => Math.round((await b.boundingBox())!.x)))
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/admin/setup')

@@ -4,7 +4,9 @@
     <div class="row">
       <Select
         :model-value="outputDevice?.id ?? DEFAULT"
-        input-id="preview-output" :aria-label="t('outputDevice.label')"
+        input-id="preview-output"
+        :aria-label="t('outputDevice.label')"
+        :pt="{ label: { 'aria-describedby': 'preview-output-hint' } }"
         :options="options"
         option-label="label"
         option-value="id"
@@ -12,6 +14,7 @@
       />
       <Button v-if="!named" :label="t('outputDevice.names')" text size="small" @click="load(true)" />
     </div>
+    <template #hint><span id="preview-output-hint">{{ t('settings.audioHint') }}</span></template>
   </FormRow>
 </template>
 
@@ -54,5 +57,10 @@ void load()
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.row :deep(.p-select) {
+  width: 20rem;
+  max-width: 100%;
 }
 </style>

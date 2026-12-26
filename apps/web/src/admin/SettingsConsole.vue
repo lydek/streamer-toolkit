@@ -3,7 +3,6 @@
        console.devices, never by asking again. -->
   <section v-show="shown" class="card conn-card" aria-labelledby="console">
     <div class="card-head">
-      <span class="badge-icon kind-icon" aria-hidden="true"><i class="pi pi-mobile"></i></span>
       <div class="card-title">
         <h2 id="console" tabindex="-1">{{ t('settings.console.title') }}</h2>
         <span v-if="con.view.value" class="sub">
@@ -71,7 +70,7 @@
       <i class="pi pi-mobile" aria-hidden="true"></i>{{ t('settings.console.empty') }}
     </p>
     <template v-else>
-      <table class="table console-devices">
+      <table class="table table-keep console-devices">
         <thead>
           <tr>
             <th scope="col">{{ t('settings.console.name') }}</th>
@@ -83,8 +82,8 @@
         <tbody>
           <tr v-for="d in consoleDevices" :key="d.id">
             <th scope="row">{{ d.name }}</th>
-            <td :data-label="t('settings.console.pairedAt')">{{ formatDayClock(d.createdAt) }}</td>
-            <td :data-label="t('settings.console.lastUsed')">{{ usedText(d.lastUsedAt) }}</td>
+            <td>{{ formatDayClock(d.createdAt) }}</td>
+            <td>{{ usedText(d.lastUsedAt) }}</td>
             <td class="num">
               <Button :label="t('settings.console.revoke')" text :aria-label="t('settings.console.revokeLabel', { name: d.name })" @click="askRevoke(d)" />
             </td>
@@ -258,7 +257,7 @@ async function onPortClose() {
 async function openPair() {
   try {
     await con.newCode()
-    pairEl.value!.open()
+    pairEl.value?.open()
   } catch (e) {
     reportConsole(e)
   }
@@ -309,6 +308,10 @@ void con.load()
 <style scoped src="./settingsCard.css"></style>
 
 <style scoped>
+.card-foot {
+  justify-content: flex-end;
+}
+
 .inline {
   display: inline-flex;
   flex-wrap: wrap;
@@ -322,7 +325,10 @@ void con.load()
 }
 
 .port-input {
-  max-width: 8rem;
+  flex: 1 1 6rem;
+  width: 6rem;
+  min-width: 0;
+  max-width: 20rem;
 }
 
 .field-error {
@@ -341,6 +347,38 @@ void con.load()
   overflow-wrap: anywhere;
 }
 
+/* Narrow: still a table (`.table-keep`), with room at the card's edges. */
+@container view (max-width: 45rem) {
+  .console-devices :is(th, td):first-child {
+    padding-inline-start: 1.25rem;
+  }
+
+  .console-devices :is(th, td):last-child {
+    padding-inline-end: 1.25rem;
+  }
+
+  .console-devices td {
+    white-space: nowrap;
+  }
+}
+
+/* A phone: the port box takes the row; a device shows its name, when it was last used and the button; the time it was
+   paired waits for a wider window. */
+@container view (max-width: 30rem) {
+  .port-input {
+    max-width: none;
+  }
+
+  .console-devices :is(th, td):nth-child(2) {
+    display: none;
+  }
+
+  /* 320px at 150% text: when it was last used (and its heading) may wrap, so the row fits. */
+  .console-devices :is(th, td) {
+    white-space: normal;
+  }
+}
+
 .code-big {
   margin: 0.75rem 0 0.25rem;
   font-size: 2.25rem;
@@ -350,5 +388,9 @@ void con.load()
 
 .code-big.gone {
   opacity: 0.35;
+}
+
+.table tbody th {
+  font-weight: 400;
 }
 </style>

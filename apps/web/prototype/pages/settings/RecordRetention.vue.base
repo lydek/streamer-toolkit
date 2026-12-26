@@ -41,9 +41,10 @@
 
     <AppDialog ref="confirmEl" class="sheet" aria-labelledby="retention-confirm-title" @close="onConfirmClose">
       <h2 id="retention-confirm-title">{{ t('retention.confirmTitle', { days: pending }) }}</h2>
-      <p>{{ t('retention.confirmText', { days: pending, count: expired }) }}</p>
+      <p>{{ t('retention.confirmText', { days: pending, count: num(expired) }) }}</p>
       <div class="buttons sheet-actions">
         <Button :label="t('twitch.cancel')" text autofocus @click="confirmEl?.close()" />
+        <Button :label="t('retention.exportFirst')" severity="secondary" @click="confirmEl?.close('export')" />
         <Button :label="t('retention.confirmOk', { days: pending })" severity="danger" @click="confirmEl?.close('ok')" />
       </div>
     </AppDialog>
@@ -60,13 +61,14 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
+import { backupError, saveBackup } from './backup'
 import { errorToast, successToast } from './toasts'
 import limits from '../api/limits.json'
 
 type Retention = Schemas['RecordRetention']
 const MAX_DAYS = limits.retention.maxDays
 
-const { t } = useI18n()
+const { t, n: num } = useI18n()
 const toast = useToast()
 const saved = ref<Retention>()
 const loadFailed = ref(false)
@@ -137,13 +139,23 @@ async function pick(next: 'days' | 'forever') {
     return report(e)
   }
   pending.value = n
-  confirmEl.value!.open()
+  confirmEl.value?.open()
 }
 
-// Esc and Cancel close with an empty return value: nothing changes.
-function onConfirmClose() {
-  if (confirmEl.value!.returnValue === 'ok') void save({ days: pending.value })
-  else show(saved.value!)
+// Esc and Cancel close with an empty return value: nothing changes. 先匯出備份 saves the data backup (the records are in it),
+// then asks again.
+async function onConfirmClose() {
+  const answer = confirmEl.value!.returnValue
+  if (answer === 'ok') return void save({ days: pending.value })
+  if (answer !== 'export') return show(saved.value!)
+  try {
+    const file = await saveBackup('data')
+    if (file) toast.add(successToast(t('backup.exported', { file })))
+  } catch (e) {
+    toast.add(errorToast(backupError(e)))
+  }
+  // Gone when the page was left during the export: the shorter time was not saved.
+  confirmEl.value?.open()
 }
 
 void load()

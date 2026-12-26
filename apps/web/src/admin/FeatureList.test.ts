@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { i18n } from '../i18n'
 import FeatureList from './FeatureList.vue'
-import { FEATURES } from './features'
+import { client } from './api'
+import { FEATURES, turnOffPlan } from './features'
 import { setTwitchOverview, twitchOverview } from './status'
 import { setServices } from './services'
 import { testRouter } from './testRouter'
@@ -15,7 +17,7 @@ const t = i18n.global.t
 const list = () =>
   mount(FeatureList, {
     props: { modules: [{ id: 'chat', enabled: true, closed: false }], busy: false, loadText: '' },
-    global: { plugins: [testRouter(), i18n, OpenVue] },
+    global: { plugins: [testRouter(), i18n, OpenVue, ToastService] },
   })
 
 const name = (id: string) => t(`features.${id}.name`)
@@ -45,7 +47,7 @@ describe('FeatureList', () => {
   it('counts the rows each group and the whole list show, always-on features as on', () => {
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: 'stream-info', enabled: true, closed: false }], busy: false, loadText: '' },
-      global: { plugins: [testRouter(), i18n, OpenVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue, ToastService] },
     })
     // 首頁: home and rehearsal always on, stream info on.
     const home = wrapper.findAll('section').find((s) => s.get('h3').text().startsWith(t('nav.groups.home')))!
@@ -59,14 +61,33 @@ describe('FeatureList', () => {
     wrapper.unmount()
   })
 
-  it('draws each feature with its own icon', () => {
-    const icon = (feature: string) =>
-      list()
-        .findAll('li.feat')
-        .find((li) => li.get('.name').text() === name(feature))!
-        .get('.feat-icon i')
-        .classes()
-    for (const id of ['alerts', 'imageSizes', 'warnings']) expect(icon(id).join(' ')).toBe(FEATURES.find((f) => f.id === id)!.icon)
+  it('says on the check-in row how it is set, and links an always-on feature to its page (not 首頁, where the list is reached from)', async () => {
+    const get = vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({ data: path === '/api/admin/checkin/settings' ? { command: '打卡', card_slots: 10 } : undefined, response: new Response(null, { status: 200 }) })) as never)
+    const wrapper = list()
+    await flushPromises()
+    const row = (id: string) => wrapper.findAll('li.feat').find((li) => li.get('.name').text() === name(id))!
+    expect(row('checkin').get('.desc').text()).toBe(t('features.checkin.now', { command: '打卡', slots: 10 }))
+    expect(row('leaderboard').get('a.open').attributes('href')).toBe('/leaderboard')
+    expect(row('home').find('a.open').exists()).toBe(false)
+    get.mockRestore()
+  })
+
+  it('says what a switch did once it is saved, and nothing when it was refused', async () => {
+    const wrapper = list()
+    const toast = vi.spyOn((wrapper.vm as unknown as { $toast: { add: (m: object) => void } }).$toast, 'add')
+    const flip = async (saved: boolean) => {
+      await wrapper.get('li#feat-chat .p-toggleswitch input').trigger('change')
+      await wrapper.setProps({ busy: true })
+      if (saved) await wrapper.setProps({ modules: [{ id: 'chat', enabled: false, closed: false }] })
+      await wrapper.setProps({ busy: false })
+    }
+    expect(turnOffPlan(FEATURES.find((f) => f.id === 'chat')!, (f) => f.id === 'chat').dependents).toEqual([])
+    await flip(false)
+    expect(toast).not.toHaveBeenCalled()
+    await flip(true)
+    expect(toast).toHaveBeenCalledTimes(1)
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ summary: t('features.said.offHidden', { name: name('chat') }) }))
   })
 
   it("links a feature not built yet to its page in dev mode only", () => {
@@ -92,7 +113,7 @@ describe('FeatureList', () => {
     await router.push('/settings/features')
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: bot.module!, enabled: false, closed: false }], busy: false, loadText: '' },
-      global: { plugins: [router, i18n, OpenVue] },
+      global: { plugins: [router, i18n, OpenVue, ToastService] },
       attachTo: document.body,
     })
     try {
@@ -131,7 +152,7 @@ describe('FeatureList', () => {
   it('gives the switch its focus back once the change it started has saved', async () => {
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: 'sound', enabled: true, closed: false }], busy: false, loadText: '' },
-      global: { plugins: [testRouter(), i18n, OpenVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue, ToastService] },
       attachTo: document.body,
     })
     await wrapper.get('#module-sound').trigger('change')
@@ -169,7 +190,7 @@ describe('FeatureList group switches', () => {
   const mounted = (on: string[]) =>
     mount(FeatureList, {
       props: { modules: interact.map((id) => ({ id, enabled: on.includes(id), closed: false })), busy: false, loadText: '' },
-      global: { plugins: [testRouter(), i18n, OpenVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue, ToastService] },
       attachTo: document.body,
     })
   const bulk = (wrapper: ReturnType<typeof mounted>, group: string, which: 'on' | 'off') =>
@@ -207,7 +228,7 @@ describe('FeatureList group switches', () => {
     setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: ['user:read:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } })
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: 'stream-info', enabled: false, closed: false }], busy: false, loadText: '' },
-      global: { plugins: [testRouter(), i18n, OpenVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue, ToastService] },
       attachTo: document.body,
     })
     await wrapper.get('#module-stream-info').trigger('change')

@@ -139,7 +139,7 @@ async function pick(next: 'days' | 'forever') {
     return report(e)
   }
   pending.value = n
-  confirmEl.value!.open()
+  confirmEl.value?.open()
 }
 
 // Esc and Cancel close with an empty return value: nothing changes. 先匯出備份 saves the data backup (the records are in it),
@@ -154,7 +154,8 @@ async function onConfirmClose() {
   } catch (e) {
     toast.add(errorToast(backupError(e)))
   }
-  confirmEl.value!.open()
+  // Gone when the page was left during the export: the shorter time was not saved.
+  confirmEl.value?.open()
 }
 
 void load()

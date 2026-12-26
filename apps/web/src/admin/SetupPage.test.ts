@@ -64,7 +64,22 @@ describe('首次設定', () => {
     await flushPromises()
     return { w, router }
   }
-  const button = (w: Awaited<ReturnType<typeof open>>['w'], label: string) => w.findAll('button').find((b) => b.text() === label)!
+  type Page = Awaited<ReturnType<typeof open>>['w']
+  const button = (w: Page, label: string) => w.findAll('button').find((b) => b.text() === label)!
+  /** From registering the app to `step`, with a Client ID Twitch knows. */
+  async function walkTo(w: Page, step: 'signIn' | 'obs') {
+    put.mockImplementation((path: string) => {
+      if (path === '/api/admin/twitch/client-id') overview = { ...overview, client_id: 'abc' }
+      return ok()
+    })
+    await button(w, t('setup.next')).trigger('click')
+    await w.get('#setup-client-id').setValue('abc')
+    await button(w, t('setup.next')).trigger('click')
+    await flushPromises()
+    if (step === 'obs') await button(w, t('setup.next')).trigger('click')
+    expect(w.get('h2').text()).toBe(t(`setup.heading.${step}`))
+    put.mockClear()
+  }
 
   it('walks the five steps, saves OBS on the way, and finishes on home for good', async () => {
     const { w, router } = await open()
@@ -76,8 +91,7 @@ describe('首次設定', () => {
     expect(button(w, t('setup.back')).isVisible()).toBe(true)
     await button(w, t('setup.back')).trigger('click')
     expect(w.get('h2').text()).toBe(t('setup.heading.register'))
-    for (let i = 0; i < 3; i++) await button(w, t('setup.next')).trigger('click')
-    expect(w.get('h2').text()).toBe(t('setup.heading.obs'))
+    await walkTo(w, 'obs')
     await w.get('#setup-obs-port').setValue('4460')
     await button(w, t('setup.next')).trigger('click')
     await flushPromises()
@@ -162,7 +176,7 @@ describe('首次設定', () => {
 
   it('keeps the OBS step on a port out of range', async () => {
     const { w } = await open()
-    for (let i = 0; i < 3; i++) await button(w, t('setup.next')).trigger('click')
+    await walkTo(w, 'obs')
     await w.get('#setup-obs-port').setValue('70000')
     await button(w, t('setup.next')).trigger('click')
     await flushPromises()
@@ -172,24 +186,22 @@ describe('首次設定', () => {
 
   it('skips the whole setup from any step', async () => {
     const { w, router } = await open()
-    await button(w, t('setup.skip')).trigger('click')
+    await button(w, t('setup.later')).trigger('click')
     await flushPromises()
     expect(put).toHaveBeenCalledWith('/api/admin/first-run', { body: { done: true } })
     expect(router.currentRoute.value.path).toBe('/')
   })
 
-  it('saves the Client ID with 下一步, and asks for it first when missing', async () => {
+  it('saves the Client ID with 下一步, and stays on its step while it is missing', async () => {
     const { w } = await open()
     await button(w, t('setup.next')).trigger('click')
     // One field and the step buttons: no separate 儲存.
     expect(button(w, t('twitch.save'))).toBeUndefined()
     await button(w, t('setup.next')).trigger('click')
     await flushPromises()
-    // Left empty, nothing is saved; the sign-in step sends back.
     expect(put).not.toHaveBeenCalled()
-    expect(w.get('h2').text()).toBe(t('setup.heading.signIn'))
-    expect(w.text()).toContain(t('setup.clientIdFirst'))
-    await button(w, t('setup.back')).trigger('click')
+    expect(w.get('h2').text()).toBe(t('setup.heading.clientId'))
+    expect(w.get('#setup-client-id-error').text()).toBe(t('setup.clientIdMissing'))
     put.mockImplementation((path: string) => {
       if (path === '/api/admin/twitch/client-id') overview = { ...overview, client_id: 'abc' }
       return ok()
@@ -199,6 +211,29 @@ describe('首次設定', () => {
     await flushPromises()
     expect(put).toHaveBeenCalledWith('/api/admin/twitch/client-id', { body: { client_id: 'abc' } })
     expect(w.get('h2').text()).toBe(t('setup.heading.signIn'))
+  })
+
+  it('ticks the Twitch permissions on the sign-in step itself, signs in for those only, then shows the code', async () => {
+    const { w } = await open()
+    await walkTo(w, 'signIn')
+    const post = vi.spyOn(client, 'POST').mockImplementation(((path: string) => {
+      if (path !== '/api/admin/twitch/login') return ok()
+      overview = { ...overview, status: { state: 'pending', user_code: 'ABCD-1234', expires_at_ms: Date.now() + 60_000 } } as never
+      return ok({ user_code: 'ABCD-1234' })
+    }) as never)
+    expect((w.get('#scope-base').element as HTMLInputElement).disabled).toBe(true)
+    await w.get('#scope-polls').setValue(true)
+    // The overview arriving again (a live status) leaves the ticks alone.
+    setTwitchOverview({ ...twitchOverview.value! })
+    await flushPromises()
+    expect((w.get('#scope-polls').element as HTMLInputElement).checked).toBe(true)
+    ;(button(w, t('setup.signIn.getCode')).element as HTMLElement).focus()
+    await button(w, t('setup.signIn.getCode')).trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['channel:manage:polls', 'channel:manage:predictions'] } })
+    expect(w.find('#scope-polls').exists()).toBe(false)
+    expect(w.text()).toContain('ABCD-1234')
+    expect(document.activeElement?.textContent).toContain(t('twitch.openActivate'))
   })
 
   it('saves the Client ID once and moves one step when Enter is pressed twice', async () => {
@@ -212,6 +247,8 @@ describe('首次設定', () => {
     await w.get('#setup-client-id').setValue('abc')
     await w.get('form.client-id').trigger('submit')
     await w.get('form.client-id').trigger('submit')
+    // What is typed now would be left behind.
+    expect(w.get<HTMLInputElement>('#setup-client-id').element.readOnly).toBe(true)
     answer()
     await flushPromises()
     expect(put).toHaveBeenCalledTimes(1)
