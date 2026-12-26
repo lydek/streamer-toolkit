@@ -524,6 +524,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/chat/bans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ban_chatter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/chat/bots": {
         parameters: {
             query?: never;
@@ -587,6 +603,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/chat/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_chat_message"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5129,6 +5161,16 @@ export interface components {
          * @enum {string}
          */
         ChatBadgeName: "broadcaster" | "moderator" | "vip" | "subscriber";
+        /** @description Unknown fields are refused: a misspelt `seconds` would ban for good. */
+        ChatBanBody: {
+            /**
+             * Format: int32
+             * @description How long the timeout lasts, 1 to 1209600 (two weeks); left out for a ban.
+             */
+            seconds?: number | null;
+            /** @description The viewer's Twitch user ID, as chat events carry it. */
+            user_id: string;
+        };
         /** @description A custom viewer group beside a name. `name` is the streamer's text: render it as text. */
         ChatCustomRole: {
             /** @description `#rrggbb`, for the border only. */
@@ -11184,6 +11226,73 @@ export interface operations {
             };
         };
     };
+    ban_chatter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatBanBody"];
+            };
+        };
+        responses: {
+            /** @description Timed out or banned on Twitch, replacing a timeout already there; `chat.removed` follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat.moderation_invalid`, or `chat.ban_refused`: banned already, or cannot be */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required`: the sign-in lacks `moderator:manage:banned_users` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.ban_busy`: someone else is changing this viewer's ban, or not signed in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.rate_limited` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.moderation_refused`, or Twitch unreachable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     bots: {
         parameters: {
             query?: never;
@@ -11288,6 +11397,81 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_chat_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Twitch's ID of the message */
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted on Twitch; `chat.removed` follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat.moderation_invalid`, or `chat.delete_refused`: the broadcaster's or a moderator's message */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required`: the sign-in lacks `moderator:manage:chat_messages` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.delete_not_found`: gone already, or sent over 6 hours ago */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.rate_limited` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.moderation_refused`, or Twitch unreachable */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -70,6 +70,21 @@ describe('ScopePicker', () => {
     w.unmount()
   })
 
+  it('offers 禁言與封鎖 on its own row, apart from 置頂 and the chat filter', async () => {
+    const BAN = 'moderator:manage:banned_users'
+    Element.prototype.scrollIntoView = vi.fn()
+    const w = open()
+    const done = signIn([BAN], [])
+    await flushPromises()
+    expect(['chatBan', 'chatPin', 'chatFilter'].map((id) => box(w, id).checked)).toEqual([true, false, false])
+    await press(w, t('features.scopes.grant'))
+    await done
+    const { scopes } = client.POST.mock.calls.at(-1)![1].body
+    expect(scopes).toContain(BAN)
+    expect(scopes).not.toContain('moderator:manage:chat_messages')
+    w.unmount()
+  })
+
   it('ticks the chat filter only when it is on or its own switch asked, never for 置頂 alone', async () => {
     const PIN = 'moderator:manage:chat_messages'
     Element.prototype.scrollIntoView = vi.fn()

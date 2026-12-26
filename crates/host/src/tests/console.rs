@@ -987,6 +987,10 @@ async fn the_console_offers_the_listed_actions_and_nothing_else() {
         ("PUT", "/api/console/obs/studio"),
         ("GET", "/api/console/chat/messages"),
         ("POST", "/api/admin/chat/send"),
+        ("DELETE", "/api/console/chat/messages/nope"),
+        ("POST", "/api/console/chat/bans"),
+        ("DELETE", "/api/admin/chat/messages/nope"),
+        ("POST", "/api/admin/chat/bans"),
         ("GET", "/api/admin/sounds"),
     ] {
         let (status, answer) = action(port, &cookie, method, path, "{}").await;

@@ -2,6 +2,7 @@
 
 /** The scopes (the Host refuses any that are not a feature's). */
 export const SCOPES = {
+  bannedUsers: 'moderator:manage:banned_users',
   chatMessages: 'moderator:manage:chat_messages',
   chatWrite: 'user:write:chat',
   follows: 'user:read:follows',

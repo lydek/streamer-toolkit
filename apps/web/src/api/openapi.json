@@ -1849,6 +1849,79 @@
         }
       }
     },
+    "/api/admin/chat/bans": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "ban_chatter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatBanBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Timed out or banned on Twitch, replacing a timeout already there; `chat.removed` follows"
+          },
+          "400": {
+            "description": "`chat.moderation_invalid`, or `chat.ban_refused`: banned already, or cannot be",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`: the sign-in lacks `moderator:manage:banned_users`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`chat.ban_busy`: someone else is changing this viewer's ban, or not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`twitch.rate_limited`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`chat.moderation_refused`, or Twitch unreachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/chat/bots": {
       "get": {
         "tags": [
@@ -1983,6 +2056,90 @@
             }
           },
           "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/chat/messages/{message_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_chat_message",
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "description": "Twitch's ID of the message",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted on Twitch; `chat.removed` follows"
+          },
+          "400": {
+            "description": "`chat.moderation_invalid`, or `chat.delete_refused`: the broadcaster's or a moderator's message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`: the sign-in lacks `moderator:manage:chat_messages`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`chat.delete_not_found`: gone already, or sent over 6 hours ago",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`twitch.rate_limited`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`chat.moderation_refused`, or Twitch unreachable",
             "content": {
               "application/json": {
                 "schema": {
@@ -17116,6 +17273,29 @@
           "vip",
           "subscriber"
         ]
+      },
+      "ChatBanBody": {
+        "type": "object",
+        "description": "Unknown fields are refused: a misspelt `seconds` would ban for good.",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How long the timeout lasts, 1 to 1209600 (two weeks); left out for a ban.",
+            "minimum": 0
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The viewer's Twitch user ID, as chat events carry it."
+          }
+        },
+        "additionalProperties": false
       },
       "ChatCustomRole": {
         "type": "object",

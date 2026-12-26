@@ -1,9 +1,6 @@
 {
   "chat": {
     "reply": "回覆",
-    "deleteMessage": "刪除訊息",
-    "timeout": "禁言 10 分鐘",
-    "ban": "封鎖",
     "display": {
       "badges": "徽章與身分組",
       "dockTitle": "聊天室顯示方式"

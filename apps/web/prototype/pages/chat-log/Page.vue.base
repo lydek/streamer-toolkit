@@ -100,9 +100,11 @@
             :name-color="color(e.message)"
             :broadcaster-id="broadcasterId"
             pinnable
-            replyable
+            moderate
+            :expired="tooOldToDelete(e.message)"
             @pin="pin"
             @reply="composer?.reply($event)"
+            @act="act"
           />
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
@@ -113,6 +115,7 @@
       </ol>
       <ChatComposer ref="composer" class="composer" :label="t('chatLog.send')"><RewardPicker /></ChatComposer>
     </section>
+    <ConfirmDialog ref="confirm" danger />
   </FullPage>
 </template>
 
@@ -125,13 +128,14 @@ import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import { alertFeed, alertHistoryFailed } from './alertFeed'
 import { ApiError, type Schemas, api, client } from './api'
-import { useChatHistory } from './chatLog'
+import { type LoggedChat, useChatHistory } from './chatLog'
 import {
   type LogEvent,
   type LogFilter,
@@ -149,10 +153,13 @@ import ChatDisplayMenu from './ChatDisplayMenu.vue'
 import ChatLine from './ChatLine.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
 import { useChatPin } from './chatPin'
+import ConfirmDialog from './ConfirmDialog.vue'
 import FullPage from './FullPage.vue'
 import { useNameColors } from './nameColors'
-import { errorToast } from './toasts'
+import { requestScopes } from './scopes'
+import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
+import { SCOPES } from './twitch'
 import { useLiveEvents } from './liveState'
 import { formatList, formatNumber } from '../format'
 import ViewerAvatar from './ViewerAvatar.vue'
@@ -360,6 +367,48 @@ async function openTwitch() {
 const linesEl = ref<HTMLElement>()
 const color = useNameColors(linesEl)
 const composer = ref<InstanceType<typeof ChatComposer>>()
+
+// Twitch deletes only messages from the last 6 hours.
+const DELETABLE_MS = 6 * 60 * 60_000
+const tooOldToDelete = (m: LoggedChat) => Date.now() - Date.parse(m.occurredAt) >= DELETABLE_MS
+const router = useRouter()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+const ban = (m: LoggedChat, seconds?: number) => api(client.POST('/api/admin/chat/bans', { body: { user_id: m.payload.userId, seconds } }))
+const ACTIONS = {
+  delete: { scope: SCOPES.chatMessages, send: (m: LoggedChat) => api(client.DELETE('/api/admin/chat/messages/{message_id}', { params: { path: { message_id: m.id } } })) },
+  timeout: { scope: SCOPES.bannedUsers, send: (m: LoggedChat) => ban(m, 600) },
+  ban: { scope: SCOPES.bannedUsers, send: (m: LoggedChat) => ban(m) },
+}
+const refused = (e: unknown) => void toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+/** Hard to take back, so asked first. What Twitch removed arrives as `chat.removed`; nothing here marks a line. */
+async function act(action: keyof typeof ACTIONS, message: LoggedChat) {
+  const { scope, send } = ACTIONS[action]
+  const overview = twitchOverview.value
+  try {
+    // Signed in without the permission: ask for it and send nothing.
+    if (overview?.status.state === 'signed_in' && !overview.scopes?.includes(scope)) return await requestScopes([scope], router)
+  } catch (e) {
+    return refused(e)
+  }
+  const name = message.payload.userName
+  confirm.value?.ask({
+    title: t(`chat.confirm.${action}.title`, { name }),
+    text: t(`chat.confirm.${action}.text`, { name }),
+    ok: t(`chat.confirm.${action}.ok`),
+    then: async () => {
+      try {
+        await send(message)
+      } catch (e) {
+        return refused(e)
+      }
+      toast.add(successToast(t(`chat.done.${action}`, { name })))
+      // The button pressed can go with its message, and the focus the dialog gave back to it: keep it in the list.
+      await nextTick()
+      const at = document.activeElement
+      if (!at || at === document.body || linesEl.value?.contains(at)) linesEl.value?.focus({ preventScroll: true })
+    },
+  })
+}
 </script>
 
 <style scoped>

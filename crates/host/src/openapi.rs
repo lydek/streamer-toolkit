@@ -35,6 +35,8 @@ use crate::{
         admin::stream_info::set_stream_info,
         admin::stream_info::search_categories,
         admin::chat_send::chat_send,
+        admin::chat_moderation::delete_chat_message,
+        admin::chat_moderation::ban_chatter,
         admin::chat_pin::pin_chat,
         admin::chat_pin::unpin_chat,
         admin::rewards::list_rewards,
