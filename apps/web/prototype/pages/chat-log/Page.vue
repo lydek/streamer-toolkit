@@ -109,7 +109,7 @@
             <i :class="EVENT_LOOKS[e.event.kind].icon" aria-hidden="true"></i>
             <span
               >{{ eventText(e.event) }}<span v-if="e.event.message" class="muted">「{{ e.event.message }}」</span
-              ><span v-if="costOf(e.event)" class="muted">{{ t('chatLog.cost', { n: costOf(e.event) }) }}</span></span
+              > <span v-if="e.event.cost != null" class="muted">{{ t('chatLog.cost', { n: formatNumber(e.event.cost) }) }}</span></span
             >
           </template>
         </li>
@@ -146,6 +146,7 @@ import {
   entryKeys,
   filterEntries,
   fromAlert,
+  fromRedemption,
   merge,
   usePastLog,
 } from '../../../src/admin/chatLogView'
@@ -161,7 +162,7 @@ import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { twitchOverview } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
-import { formatList } from '../../../src/format'
+import { formatList, formatNumber } from '../../../src/format'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 const LIVE = 'live'
@@ -209,7 +210,6 @@ const liveAlerts = shallowRef<LogEvent[]>([])
 void api(client.GET('/api/admin/chat/log'))
   .then((body) => (liveAlerts.value = [...body.events, ...liveAlerts.value]))
   .catch(() => {})
-const costOf = (e: LogEvent) => (e as LogEvent & { cost?: number }).cost
 // Twitch only deletes messages from the last 6 hours.
 // shortcut: judged on past sessions only, as the demo's live lines carry fixed past dates; judge the live view too once the
 // lines carry real times.
@@ -268,9 +268,7 @@ async function refreshRedemptions() {
     const page = await api(client.GET('/api/admin/redemptions', { params: { query: { from: openedAt, limit: 100 } } }))
     // The Host already filters by `from`; the fake does not see it, and its demo clock times can lie ahead of now.
     if (request !== redemptionRequest) return
-    redeemed.value = page.items.filter((row) => row.redeemed_at >= openedAt && row.redeemed_at <= new Date().toISOString()).map((row) => ({
-      at: row.redeemed_at, kind: 'redemption', userName: row.user_name, reward: row.reward_title, message: row.user_input || undefined,
-    }))
+    redeemed.value = page.items.filter((row) => row.redeemed_at >= openedAt && row.redeemed_at <= new Date().toISOString()).map(fromRedemption)
     redemptionsFailed.value = ''
   } catch (e) {
     if (request === redemptionRequest) redemptionsFailed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)

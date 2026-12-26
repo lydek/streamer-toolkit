@@ -6844,13 +6844,18 @@ export interface components {
             at: string;
             /** Format: int32 */
             bits?: number | null;
+            /**
+             * Format: int32
+             * @description The channel points a redemption cost.
+             */
+            cost?: number | null;
             /** Format: int32 */
             count?: number | null;
             /**
-             * @description The alert's ID, as `alert.received` carries it, so a list that heard it live can tell the two apart; absent
-             *     for a redemption.
+             * @description The alert's ID, as `alert.received` carries it, or a redemption record's ID, so a list that already holds the
+             *     event does not add it again.
              */
-            id?: string | null;
+            id: string;
             kind: components["schemas"]["LogEventKind"];
             message?: string | null;
             /** Format: int32 */

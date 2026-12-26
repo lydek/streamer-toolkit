@@ -35,6 +35,7 @@
       <template v-for="r in rows" :key="r.id">
         <p v-if="r.alert" class="msg alert" :class="`style-${chatDisplay.style}`" :style="{ '--event-color': EVENT_LOOKS[r.alert.kind].color }" data-alert>
           <i :class="EVENT_LOOKS[r.alert.kind].icon" aria-hidden="true"></i>{{ r.alert.title }}
+          <span v-if="r.alert.cost != null" class="cost">{{ t('chatLog.cost', { n: formatNumber(r.alert.cost) }) }}</span>
           <span v-if="r.alert.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </p>
         <ChatLine
@@ -66,7 +67,7 @@ import type { FeedAlert } from './alertFeed'
 import { type ChatLog, type LoggedChat, pause, resume } from './chatLog'
 import { EVENT_LOOKS, messageMatches } from './chatLogView'
 import { useNameColors } from './nameColors'
-import { formatList } from '../format'
+import { formatList, formatNumber } from '../format'
 
 /** `dockSide`: shown in the docked panel, whose display menu also picks the panel's side.
  * `inDock`: header owns pause/display controls; list fills the panel unboxed with a floating new-messages pill. */
@@ -98,7 +99,7 @@ const shownMessages = computed(() =>
 type Row = { id: string; at: string; message?: LoggedChat; alert?: FeedAlert }
 const rows = computed(() => {
   const messages: Row[] = shownMessages.value.map((m) => ({ id: m.id, at: m.occurredAt, message: m }))
-  const alerts: Row[] = (props.alerts ?? []).map((a) => ({ id: `alert-${a.id}`, at: a.occurredAt, alert: a }))
+  const alerts: Row[] = (props.alerts ?? []).map((a) => ({ id: `alert-${a.id}`, at: a.at, alert: a }))
   return alerts.length ? [...messages, ...alerts].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) : messages
 })
 
@@ -257,6 +258,10 @@ defineExpose({ jump })
 
 .log .alert .pi {
   color: var(--event-color);
+}
+
+.log .alert .cost {
+  color: var(--p-text-muted-color);
 }
 
 .chat-now.in-dock {

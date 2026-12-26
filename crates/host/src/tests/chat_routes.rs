@@ -124,6 +124,8 @@ async fn the_chat_log_lists_streams_and_the_chat_between_and_one_periods_message
         "a gifted sub is covered by its gift"
     );
     assert_eq!(log["events"][1]["reward"], "Water");
+    assert_eq!(log["events"][1]["cost"], 1);
+    assert_eq!(log["events"][1]["id"], "1", "the record's own ID");
     assert_eq!(log["truncated"], false);
 
     let bad = app

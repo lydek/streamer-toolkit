@@ -29,6 +29,7 @@ fn activity(id: &str, kind: &str, min: i64, gifted: bool) -> ActivityEntry {
 
 fn redemption(id: &str, min: i64) -> RedeemedEntry {
     RedeemedEntry {
+        id: format!("record-{id}"),
         twitch_redemption_id: id.into(),
         user_id: "7".into(),
         user_name: "橘子".into(),

@@ -169,10 +169,9 @@ pub(crate) enum LogEventKind {
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LogEvent {
-    /// The alert's ID, as `alert.received` carries it, so a list that heard it live can tell the two apart; absent
-    /// for a redemption.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    id: Option<String>,
+    /// The alert's ID, as `alert.received` carries it, or a redemption record's ID, so a list that already holds the
+    /// event does not add it again.
+    id: String,
     /// RFC 3339.
     at: String,
     kind: LogEventKind,
@@ -192,6 +191,9 @@ pub(crate) struct LogEvent {
     /// A redemption's reward.
     #[serde(skip_serializing_if = "Option::is_none")]
     reward: Option<String>,
+    /// The channel points a redemption cost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cost: Option<u32>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -260,7 +262,7 @@ async fn read_log(
             Some((
                 parse(&a.occurred_at)?,
                 LogEvent {
-                    id: Some(a.alert_id),
+                    id: a.alert_id,
                     at: String::new(),
                     kind: kind(&a.kind)?,
                     user_name: a.user_name,
@@ -270,6 +272,7 @@ async fn read_log(
                     viewers: a.viewers,
                     message: a.message.filter(|m| !m.is_empty()),
                     reward: None,
+                    cost: None,
                 },
             ))
         })
@@ -277,7 +280,7 @@ async fn read_log(
             Some((
                 parse(&r.redeemed_at)?,
                 LogEvent {
-                    id: None,
+                    id: r.id,
                     at: String::new(),
                     kind: LogEventKind::Redemption,
                     user_name: Some(r.user_name),
@@ -287,6 +290,7 @@ async fn read_log(
                     viewers: None,
                     message: Some(r.user_input).filter(|m| !m.is_empty()),
                     reward: Some(r.reward_title),
+                    cost: Some(r.reward_cost),
                 },
             ))
         }))

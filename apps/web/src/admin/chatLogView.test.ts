@@ -15,7 +15,7 @@ const msg = (id: string, at: string, over: Partial<LoggedChat['payload']> = {}):
   source: 'twitch',
   payload: { userId: '7', userLogin: 'fan', userName: 'Fan', color: null, text: 'hi', fragments: [], badges: [], highlighted: false, ...over },
 })
-const event = (kind: LogEvent['kind'], at: string, userName = 'Kai'): LogEvent => ({ at, kind, userName })
+const event = (kind: LogEvent['kind'], at: string, userName = 'Kai'): LogEvent => ({ id: `${kind} ${at}`, at, kind, userName })
 const ids = (entries: Entry[]) => entries.map((e) => (e.kind === 'message' ? e.message.id : e.event.kind))
 
 describe('chat log view', () => {

@@ -149,6 +149,7 @@ export const clockText = (at: string) => {
 
 /** An alert the live view heard (`alert.received`) as a log event. */
 export const fromAlert = (msg: Schemas['AlertReceivedEvent']): LogEvent => ({
+  id: msg.id,
   at: msg.occurredAt,
   kind: msg.payload.kind,
   userName: msg.payload.userName,
@@ -157,6 +158,17 @@ export const fromAlert = (msg: Schemas['AlertReceivedEvent']): LogEvent => ({
   bits: msg.payload.bits,
   viewers: msg.payload.viewers,
   message: msg.payload.message,
+})
+
+/** A redemption record as a log event. */
+export const fromRedemption = (row: Schemas['RedemptionRecord']): LogEvent => ({
+  id: row.id,
+  at: row.redeemed_at,
+  kind: 'redemption',
+  userName: row.user_name,
+  reward: row.reward_title,
+  cost: row.reward_cost,
+  message: row.user_input || undefined,
 })
 
 type Period = Schemas['ChatPeriod']

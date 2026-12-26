@@ -50,6 +50,8 @@ pub async fn count_between(
 /// One redemption as the chat log and the event feed merge it in.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct RedeemedEntry {
+    /// The record's ID, as in `RedemptionRecord.id`.
+    pub id: String,
     /// Twitch's redemption ID.
     pub twitch_redemption_id: String,
     pub user_id: String,
@@ -69,7 +71,7 @@ pub async fn redeemed_between(
     limit: u32,
 ) -> Result<Vec<RedeemedEntry>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT twitch_redemption_id, user_id, user_name, reward_title, reward_cost, user_input, redeemed_at FROM \
+        "SELECT id, twitch_redemption_id, user_id, user_name, reward_title, reward_cost, user_input, redeemed_at FROM \
          (SELECT * FROM redemption_records WHERE (?1 IS NULL OR redeemed_at >= ?1) AND (?2 IS NULL OR redeemed_at < ?2) \
           ORDER BY redeemed_at DESC, id DESC LIMIT ?3) ORDER BY redeemed_at, id",
     )

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
+import type { FeedAlert } from './alertFeed'
 import type { Schemas } from './api'
 import ChatLogPage from './ChatLogPage.vue'
 import { testRouter } from './testRouter'
@@ -16,12 +17,16 @@ const calls = vi.hoisted(() => ({
   log: vi.fn(),
   periods: [] as unknown[],
   bots: [] as string[],
-  redemptions: [] as unknown[],
-  redemptionsDown: false,
   listener: undefined as ((msg: Incoming) => void) | undefined,
   connection: undefined as { value: { status: string; lastSeq: number } } | undefined,
 }))
 
+// The app keeps this list (alertFeed.test.ts); the page only draws it.
+const feed = vi.hoisted(() => ({}) as { alertFeed: { value: FeedAlert[] }; alertHistoryFailed: { value: boolean } })
+vi.mock('./alertFeed', async () => {
+  const { shallowRef } = await import('vue')
+  return Object.assign(feed, { alertFeed: shallowRef([]), alertHistoryFailed: shallowRef(false) })
+})
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 vi.mock('./api', async (original) => ({
@@ -30,7 +35,6 @@ vi.mock('./api', async (original) => ({
     GET: (path: string, init?: { params?: { query?: unknown } }) => {
       if (path === '/api/admin/chat/log') return calls.log(init?.params?.query)
       if (path === '/api/admin/chat/periods') return Promise.resolve(calls.periods)
-      if (path === '/api/admin/redemptions') return calls.redemptionsDown ? Promise.reject(new Error('redemptions down')) : Promise.resolve({ items: calls.redemptions })
       if (path === '/api/admin/chat/bots') return Promise.resolve(calls.bots)
       return Promise.resolve([])
     },
@@ -76,8 +80,8 @@ beforeEach(() => {
   calls.log.mockReset()
   calls.periods = [PERIOD]
   calls.bots = []
-  calls.redemptions = []
-  calls.redemptionsDown = false
+  feed.alertFeed.value = []
+  feed.alertHistoryFailed.value = false
 })
 
 async function setup() {
@@ -124,17 +128,17 @@ describe('ChatLogPage', () => {
   })
 
   it('keeps the live alert and redemption lines as new chat pushes the oldest out', async () => {
-    calls.redemptions = [{ redeemed_at: '2026-11-30T10:01:40.500Z', user_name: 'Berry', reward_title: '喝水提醒', user_input: '' }]
+    feed.alertFeed.value = [
+      { id: 'r1', at: '2026-11-30T10:01:40.500Z', kind: 'redemption', userName: 'Berry', reward: '喝水提醒', cost: 1200, title: '', simulated: false },
+      { id: 'a1', at: '2026-11-30T10:01:50.500Z', kind: 'raid', userName: 'Raider', viewers: 5, title: '', simulated: false },
+    ]
     const wrapper = await setup()
     calls.listener!({ ...snapshot(), payload: { ...snapshot().payload, 'chat.message': Array.from({ length: 200 }, (_, i) => live(i + 1)) } })
-    calls.listener!({
-      id: 'a1', type: 'alert.received', version: 1, seq: 300, occurredAt: '2026-11-30T10:01:50.500Z', source: 'twitch',
-      payload: { kind: 'raid', userId: '9', userName: 'Raider', viewers: 5, durationMs: 5000, sound: { kind: 'silent' } },
-    } as Incoming)
     await flushPromises()
     const events = () => wrapper.findAll('ol.lines > li.event').map((r) => r.element)
     const before = events()
     expect(before).toHaveLength(2)
+    expect(before[0]!.textContent).toMatch(/Berry 兌換了「喝水提醒」\s*1,200 點/)
     expect(before.map((li) => li.querySelector('.pi')?.className)).toEqual(['pi pi-gift', 'pi pi-users'])
     expect(before.map((li) => (li as HTMLElement).style.getPropertyValue('--event-color'))).toEqual(['var(--p-red-400)', 'var(--p-blue-400)'])
 
@@ -237,26 +241,25 @@ describe('ChatLogPage', () => {
 
   it('a read that works leaves the other errors shown', async () => {
     const wrapper = await openPeriod()
-    calls.redemptionsDown = true
+    feed.alertHistoryFailed.value = true
     let answer!: (body: Schemas['ChatLogBody']) => void
     calls.log.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     calls.listener!(snapshot())
     await flushPromises()
-    expect(wrapper.text()).toContain('redemptions down')
+    expect(wrapper.text()).toContain(i18n.global.t('chat.alertHistoryRetry'))
     answer(BODY)
     await flushPromises()
-    expect(wrapper.text()).toContain('redemptions down')
+    expect(wrapper.text()).toContain(i18n.global.t('chat.alertHistoryRetry'))
     wrapper.unmount()
   })
 
-  it('clears the error of the redemptions once they are read', async () => {
-    calls.redemptionsDown = true
+  it('clears the error of the events once they are read', async () => {
+    feed.alertHistoryFailed.value = true
     const wrapper = await openPeriod()
-    expect(wrapper.text()).toContain('redemptions down')
-    calls.redemptionsDown = false
-    calls.listener!(snapshot())
+    expect(wrapper.text()).toContain(i18n.global.t('chat.alertHistoryRetry'))
+    feed.alertHistoryFailed.value = false
     await flushPromises()
-    expect(wrapper.text()).not.toContain('redemptions down')
+    expect(wrapper.text()).not.toContain(i18n.global.t('chat.alertHistoryRetry'))
     wrapper.unmount()
   })
 

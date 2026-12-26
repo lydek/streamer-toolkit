@@ -37,7 +37,8 @@
       "cheer": "{name} 送出 {bits} 小奇點！",
       "raid": "{name} 帶著 {viewers} 人揪團來了！",
       "redemption": "{name} 兌換了「{reward}」"
-    }
+    },
+    "cost": "{n} 點"
   },
   "dock": {
     "title": "聊天室",

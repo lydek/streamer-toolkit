@@ -3,7 +3,8 @@
     <p v-if="twitchOverview?.chat_write_delayed" role="alert">{{ t('chat.writeDelayed') }}</p>
     <p v-if="gapsFailed" role="alert">{{ t('chat.gapsFailed') }}</p>
     <p v-if="periodKey === LIVE && historyFailed" role="alert">{{ t('chat.historyRetry') }}</p>
-    <p v-if="periodsFailed || redemptionsFailed" role="alert">{{ periodsFailed || redemptionsFailed }}</p>
+    <p v-if="periodsFailed" role="alert">{{ periodsFailed }}</p>
+    <p v-if="alertHistoryFailed" role="alert">{{ t('chat.alertHistoryRetry') }}</p>
     <p v-if="pastFailed" role="alert">{{ pastFailed }}</p>
     <section class="chatpage">
       <div class="controls" :class="{ 'tools-open': toolsOpen }">
@@ -106,7 +107,7 @@
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
             <i :class="EVENT_LOOKS[e.event.kind].icon" aria-hidden="true"></i>
-            <span>{{ eventText(e.event) }}<span v-if="e.event.message" class="muted">「{{ e.event.message }}」</span></span>
+            <span>{{ eventText(e.event) }}<span v-if="e.event.message" class="muted">「{{ e.event.message }}」</span> <span v-if="e.event.cost != null" class="muted">{{ t('chatLog.cost', { n: formatNumber(e.event.cost) }) }}</span></span>
           </template>
         </li>
       </ol>
@@ -128,6 +129,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
+import { alertFeed, alertHistoryFailed } from './alertFeed'
 import { ApiError, type Schemas, api, client } from './api'
 import { useChatHistory } from './chatLog'
 import {
@@ -139,7 +141,6 @@ import {
   dayText,
   entryKeys,
   filterEntries,
-  fromAlert,
   merge,
   usePastLog,
 } from './chatLogView'
@@ -153,7 +154,7 @@ import { useNameColors } from './nameColors'
 import { errorToast } from './toasts'
 import { twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
-import { formatList } from '../format'
+import { formatList, formatNumber } from '../format'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { WS_RETRY_MS } from '../overlay/socket'
 
@@ -179,7 +180,6 @@ const hideBots = ref(true)
 const bots = shallowRef<ReadonlySet<string>>(new Set())
 // Each read clears its own once it works again.
 const periodsFailed = ref('')
-const redemptionsFailed = ref('')
 
 const broadcaster = computed(() => {
   const status = twitchOverview.value?.status
@@ -195,10 +195,9 @@ void api(client.GET('/api/admin/chat/bots'))
   .catch(() => {})
 watch(broadcasterId, loadBadges, { immediate: true })
 
-// 即時: the stored chat before this page opened, then the live messages and the alerts heard since.
+// 即時: the stored chat before this page opened, then the live messages, with the events the chat panel lists (alertFeed.ts).
 const { log: live, accept, historyFailed, pinned } = useChatHistory()
 const { pin } = useChatPin()
-const liveAlerts = shallowRef<LogEvent[]>([])
 const periods = shallowRef<Schemas['ChatPeriod'][]>([])
 let periodRequest = 0
 async function refreshPeriods() {
@@ -210,22 +209,6 @@ async function refreshPeriods() {
     periodsFailed.value = ''
   } catch (e) {
     if (version === periodRequest) periodsFailed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
-  }
-}
-const redeemed = shallowRef<LogEvent[]>([])
-const openedAt = new Date().toISOString()
-let redemptionRequest = 0
-async function refreshRedemptions() {
-  const request = ++redemptionRequest
-  try {
-    const page = await api(client.GET('/api/admin/redemptions', { params: { query: { from: openedAt, limit: 100 } } }))
-    if (request !== redemptionRequest) return
-    redeemed.value = page.items.map((row) => ({
-      at: row.redeemed_at, kind: 'redemption', userName: row.user_name, reward: row.reward_title, message: row.user_input || undefined,
-    }))
-    redemptionsFailed.value = ''
-  } catch (e) {
-    if (request === redemptionRequest) redemptionsFailed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
   }
 }
 const snapshot = shallowRef<Extract<Incoming, { type: 'snapshot' }>>()
@@ -240,8 +223,6 @@ const connection = useLiveEvents(WS_RETRY_MS, (msg) => {
     if (msg.payload['chat.message'].some((m) => m.source === 'twitch')) refreshAfterOfflineChat()
   }
   if (msg.type === 'chat.message' && msg.source === 'twitch') refreshAfterOfflineChat()
-  if (msg.type === 'redemption.changed' || msg.type === 'snapshot') void refreshRedemptions()
-  if (msg.type === 'alert.received') liveAlerts.value = [...liveAlerts.value, fromAlert(msg)].slice(-200)
   if (msg.type === 'chat.removed' || msg.type === 'chat.first') updatePast(msg)
 })
 watch([() => connection.value.status, () => connection.value.stream?.state, () => connection.value.stream?.startedAt], () => {
@@ -301,7 +282,7 @@ watch([periodKey, () => selected.value?.to], () => {
 
 const entries = computed(() =>
   periodKey.value === LIVE
-    ? merge(live.value.messages, [...liveAlerts.value, ...redeemed.value])
+    ? merge(live.value.messages, alertFeed.value)
     : merge(past.value?.messages ?? [], past.value?.events ?? []),
 )
 const truncated = computed(() => periodKey.value !== LIVE && !!past.value?.truncated)

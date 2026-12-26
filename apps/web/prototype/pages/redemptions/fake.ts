@@ -1,4 +1,4 @@
-// 兌換紀錄: the old file's seven rows (the seventh is 阿凱's 告白氣球 song request, as on the old home page), then filler ones up to its 128; the date filter is not applied.
+// 兌換紀錄: the old file's seven rows (the seventh is 阿凱's 告白氣球 song request, as on the old home page), then filler ones up to its 128; only the start of the date filter is applied.
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
 import type { components } from '../../../src/api/schema'
@@ -52,7 +52,7 @@ export default {
     get: (_id, _body, query) => {
       const has = (value: string, key: string) => value.toLowerCase().includes(query.get(key)?.toLowerCase() ?? '')
       const status = query.get('status')
-      const found = items.filter((r) => has(r.user_name, 'viewer') && has(r.reward_title, 'reward') && (!status || r.status === status))
+      const found = items.filter((r) => has(r.user_name, 'viewer') && has(r.reward_title, 'reward') && (!status || r.status === status) && r.redeemed_at >= (query.get('from') ?? ''))
       const keys = { time: 'redeemed_at', viewer: 'user_name', reward: 'reward_title', cost: 'reward_cost', status: 'status' } as const
       const key = keys[(query.get('sort') ?? 'time') as keyof typeof keys]
       const way = query.get('order') === 'asc' ? 1 : -1
