@@ -34,6 +34,17 @@ pub(crate) fn own_overlay(url: &str, port: u16) -> Option<String> {
     Some(path.as_str().to_owned())
 }
 
+/// The overlay a browser source at `url` shows, as [`own_overlay`] gives it. `None` also for the address of the admin
+/// UI's previews (`?preview`): it waits for sample data and shows nothing of the stream, so it never counts as the
+/// overlay.
+fn shown_overlay(url: &str, port: u16) -> Option<String> {
+    let mut query = url.split(['?', '&']).skip(1);
+    if query.any(|p| p.split('=').next() == Some("preview")) {
+        return None;
+    }
+    own_overlay(url, port)
+}
+
 /// A path under `/overlay/` that stays there wherever it is resolved: no `.` or `..` segment, no backslash, and no
 /// encoded `.`, `/` or backslash.
 fn overlay_path(path: &str) -> bool {
@@ -168,7 +179,7 @@ pub(crate) async fn overlay_sources(State(link): State<Arc<ObsLink>>) -> Respons
     let sources = browser
         .into_iter()
         .filter_map(|source| {
-            let overlay = own_overlay(&source.url, link.port)?;
+            let overlay = shown_overlay(&source.url, link.port)?;
             let mut scenes = Vec::new();
             let mut indirect = Vec::new();
             for scene in &state.scenes {
@@ -209,7 +220,7 @@ pub(super) fn sources_of(browser: Vec<BrowserSource>, overlay: &str, port: u16) 
     browser
         .into_iter()
         .filter(|s| {
-            own_overlay(&s.url, port).is_some_and(|o| {
+            shown_overlay(&s.url, port).is_some_and(|o| {
                 if exact {
                     o == overlay
                 } else {
@@ -235,12 +246,12 @@ pub(super) fn free_name(name: &str, taken: &[String]) -> String {
         .expect("an unused name")
 }
 
-/// An overlay path this Host serves, with its query: exactly what [`own_overlay`] keeps of an address on this Host,
+/// An overlay path this Host serves, with its query: exactly what [`shown_overlay`] keeps of an address on this Host,
 /// so a source added with it is always recognised (and can be removed) again.
 pub(super) fn valid_overlay(overlay: &str) -> bool {
     overlay.len() <= 200
         && !overlay.chars().any(|c| c.is_whitespace() || c.is_control())
-        && own_overlay(&format!("http://127.0.0.1:1{overlay}"), 1).as_deref() == Some(overlay)
+        && shown_overlay(&format!("http://127.0.0.1:1{overlay}"), 1).as_deref() == Some(overlay)
 }
 
 #[derive(Deserialize, ToSchema)]

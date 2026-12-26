@@ -25,6 +25,8 @@ mod tests {
         },
         routes::valid_host,
     };
+    use axum::extract::{Query, State};
+    use fakes::{metrics::Recorder, obs::FakeObs};
     use integrations::{
         obs::ObsStatus,
         secrets::{SecretStore, SecretStoreError},
@@ -270,32 +272,63 @@ mod tests {
         body["code"].as_str().unwrap().to_owned()
     }
 
-    #[tokio::test]
-    async fn a_clean_up_says_so_when_new_settings_come_while_it_reads_obs() {
-        use axum::extract::{Query, State};
-        use fakes::{metrics::Recorder, obs::FakeObs};
+    /// A link connected to a fake OBS that has `sources` (a name and an overlay each) in its scene Break.
+    async fn link_with(dir: &std::path::Path, sources: &[(&str, &str)]) -> (FakeObs, Arc<ObsLink>) {
         let fake = FakeObs::for_host(None, Recorder::default(), 47810);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let obs_port = listener.local_addr().unwrap().port();
         tokio::spawn(fake.clone().serve(listener));
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path().to_path_buf();
-        settings::update(&dir, |s| s.obs.port = obs_port).unwrap();
+        settings::update(dir, |s| s.obs.port = obs_port).unwrap();
         let bus = Arc::new(EventBus::default());
-        let link = ObsLink::start(dir.clone(), 47810, Arc::new(NoPassword), bus);
+        let link = ObsLink::start(dir.to_path_buf(), 47810, Arc::new(NoPassword), bus);
         let mut states = link.states();
         states.wait_for(|s| s.scene.is_some()).await.unwrap();
-        for name in ["One", "Two"] {
-            let url = "http://127.0.0.1:47810/overlay/wheel/";
-            link.create_browser_source("Break", name, url, (10, 10))
+        for (name, overlay) in sources {
+            let url = format!("http://127.0.0.1:47810{overlay}");
+            link.create_browser_source("Break", name, &url, (10, 10))
                 .await
                 .unwrap();
             let there = |s: &StreamingState| {
                 let mut items = s.scenes.iter().flat_map(|s| &s.items);
-                items.any(|i| i.source == name)
+                items.any(|i| i.source == *name)
             };
             states.wait_for(there).await.unwrap();
         }
+        (fake, link)
+    }
+
+    #[tokio::test]
+    async fn a_preview_address_is_no_source_of_its_overlay() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sources = [
+            ("Sample", "/overlay/wheel/?preview&template=compact"),
+            ("Wheel", "/overlay/wheel/?x=preview"),
+        ];
+        let (fake, link) = link_with(tmp.path(), &sources).await;
+        let listed = overlay_sources::overlay_sources(State(link.clone())).await;
+        let listed = axum::body::to_bytes(listed.into_body(), 65536).await;
+        let listed: serde_json::Value = serde_json::from_slice(&listed.unwrap()).unwrap();
+        let named = |name: &str| {
+            let mut sources = listed["sources"].as_array().unwrap().iter();
+            sources.any(|s| s["name"] == name)
+        };
+        assert!(named("Wheel") && !named("Sample"), "{listed}");
+        // One source shows the wheel, so a clean-up has nothing to remove, and never keeps the preview instead.
+        let before = fake.snapshot().scenes;
+        let uri = "/?overlay=/overlay/wheel/".parse().unwrap();
+        let query = Query::try_from_uri(&uri).unwrap();
+        let answer = overlay_sources::remove_extra_sources(State(link), query).await;
+        assert_eq!(answer.status(), axum::http::StatusCode::OK);
+        assert_eq!(fake.snapshot().scenes, before);
+        assert!(!valid_overlay("/overlay/wheel/?preview"), "never added");
+    }
+
+    #[tokio::test]
+    async fn a_clean_up_says_so_when_new_settings_come_while_it_reads_obs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let sources = [("One", "/overlay/wheel/"), ("Two", "/overlay/wheel/")];
+        let (fake, link) = link_with(&dir, &sources).await;
         let doubled = fake.snapshot().scenes;
 
         let uri = "/?overlay=/overlay/wheel/".parse().unwrap();
@@ -314,7 +347,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_clean_up_that_waited_asks_again_where_obs_runs() {
-        use axum::extract::{Query, State};
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
