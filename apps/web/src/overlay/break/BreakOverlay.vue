@@ -1,8 +1,9 @@
 <template>
-  <div v-if="card?.shown" class="card" data-break>
-    <b v-if="card.text" class="text">{{ card.text }}</b>
-    <span v-if="left > 0" class="num" data-break-countdown>{{ countdownText(left) }}</span>
-    <span v-else-if="card.endText" class="end" data-break-end>{{ card.endText }}</span>
+  <div v-if="card?.shown" class="stage">
+    <BreakCardFace :text="card.text" data-break>
+      <span v-if="left > 0" data-break-countdown>{{ countdownText(left) }}</span>
+      <span v-else-if="card.endText" data-break-end>{{ card.endText }}</span>
+    </BreakCardFace>
   </div>
 </template>
 
@@ -13,6 +14,7 @@ import type { Incoming } from '../chat/chat'
 import { connectOverlaySocket } from '../socket'
 import { countdownText } from '../../clock'
 import { type BreakCard, breakLeftMs } from './breakCard'
+import BreakCardFace from './BreakCardFace.vue'
 import { tickWhile } from '../tick'
 
 // `/overlay/break/`: the break / starting-soon card, counting down to the end the Host stored.
@@ -51,22 +53,11 @@ body {
 </style>
 
 <style scoped>
-.card {
-  display: inline-grid;
-  justify-items: center;
-  gap: 0.25rem;
-  padding: 1rem 1.75rem;
-  border-radius: 0.75rem;
-  background: var(--ov-bg, rgb(0 0 0 / 70%));
-  color: var(--ov-fg, #fff);
-  font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
-  font-size: calc(1.5rem * var(--ov-scale, 1));
-}
-
-.num,
-.end {
-  font-size: calc(2rem * var(--ov-scale, 1));
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+/* In the middle of the source, whatever its size. */
+.stage {
+  --u: 1px;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
 }
 </style>

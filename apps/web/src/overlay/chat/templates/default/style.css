@@ -7,6 +7,8 @@
   font-size: calc(24px * var(--ov-scale, 1));
   color: var(--ov-fg, #fff);
   text-shadow: var(--ov-shadow, 0 1px 2px #000);
+  /* A long link or a run of letters without a space breaks instead of running out of the source. */
+  overflow-wrap: anywhere;
 }
 
 .name {

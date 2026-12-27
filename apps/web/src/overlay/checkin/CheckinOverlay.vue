@@ -53,17 +53,23 @@ const card = shallowRef<Stamped>()
 const key = ref(0)
 const cardEl = ref<HTMLElement>()
 const avatar = computed(() => (card.value?.avatarUrl ? twitchImage(card.value.avatarUrl) : undefined))
-// Text on a light card color (手帳's paper, or any light color picked) is dark, so it keeps WCAG AA contrast.
+// The text follows the card color, never the overlay theme, so it keeps WCAG AA contrast under every theme.
+const DARK_CARD = { '--card-fg': '#fff' }
+// In between, neither the gold nor the brown banner reads, and only black text reaches 4.5:1.
+const MID_CARD = { '--card-fg': '#000', '--card-banner': '#000', '--card-shadow': 'none' }
+// 手帳's paper, or any light color picked.
 const LIGHT_CARD = { '--card-fg': '#1f1a17', '--card-banner': '#7a5200', '--card-shadow': 'none' }
-/** Whether `#rrggbb` is lighter than the point where dark text contrasts better than white. */
-function light(hex: string) {
+/** The text variables for a `#rrggbb` card color, by its relative luminance. */
+function textColors(hex: string) {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
-  if (!m) return false
+  if (!m) return {}
   const [r, g, b] = m.slice(1).map((h) => {
     const c = parseInt(h, 16) / 255
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   })
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.179
+  const luminance = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  // 0.179: black and white contrast equally. 0.41: the brown banner reaches 3:1.
+  return luminance <= 0.179 ? DARK_CARD : luminance < 0.41 ? MID_CARD : LIGHT_CARD
 }
 /** The card's style as CSS variables; images come from the Host's own `/checkin/` route only. */
 const look = computed(() => {
@@ -76,7 +82,7 @@ const look = computed(() => {
   return {
     ...vars,
     '--card-bg': s.backgroundColor,
-    ...(light(s.backgroundColor) ? LIGHT_CARD : {}),
+    ...textColors(s.backgroundColor),
     '--card-image': image(s.backgroundUrl),
     '--stamp': s.stampColor,
     '--stamp-image': image(s.stampUrl),
@@ -220,7 +226,7 @@ body {
   margin: 1rem;
   padding: 1rem 1.25rem;
   border-radius: 12px;
-  /* The card style's color and image win over the overlay theme's background. */
+  /* The card style's color and image win over the overlay theme's background; the theme colors an unstyled card. */
   background: var(--card-image, none) center / cover no-repeat, var(--card-bg, var(--ov-bg, rgb(24 22 36 / 0.92)));
   color: var(--card-fg, var(--ov-fg, #fff));
   font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
@@ -282,7 +288,6 @@ body {
 
 .total {
   margin-inline-start: 0.75rem;
-  opacity: 0.85;
 }
 
 .full {

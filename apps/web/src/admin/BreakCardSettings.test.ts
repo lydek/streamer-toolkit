@@ -41,11 +41,25 @@ const card = (endsAt: string | null): BreakCard => ({
 it('previews a card that was just shown at its full length, between clock ticks', async () => {
   const wrapper = mount(BreakCardSettings, { props: { card: card(null) }, global: { plugins: [i18n, OpenVue] } })
   expect(wrapper.get('output').text()).toBe('10:00')
-  expect(wrapper.find('.card .pi-moon').exists()).toBe(true)
+  expect(wrapper.find('.face .moon').exists()).toBe(true)
   // Shown 300 ms after the last tick: it must not read 10:01 first.
   vi.setSystemTime(Date.parse('2026-11-22T12:00:00.300Z'))
   await wrapper.setProps({ card: card('2026-11-22T12:10:00.300Z') })
   expect(wrapper.get('output').text()).toBe('10:00')
   await vi.advanceTimersByTimeAsync(1000)
   expect(wrapper.get('output').text()).toBe('09:59')
+})
+
+it('previews the card in the theme and text size the overlays use', async () => {
+  const wrapper = mount(BreakCardSettings, {
+    props: { card: card(null), appearance: { theme: 'cream', textSize: 150 } },
+    global: { plugins: [i18n, OpenVue] },
+  })
+  const style = () => wrapper.get<HTMLElement>('.preview').element.style
+  await flushPromises()
+  expect(style().getPropertyValue('--ov-fg')).toBe('#3b2a1a')
+  expect(style().getPropertyValue('--ov-scale')).toBe('1.5')
+  await wrapper.setProps({ appearance: { theme: 'dark', textSize: 100 } })
+  expect(style().getPropertyValue('--ov-fg')).toBe('')
+  expect(style().getPropertyValue('--ov-scale')).toBe('')
 })

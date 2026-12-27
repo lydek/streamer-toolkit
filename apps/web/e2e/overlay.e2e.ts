@@ -21,8 +21,8 @@ const template = (item: string, extra = '') =>
 const writeTemplate = (html: string) => writeFileSync(join(TEMPLATE_DIR, 'template.html'), html)
 
 /** Sends a simulated chat message with a unique text (the Host's snapshot keeps earlier ones) and returns it. */
-async function say(request: APIRequestContext) {
-  const text = randomUUID()
+async function say(request: APIRequestContext, rest = '') {
+  const text = randomUUID() + rest
   const res = await request.post(`${HOST}/api/admin/simulate/chat`, { headers: admin, data: { userName: 'e2e', text } })
   expect(res.status()).toBe(204)
   return text
@@ -58,6 +58,17 @@ test('picking a built-in template applies live, without reloading the overlay', 
   expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true)
   const status = await request.get(`${HOST}/api/admin/templates/chat`, { headers: admin })
   expect(await status.json()).toEqual({ selected: 'compact', error: null })
+})
+
+test('a long word breaks inside the source instead of running out of it', { tag: '@host' }, async ({ page, request }) => {
+  await page.setViewportSize({ width: 400, height: 600 })
+  // `compact` keeps each message on one line and cuts it with an ellipsis.
+    await select(request, id)
+    await page.goto(`${HOST}/overlay/chat/`)
+    const text = await say(request, 'W'.repeat(200))
+    await expect(word).toBeVisible()
+    expect(await word.evaluate((el) => el.getBoundingClientRect().right), id).toBeLessThanOrEqual(400)
+  }
 })
 
 test('the connection status takes the look of each built-in template\'s chat text', { tag: '@host' }, async ({ page, request }) => {

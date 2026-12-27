@@ -37,10 +37,11 @@ const obs = {
 }
 
 // Once per test: routes and init scripts stack when registered again on the same page.
-async function mock(page: Page) {
+async function mock(page: Page, events: Record<string, unknown[]> = {}) {
   await mockAdmin(page, { modules: ALL_MODULES })
   const payload: Record<string, unknown[]> = { 'chat.message': [], 'obs.status': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] }
   payload['obs.state'] = [{ id: 'o', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: obs }]
+  Object.assign(payload, events)
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload })))
 }
 
@@ -87,4 +88,20 @@ test('a button past the right edge counts as clipped, and a too-wide block as ov
   const issues = await collectLayoutIssues(page)
   expect(issues.clipped).toEqual([expect.stringMatching(/^button\("Far"\) right=\d+>\d+$/)])
   expect(issues.overflow).toBe(true)
+})
+
+test('the break card is in the middle of OBS’s picture, as large a part of it as in the preview', async ({ page }) => {
+  const endsAt = new Date(Date.now() + 600_000).toISOString()
+  const payload = { shown: true, text: '休息一下，馬上回來', endText: '', endsAt, mode: 'minutes', minutes: 10, untilTime: '20:00' }
+  const shown = { 'screen.break': [{ id: 'b1', type: 'screen.break', version: 1, seq: 1, occurredAt: endsAt, source: 'system', payload }] }
+  await page.routeWebSocket(/\/ws\/overlay/, (ws) => ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: shown })))
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.goto('/overlay/break/')
+  const card = (await page.locator('[data-break]').boundingBox())!
+  expect(card.x + card.width / 2).toBeCloseTo(960, 0)
+  expect(card.y + card.height / 2).toBeCloseTo(540, 0)
+
+  await mock(page, shown)
+  await page.goto('/admin/screen-tools')
+  await expect(page.locator('.preview .face')).toContainText(payload.text)
 })

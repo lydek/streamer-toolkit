@@ -127,6 +127,39 @@ describe('CheckinOverlay', () => {
     expect(style.getPropertyValue('--card-fg')).toBe('#1f1a17')
   })
 
+  // jsdom resolves no var() fallbacks: a card that sets its own colors is what keeps the theme's text color off it.
+  it('takes its text colors from the card’s own background, readable whatever the theme', async () => {
+    const wrapper = mount(CheckinOverlay, { global: { plugins: [i18n] } })
+    const vm = wrapper.vm as unknown as { receive: (m: unknown) => void }
+    const luminance = (hex: string) => {
+      const full = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, '$&$&') : hex
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(full.slice(i, i + 2), 16) / 255
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const contrast = (a: string, b: string) => {
+      const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y)
+      return (high! + 0.05) / (low! + 0.05)
+    }
+    vm.receive({ type: 'snapshot', version: 1, seq: 1, payload: { 'screen.appearance': [{ payload: { theme: 'cream', textSize: 100 } }] } })
+    const backgrounds = ['#000000', '#181624', '#6b6b6b', '#757575', '#767676', '#808080', '#a0a0a0', '#fbf6ee', '#ffffff']
+    for (const [i, backgroundColor] of backgrounds.entries()) {
+      const style = { preset: 'simple', backgroundColor, backgroundUrl: null, stampColor: '#d8b7ff', stampUrl: null, perRow: 10, animation: 'slide' }
+      vm.receive(stamped(i + 2, { full: true, style }))
+      await nextTick()
+      const card = (wrapper.get('[data-checkin-card]').element as HTMLElement).style
+      const text = card.getPropertyValue('--card-fg')
+      // The banner is large bold text (3:1); without its own color it keeps the gold of the stylesheet.
+      const banner = card.getPropertyValue('--card-banner') || '#ffd76a'
+      expect(text, backgroundColor).not.toBe('')
+      expect(contrast(text, backgroundColor), backgroundColor).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(banner, backgroundColor), backgroundColor).toBeGreaterThanOrEqual(3)
+    }
+    wrapper.unmount()
+  })
+
   it('in preview, takes only messages from the parent on the same origin and keeps the card', async () => {
     const socket = vi.fn()
     vi.stubGlobal('WebSocket', socket)
