@@ -137,7 +137,7 @@ describe('StageCard checks', () => {
       })) as never)
     const wrapper = mount(Blocks, {
       // The open overlays come with the live state.
-      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
+      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
       global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })
@@ -153,7 +153,7 @@ describe('StageCard checks', () => {
   })
 
   describe('with OBS connected', () => {
-    const NONE_OPEN = { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 }
+    const NONE_OPEN = { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0 }
     const modules = ['alerts', 'checkin', 'sound'].map((id) => ({ id, enabled: true, closed: false }))
     // 打卡 is in the scene on air inside a group, its browser source not open (hidden in OBS, say).
     const obsSources = (local: boolean) => ({
@@ -249,7 +249,7 @@ describe('StageCard checks', () => {
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = mount(Blocks, {
-      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
+      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
       global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })

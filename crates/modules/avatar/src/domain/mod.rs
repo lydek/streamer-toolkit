@@ -147,17 +147,8 @@ pub struct Items {
 pub enum Amount {
     /// 1–50 at once.
     Once { count: u32 },
-    /// `per_second` every second for 1–30 seconds: 1–20 throws, 1–5 drops or food; at most 300 in all. Data saved
-    /// before it existed has none and reads as 1.
-    ForSeconds {
-        seconds: u32,
-        #[serde(default = "one")]
-        per_second: u32,
-    },
-}
-
-fn one() -> u32 {
-    1
+    /// `per_second` every second for 1–30 seconds: 1–20 throws, 1–5 drops or food; at most 300 in all.
+    ForSeconds { seconds: u32, per_second: u32 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -679,9 +670,9 @@ mod tests {
     }
 
     #[test]
-    fn an_amount_saved_without_a_per_second_reads_as_1() {
-        let old: Amount = serde_json::from_str(r#"{"mode":"for_seconds","seconds":10}"#).unwrap();
-        assert_eq!(old, secs(10, 1));
+    fn an_amount_over_time_needs_its_per_second() {
+        let without = serde_json::from_str::<Amount>(r#"{"mode":"for_seconds","seconds":10}"#);
+        assert!(without.is_err());
         let now: Amount =
             serde_json::from_str(r#"{"mode":"for_seconds","seconds":10,"per_second":4}"#).unwrap();
         assert_eq!(now, secs(10, 4));

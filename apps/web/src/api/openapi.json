@@ -7155,23 +7155,6 @@
         }
       }
     },
-    "/api/admin/obs/meters": {
-      "get": {
-        "tags": [
-          "admin"
-        ],
-        "summary": "The inputs' latest audio levels (OBS's volume meters), for the mixer to poll while it shows; empty while OBS is\nnot connected.",
-        "operationId": "input_meters",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InputMeter"
-                  }
-                }
               }
             }
           }
@@ -15494,9 +15477,10 @@
           },
           {
             "type": "object",
-            "description": "`per_second` every second for 1–30 seconds: 1–20 throws, 1–5 drops or food; at most 300 in all. Data saved\nbefore it existed has none and reads as 1.",
+            "description": "`per_second` every second for 1–30 seconds: 1–20 throws, 1–5 drops or food; at most 300 in all.",
             "required": [
               "seconds",
+              "per_second",
               "mode"
             ],
             "properties": {
@@ -17433,7 +17417,7 @@
           },
           "side": {
             "$ref": "#/components/schemas/DockSide",
-            "description": "Missing in settings saved before the choice existed: the right side."
+            "description": "Left out: the right side."
           },
           "width": {
             "type": "integer",
@@ -20449,7 +20433,9 @@
         "required": [
           "app_version",
           "generated_at",
+          "port",
           "connections",
+          "overlays",
           "disabled_modules",
           "log"
         ],
@@ -20477,6 +20463,16 @@
               "$ref": "#/components/schemas/ReportLine"
             },
             "description": "Newest first."
+          },
+          "overlays": {
+            "$ref": "#/components/schemas/OverlayCounts",
+            "description": "The OBS sources each overlay has open."
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The port the app listens on now; an overlay added to OBS under another one stays blank.",
+            "minimum": 0
           }
         }
       },
@@ -21955,6 +21951,15 @@
           "level": {
             "type": "string",
             "description": "`ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE`."
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The line of that module's file, so a line without a code can still be found.",
+            "minimum": 0
           },
           "message": {
             "type": "string"
@@ -23727,7 +23732,7 @@
       },
       "OverlayCounts": {
         "type": "object",
-        "description": "Open overlay sockets per kind; `other` counts sockets without a known kind (the admin window uses `/ws/admin`).",
+        "description": "Open overlay sockets per kind (the admin window uses `/ws/admin`).",
         "required": [
           "chat",
           "alerts",
@@ -23743,8 +23748,7 @@
           "clip",
           "credits",
           "songs",
-          "mic-avatar",
-          "other"
+          "mic-avatar"
         ],
         "properties": {
           "alerts": {
@@ -23788,10 +23792,6 @@
             "minimum": 0
           },
           "mic-avatar": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "other": {
             "type": "integer",
             "minimum": 0
           },
@@ -25556,6 +25556,14 @@
           },
           "level": {
             "type": "string"
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
           }
         }
       },
@@ -26747,7 +26755,7 @@
             }
           }
         ],
-        "description": "What a sound slot holds: one library sound's ID (or `silent`), or several IDs, one picked each time it plays.\nUntagged, so a settings file from before lists reads as `One`."
+        "description": "What a sound slot holds: one library sound's ID (or `silent`), or several IDs, one picked each time it plays.\nUntagged: `One` is written as a plain string."
       },
       "Snapshot": {
         "type": "object",

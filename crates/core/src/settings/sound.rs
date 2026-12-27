@@ -16,7 +16,7 @@ pub struct SoundSettings {
 }
 
 /// What a sound slot holds: one library sound's ID (or `silent`), or several IDs, one picked each time it plays.
-/// Untagged, so a settings file from before lists reads as `One`.
+/// Untagged: `One` is written as a plain string.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(untagged)]
 pub enum SlotValue {
@@ -140,7 +140,7 @@ impl ComboStep {
 }
 
 /// One library entry: an imported sound (its file is `sounds/<id>.<format>` in the data folder), or a combo.
-/// Entries from before combos have neither `kind` nor `steps` and read as files.
+/// A file is written without `kind` and `steps`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SoundEntry {
     /// UUID v7.

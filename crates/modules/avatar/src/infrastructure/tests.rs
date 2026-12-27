@@ -210,6 +210,7 @@ async fn a_per_second_rate_is_kept_and_one_beyond_what_the_kind_takes_is_refused
         json!([{"kind": kind, "item": 0, "damage": 0,
             "amount": {"mode": "for_seconds", "seconds": 10, "per_second": per_second}}])
     };
+    let mut id = String::new();
     for (kind, per_second) in [("throw", 20), ("drop", 5), ("food", 3)] {
         let (status, saved) = call(
             &app,
@@ -220,21 +221,20 @@ async fn a_per_second_rate_is_kept_and_one_beyond_what_the_kind_takes_is_refused
         .await;
         assert_eq!(status, 200, "{kind}");
         assert_eq!(saved["steps"], steps(kind, per_second));
+        id = saved["id"].as_str().unwrap().to_string();
     }
-    // Saved without a rate (before it existed): reads as 1.
-    let (status, saved) = call(
+    // Without a rate it is refused, not guessed.
+    let (status, _) = call(
         &app,
         "POST",
         "/api/admin/avatar/interactions",
         Some(
-            json!({"name": "舊", "steps": [{"kind": "food", "item": 0, "damage": 0,
+            json!({"name": "雨", "steps": [{"kind": "food", "item": 0, "damage": 0,
             "amount": {"mode": "for_seconds", "seconds": 10}}]}),
         ),
     )
     .await;
-    assert_eq!(status, 200);
-    assert_eq!(saved["steps"][0]["amount"]["per_second"], 1);
-    let id = saved["id"].as_str().unwrap().to_string();
+    assert_eq!(status, 400);
     for (kind, per_second) in [("throw", 21), ("drop", 6), ("food", 6), ("throw", 0)] {
         for (method, uri, body) in [
             (

@@ -8,7 +8,7 @@ use super::*;
 pub struct ChatDock {
     pub open: bool,
     pub width: u16,
-    /// Missing in settings saved before the choice existed: the right side.
+    /// Left out: the right side.
     #[serde(default)]
     pub side: DockSide,
 }

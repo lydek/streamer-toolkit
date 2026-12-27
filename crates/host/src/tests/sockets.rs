@@ -1,5 +1,5 @@
 //! The live event sockets on a served Host: `/ws/admin` opens only after the first message carries the admin token;
-//! `/ws/overlay` needs none and sends each overlay kind only what its page reads.
+//! `/ws/overlay` needs none and sends each overlay kind only what its page reads; a page without a known kind gets no socket.
 
 use std::time::Duration;
 
@@ -84,8 +84,8 @@ async fn the_right_token_first_opens_the_stream() {
     let snapshot: serde_json::Value = serde_json::from_str(&first).unwrap();
     assert_eq!(snapshot["type"], "snapshot");
     let counts = overlay_counts(port).await;
-    assert_eq!(
-        counts["other"], 0,
+    assert!(
+        counts.as_object().unwrap().values().all(|n| n == 0),
         "the admin window is no overlay: {counts}"
     );
 }
@@ -114,11 +114,34 @@ async fn no_token_in_time_gets_nothing_and_a_close() {
 #[tokio::test]
 async fn the_overlay_socket_still_needs_no_token() {
     let port = serve().await;
-    let mut socket = connect(port, "/ws/overlay").await;
+    let mut socket = connect(port, "/ws/overlay?kind=chat").await;
     let Some(WsMessage::Text(first)) = next(&mut socket).await else {
         panic!("a snapshot first");
     };
     assert!(first.contains("\"snapshot\""));
+}
+
+#[tokio::test]
+async fn an_overlay_socket_without_a_known_kind_is_refused() {
+    let port = serve().await;
+    for path in ["/ws/overlay", "/ws/overlay?kind=", "/ws/overlay?kind=nope"] {
+        let mut req = format!("ws://127.0.0.1:{port}{path}")
+            .into_client_request()
+            .unwrap();
+        let headers = req.headers_mut();
+        headers.insert(header::HOST, "127.0.0.1:47810".parse().unwrap());
+        headers.insert(header::ORIGIN, "http://localhost:5173".parse().unwrap());
+        let Err(tokio_tungstenite::tungstenite::Error::Http(res)) =
+            tokio_tungstenite::connect_async(req).await
+        else {
+            panic!("{path} is not refused");
+        };
+        assert_eq!(res.status(), 400, "{path}");
+    }
+    // The one kind whose name is not its variant's in kebab case, and one that is.
+    for path in ["/ws/overlay?kind=chatwindow", "/ws/overlay?kind=mic-avatar"] {
+        connect(port, path).await;
+    }
 }
 
 #[tokio::test]
@@ -190,8 +213,6 @@ async fn only_the_chat_overlay_and_the_admin_window_get_chat() {
     for (name, path) in [
         ("chat", "/ws/overlay?kind=chat"),
         ("alerts", "/ws/overlay?kind=alerts"),
-        ("none", "/ws/overlay"),
-        ("unknown", "/ws/overlay?kind=nope"),
     ] {
         sockets.push((name, connect(port, path).await));
     }
@@ -257,7 +278,7 @@ async fn the_twitch_status_goes_to_the_admin_window_only() {
     let status = latest(&mut admin, &first, "twitch.status").await;
     assert_eq!(status["payload"]["status"]["state"], "signed_out");
     assert_eq!(status["payload"]["client_id"], "");
-    for path in ["/ws/overlay", "/ws/overlay?kind=chat"] {
+    for path in ["/ws/overlay?kind=alerts", "/ws/overlay?kind=chat"] {
         let mut overlay = connect(port, path).await;
         let first = snapshot(&mut overlay).await;
         assert!(
@@ -357,7 +378,7 @@ async fn an_admin_socket_gets_the_meters_once_it_asks_and_an_overlay_never() {
     // Unchanged levels are not sent again.
     assert!(!meters_soon(&mut admin).await, "nothing new without OBS");
 
-    let mut overlay = connect(port, "/ws/overlay").await;
+    let mut overlay = connect(port, "/ws/overlay?kind=alerts").await;
     snapshot(&mut overlay).await;
     overlay.send(WsMessage::text(subscribe)).await.unwrap();
     assert!(

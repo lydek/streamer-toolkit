@@ -191,12 +191,16 @@ fn store_with(stored: serde_json::Value) -> Arc<MemoryStore> {
 #[tokio::test]
 async fn stored_token_needs_the_matching_client_id() {
     let token = json!({"access_token":"a","refresh_token":"r","user_id":"42","login":"streamer","scopes":[]});
-    let mut other = token.clone();
-    other["client_id"] = json!("other-app");
+    let of = |client_id: &str| {
+        let mut token = token.clone();
+        token["client_id"] = json!(client_id);
+        token
+    };
     for (client_id, stored, signed_in) in [
-        ("", token.clone(), false),
-        ("client", token.clone(), true), // stored before client_id was recorded
-        ("client", other, false),
+        ("client", of("client"), true),
+        ("client", of("other-app"), false),
+        ("client", token.clone(), false), // no client_id recorded
+        ("", of("client"), false),
     ] {
         let store = store_with(stored);
         let auth = TwitchAuth::new(

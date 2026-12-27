@@ -109,7 +109,7 @@ async fn port_zero_binds_a_free_port_and_allows_it() {
 }
 
 fn ws_req(origin: Option<&str>) -> Request {
-    let mut b = get_req("/ws/overlay", "127.0.0.1:47810")
+    let mut b = get_req("/ws/overlay?kind=chat", "127.0.0.1:47810")
         .header(header::UPGRADE, "websocket")
         .header(header::CONNECTION, "upgrade")
         .header(header::SEC_WEBSOCKET_VERSION, "13")

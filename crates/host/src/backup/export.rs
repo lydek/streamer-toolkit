@@ -10,8 +10,9 @@ use sha2::{Digest, Sha256};
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::{
-    BOTH, BackupError, Content, FOLDERS, FORMAT, FileEntry, Limits, MANIFEST, MAX_ARCHIVE_BYTES,
-    MAX_ENTRIES, MAX_MANIFEST_BYTES, Manifest, Records, SETTINGS, export_failed, room,
+    BackupError, Content, FOLDERS, FORMAT, FORMAT_VERSION, FileEntry, Limits, MANIFEST,
+    MAX_ARCHIVE_BYTES, MAX_ENTRIES, MAX_MANIFEST_BYTES, Manifest, Records, SETTINGS, export_failed,
+    room,
     validate::{allowed_path, image_cap},
 };
 use crate::db::{self, SqlitePool};
@@ -105,7 +106,7 @@ pub(super) async fn pack(
     };
     let manifest = Manifest {
         format: FORMAT.into(),
-        format_version: if contents.len() == BOTH.len() { 1 } else { 2 },
+        format_version: FORMAT_VERSION,
         contents: contents.to_vec(),
         app_version: app_version.into(),
         schema_version,

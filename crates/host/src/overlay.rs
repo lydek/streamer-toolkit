@@ -1,8 +1,7 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
 //! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|mic-avatar|chatwindow`; the Host counts open sockets per kind so it
-//! knows whether an overlay is in OBS (the desktop chat window is not one), and sends each kind only the events its page reads. Sockets without a known
-//! kind (old pages) count as other and get only what some built-in overlay reads, plus `obs.status` and `stream.status`, never
-//! viewers' chat, check-in, redemption or chat window events.
+//! knows whether an overlay is in OBS (the desktop chat window is not one), and sends each kind only the events its page reads. A socket without a known
+//! kind is refused.
 //! The admin window reads the same stream from `/ws/admin`, after sending the admin token; it is not counted.
 
 use std::{
@@ -34,8 +33,9 @@ use serde::{Deserialize, Serialize};
 use toolkit_core::{bus::EventBus, presentation::Stage};
 use utoipa::ToSchema;
 
-/// The overlay pages that count their sockets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The overlay pages that connect, as named in `?kind=`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum OverlayKind {
     Chat,
     Alerts,
@@ -54,6 +54,7 @@ pub(crate) enum OverlayKind {
     /// 虛擬形象's 跳跳, the mic avatar.
     MicAvatar,
     /// 桌面置頂聊天室, the desktop app's always-on-top chat window; not an OBS overlay.
+    #[serde(rename = "chatwindow")]
     ChatWindow,
 }
 
@@ -76,29 +77,6 @@ impl OverlayKind {
         Self::MicAvatar,
         Self::ChatWindow,
     ];
-
-    /// `None` for no or an unknown `kind`; such sockets are still served.
-    fn parse(kind: Option<&str>) -> Option<Self> {
-        match kind? {
-            "chat" => Some(Self::Chat),
-            "alerts" => Some(Self::Alerts),
-            "checkin" => Some(Self::Checkin),
-            "sound" => Some(Self::Sound),
-            "bgm" => Some(Self::Bgm),
-            "counter" => Some(Self::Counter),
-            "marathon" => Some(Self::Marathon),
-            "break" => Some(Self::Break),
-            "warnings" => Some(Self::Warnings),
-            "leaderboard" => Some(Self::Leaderboard),
-            "polls" => Some(Self::Polls),
-            "clip" => Some(Self::Clip),
-            "credits" => Some(Self::Credits),
-            "songs" => Some(Self::Songs),
-            "mic-avatar" => Some(Self::MicAvatar),
-            "chatwindow" => Some(Self::ChatWindow),
-            _ => None,
-        }
-    }
 }
 
 /// Shared by the built-in overlays that follow the theme and text size (`followAppearance`).
@@ -162,26 +140,10 @@ impl OverlayKind {
     }
 }
 
-/// Whether a socket of `kind` gets events of `event_type`. Without a known kind (older or custom pages) only what some
-/// built-in overlay already shows, minus viewers' chat, check-ins, redemptions and the chat window's events, plus
-/// [`NO_KIND_EXTRA`]; a new event type stays off these sockets until listed. How much further to go is a product decision.
-fn sends(kind: Option<OverlayKind>, event_type: &str) -> bool {
-    match kind {
-        Some(kind) => kind.reads().contains(&event_type),
-        None => {
-            !["chat.", "checkin.", "redemption.", "chat_window."]
-                .iter()
-                .any(|area| event_type.starts_with(area))
-                && (NO_KIND_EXTRA.contains(&event_type)
-                    || OverlayKind::ALL
-                        .iter()
-                        .any(|k| k.reads().contains(&event_type)))
-        }
-    }
+/// Whether a socket of `kind` gets events of `event_type`.
+fn sends(kind: OverlayKind, event_type: &str) -> bool {
+    kind.reads().contains(&event_type)
 }
-
-/// Status events pages without a kind kept from before the allow-list; no built-in overlay reads them.
-const NO_KIND_EXTRA: &[&str] = &["obs.status", "stream.status"];
 
 impl From<Stage> for OverlayKind {
     fn from(stage: Stage) -> Self {
@@ -198,8 +160,6 @@ pub(crate) struct OverlayConnections {
     /// By `OverlayKind as usize`. The desktop chat window counts too, but is not an overlay, so not in
     /// [`OverlayCounts`].
     kinds: [AtomicUsize; OverlayKind::ALL.len()],
-    /// Sockets without a known kind.
-    other: AtomicUsize,
     /// Admin sockets showing the leaderboard page (not overlays, so not in [`OverlayCounts`]).
     leaderboard_pages: AtomicUsize,
     /// Admin sockets showing the 跳跳 page (not overlays, so not in [`OverlayCounts`]).
@@ -215,7 +175,6 @@ impl Default for OverlayConnections {
     fn default() -> Self {
         Self {
             kinds: Default::default(),
-            other: AtomicUsize::default(),
             leaderboard_pages: AtomicUsize::default(),
             mic_avatar_pages: AtomicUsize::default(),
             leaderboard_arrivals: AtomicU64::default(),
@@ -225,28 +184,27 @@ impl Default for OverlayConnections {
 }
 
 impl OverlayConnections {
-    fn counter(&self, kind: Option<OverlayKind>) -> &AtomicUsize {
-        kind.map_or(&self.other, |k| &self.kinds[k as usize])
+    fn counter(&self, kind: OverlayKind) -> &AtomicUsize {
+        &self.kinds[kind as usize]
     }
 
     /// How many sockets of `kind` are open; the presentation queue skips an overlay with none, and the music clock
     /// stands still without one.
     pub(crate) fn count(&self, kind: OverlayKind) -> usize {
-        self.counter(Some(kind)).load(Ordering::Relaxed)
+        self.counter(kind).load(Ordering::Relaxed)
     }
 
-    /// Whether anything shows the leaderboard: its overlay, a page without a known kind (it gets the boards too) or
-    /// the admin leaderboard page.
+    /// Whether anything shows the leaderboard: its overlay or the admin leaderboard page.
     pub(crate) fn leaderboard_watched(&self) -> bool {
-        let overlay = self.counter(Some(OverlayKind::Leaderboard));
-        [overlay, &self.other, &self.leaderboard_pages]
+        let overlay = self.counter(OverlayKind::Leaderboard);
+        [overlay, &self.leaderboard_pages]
             .iter()
             .any(|c| c.load(Ordering::Relaxed) > 0)
     }
 
     /// Whether anything shows 跳跳: its overlay or the admin page. The Host reads the mic only then.
     pub(crate) fn mic_avatar_watched(&self) -> bool {
-        let overlay = self.counter(Some(OverlayKind::MicAvatar));
+        let overlay = self.counter(OverlayKind::MicAvatar);
         [overlay, &self.mic_avatar_pages]
             .iter()
             .any(|c| c.load(Ordering::Relaxed) > 0)
@@ -275,7 +233,7 @@ impl OverlayConnections {
         self.slot(slot).fetch_add(1, Ordering::Relaxed);
         if matches!(
             slot,
-            Slot::LeaderboardPage | Slot::Overlay(None | Some(OverlayKind::Leaderboard))
+            Slot::LeaderboardPage | Slot::Overlay(OverlayKind::Leaderboard)
         ) {
             self.leaderboard_arrivals.fetch_add(1, Ordering::Relaxed);
         }
@@ -303,7 +261,6 @@ impl OverlayConnections {
             credits: self.count(OverlayKind::Credits),
             songs: self.count(OverlayKind::Songs),
             mic_avatar: self.count(OverlayKind::MicAvatar),
-            other: self.other.load(Ordering::Relaxed),
         }
     }
 }
@@ -311,7 +268,7 @@ impl OverlayConnections {
 /// What an open socket counts as.
 #[derive(Clone, Copy)]
 enum Slot {
-    Overlay(Option<OverlayKind>),
+    Overlay(OverlayKind),
     LeaderboardPage,
     MicAvatarPage,
 }
@@ -338,7 +295,7 @@ pub(crate) struct OverlayState {
 
 #[derive(Deserialize)]
 pub(crate) struct WsQuery {
-    kind: Option<String>,
+    kind: OverlayKind,
 }
 
 pub(crate) async fn ws(
@@ -346,14 +303,14 @@ pub(crate) async fn ws(
     State(s): State<OverlayState>,
     Query(query): Query<WsQuery>,
 ) -> Response {
-    let kind = OverlayKind::parse(query.kind.as_deref());
+    let kind = query.kind;
     ws.on_upgrade(move |socket| async move {
         let _open = s.connections.open(Slot::Overlay(kind));
         serve(socket, s.bus, |event_type| sends(kind, event_type), None).await;
     })
 }
 
-/// Open overlay sockets per kind; `other` counts sockets without a known kind (the admin window uses `/ws/admin`).
+/// Open overlay sockets per kind (the admin window uses `/ws/admin`).
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 pub(crate) struct OverlayCounts {
     chat: usize,
@@ -373,7 +330,6 @@ pub(crate) struct OverlayCounts {
     songs: usize,
     #[serde(rename = "mic-avatar")]
     mic_avatar: usize,
-    other: usize,
 }
 
 const CONNECTIONS_EVENT: &str = "overlay.connections";
@@ -789,92 +745,45 @@ mod tests {
                 "avatar.health",
                 "modes.changed",
             ] {
-                assert!(!sends(Some(kind), private), "{kind:?} gets {private}");
+                assert!(!sends(kind, private), "{kind:?} gets {private}");
             }
             assert_eq!(
-                sends(Some(kind), "chat.message"),
+                sends(kind, "chat.message"),
                 matches!(kind, Chat | ChatWindow),
                 "{kind:?}"
             );
             // The chat window marks 第一次聊天 too; no OBS overlay does.
             for own in ["chat.first", "chat_window.changed", "chat_window.item"] {
-                assert_eq!(sends(Some(kind), own), kind == ChatWindow, "{kind:?} {own}");
+                assert_eq!(sends(kind, own), kind == ChatWindow, "{kind:?} {own}");
             }
-            assert_eq!(sends(Some(kind), "alert"), kind == Alerts, "{kind:?}");
+            assert_eq!(sends(kind, "alert"), kind == Alerts, "{kind:?}");
         }
-        assert!(sends(Some(Checkin), "checkin.stamped"));
-        assert!(sends(Some(Sound), "presentation.stopped"));
-        assert!(sends(Some(Polls), APPEARANCE) && !sends(Some(Bgm), APPEARANCE));
-        assert!(sends(Some(Credits), "credits.play") && !sends(Some(Leaderboard), "credits.play"));
-        assert!(sends(Some(Songs), "songs.queue") && sends(Some(Songs), APPEARANCE));
-        assert!(sends(Some(Songs), "songs.hint") && !sends(Some(Chat), "songs.hint"));
-        assert!(!sends(Some(Polls), "songs.queue"));
+        assert!(sends(Checkin, "checkin.stamped"));
+        assert!(sends(Sound, "presentation.stopped"));
+        assert!(sends(Polls, APPEARANCE) && !sends(Bgm, APPEARANCE));
+        assert!(sends(Credits, "credits.play") && !sends(Leaderboard, "credits.play"));
+        assert!(sends(Songs, "songs.queue") && sends(Songs, APPEARANCE));
+        assert!(sends(Songs, "songs.hint") && !sends(Chat, "songs.hint"));
+        assert!(!sends(Polls, "songs.queue"));
+        assert!(sends(MicAvatar, "mic-avatar.state") && !sends(Songs, "mic-avatar.state"));
         assert!(
-            sends(Some(MicAvatar), "mic-avatar.state") && !sends(Some(Songs), "mic-avatar.state")
+            sends(MicAvatar, "mic-avatar.config")
+                && !sends(Songs, "mic-avatar.config")
+                && !sends(MicAvatar, APPEARANCE)
         );
-        assert!(
-            sends(Some(MicAvatar), "mic-avatar.config")
-                && !sends(Some(Songs), "mic-avatar.config")
-                && !sends(Some(MicAvatar), APPEARANCE)
-        );
-        // No kind or an unknown one: what built-in overlays show, minus viewers' chat, check-ins and redemptions.
-        for kept in [
-            "alert",
-            "sound.play",
-            "template.changed",
-            STOPPED,
-            "obs.status",
-            "stream.status",
-            "songs.queue",
-            "counter.values",
-        ] {
-            assert!(sends(None, kept), "{kept}");
-        }
-        for dropped in [
-            "twitch.status",
-            "alert.outcome",
-            "overlay.connections",
-            "template.status",
-            "checkin.outbox",
-            "console.devices",
-            "clips.shoutouts",
-            "rehearsal.state",
-            "chat.message",
-            "chat.removed",
-            "chat.first",
-            "chat.pinned",
-            "checkin.stamped",
-            "checkin.changed",
-            "redemption.changed",
-            "chat_window.changed",
-            "chat_window.item",
-            "avatar.status",
-            "avatar.health",
-            "chat_filter.changed",
-            "modes.changed",
-            // No built-in overlay reads these, so a page without a kind gets them neither.
-            "songs.changed",
-            "viewers.changed",
-            "bot.returning",
-            "obs.state",
-            "some.future_event",
-        ] {
-            assert!(!sends(None, dropped), "{dropped}");
-        }
     }
 
     #[test]
-    fn the_leaderboard_is_watched_by_its_overlay_a_page_without_a_kind_or_the_admin_page() {
+    fn the_leaderboard_is_watched_by_its_overlay_or_the_admin_page() {
         let connections = Arc::new(OverlayConnections::default());
-        let _chat = connections.open(Slot::Overlay(Some(OverlayKind::Chat)));
+        let _chat = connections.open(Slot::Overlay(OverlayKind::Chat));
         assert!(
             !connections.leaderboard_watched(),
             "other overlays do not count"
         );
         assert_eq!(connections.leaderboard_arrivals(), 0);
         for (n, slot) in [
-            Slot::Overlay(Some(OverlayKind::Leaderboard)),
-            Slot::Overlay(None),
+            Slot::Overlay(OverlayKind::Leaderboard),
             Slot::LeaderboardPage,
         ]
         .into_iter()
@@ -888,18 +797,15 @@ mod tests {
         }
         // The admin page is not an overlay: the overlay counts leave it out.
         let _page = connections.open(Slot::LeaderboardPage);
-        assert_eq!(connections.counts().other, 0);
+        assert_eq!(connections.counts().leaderboard, 0);
     }
 
     #[test]
     fn the_mic_avatar_is_watched_by_its_overlay_or_the_admin_page() {
         let connections = Arc::new(OverlayConnections::default());
-        let _other = connections.open(Slot::Overlay(None));
+        let _other = connections.open(Slot::Overlay(OverlayKind::Chat));
         assert!(!connections.mic_avatar_watched());
-        for slot in [
-            Slot::Overlay(Some(OverlayKind::MicAvatar)),
-            Slot::MicAvatarPage,
-        ] {
+        for slot in [Slot::Overlay(OverlayKind::MicAvatar), Slot::MicAvatarPage] {
             let open = connections.open(slot);
             assert!(connections.mic_avatar_watched());
             drop(open);
@@ -912,13 +818,10 @@ mod tests {
     #[test]
     fn sockets_count_per_kind_until_they_close() {
         let connections = Arc::new(OverlayConnections::default());
-        let chat = connections.open(Slot::Overlay(OverlayKind::parse(Some("chat"))));
-        let chat2 = connections.open(Slot::Overlay(OverlayKind::parse(Some("chat"))));
-        let sound = connections.open(Slot::Overlay(OverlayKind::parse(Some("sound"))));
-        let bgm = connections.open(Slot::Overlay(OverlayKind::parse(Some("bgm"))));
-        // Old pages and the admin window send no kind; a kind this Host does not know counts the same.
-        let old = connections.open(Slot::Overlay(OverlayKind::parse(None)));
-        let unknown = connections.open(Slot::Overlay(OverlayKind::parse(Some("nope"))));
+        let chat = connections.open(Slot::Overlay(OverlayKind::Chat));
+        let chat2 = connections.open(Slot::Overlay(OverlayKind::Chat));
+        let sound = connections.open(Slot::Overlay(OverlayKind::Sound));
+        let bgm = connections.open(Slot::Overlay(OverlayKind::Bgm));
         assert_eq!(
             connections.counts(),
             OverlayCounts {
@@ -937,15 +840,11 @@ mod tests {
                 credits: 0,
                 songs: 0,
                 mic_avatar: 0,
-                other: 2
             }
         );
-        drop((chat, sound, bgm, old, unknown));
+        drop((chat, sound, bgm));
         let counts = connections.counts();
-        assert_eq!(
-            (counts.chat, counts.sound, counts.bgm, counts.other),
-            (1, 0, 0, 0)
-        );
+        assert_eq!((counts.chat, counts.sound, counts.bgm), (1, 0, 0));
         drop(chat2);
         assert_eq!(
             connections.counts(),
@@ -965,7 +864,6 @@ mod tests {
                 credits: 0,
                 songs: 0,
                 mic_avatar: 0,
-                other: 0
             }
         );
     }
@@ -1037,7 +935,7 @@ mod tests {
         bus.retain("chat.pinned", 1);
         bus.retain("twitch.status", 1);
         let connections = Arc::new(OverlayConnections::default());
-        let _chat = connections.open(Slot::Overlay(Some(OverlayKind::Chat)));
+        let _chat = connections.open(Slot::Overlay(OverlayKind::Chat));
         bus.retain(CONNECTIONS_EVENT, 1);
         bus.retain("checkin.outbox", 1);
         bus.publish(toolkit_core::bus::Event {

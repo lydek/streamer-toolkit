@@ -2147,26 +2147,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/obs/meters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The inputs' latest audio levels (OBS's volume meters), for the mixer to poll while it shows; empty while OBS is
-         *     not connected.
-         */
-        get: operations["input_meters"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/obs/placements": {
         parameters: {
             query?: never;
@@ -4544,7 +4524,7 @@ export interface components {
             /** @enum {string} */
             mode: "for_seconds";
             /** Format: int32 */
-            per_second?: number;
+            per_second: number;
             /** Format: int32 */
             seconds: number;
         };
@@ -5224,7 +5204,7 @@ export interface components {
          */
         ChatDock: {
             open: boolean;
-            /** @description Missing in settings saved before the choice existed: the right side. */
+            /** @description Left out: the right side. */
             side?: components["schemas"]["DockSide"];
             /** Format: int32 */
             width: number;
@@ -7568,7 +7548,7 @@ export interface components {
         };
         /** @enum {string} */
         OverlayConnectionsType: "overlay.connections";
-        /** @description Open overlay sockets per kind; `other` counts sockets without a known kind (the admin window uses `/ws/admin`). */
+        /** @description Open overlay sockets per kind (the admin window uses `/ws/admin`). */
         OverlayCounts: {
             alerts: number;
             bgm: number;
@@ -7581,7 +7561,6 @@ export interface components {
             leaderboard: number;
             marathon: number;
             "mic-avatar": number;
-            other: number;
             polls: number;
             songs: number;
             sound: number;
@@ -8581,7 +8560,7 @@ export interface components {
         };
         /**
          * @description What a sound slot holds: one library sound's ID (or `silent`), or several IDs, one picked each time it plays.
-         *     Untagged, so a settings file from before lists reads as `One`.
+         *     Untagged: `One` is written as a plain string.
          */
         SlotValue: string | string[];
         /** @description The first message on `/ws/overlay`: the recent retained events of each type. */
@@ -15726,25 +15705,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    input_meters: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InputMeter"][];
                 };
             };
         };

@@ -186,7 +186,6 @@ use crate::{
         obs::routes::scene_placements,
         obs::routes::item_transform,
         obs::routes::update_input,
-        obs::routes::input_meters,
         source_settings::source,
         source_settings::set_source,
         source_settings::refresh_source,

@@ -176,7 +176,7 @@ async fn interactions_run_through_vtuber_plus_show_as_running_and_stop_when_it_g
     call(&app, Method::PUT, "/api/admin/vtuber-plus", Some(address)).await;
     let rain = serde_json::json!([
         { "kind": "expression", "face": "sorrow" },
-        { "kind": "throw", "item": -1, "amount": { "mode": "for_seconds", "seconds": 30 }, "damage": 0 },
+        { "kind": "throw", "item": -1, "amount": { "mode": "for_seconds", "seconds": 30, "per_second": 1 }, "damage": 0 },
     ]);
     // Not connected: refused, nothing queued.
     let test = serde_json::json!({ "steps": rain });

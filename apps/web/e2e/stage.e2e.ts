@@ -142,7 +142,7 @@ test('before the first stream there is nothing to sum up', async ({ page }) => {
 })
 
 test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a way to fix what is not ready', async ({ page }) => {
-  const overlays = { chat: 0, alerts: 0, checkin: 0, sound: 0, other: 1 }
+  const overlays = { chat: 0, alerts: 0, checkin: 0, sound: 0 }
   const { overlaysNow } = await open(page, { state: 'offline' }, null, {
     overlays,
     overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
@@ -168,7 +168,7 @@ test('with OBS on this PC the missing overlays make one line that adds them to t
   const modules = ['chat', 'alerts', 'checkin'].map((id) => ({ id, enabled: true, closed: false }))
   await open(page, { state: 'offline' }, null, {
     modules,
-    overlays: { chat: 0, alerts: 0, checkin: 0, other: 0 },
+    overlays: { chat: 0, alerts: 0, checkin: 0 },
     overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
     obs: { state: 'connected', reason: null },
     // 打卡 is already in the scene on air, inside a group.
@@ -199,7 +199,7 @@ test('on a phone each check keeps its name at least a line wide, its OBS tag dro
   await page.setViewportSize({ width: 390, height: 844 })
   const off = ['Starting', 'BRB', 'Ending']
   await open(page, { state: 'offline' }, null, {
-    overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, other: 0 },
+    overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0 },
     overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
     obs: { state: 'connected', reason: null },
     // OBS on another PC, so each overlay keeps its own line and OBS tag.

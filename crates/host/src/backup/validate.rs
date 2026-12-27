@@ -108,13 +108,10 @@ pub(super) fn validate(path: &Path, limits: Limits) -> Result<(Manifest, Archive
     if manifest.format_version > FORMAT_VERSION || manifest.schema_version > db::latest_version() {
         return Err(NewerVersion);
     }
-    // At least one kind, each once; format 1 is always both.
+    // At least one kind, each once.
     let contents = &manifest.contents;
     let kinds = BOTH.iter().filter(|c| contents.contains(c)).count();
-    if kinds == 0
-        || kinds != contents.len()
-        || (manifest.format_version == 1 && kinds != BOTH.len())
-    {
+    if kinds == 0 || kinds != contents.len() {
         return Err(Invalid);
     }
     let mut paths = HashSet::new();

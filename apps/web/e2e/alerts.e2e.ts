@@ -148,7 +148,7 @@ test('the Host sends every simulated kind as an alert marked source=simulation',
       new Promise<void>((open) => {
         const seen: unknown[] = []
         Object.assign(window, { seen })
-        const ws = new WebSocket(`ws://${location.host}/ws/overlay`)
+        const ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=alerts`)
         ws.onmessage = (e) => seen.push(JSON.parse(e.data))
         ws.onopen = () => open()
       }),
