@@ -248,3 +248,16 @@ test('a long change history keeps a fixed height inside the dialog and scrolls',
   expect(await list.evaluate((ol) => ol.scrollTop)).toBeGreaterThan(0)
   expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0)
 })
+
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('the × that takes a role off a viewer is 44 px both ways', async ({ page }) => {
+    const group = { id: 'g1', name: '常客', color: '#f472b6', show_in_chat: true, members: 1, member: true }
+    await mockViewers(page, [viewer('1')], { groups: [group] })
+    await page.goto('/admin/viewers')
+    await page.getByRole('button', { name: zh.viewers.detailsLabel.replace('{name}', '名字 1') }).click()
+    const box = (await page.getByRole('button', { name: zh.viewers.removeRole.replace('{name}', '常客') }).boundingBox())!
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  })
+})

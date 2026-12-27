@@ -177,6 +177,12 @@ defineExpose({ open })
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .palette-list li {
+    min-height: 2.75rem;
+  }
+}
+
 .palette-list li.active {
   background: var(--p-surface-800);
 }

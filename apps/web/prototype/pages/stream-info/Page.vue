@@ -376,6 +376,13 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .tag button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
 .keep {
   color: var(--p-text-muted-color);
 }

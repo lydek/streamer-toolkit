@@ -58,6 +58,12 @@ button.bt {
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  button.bt {
+    min-height: 2.75rem;
+  }
+}
+
 button.bt:hover:not(:disabled) {
   filter: brightness(1.2);
 }

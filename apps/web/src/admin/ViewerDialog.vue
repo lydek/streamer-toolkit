@@ -338,6 +338,15 @@ h3 {
   inset: -0.375rem;
 }
 
+/* On a touch screen the chip grows with its ×. */
+@media (pointer: coarse) {
+  .x {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-inline-end: -0.5rem;
+  }
+}
+
 .pick {
   display: grid;
   gap: 0.5rem;
