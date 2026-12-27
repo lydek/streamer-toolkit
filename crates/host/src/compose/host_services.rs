@@ -26,6 +26,7 @@ fn start_boards(
     } = features;
     let mic_config =
         mic_avatar::config::start(config.data_dir.clone(), bus.clone(), modules.clone());
+    mic_avatar::remove_unused(&config.data_dir);
     routes
         .protected
         .push(mic_avatar::routes(&config.data_dir, mic_config.clone()));
