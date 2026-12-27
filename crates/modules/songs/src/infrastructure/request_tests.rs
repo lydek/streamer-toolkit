@@ -310,6 +310,19 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
     assert!(f.said.lock().unwrap().is_empty());
     let board = f.requests.board().await.unwrap();
     assert_eq!(board.queued[0].viewer_name.as_deref(), Some("橘子"));
+    // The @ of an account does not count toward its length, and alone it names nobody.
+    let d = f.song("D", "", None).await;
+    let e = f.song("E", "", None).await;
+    let longest = "f".repeat(25);
+    for (song, typed) in [(&d, format!("@{longest}")), (&e, " @ ".into())] {
+        f.requests.request_by_hand(song, Some(typed)).await.unwrap();
+    }
+    let added = f.requests.board().await.unwrap().queued.split_off(3);
+    assert_eq!(added[0].viewer_name.as_deref(), Some(longest.as_str()));
+    assert_eq!(added[1].viewer_name, None);
+    for r in added {
+        f.requests.remove(&r.id).await.unwrap();
+    }
 
     let ids = f.queued_ids().await;
     // No song being sung: 唱完了 has nothing to finish; any queued one may start.

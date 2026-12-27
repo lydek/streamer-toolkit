@@ -426,6 +426,7 @@
     "blockPlaceholder": "帳號或顯示名稱",
     "block": "加入",
     "unblock": "移除：{name}",
+    "searchBlocked": "搜尋觀眾",
     "blockedCount": "{n} 位 · 修改",
     "open": "開放點歌的分類",
     "hint": "聊天提到歌名時，畫面顯示上次唱的時間",

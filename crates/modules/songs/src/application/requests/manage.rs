@@ -3,7 +3,7 @@
 use super::*;
 
 impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
-    /// The streamer queues `song_id` on the page, for `viewer` (a typed name) or nobody; closed categories do not
+    /// The streamer queues `song_id` on the page, for `viewer` (a typed name, with or without an @) or nobody; closed categories do not
     /// matter. Nothing is posted in chat.
     pub(crate) async fn request_by_hand(
         &self,
@@ -11,7 +11,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         viewer: Option<String>,
     ) -> Result<(), RequestError> {
         let viewer = viewer
-            .map(|v| v.trim().to_owned())
+            .map(|v| v.trim().trim_start_matches('@').trim().to_owned())
             .filter(|v| !v.is_empty());
         if viewer
             .as_ref()

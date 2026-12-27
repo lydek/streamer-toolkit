@@ -19,6 +19,9 @@ const items = grow<Item>([
 
 export default {
   '/api/admin/viewers': {
-    get: () => ({ items, matching: items.length, total: TOTAL_VIEWERS, show_checkins: false }),
+    get: (_, __, query) => {
+      const search = (query.get('search') ?? '').toLowerCase()
+    },
+  },
   },
 } satisfies Handlers
