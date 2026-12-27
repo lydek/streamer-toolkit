@@ -67,12 +67,10 @@
       </template>
     </FormPanel>
 
-    <section :aria-label="t('screenTools.break.preview')" class="preview">
-      <div class="card">
-        <i class="pi pi-moon" aria-hidden="true"></i>
-        <b v-if="(card?.shown ? card.text : text.value.value)">{{ card?.shown ? card.text : text.value.value }}</b>
+    <section ref="preview" :aria-label="t('screenTools.break.preview')" class="preview">
+      <BreakCardFace :text="card?.shown ? card.text : text.value.value">
         <output>{{ previewNumber }}</output>
-      </div>
+      </BreakCardFace>
     </section>
   </div>
 </template>
@@ -83,11 +81,13 @@ import InputMask from 'openvue/inputmask'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import SelectButton from 'openvue/selectbutton'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'openvue/usetoast'
 import { countdownText } from '../clock'
+import { type Appearance, applyAppearance } from '../overlay/appearance'
 import { type BreakCard, breakLeftMs } from '../overlay/break/breakCard'
+import BreakCardFace from '../overlay/break/BreakCardFace.vue'
 import { type Schemas, api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
@@ -102,6 +102,8 @@ const MODES: Mode[] = ['minutes', 'until']
 const props = defineProps<{
   /** The latest `screen.break`; `undefined` until the live connection has it. */
   card?: BreakCard
+  /** The overlays' theme and text size, which the card follows. */
+  appearance?: Appearance
 }>()
 const emit = defineEmits<{ error: [unknown] }>()
 const { t } = useI18n()
@@ -152,6 +154,8 @@ const mode = useDrawerSetting(saved.mode, (v) => save({ mode: v }), queue)
 const minutes = useDrawerSetting(saved.minutes, (v) => save({ minutes: v }), queue)
 const until = useDrawerSetting(saved.until_time, (v) => save({ until_time: v }), queue)
 
+const preview = useTemplateRef<HTMLElement>('preview')
+watchEffect(() => preview.value && applyAppearance(preview.value, props.appearance), { flush: 'post' })
 const previewNumber = computed(() => {
   const c = props.card
   if (c?.shown) return breakLeftMs(c, now.value) > 0 ? countdownText(breakLeftMs(c, now.value)) : c.endText
@@ -209,41 +213,17 @@ async function hide() {
   width: 100%;
 }
 
-/* The OBS canvas scaled to the frame: the overlay's sizes at 1920px wide, in container units (1px = 100cqw / 1920),
-   so the card keeps its proportions at any width and its text never wraps. */
+/* The OBS canvas scaled to the frame: one pixel of its 1920 is 100cqw / 1920, so the card keeps its place and its share
+   of the picture at any width. */
 .preview {
+  --u: calc(100cqw / 1920);
   container-type: inline-size;
   display: grid;
   place-items: center;
   width: 100%;
+  overflow: hidden;
   aspect-ratio: 16 / 9;
   border-radius: 6px;
   background: repeating-conic-gradient(var(--p-surface-800) 0% 25%, var(--p-surface-900) 0% 50%) 0 0 / 1.25rem 1.25rem;
-}
-
-.card {
-  display: grid;
-  justify-items: center;
-  gap: calc(100cqw * 4 / 1920);
-  padding: calc(100cqw * 16 / 1920) calc(100cqw * 28 / 1920);
-  border-radius: calc(100cqw * 12 / 1920);
-  background: rgb(0 0 0 / 70%);
-  color: #fff;
-  white-space: nowrap;
-}
-
-.card .pi {
-  color: #facc15;
-  font-size: calc(100cqw * 28 / 1920);
-}
-
-.card b {
-  font-size: calc(100cqw * 24 / 1920);
-}
-
-.card output {
-  font-size: calc(100cqw * 32 / 1920);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 </style>

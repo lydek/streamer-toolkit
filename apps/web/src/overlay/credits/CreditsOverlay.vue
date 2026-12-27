@@ -71,6 +71,7 @@ body {
   color: #fff;
   font-family: system-ui, sans-serif;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .credits.end {
