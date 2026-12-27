@@ -40,10 +40,10 @@ pub(crate) struct TakenOver {
     request_body = TakeoverBody,
     responses(
         (status = 200, body = TakenOver),
-        (status = 400, description = "`rewards.invalid` (a bad title, or the reward is already the toolkit's), `rewards.refused`, or not signed in", body = ErrorBody),
+        (status = 400, description = "`rewards.invalid` (a bad title, or the reward is already the toolkit's), `rewards.refused`", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`", body = ErrorBody),
         (status = 404, description = "`rewards.not_found`", body = ErrorBody),
-        (status = 409, description = "`rewards.duplicate_title` (still the original's, or another reward's) or `rewards.limit`", body = ErrorBody),
+        (status = 409, description = "`rewards.duplicate_title` (still the original's, or another reward's) or `rewards.limit`, or not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]

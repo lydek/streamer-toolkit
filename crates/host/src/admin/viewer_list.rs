@@ -357,8 +357,8 @@ pub(crate) struct ViewersSynced {
     tag = "admin",
     responses(
         (status = 200, body = ViewersSynced),
-        (status = 400, description = "Not signed in", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`: a scope for one of the lists is missing", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 500, description = "`viewers.storage_failed`", body = ErrorBody),
         (status = 502, description = "Twitch could not be read; nothing changed", body = ErrorBody),
     )

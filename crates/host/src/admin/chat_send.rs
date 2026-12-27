@@ -73,8 +73,9 @@ pub(crate) async fn post_chat(
     request_body = ChatSendBody,
     responses(
         (status = 200, body = ChatSent),
-        (status = 400, description = "`chat.send_invalid` (empty or over 500 characters), `chat.send_refused` (Twitch refused the message), or not signed in", body = ErrorBody),
+        (status = 400, description = "`chat.send_invalid` (empty or over 500 characters), `chat.send_refused` (Twitch refused the message)", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`: the sign-in lacks `user:write:chat`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 422, description = "`chat.send_dropped`: Twitch took the message but did not send it (e.g. a duplicate or AutoMod)", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
