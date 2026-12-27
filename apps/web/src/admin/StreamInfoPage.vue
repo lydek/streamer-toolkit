@@ -302,4 +302,11 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
   font: inherit;
   cursor: pointer;
 }
+
+@media (pointer: coarse) {
+  .tag button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
 </style>

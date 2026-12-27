@@ -1117,12 +1117,60 @@ a {
 
 /* Touch screens: every control is at least 44px tall. */
 @media (pointer: coarse) {
-  :is(button, a, input, select, textarea, .p-button, .p-select, .p-inputtext) {
+  :is(button, a, input, select, textarea, summary, .p-button, .p-select, .p-inputtext) {
     min-height: 2.75rem;
   }
 
-  /* As wide as it is tall, so an icon button stays square or round. */
-  .p-button.p-button-icon-only,
+  /* Again, since a slider's own rule is more specific than the one above. */
+  input[type='range'] {
+    min-height: 2.75rem;
+  }
+
+  /* The unseen input over a switch is taller than the switch: centred on it, not hanging below into the next row. */
+  .p-toggleswitch .p-toggleswitch-input {
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  .p-checkbox input.p-checkbox-input {
+    width: 2.75rem;
+  }
+
+  /* Such rows are as far apart, so none takes a press meant for the next. */
+  :is(li, label, span):has(> :is(.p-toggleswitch, .p-checkbox, .p-radiobutton)) {
+    min-height: 2.75rem;
+  }
+
+  /* An expander's words stay in the middle of its row. */
+  summary {
+    align-content: center;
+  }
+
+  /* Drawn small on purpose: what takes a press reaches past the shape. */
+  .app-bar :is(.logo, .profile),
+  .title-link,
+  .count-toggle {
+    position: relative;
+  }
+
+  .app-bar :is(.logo, .profile)::after,
+  .title-link::after,
+  .count-toggle::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: 2.75rem;
+    translate: -50% -50%;
+  }
+
+  :is(.p-select-option, .p-multiselect-option, .p-autocomplete-option) {
+    min-height: 2.75rem;
+  }
+
+  /* As wide as it is tall: an icon button stays square or round, and a one-word button is wide enough to hit. */
+  .p-button,
   .preview-replay {
     min-width: 2.75rem;
   }

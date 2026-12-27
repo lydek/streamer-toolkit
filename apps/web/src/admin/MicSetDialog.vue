@@ -294,6 +294,16 @@ async function remove() {
   cursor: pointer;
 }
 
+/* On a touch screen a press reaches past the small ×, up and to the right, so most of the picture still opens the
+   file chooser. */
+@media (pointer: coarse) {
+  .thumb button::after {
+    content: '';
+    position: absolute;
+    inset: -0.9375rem -1.0625rem -0.4375rem -0.3125rem;
+  }
+}
+
 .error {
   color: var(--p-red-400);
 }

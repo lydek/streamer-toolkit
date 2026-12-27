@@ -168,6 +168,12 @@ function save() {
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .capture {
+    min-height: 2.75rem;
+  }
+}
+
 .hint {
   margin: 0;
   color: var(--p-text-muted-color);

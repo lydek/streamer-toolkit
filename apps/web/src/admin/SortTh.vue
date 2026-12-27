@@ -43,6 +43,13 @@ const icon = computed(() => (!active.value ? 'pi-sort-alt' : props.sort.order ==
   cursor: pointer;
 }
 
+/* As tall as every control on a touch screen (style.css). */
+@media (pointer: coarse) {
+  .sort-th {
+    min-height: 2.75rem;
+  }
+}
+
 .sort-th:hover,
 .sort-th.active {
   color: var(--p-text-color);

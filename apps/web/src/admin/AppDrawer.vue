@@ -283,6 +283,12 @@ onUnmounted(() => {
   transition: background var(--p-button-transition-duration);
 }
 
+@media (pointer: coarse) {
+  .drawer-foot a {
+    min-height: 2.75rem;
+  }
+}
+
 /* The close button's text style, on a link. */
 .drawer-foot a:hover {
   background: var(--p-button-text-primary-hover-background);
