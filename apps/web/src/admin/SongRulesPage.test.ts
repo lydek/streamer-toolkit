@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import Select from 'openvue/select'
@@ -71,10 +71,22 @@ beforeEach(() => {
         ? { songs: [], categories: [{ id: 'c1', name: '華語', requestable: true, songs: 3 }, { id: 'c2', name: '待練', requestable: false, songs: 1 }] }
         : path === '/api/admin/rewards'
           ? rewards
-          : { rules, replies },
+          : path === '/api/admin/viewers'
+            ? { items: [] }
+            : { rules, replies },
     )) as never)
 })
 enableAutoUnmount(afterEach)
+beforeAll(() => {
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+})
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -87,8 +99,12 @@ async function open() {
   return w
 }
 /** The names are behind their count. */
-const showBlocked = (w: Awaited<ReturnType<typeof open>>, n: number) =>
-  w.findAll('button').find((b) => b.text() === t('songRules.blockedCount', { n }))!.trigger('click')
+const showBlocked = async (w: Awaited<ReturnType<typeof open>>, n: number) => {
+  const count = w.findAll('button').find((b) => b.text() === t('songRules.blockedCount', { n }))!
+  count.element.focus()
+  await count.trigger('click')
+  await flushPromises()
+}
 
 it('saves a switched rule and a changed reply with the whole form', async () => {
   const put = vi.spyOn(client, 'PUT').mockImplementation(((_: string, { body }: { body: unknown }) => ok(body)) as never)
@@ -118,7 +134,7 @@ it('adds and removes a blocked viewer, keeping the names the Host saved', async 
   await w.get('form.add-name').trigger('submit')
   await flushPromises()
   expect(sent.at(-1)).toEqual(['troll', '@小黑'])
-  expect(w.findAll('.names li').map((li) => li.text())).toEqual(['troll', '小黑'])
+  expect(w.findAll('.names li').map((li) => li.text())).toEqual(['小黑', 'troll'])
   await w.get(`[aria-label="${t('songRules.unblock', { name: 'troll' })}"]`).trigger('click')
   await flushPromises()
   expect(sent.at(-1)).toEqual(['小黑'])
@@ -198,7 +214,7 @@ it('closes the blocked viewers on Esc and gives the focus back to their count', 
   await showBlocked(w, 1)
   const box = w.get<HTMLInputElement>('#sr-blocked')
   box.element.focus()
-  await box.trigger('keydown', { key: 'Escape' })
+  await w.get('dialog.blocked-dialog').trigger('cancel')
   await flushPromises()
   expect(w.find('#sr-blocked').exists()).toBe(false)
   expect(document.activeElement!.textContent).toBe(t('songRules.blockedCount', { n: 1 }))
@@ -227,7 +243,7 @@ it('keeps a name added while the save before it is still on its way', async () =
     ['troll', 'Alice'],
     ['troll', 'Alice', 'Bob'],
   ])
-  expect(w.findAll('.names li').map((li) => li.text())).toEqual(['troll', 'Alice', 'Bob'])
+  expect(w.findAll('.names li').map((li) => li.text())).toEqual(['Bob', 'Alice', 'troll'])
 })
 
 it('keeps a change made while the save before it fails, and reads the rules again only after the last save', async () => {

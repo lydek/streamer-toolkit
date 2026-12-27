@@ -50,27 +50,12 @@
             </FormRow>
             <FormRow :label="t('songRules.blocked')" label-id="sr-blocked-label" end>
               <Button
-                ref="blockedToggle"
                 :label="t('songRules.blockedCount', { n: form.rules.blocked.length })"
                 severity="secondary"
+                aria-haspopup="dialog"
                 aria-describedby="sr-blocked-label"
-                @click="blockedOpen = !blockedOpen"
+                @click="openBlocked"
               />
-              <!-- Under the row, so the button stays where it was. -->
-              <template v-if="blockedOpen" #hint>
-                <div class="blocked" @keydown.esc="closeBlocked">
-                  <ul v-if="form.rules.blocked.length" class="names">
-                    <li v-for="name in form.rules.blocked" :key="name" tabindex="-1">
-                      {{ name }}
-                      <Button icon="pi pi-times" text size="small" :aria-label="t('songRules.unblock', { name })" @click="unblock($event, name)" />
-                    </li>
-                  </ul>
-                  <form class="add-name" @submit.prevent="block">
-                    <InputText id="sr-blocked" v-model="name" v-filled :maxlength="limits.twitch.loginMax" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
-                    <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" />
-                  </form>
-                </div>
-              </template>
             </FormRow>
             <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open" top>
               <div class="open-categories">
@@ -142,6 +127,30 @@
         </TabPanel>
       </TabPanels>
     </Tabs>
+    <AppDialog ref="blockedDialog" class="sheet blocked-dialog" aria-labelledby="blocked-title" @close="blockedOpen = false">
+      <template v-if="blockedOpen && form">
+        <h2 id="blocked-title">{{ t('songRules.blocked') }}</h2>
+        <form class="add-name" @submit.prevent="block">
+          <ViewerInput v-model="name" input-id="sr-blocked" :without="form.rules.blocked" :placeholder="t('songRules.blockPlaceholder')" :aria-label="t('songRules.blockPlaceholder')" @pick="block" />
+          <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" />
+        </form>
+        <!-- The latest first: a name just added is in sight. -->
+        <ShownList v-if="form.rules.blocked.length" unpin :items="[...form.rules.blocked].reverse()" :label="t('songRules.searchBlocked')" :text="(n) => n">
+          <template #default="{ items: names }">
+            <ul class="names">
+              <li v-for="n in names" :key="n" tabindex="-1">
+                <span>{{ n }}</span>
+                <Button icon="pi pi-times" text :aria-label="t('songRules.unblock', { name: n })" @click="unblock($event, n)" />
+              </li>
+            </ul>
+          </template>
+        </ShownList>
+        <!-- Not the name field: its suggestions would cover the list as it opens. -->
+        <div class="buttons sheet-actions">
+          <Button :label="t('songList.done')" autofocus @click="blockedDialog?.close()" />
+        </div>
+      </template>
+    </AppDialog>
   </FullPage>
 </template>
 
@@ -161,6 +170,7 @@ import { nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import AppDialog from './AppDialog.vue'
 import BotVarBar from './BotVarBar.vue'
 import { type BotVar, SONG_REPLY_VARS } from './botVars'
 import CategoryChips from './CategoryChips.vue'
@@ -172,7 +182,7 @@ import LoadFailed from './LoadFailed.vue'
 import { keepFocus, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
 import { errorToast } from './toasts'
-import { vFilled } from './validity'
+import ViewerInput from './ViewerInput.vue'
 import limits from '../api/limits.json'
 
 type Body = Schemas['SongRulesBody']
@@ -204,12 +214,11 @@ const categories = shallowRef<Category[]>([])
 const rewards = shallowRef<Schemas['ChannelReward'][]>([])
 const name = ref('')
 const blockedOpen = ref(false)
-const blockedToggle = ref<{ $el: HTMLElement }>()
-// The list leaves the page with the focus inside it; the toggle takes the focus back.
-async function closeBlocked() {
-  blockedOpen.value = false
+const blockedDialog = ref<InstanceType<typeof AppDialog>>()
+async function openBlocked() {
+  blockedOpen.value = true
   await nextTick()
-  blockedToggle.value?.$el.focus()
+  blockedDialog.value?.open()
 }
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
@@ -375,31 +384,53 @@ void retry()
   }
 }
 
+.blocked-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.blocked-dialog[open] {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
-  margin: 0;
+  flex-direction: column;
+}
+
+.blocked-dialog .sheet-actions {
+  margin-top: auto;
+}
+
+.names {
+  display: grid;
+  gap: 0;
+  margin: 0 0 1rem;
   padding: 0;
   list-style: none;
 }
 
 .names li {
-  display: inline-flex;
+  display: flex;
+  gap: 0.5rem;
   align-items: center;
-  padding-inline-start: 0.625rem;
-  border: 1px solid var(--p-content-border-color);
-  border-radius: 999px;
+  justify-content: space-between;
+}
+
+.names li + li {
+  border-top: 1px solid var(--p-surface-800);
+}
+
+.names li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .add-name {
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
   gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
 }
 
-.add-name .p-inputtext {
-  flex: 1 1 12rem;
+.add-name > :first-child {
+  flex: 1;
   min-width: 0;
 }
 

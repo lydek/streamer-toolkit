@@ -282,7 +282,7 @@
               </li>
               <li v-if="!matches.length" class="muted">{{ t('songs.noResults') }}</li>
             </ul>
-            <InputText v-model="viewer" :maxlength="limits.twitch.loginMax" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
+            <ViewerInput v-model="viewer" fill="display_name" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
           </div>
         </section>
         <!-- 練唱台: whether it is connected and how the next songs' accompaniments stand, while it is on. -->
@@ -336,6 +336,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
 import BoothStatus from './BoothStatus.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
+import ViewerInput from './ViewerInput.vue'
 import FullPage from './FullPage.vue'
 import { dragLeft, keepFocus, keepFocusWhile, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
@@ -1128,6 +1129,12 @@ p {
 }
 
 /* Side column */
+/* The viewer suggestions open past the card, over the next one. */
+.add {
+  z-index: 1;
+  overflow-x: clip;
+}
+
 .add-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

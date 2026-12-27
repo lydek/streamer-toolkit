@@ -394,3 +394,33 @@ test('the queue’s move buttons line up, also on a row that can be drawn again'
   await expect(up).toHaveCount(2)
   expect(new Set(await up.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))).size).toBe(1)
 })
+
+test('the viewer suggestions open past the card they are in, over the next one', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: fullBoard }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  const items = Array.from({ length: 8 }, (_, n) => ({ login: `viewer_${n}`, display_name: `Viewer ${n}` }))
+  await page.route('**/api/admin/viewers?**', (r) => r.fulfill({ json: { items, total: 8 } }))
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 1600 })
+    await page.goto('/admin/songs')
+    const add = page.getByRole('region', { name: zh.songs.add })
+    await add.getByRole('combobox', { name: zh.songs.for }).click()
+    const card = (await add.boundingBox())!
+    // Past the card (below it, or above where the page ends there), and neither cut off nor covered.
+    const seen = (n: number) =>
+      page
+        .getByRole('option')
+        .nth(n)
+        .evaluate((el, card) => {
+          const r = el.getBoundingClientRect()
+          const past = r.top > card.y + card.height || r.bottom < card.y
+          return { past, onTop: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }
+        }, card)
+    const outer = width === 1280 ? 3 : 0
+    await expect.poll(() => seen(outer), { message: `${width}px` }).toEqual({ past: true, onTop: true })
+    const option = page.getByRole('option').nth(3)
+    await option.click()
+    await expect(add.getByRole('combobox', { name: zh.songs.for }), `${width}px`).toHaveValue('Viewer 3')
+  }
+})
