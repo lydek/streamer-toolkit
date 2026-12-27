@@ -276,6 +276,38 @@ async fn a_picture_shared_by_two_sets_outlives_one_of_them() {
 }
 
 #[tokio::test]
+async fn starting_removes_the_pictures_no_set_names() {
+    let h = Harness::new();
+    let left = h.picture("left.png", PNG).await;
+    // Without a set there is nothing to tell what is unused.
+    remove_unused(&h.dir);
+    assert_eq!(h.on_disk(), std::slice::from_ref(&left));
+
+    let used = h.picture("a.png", PNG).await;
+    h.add("一", &used, None).await;
+    let sets = h.sets().await;
+    fs::write(h.dir.join("mic-avatar/notes.txt"), "mine").unwrap();
+    remove_unused(&h.dir);
+    assert_eq!(h.on_disk(), [used, "notes.txt".into()]);
+    assert_eq!(h.sets().await, sets);
+
+    // A folder linked from elsewhere: nothing goes.
+    let other = h.picture("b.png", PNG).await;
+    let linked = tempfile::tempdir().unwrap();
+    crate::file_checks::tests::link_dir(
+        &linked.path().join("mic-avatar"),
+        &h.dir.join("mic-avatar"),
+    );
+    remove_unused(linked.path());
+    assert!(h.on_disk().contains(&other));
+
+    // Unreadable sets: nothing goes.
+    fs::write(h.dir.join("mic-avatar").join(FILE), "{").unwrap();
+    remove_unused(&h.dir);
+    assert!(h.on_disk().contains(&other));
+}
+
+#[tokio::test]
 async fn changing_a_set_removes_the_pictures_it_dropped_after_saving() {
     let h = Harness::new();
     let (a, b, c) = (

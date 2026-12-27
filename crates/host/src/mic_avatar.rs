@@ -167,6 +167,31 @@ fn save(dir: &Path, stored: &Stored) -> io::Result<()> {
     fs::rename(tmp, dir.join(FILE))
 }
 
+/// Removes the pictures no set names: one is uploaded before the set that uses it is saved, so a save that never came
+/// leaves it behind, and backups would carry it along. Only as the Host starts, when no upload waits for its save. A
+/// folder without any set is left alone: its `sets.json` may have been lost. So is one linked from elsewhere, as in a
+/// backup: what it holds may not be this app's.
+pub(crate) fn remove_unused(data_dir: &Path) {
+    let dir = &data_dir.join(toolkit_core::paths::MIC_AVATAR);
+    if dir.is_symlink() {
+        return;
+    }
+    let Ok(stored) = load(dir) else { return };
+    let used = stored.pictures();
+    if used.is_empty() {
+        return;
+    }
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if ImageFormat::of_file(&name).is_some()
+            && !used.contains(name.as_str())
+            && let Err(e) = fs::remove_file(entry.path())
+        {
+            tracing::warn!(error = %e, "unused mic avatar picture not removed");
+        }
+    }
+}
+
 /// Reads, applies `change` and saves, all under the lock. A `sets.json` that cannot be read or parsed is an error and
 /// stays as it is. Pictures no set names any more are removed after the new file is saved, never before.
 fn update<T>(
