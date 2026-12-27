@@ -45,15 +45,14 @@
                   @blur="save"
                   @keydown.enter="save"
                 />
-                <span>{{ t('songRules.sameSongUnit') }}</span>
+                <span>{{ t('songRules.days') }}</span>
               </span>
             </FormRow>
             <FormRow :label="t('songRules.blocked')" label-id="sr-blocked-label" end>
               <Button
                 ref="blockedToggle"
                 :label="t('songRules.blockedCount', { n: form.rules.blocked.length })"
-                text
-                :aria-expanded="blockedOpen"
+                severity="secondary"
                 aria-describedby="sr-blocked-label"
                 @click="blockedOpen = !blockedOpen"
               />
@@ -73,24 +72,11 @@
                 </div>
               </template>
             </FormRow>
-            <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open" end>
+            <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open" top>
               <div class="open-categories">
               <ShownList :items="categories" whole skip no-search :label="t('songRules.open')" :text="(c) => c.name">
               <template #default="{ items: shownCategories }">
-              <div class="chips" role="group" aria-labelledby="sr-open">
-                <Button
-                  v-for="c in shownCategories"
-                  :key="c.id"
-                  :label="c.name"
-                  :icon="c.requestable ? 'pi pi-check' : undefined"
-                  size="small"
-                  :severity="c.requestable ? undefined : 'secondary'"
-                  :outlined="!c.requestable"
-                  :aria-pressed="c.requestable"
-                  :data-category="c.id"
-                  @click="toggleCategory(c)"
-                />
-              </div>
+              <CategoryChips :categories="shownCategories" aria-labelledby="sr-open" @toggle="toggleCategory" />
               </template>
               </ShownList>
               </div>
@@ -145,19 +131,12 @@
         </TabPanel>
         <TabPanel value="replies">
           <FormPanel>
-            <FormRow v-for="key in REPLIES" :key="key" :label="t(`songRules.reply.${key}`)" :input-id="`sr-reply-${key}`">
-              <InputText
-                :id="`sr-reply-${key}`"
-                v-model="form.replies[key]"
-                :maxlength="limits.chat.messageMax"
-                class="reply"
-                autocomplete="off"
-                @blur="save"
-                @keydown.enter="save"
-              />
+            <!-- One bar for the card: it inserts into the reply focused last. -->
+            <BotVarBar class="bar" :field="`sr-reply-${lastReply}`" :vars="SONG_REPLY_VARS" :usable="REPLIES[lastReply]" />
+            <FormRow v-for="(_, key) in REPLIES" :key="key" :label="t(`songRules.reply.${key}`)" :input-id="`sr-reply-${key}`">
             </FormRow>
             <template #foot>
-              <p class="muted">{{ t('songRules.variables') }}</p>
+              <p class="muted">{{ t('songRules.emptyReply') }}</p>
             </template>
           </FormPanel>
         </TabPanel>
@@ -182,6 +161,9 @@ import { nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import BotVarBar from './BotVarBar.vue'
+import { type BotVar, SONG_REPLY_VARS } from './botVars'
+import CategoryChips from './CategoryChips.vue'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import { hintText } from '../overlay/songs/hint'
@@ -195,20 +177,22 @@ import limits from '../api/limits.json'
 
 type Body = Schemas['SongRulesBody']
 type Category = Schemas['CategoryView']
-const REPLIES = [
-  'queued',
-  'random_queued',
-  'random_none',
-  'review',
-  'not_found',
-  'several',
-  'not_open',
-  'already_queued',
-  'full',
-  'too_many',
-  'cooldown',
-  'blocked',
-] as const
+// The replies, each with what the Host can fill in there: the rest would come out empty.
+const REPLIES = {
+  queued: ['user', 'title', 'artist', 'position', 'words'],
+  random_queued: ['user', 'title', 'artist', 'position'],
+  random_none: ['user'],
+  review: ['user', 'words'],
+  not_found: ['user', 'words'],
+  several: ['user', 'words'],
+  not_open: ['user', 'title', 'artist', 'words'],
+  already_queued: ['user', 'title', 'artist', 'words'],
+  full: ['user', 'title', 'artist', 'words'],
+  too_many: ['user', 'words'],
+  cooldown: ['user', 'title', 'artist', 'words', 'days'],
+  blocked: ['user', 'words'],
+} as const satisfies Record<string, readonly BotVar[]>
+const lastReply = ref<keyof typeof REPLIES>('queued')
 const REWARDS = ['reward_id', 'random_reward_id'] as const
 
 const { t } = useI18n()
@@ -346,9 +330,9 @@ void retry()
   }
 }
 
-.chips :deep(.p-button) {
-  border-radius: 999px;
-  padding-block: 0.25rem;
+.song-rules {
+  /* Every unit is one character (首, 天): the number boxes end close to the switches and choices. */
+  --unit-w: 1em;
 }
 
 .reward {
@@ -419,16 +403,6 @@ void retry()
   min-width: 0;
 }
 
-/* Every chip, in a box of its own height: pages of chips wrap to a different height each. */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 0.375rem;
-  max-height: 15rem;
-  overflow-y: auto;
-}
-
 .open-categories {
   min-width: 0;
 }
@@ -437,8 +411,15 @@ void retry()
   margin: 0 0 0.375rem;
 }
 
-.reply {
-  width: 100%;
+/* Twelve replies: the bar stays in reach of the last one. */
+.bar {
+  position: sticky;
+  z-index: 1;
+  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+  margin: 0;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--p-surface-800);
+  background: var(--p-surface-900);
 }
 
 /* As the song overlay shows it. */

@@ -296,6 +296,8 @@
     "openCategories": "可以點的分類：",
     "searchCategories": "搜尋分類",
     "chip": "{name} {n}",
+    "moreCategories": "還有 {n} 個",
+    "fewerCategories": "收起",
     "empty": "還沒有歌。新增一首，或從 Excel／CSV 匯入。",
     "title": "歌名",
     "artist": "歌手",
@@ -419,8 +421,7 @@
     "fuzzy": "比對打錯字、羅馬拼音、假名",
     "perViewer": "每人同時最多",
     "songs": "首",
-    "sameSong": "同一首歌唱完後",
-    "sameSongUnit": "天內不能再點",
+    "sameSong": "同一首歌唱完後多久不能再點",
     "blocked": "不能點歌的觀眾",
     "blockPlaceholder": "帳號或顯示名稱",
     "block": "加入",
@@ -444,6 +445,6 @@
       "cooldown": "最近唱過",
       "blocked": "不能點歌的觀眾"
     },
-    "variables": "可以用 {'{'}觀眾{'}'} {'{'}歌名{'}'} {'{'}歌手{'}'} {'{'}順位{'}'} {'{'}輸入{'}'} {'{'}天數{'}'}；留空就不回覆。"
+    "emptyReply": "留空就不回覆。"
   }
 }

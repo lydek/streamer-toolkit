@@ -29,7 +29,9 @@ function setup(value: string, maxlength = 500, usable?: ['user']) {
 it('inserts every variable by the name the Host fills in', () => {
   const shared = (name?: string) => SHARED.match(new RegExp(`pub const ${name}: &str = "([^"]+)"`))?.[1]
   const pairs = DOMAIN.matchAll(/: \[&str; 2\] = \[(?:"([^":]+):?"|var::(\w+)), "(\w+):?"\]/g)
-  expect(Object.fromEntries([...pairs].map(([, zh, constant, en]) => [en, zh ?? shared(constant)]))).toEqual(VAR_NAMES)
+  // The song requests' replies fill in these, by their Chinese name only.
+  const songs = { title: shared('SONG'), artist: shared('ARTIST'), position: shared('POSITION'), words: shared('WORDS'), days: shared('DAYS') }
+  expect({ ...Object.fromEntries([...pairs].map(([, zh, constant, en]) => [en, zh ?? shared(constant)])), ...songs }).toEqual(VAR_NAMES)
 })
 
 it('puts the variable by its Chinese name at the caret, keeping the rest', async () => {
