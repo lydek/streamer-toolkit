@@ -204,6 +204,8 @@
                 </span>
                 <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare([r.id])" />
                 <span class="acts">
+                  <!-- First: only a random pick has it, and the buttons after it stay in line with the other rows. -->
+                  <Button v-if="r.random" icon="pi pi-sync" text :aria-label="t('songs.redrawLabel', { title: r.title })" @click="redraw(r.id)" />
                   <Button icon="pi pi-arrow-up" text data-act="up" :disabled="i === 0" :aria-label="t('app.labelled', { label: t('arrange.earlier'), value: r.title })" @click="move(i, -1)" />
                   <Button
                     icon="pi pi-arrow-down"
@@ -229,7 +231,6 @@
                     :disabled="states.get(r.id) !== 'ready'"
                     @click="practice(r)"
                   />
-                  <Button v-if="r.random" icon="pi pi-sync" text :aria-label="t('songs.redrawLabel', { title: r.title })" @click="redraw(r.id)" />
                   <Button
                     class="remove"
                     icon="pi pi-times"

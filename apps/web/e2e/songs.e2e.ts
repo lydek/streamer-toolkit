@@ -332,3 +332,65 @@ test('switch rows: a long label stays on one line with the switch at the right e
     expect(h!.width, `hint at ${width}px, ${textSize}%: spans the row`).toBeGreaterThan(r!.width - 2)
   }
 })
+
+const twelve = Array.from({ length: 12 }, (_, i) => ({ id: `c${i}`, name: `分類${i}`, requestable: i % 3 > 0, songs: i * 7 }))
+
+for (const width of [691, 390])
+  test(`the category dialog keeps each name, its count and its delete button on one line at ${width}px`, async ({ page }) => {
+    await mockAdmin(page, { modules })
+    await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: longList.songs, categories: twelve.slice(0, 4) } }))
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/admin/song-list')
+    await page.locator('.list-head').getByRole('button', { name: zh.songList.manageCategories, exact: true }).click()
+    const lines = page.locator('.category-dialog :is(.add-category, .categories li)')
+    await expect(lines).toHaveCount(5)
+    const boxes = await lines.evaluateAll((els) => els.map((el) => [...el.children].map((c) => c.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right, middle: r.top + r.height / 2 }))))
+    for (const line of boxes) expect(Math.max(...line.map((b) => b.middle)) - Math.min(...line.map((b) => b.middle)), 'one line').toBeLessThan(2)
+    expect(new Set(boxes.map((line) => Math.round(line[0]!.left))).size, 'the names start together').toBe(1)
+    expect(new Set(boxes.map((line) => Math.round(line.at(-1)!.right))).size, 'the buttons end together').toBe(1)
+  })
+
+test('many categories open to requests wrap beside their label, which stays on one line', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/song-rules', (r) => r.fulfill({ json: { rules: { blocked: [], favor_old: true, fuzzy: true, hints: true, per_viewer: 2, random_days: 7, same_song_days: 3, reward_id: null, random_reward_id: null }, replies: {} } }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: twelve } }))
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+  for (const width of [1280, 691]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/admin/song-rules')
+    const label = page.locator('#sr-open')
+    await expect(label).toBeVisible()
+    expect((await label.boundingBox())!.height, `${width}px`).toBeLessThan(40)
+    const chips = page.locator('[data-category]')
+    await expect(chips).toHaveCount(12)
+    expect(new Set(await chips.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))).size, `${width}px`).toBeGreaterThan(1)
+  }
+  // Dozens of them take three lines at most until the rest is asked for, on both pages that list them.
+  const dozens = Array.from({ length: 35 }, (_, i) => ({ ...twelve[i % 12]!, id: `d${i}`, name: `分類名稱${i}` }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: longList.songs, categories: dozens } }))
+  for (const path of ['song-list', 'song-rules']) {
+    await page.goto(`/admin/${path}`)
+    const box = page.locator('.chips')
+    await expect(box.locator('[data-category]')).toHaveCount(10)
+    expect((await box.boundingBox())!.height, path).toBeLessThan(130)
+    await box.locator('[data-more-categories]').click()
+    await expect(box.locator('[data-category]')).toHaveCount(35)
+  }
+  // The last reply is far down: the variables to insert stay in view.
+  await page.getByRole('tab', { name: zh.songRules.replies }).click()
+  await page.locator('#sr-reply-blocked').focus()
+  await page.locator('[data-var="user"]').click()
+  await expect(page.locator('#sr-reply-blocked')).toHaveValue('{觀眾}')
+  await expect(page.locator('.var-bar')).toBeInViewport({ ratio: 1 })
+})
+
+test('the queue’s move buttons line up, also on a row that can be drawn again', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: fullBoard }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/admin/songs')
+  const up = page.locator('[data-act="up"]')
+  await expect(up).toHaveCount(2)
+  expect(new Set(await up.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))).size).toBe(1)
+})

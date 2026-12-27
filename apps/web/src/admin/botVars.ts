@@ -15,7 +15,10 @@ export function timerDue(at: string, t: (key: string, values?: Record<string, un
 /** A variable short enough to list: a very long one is cut. */
 export const shortVar = (v: string) => (v.length > 16 ? `${v.slice(0, 15)}…` : v)
 
-export type BotVar = 'user' | 'args' | 'target' | 'followage' | 'random' | 'pick' | 'count' | 'uptime' | 'amount'
+export type BotVar =
+  | 'user' | 'args' | 'target' | 'followage' | 'random' | 'pick' | 'count' | 'uptime' | 'amount'
+  // Only in the replies to song requests (docs/modules/songs.md).
+  | 'title' | 'artist' | 'position' | 'words' | 'days'
 
 /** What the Host calls each one in a message: not a display string, the bot fills in only these. */
 export const VAR_NAMES: Record<BotVar, string> = {
@@ -28,6 +31,11 @@ export const VAR_NAMES: Record<BotVar, string> = {
   count: '計數',
   uptime: '直播時長',
   amount: '數量',
+  title: '歌名',
+  artist: '歌手',
+  position: '順位',
+  words: '輸入',
+  days: '天數',
 }
 
 /** The part after the `:` a chip inserts, for typing over. */
@@ -39,3 +47,4 @@ export const token = (v: BotVar) => `{${VAR_NAMES[v]}${VAR_SAMPLES[v] ? `:${VAR_
 export const COMMAND_VARS: readonly BotVar[] = ['user', 'args', 'target', 'followage', 'random', 'pick', 'count', 'uptime']
 export const TIMER_VARS: readonly BotVar[] = ['random', 'pick', 'count', 'uptime']
 export const GREETING_VARS: readonly BotVar[] = ['user', 'amount']
+export const SONG_REPLY_VARS: readonly BotVar[] = ['user', 'title', 'artist', 'position', 'words', 'days']

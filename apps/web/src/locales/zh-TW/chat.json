@@ -212,7 +212,12 @@
       "pick": "抽",
       "count": "計數",
       "uptime": "直播時長",
-      "amount": "數量"
+      "amount": "數量",
+      "title": "歌名",
+      "artist": "歌手",
+      "position": "順位",
+      "words": "輸入",
+      "days": "天數"
     },
     "commands": {
       "heading": "指令",

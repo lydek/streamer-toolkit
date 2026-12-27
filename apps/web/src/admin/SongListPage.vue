@@ -21,20 +21,13 @@
         <ShownList v-if="categories.length" unpin whole :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
           <template #head><span class="muted">{{ t('songList.openCategories') }}</span></template>
           <template #default="{ items: shownCategories }">
-            <div class="chips" role="group" :aria-label="t('songList.openCategories')">
-              <Button
-                v-for="c in shownCategories"
-                :key="c.id"
-                :label="t('songList.chip', { name: c.name, n: c.songs })"
-                :icon="c.requestable ? 'pi pi-check' : undefined"
-                size="small"
-                :severity="c.requestable ? undefined : 'secondary'"
-                :outlined="!c.requestable"
-                :aria-pressed="c.requestable"
-                :data-category="c.id"
-                @click="saveCategory(c, c.name, !c.requestable)"
-              />
-            </div>
+            <CategoryChips
+              class="open-chips"
+              :categories="shownCategories"
+              counts
+              :aria-label="t('songList.openCategories')"
+              @toggle="(c) => saveCategory(c, c.name, !c.requestable)"
+            />
           </template>
         </ShownList>
         <div v-if="loaded && !songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
@@ -121,7 +114,7 @@
       <h2 id="category-title">{{ t('songList.manageCategories') }}</h2>
       <form class="add-category" @submit.prevent="addCategory">
         <InputText v-model="newCategory" v-filled :maxlength="limits.songs.categoryMax" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
-        <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text />
+        <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" severity="secondary" />
       </form>
       <ShownList ref="categoryList" unpin :items="categories" :label="t('songList.searchCategories')" :text="(c) => c.name">
       <template #default="{ items: shownCategories }">
@@ -133,7 +126,7 @@
             :aria-label="t('songList.categoryName', { name: c.name })"
             @change="renameCategory(c, ($event.target as HTMLInputElement).value)"
           />
-          <span class="muted">{{ t('songList.count', { n: c.songs }) }}</span>
+          <span class="muted songs">{{ t('songList.count', { n: c.songs }) }}</span>
           <Button icon="pi pi-trash" text data-delete-category :aria-label="t('songList.deleteCategory', { name: c.name })" :disabled="deleting.has(c.id)" @click="askDeleteCategory($event, c)" />
         </li>
       </ul>
@@ -204,6 +197,7 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import ConfirmDialog from './ConfirmDialog.vue'
 import FormRow from './FormRow.vue'
+import CategoryChips from './CategoryChips.vue'
 import FullPage from './FullPage.vue'
 import { lastSungText } from './lastSung'
 import { keepFocus, keepFocusWhile, nextRow } from './page'
@@ -681,11 +675,7 @@ void retry()
   list-style: none;
 }
 
-/* Every chip, in a box of its own height: pages of chips wrap to a different height each. */
-.chips {
-  align-content: flex-start;
-  max-height: 15rem;
-  overflow-y: auto;
+.open-chips {
   padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--p-content-border-color);
 }
@@ -694,13 +684,26 @@ void retry()
   padding: 0.5rem 1rem 0;
 }
 
+/* One line each: the name takes the room, so every box starts at the same left edge, and the counts and the delete
+   buttons line up on the right. */
 .categories li,
-.add-category,
-.chips {
+.add-category {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: row;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
+}
+
+.category-dialog :is(.categories li, .add-category) .p-inputtext {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.categories .songs {
+  min-width: 3.5rem;
+  text-align: end;
+  white-space: nowrap;
 }
 
 .add-category {
@@ -742,11 +745,6 @@ void retry()
   }
 }
 
-.chips :deep(.p-button) {
-  border-radius: 999px;
-  padding-block: 0.25rem;
-}
-
 .paste {
   display: flex;
   flex-direction: row;
@@ -767,12 +765,12 @@ void retry()
   text-align: end;
 }
 
-.category-dialog,
 .import-dialog {
   width: min(40rem, calc(100vw - 2rem));
 }
 
 /* As wide as its fields, which take the whole width: a long link fits, and 儲存 stays near what was typed. */
+.category-dialog,
 .song-dialog {
   width: min(28rem, calc(100vw - 2rem));
 }
