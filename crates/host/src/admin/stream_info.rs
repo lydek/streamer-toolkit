@@ -72,7 +72,9 @@ fn helix_error(e: HelixError) -> Response {
     tag = "admin",
     responses(
         (status = 200, body = StreamInfo),
-        (status = 400, description = "Not signed in", body = ErrorBody),
+        (status = 400, description = "`stream_info.refused`: Twitch refused the request", body = ErrorBody),
+        (status = 403, description = "`twitch.scope_required`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -119,6 +121,7 @@ pub(crate) struct StreamInfoBody {
         (status = 204),
         (status = 400, description = "`stream_info.invalid` (over Twitch's limits, checked here) or `stream_info.refused` (Twitch refused the content)", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`: the sign-in lacks `channel:manage:broadcast`", body = ErrorBody),
+        (status = 409, description = "`twitch.sign_in_required`", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -174,6 +177,8 @@ pub(crate) struct CategoryQuery {
     responses(
         (status = 200, description = "Up to 20 categories matching the query", body = Vec<Category>),
         (status = 400, body = ErrorBody),
+        (status = 403, description = "`twitch.scope_required`", body = ErrorBody),
+        (status = 409, description = "`twitch.sign_in_required`", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]

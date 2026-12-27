@@ -2375,7 +2375,7 @@
             }
           },
           "400": {
-            "description": "`chat.send_invalid` (empty or over 500 characters), `chat.send_refused` (Twitch refused the message), or not signed in",
+            "description": "`chat.send_invalid` (empty or over 500 characters), `chat.send_refused` (Twitch refused the message)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2386,6 +2386,16 @@
           },
           "403": {
             "description": "`twitch.scope_required`: the sign-in lacks `user:write:chat`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -8003,7 +8013,7 @@
             }
           },
           "400": {
-            "description": "Not signed in",
+            "description": "`polls.refused` or `predictions.refused`: Twitch refused the request",
             "content": {
               "application/json": {
                 "schema": {
@@ -8014,6 +8024,16 @@
           },
           "403": {
             "description": "`twitch.scope_required` (both scopes are needed) or `polls.unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -8060,7 +8080,7 @@
             }
           },
           "400": {
-            "description": "`polls.invalid` (over Twitch's limits), `polls.refused` (e.g. a poll is already running), or not signed in",
+            "description": "`polls.invalid` (over Twitch's limits), `polls.refused` (e.g. a poll is already running)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8071,6 +8091,16 @@
           },
           "403": {
             "description": "`twitch.scope_required` or `polls.unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -8196,7 +8226,7 @@
             }
           },
           "400": {
-            "description": "`polls.invalid`, `polls.refused` (e.g. it already ended), or not signed in",
+            "description": "`polls.invalid`, `polls.refused` (e.g. it already ended)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8207,6 +8237,16 @@
           },
           "403": {
             "description": "`twitch.scope_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -8255,7 +8295,7 @@
             }
           },
           "400": {
-            "description": "`predictions.invalid` (over Twitch's limits), `predictions.refused` (e.g. one is already running), or not signed in",
+            "description": "`predictions.invalid` (over Twitch's limits), `predictions.refused` (e.g. one is already running)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8266,6 +8306,16 @@
           },
           "403": {
             "description": "`twitch.scope_required` or `polls.unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -8325,7 +8375,7 @@
             }
           },
           "400": {
-            "description": "`predictions.invalid`, `predictions.refused` (e.g. already resolved), or not signed in",
+            "description": "`predictions.invalid`, `predictions.refused` (e.g. already resolved)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8336,6 +8386,16 @@
           },
           "403": {
             "description": "`twitch.scope_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -8758,7 +8818,7 @@
             }
           },
           "400": {
-            "description": "`raids.invalid` (not a Twitch login), `raids.self`, `raids.refused` (e.g. the channel does not take raids), or not signed in",
+            "description": "`raids.invalid` (not a Twitch login), `raids.self`, `raids.refused` (e.g. the channel does not take raids)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8788,7 +8848,7 @@
             }
           },
           "409": {
-            "description": "`raids.already`: a raid is already counting down",
+            "description": "`raids.already`: a raid is already counting down, or not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -8828,7 +8888,7 @@
             "description": "The raid was canceled"
           },
           "400": {
-            "description": "Not signed in",
+            "description": "`raids.refused`: Twitch refused the request",
             "content": {
               "application/json": {
                 "schema": {
@@ -8849,6 +8909,16 @@
           },
           "404": {
             "description": "`raids.none`: no raid is counting down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -8885,8 +8955,8 @@
               }
             }
           },
-          "400": {
-            "description": "Not signed in",
+          "403": {
+            "description": "`twitch.scope_required`: the sign-in lacks `user:read:follows`",
             "content": {
               "application/json": {
                 "schema": {
@@ -8895,8 +8965,8 @@
               }
             }
           },
-          "403": {
-            "description": "`twitch.scope_required`: the sign-in lacks `user:read:follows`",
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -9361,7 +9431,7 @@
             "description": "Done on Twitch; the record follows"
           },
           "400": {
-            "description": "`rewards.invalid`, or not signed in",
+            "description": "`rewards.invalid`",
             "content": {
               "application/json": {
                 "schema": {
@@ -9382,6 +9452,16 @@
           },
           "404": {
             "description": "`redemptions.not_pending`: not found, or already fulfilled or refunded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -9421,7 +9501,7 @@
               }
             }
           },
-          "400": {
+          "409": {
             "description": "Not signed in",
             "content": {
               "application/json": {
@@ -9469,7 +9549,7 @@
             }
           },
           "400": {
-            "description": "`rewards.invalid` (no title or cost, or over Twitch's limits), `rewards.refused`, or not signed in",
+            "description": "`rewards.invalid` (no title or cost, or over Twitch's limits), `rewards.refused`",
             "content": {
               "application/json": {
                 "schema": {
@@ -9489,7 +9569,7 @@
             }
           },
           "409": {
-            "description": "`rewards.limit` (the channel has 50 rewards) or `rewards.duplicate_title`",
+            "description": "`rewards.limit` (the channel has 50 rewards) or `rewards.duplicate_title`, or not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -9529,7 +9609,7 @@
         "responses": {
           "204": {},
           "400": {
-            "description": "`rewards.invalid`, or not signed in",
+            "description": "`rewards.invalid`",
             "content": {
               "application/json": {
                 "schema": {
@@ -9550,6 +9630,16 @@
           },
           "404": {
             "description": "`rewards.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -9597,7 +9687,7 @@
         "responses": {
           "204": {},
           "400": {
-            "description": "`rewards.invalid` (nothing to change, or over Twitch's limits), `rewards.refused`, or not signed in",
+            "description": "`rewards.invalid` (nothing to change, or over Twitch's limits), `rewards.refused`",
             "content": {
               "application/json": {
                 "schema": {
@@ -9627,7 +9717,7 @@
             }
           },
           "409": {
-            "description": "`rewards.duplicate_title`",
+            "description": "`rewards.duplicate_title`, or not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -9687,7 +9777,7 @@
             }
           },
           "400": {
-            "description": "`rewards.invalid` (a bad title, or the reward is already the toolkit's), `rewards.refused`, or not signed in",
+            "description": "`rewards.invalid` (a bad title, or the reward is already the toolkit's), `rewards.refused`",
             "content": {
               "application/json": {
                 "schema": {
@@ -9717,7 +9807,7 @@
             }
           },
           "409": {
-            "description": "`rewards.duplicate_title` (still the original's, or another reward's) or `rewards.limit`",
+            "description": "`rewards.duplicate_title` (still the original's, or another reward's) or `rewards.limit`, or not signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -12916,6 +13006,26 @@
             }
           },
           "400": {
+            "description": "`stream_info.refused`: Twitch refused the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Not signed in",
             "content": {
               "application/json": {
@@ -12973,6 +13083,16 @@
               }
             }
           },
+          "409": {
+            "description": "`twitch.sign_in_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "502": {
             "content": {
               "application/json": {
@@ -13016,6 +13136,26 @@
             }
           },
           "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`twitch.sign_in_required`",
             "content": {
               "application/json": {
                 "schema": {
@@ -14214,8 +14354,8 @@
               }
             }
           },
-          "400": {
-            "description": "Not signed in",
+          "403": {
+            "description": "`twitch.scope_required`: a scope for one of the lists is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14224,8 +14364,8 @@
               }
             }
           },
-          "403": {
-            "description": "`twitch.scope_required`: a scope for one of the lists is missing",
+          "409": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {

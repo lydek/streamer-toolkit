@@ -11685,7 +11685,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChatSent"];
                 };
             };
-            /** @description `chat.send_invalid` (empty or over 500 characters), `chat.send_refused` (Twitch refused the message), or not signed in */
+            /** @description `chat.send_invalid` (empty or over 500 characters), `chat.send_refused` (Twitch refused the message) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11696,6 +11696,15 @@ export interface operations {
             };
             /** @description `twitch.scope_required`: the sign-in lacks `user:write:chat` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16422,7 +16431,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestPayload"];
                 };
             };
-            /** @description Not signed in */
+            /** @description `polls.refused` or `predictions.refused`: Twitch refused the request */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16433,6 +16442,15 @@ export interface operations {
             };
             /** @description `twitch.scope_required` (both scopes are needed) or `polls.unavailable` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16472,7 +16490,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestPayload"];
                 };
             };
-            /** @description `polls.invalid` (over Twitch's limits), `polls.refused` (e.g. a poll is already running), or not signed in */
+            /** @description `polls.invalid` (over Twitch's limits), `polls.refused` (e.g. a poll is already running) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16483,6 +16501,15 @@ export interface operations {
             };
             /** @description `twitch.scope_required` or `polls.unavailable` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16582,7 +16609,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestPayload"];
                 };
             };
-            /** @description `polls.invalid`, `polls.refused` (e.g. it already ended), or not signed in */
+            /** @description `polls.invalid`, `polls.refused` (e.g. it already ended) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16593,6 +16620,15 @@ export interface operations {
             };
             /** @description `twitch.scope_required` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16632,7 +16668,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestPayload"];
                 };
             };
-            /** @description `predictions.invalid` (over Twitch's limits), `predictions.refused` (e.g. one is already running), or not signed in */
+            /** @description `predictions.invalid` (over Twitch's limits), `predictions.refused` (e.g. one is already running) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16643,6 +16679,15 @@ export interface operations {
             };
             /** @description `twitch.scope_required` or `polls.unavailable` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16685,7 +16730,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestPayload"];
                 };
             };
-            /** @description `predictions.invalid`, `predictions.refused` (e.g. already resolved), or not signed in */
+            /** @description `predictions.invalid`, `predictions.refused` (e.g. already resolved) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16696,6 +16741,15 @@ export interface operations {
             };
             /** @description `twitch.scope_required` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17029,7 +17083,7 @@ export interface operations {
                     "application/json": components["schemas"]["RaidStarted"];
                 };
             };
-            /** @description `raids.invalid` (not a Twitch login), `raids.self`, `raids.refused` (e.g. the channel does not take raids), or not signed in */
+            /** @description `raids.invalid` (not a Twitch login), `raids.self`, `raids.refused` (e.g. the channel does not take raids) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17056,7 +17110,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `raids.already`: a raid is already counting down */
+            /** @description `raids.already`: a raid is already counting down, or not signed in */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17100,7 +17154,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not signed in */
+            /** @description `raids.refused`: Twitch refused the request */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17120,6 +17174,15 @@ export interface operations {
             };
             /** @description `raids.none`: no raid is counting down */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17154,8 +17217,8 @@ export interface operations {
                     "application/json": components["schemas"]["LiveChannels"];
                 };
             };
-            /** @description Not signed in */
-            400: {
+            /** @description `twitch.scope_required`: the sign-in lacks `user:read:follows` */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17163,8 +17226,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `twitch.scope_required`: the sign-in lacks `user:read:follows` */
-            403: {
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17500,7 +17563,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `rewards.invalid`, or not signed in */
+            /** @description `rewards.invalid` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17520,6 +17583,15 @@ export interface operations {
             };
             /** @description `redemptions.not_pending`: not found, or already fulfilled or refunded */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17555,7 +17627,7 @@ export interface operations {
                 };
             };
             /** @description Not signed in */
-            400: {
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17595,7 +17667,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreatedReward"];
                 };
             };
-            /** @description `rewards.invalid` (no title or cost, or over Twitch's limits), `rewards.refused`, or not signed in */
+            /** @description `rewards.invalid` (no title or cost, or over Twitch's limits), `rewards.refused` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17613,7 +17685,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `rewards.limit` (the channel has 50 rewards) or `rewards.duplicate_title` */
+            /** @description `rewards.limit` (the channel has 50 rewards) or `rewards.duplicate_title`, or not signed in */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17649,7 +17721,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `rewards.invalid`, or not signed in */
+            /** @description `rewards.invalid` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17669,6 +17741,15 @@ export interface operations {
             };
             /** @description `rewards.not_found` */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17707,7 +17788,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `rewards.invalid` (nothing to change, or over Twitch's limits), `rewards.refused`, or not signed in */
+            /** @description `rewards.invalid` (nothing to change, or over Twitch's limits), `rewards.refused` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17734,7 +17815,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `rewards.duplicate_title` */
+            /** @description `rewards.duplicate_title`, or not signed in */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17777,7 +17858,7 @@ export interface operations {
                     "application/json": components["schemas"]["TakenOver"];
                 };
             };
-            /** @description `rewards.invalid` (a bad title, or the reward is already the toolkit's), `rewards.refused`, or not signed in */
+            /** @description `rewards.invalid` (a bad title, or the reward is already the toolkit's), `rewards.refused` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17804,7 +17885,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `rewards.duplicate_title` (still the original's, or another reward's) or `rewards.limit` */
+            /** @description `rewards.duplicate_title` (still the original's, or another reward's) or `rewards.limit`, or not signed in */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20566,8 +20647,26 @@ export interface operations {
                     "application/json": components["schemas"]["StreamInfo"];
                 };
             };
-            /** @description Not signed in */
+            /** @description `stream_info.refused`: Twitch refused the request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20622,6 +20721,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description `twitch.sign_in_required` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -20653,6 +20761,24 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.sign_in_required` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21655,8 +21781,8 @@ export interface operations {
                     "application/json": components["schemas"]["ViewersSynced"];
                 };
             };
-            /** @description Not signed in */
-            400: {
+            /** @description `twitch.scope_required`: a scope for one of the lists is missing */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21664,8 +21790,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `twitch.scope_required`: a scope for one of the lists is missing */
-            403: {
+            /** @description Not signed in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

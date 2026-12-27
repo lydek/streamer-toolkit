@@ -275,7 +275,7 @@ impl AdminState {
     tag = "admin",
     responses(
         (status = 200, body = Vec<ChannelReward>),
-        (status = 400, description = "Not signed in", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, description = "`twitch.request_refused` (e.g. a channel without channel points), `twitch.rate_limited` or `twitch.unreachable`", body = ErrorBody),
     )
 )]
@@ -519,9 +519,9 @@ pub(crate) struct CreatedReward {
     request_body = RewardChange,
     responses(
         (status = 200, body = CreatedReward),
-        (status = 400, description = "`rewards.invalid` (no title or cost, or over Twitch's limits), `rewards.refused`, or not signed in", body = ErrorBody),
+        (status = 400, description = "`rewards.invalid` (no title or cost, or over Twitch's limits), `rewards.refused`", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`", body = ErrorBody),
-        (status = 409, description = "`rewards.limit` (the channel has 50 rewards) or `rewards.duplicate_title`", body = ErrorBody),
+        (status = 409, description = "`rewards.limit` (the channel has 50 rewards) or `rewards.duplicate_title`, or not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -565,9 +565,10 @@ pub(super) async fn create_reward(
     params(("id" = String, Path)),
     responses(
         (status = 204),
-        (status = 400, description = "`rewards.invalid`, or not signed in", body = ErrorBody),
+        (status = 400, description = "`rewards.invalid`", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required` or `rewards.not_ours`", body = ErrorBody),
         (status = 404, description = "`rewards.not_found`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -601,10 +602,10 @@ pub(super) async fn delete_reward(
     request_body = RewardChange,
     responses(
         (status = 204),
-        (status = 400, description = "`rewards.invalid` (nothing to change, or over Twitch's limits), `rewards.refused`, or not signed in", body = ErrorBody),
+        (status = 400, description = "`rewards.invalid` (nothing to change, or over Twitch's limits), `rewards.refused`", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required` (no `channel:manage:redemptions`) or `rewards.not_ours` (made in the Twitch dashboard or by another app)", body = ErrorBody),
         (status = 404, description = "`rewards.not_found`", body = ErrorBody),
-        (status = 409, description = "`rewards.duplicate_title`", body = ErrorBody),
+        (status = 409, description = "`rewards.duplicate_title`, or not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]

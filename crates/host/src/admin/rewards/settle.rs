@@ -25,9 +25,10 @@ pub(crate) struct RedemptionStatusBody {
     request_body = RedemptionStatusBody,
     responses(
         (status = 204, description = "Done on Twitch; the record follows"),
-        (status = 400, description = "`rewards.invalid`, or not signed in", body = ErrorBody),
+        (status = 400, description = "`rewards.invalid`", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required` or `rewards.not_ours` (Twitch lets only the app that made a reward handle its redemptions)", body = ErrorBody),
         (status = 404, description = "`redemptions.not_pending`: not found, or already fulfilled or refunded", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]

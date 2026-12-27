@@ -100,8 +100,9 @@ fn checked(title: &str, choices: &[String], seconds: u32) -> Option<(String, Vec
     tag = "admin",
     responses(
         (status = 200, description = "What is on (the latest poll and prediction), read from Twitch and announced as `twitch.contest`", body = ContestPayload),
-        (status = 400, description = "Not signed in", body = ErrorBody),
+        (status = 400, description = "`polls.refused` or `predictions.refused`: Twitch refused the request", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required` (both scopes are needed) or `polls.unavailable`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -147,8 +148,9 @@ pub(crate) struct NewPrediction {
     request_body = NewPrediction,
     responses(
         (status = 200, description = "What is on, with the new prediction", body = ContestPayload),
-        (status = 400, description = "`predictions.invalid` (over Twitch's limits), `predictions.refused` (e.g. one is already running), or not signed in", body = ErrorBody),
+        (status = 400, description = "`predictions.invalid` (over Twitch's limits), `predictions.refused` (e.g. one is already running)", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required` or `polls.unavailable`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -203,8 +205,9 @@ pub(crate) enum PredictionEnd {
     request_body = PredictionEnd,
     responses(
         (status = 200, description = "What is on, with the prediction locked, resolved or canceled", body = ContestPayload),
-        (status = 400, description = "`predictions.invalid`, `predictions.refused` (e.g. already resolved), or not signed in", body = ErrorBody),
+        (status = 400, description = "`predictions.invalid`, `predictions.refused` (e.g. already resolved)", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -261,8 +264,9 @@ pub(crate) struct NewPoll {
     request_body = NewPoll,
     responses(
         (status = 200, description = "What is on, with the new poll", body = ContestPayload),
-        (status = 400, description = "`polls.invalid` (over Twitch's limits), `polls.refused` (e.g. a poll is already running), or not signed in", body = ErrorBody),
+        (status = 400, description = "`polls.invalid` (over Twitch's limits), `polls.refused` (e.g. a poll is already running)", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required` or `polls.unavailable`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -298,8 +302,9 @@ pub(super) async fn start_poll(
     params(("id" = String, Path, description = "Twitch's poll ID")),
     responses(
         (status = 200, description = "What is on, with the poll ended (its result still shows on Twitch)", body = ContestPayload),
-        (status = 400, description = "`polls.invalid`, `polls.refused` (e.g. it already ended), or not signed in", body = ErrorBody),
+        (status = 400, description = "`polls.invalid`, `polls.refused` (e.g. it already ended)", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]

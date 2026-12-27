@@ -141,10 +141,10 @@ async fn announce(s: &AdminState, helix: &Helix, id: &str, display_name: &str) -
     request_body = StartRaid,
     responses(
         (status = 200, description = "The raid is counting down on Twitch", body = RaidStarted),
-        (status = 400, description = "`raids.invalid` (not a Twitch login), `raids.self`, `raids.refused` (e.g. the channel does not take raids), or not signed in", body = ErrorBody),
+        (status = 400, description = "`raids.invalid` (not a Twitch login), `raids.self`, `raids.refused` (e.g. the channel does not take raids)", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`: the sign-in lacks `channel:manage:raids`", body = ErrorBody),
         (status = 404, description = "`raids.not_found`: no such channel", body = ErrorBody),
-        (status = 409, description = "`raids.already`: a raid is already counting down", body = ErrorBody),
+        (status = 409, description = "`raids.already`: a raid is already counting down, or not signed in", body = ErrorBody),
         (status = 429, description = "`raids.too_many`: over Twitch's raid limit", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
@@ -217,9 +217,10 @@ pub(super) async fn start_raid(
     tag = "admin",
     responses(
         (status = 204, description = "The raid was canceled"),
-        (status = 400, description = "Not signed in", body = ErrorBody),
+        (status = 400, description = "`raids.refused`: Twitch refused the request", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`", body = ErrorBody),
         (status = 404, description = "`raids.none`: no raid is counting down", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
 )]
@@ -284,8 +285,8 @@ fn live_channel(stream: &serde_json::Value) -> Option<LiveChannel> {
     tag = "admin",
     responses(
         (status = 200, body = LiveChannels),
-        (status = 400, description = "Not signed in", body = ErrorBody),
         (status = 403, description = "`twitch.scope_required`: the sign-in lacks `user:read:follows`", body = ErrorBody),
+        (status = 409, description = "Not signed in", body = ErrorBody),
         (status = 500, description = "`raids.storage_failed`: the started raids could not be read", body = ErrorBody),
         (status = 502, body = ErrorBody),
     )
