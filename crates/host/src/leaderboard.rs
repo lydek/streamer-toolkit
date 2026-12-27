@@ -3,8 +3,8 @@
 //! 本月 starts with the check-in business day (time zone and reset hour); 全部 is whatever the record retention kept,
 //! except check-ins, whose 全部 is the lifetime total the check-in page shows. Known chat bots and the signed-in
 //! broadcaster are left out, and simulated events are never stored. The boards are announced as `leaderboard.update` for the overlay when they
-//! change, worked out again after the events that change them while something shows them (the overlay, a page
-//! without a known kind or the admin leaderboard page); admin routes need the token (the caller adds it).
+//! change, worked out again after the events that change them while something shows them (the overlay or
+//! the admin leaderboard page); admin routes need the token (the caller adds it).
 
 use std::{sync::Arc, time::Duration};
 

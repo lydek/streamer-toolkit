@@ -180,7 +180,7 @@ async fn export_takes_settings_database_templates_sounds_music_media_and_card_im
     let manifest: Manifest = serde_json::from_slice(text).unwrap();
     assert_eq!(
         (manifest.format.as_str(), manifest.format_version),
-        (FORMAT, 1)
+        (FORMAT, FORMAT_VERSION)
     );
     assert_eq!(manifest.app_version, "1.2.3");
     assert!(manifest.schema_version > 0);
@@ -654,24 +654,19 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         ),
         (
             "newer format",
-            with_manifest(&good, |m| m["format_version"] = 3.into()),
+            with_manifest(&good, |m| m["format_version"] = (FORMAT_VERSION + 1).into()),
             "backup.newer_version",
         ),
         (
-            "format 1 with one kind",
-            with_manifest(&good, |m| m["contents"] = serde_json::json!(["data"])),
-            "backup.invalid",
-        ),
-        (
-            // Valid in every other way: only its data, listed as format 1.
-            "format 1 with one kind, holding only it",
-            with_manifest(&data_only, |m| m["format_version"] = 1.into()),
+            "no list of kinds",
+            with_manifest(&good, |m| {
+                m.as_object_mut().unwrap().remove("contents");
+            }),
             "backup.invalid",
         ),
         (
             "a kind listed twice",
             with_manifest(&good, |m| {
-                m["format_version"] = 2.into();
                 m["contents"] = serde_json::json!(["data", "media", "data"]);
             }),
             "backup.invalid",
@@ -679,7 +674,6 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         (
             "no kinds",
             with_manifest(&good, |m| {
-                m["format_version"] = 2.into();
                 m["contents"] = serde_json::json!([]);
             }),
             "backup.invalid",
@@ -687,7 +681,6 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         (
             "data only, holding media",
             with_manifest(&good, |m| {
-                m["format_version"] = 2.into();
                 m["contents"] = serde_json::json!(["data"]);
             }),
             "backup.invalid",
@@ -695,7 +688,6 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         (
             "media only, holding the database",
             with_manifest(&good, |m| {
-                m["format_version"] = 2.into();
                 m["contents"] = serde_json::json!(["media"]);
             }),
             "backup.invalid",
@@ -1943,12 +1935,7 @@ async fn a_data_only_restore_keeps_the_media_and_backs_up_only_the_data() {
     let mut names: Vec<_> = entries(&bytes).into_iter().map(|(n, _)| n).collect();
     names.sort();
     assert_eq!(names, [MANIFEST, SETTINGS, db::DB_FILE]);
-    let manifest = manifest_of(&bytes);
-    // Older versions read format 1 only: they refuse this one as newer instead of taking it for a whole backup.
-    assert_eq!(
-        (manifest.format_version, manifest.contents.as_slice()),
-        (2, &[Content::Data][..])
-    );
+    assert_eq!(manifest_of(&bytes).contents, [Content::Data]);
     let before = state_of(&dir).await;
     change_everything(&dir, &pool).await;
     let changed = state_of(&dir).await;
@@ -1983,7 +1970,7 @@ async fn a_media_only_restore_keeps_the_data_and_backs_up_only_the_media() {
             .iter()
             .all(|(n, _)| n == MANIFEST || n.contains('/'))
     );
-    assert_eq!(manifest_of(&bytes).format_version, 2);
+    assert_eq!(manifest_of(&bytes).contents, [Content::Media]);
     let before = state_of(&dir).await;
     change_everything(&dir, &pool).await;
     let changed = state_of(&dir).await;
@@ -2007,23 +1994,6 @@ async fn a_media_only_restore_keeps_the_data_and_backs_up_only_the_media() {
         saved.files.iter().all(|f| f.path.contains('/')),
         "only the media was backed up"
     );
-}
-
-#[tokio::test]
-async fn a_backup_from_before_kinds_restores_as_both() {
-    let (dir, pool) = sample_folder("format-1").await;
-    let whole = export(&pool, &dir, "1.2.3").await.unwrap();
-    assert_eq!(
-        manifest_of(&whole).format_version,
-        1,
-        "a whole backup stays readable by older versions"
-    );
-    let old = with_manifest(&whole, |m| {
-        m.as_object_mut().unwrap().remove("contents");
-    });
-    let preview = stage_bytes(&dir, old).await.unwrap();
-    assert_eq!(preview.contents, BOTH);
-    pool.close().await;
 }
 
 #[tokio::test]

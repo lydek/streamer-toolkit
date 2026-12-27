@@ -283,7 +283,7 @@ pub(crate) fn signed_in_auth(http: HttpsClient) -> TwitchAuth {
     let mut scopes = crate::twitch::MVP_SCOPES.to_vec();
     scopes.retain(|s| *s != "bits:read");
     *store.value.lock().unwrap() = Some(
-        json!({"access_token":"access-1","refresh_token":"refresh-1","user_id":"42",
+        json!({"client_id":"cid","access_token":"access-1","refresh_token":"refresh-1","user_id":"42",
                "login":"streamer","scopes":scopes})
         .to_string(),
     );
@@ -1056,7 +1056,7 @@ async fn trying_again_goes_on_with_a_new_token_that_could_not_be_stored() {
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let store = MemoryStore::default();
     *store.value.lock().unwrap() = Some(
-        json!({"access_token":"access-1","refresh_token":"refresh-1","user_id":"42",
+        json!({"client_id":"cid","access_token":"access-1","refresh_token":"refresh-1","user_id":"42",
                "login":"streamer","scopes":crate::twitch::MVP_SCOPES})
         .to_string(),
     );

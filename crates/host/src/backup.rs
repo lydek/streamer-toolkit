@@ -28,8 +28,7 @@ use crate::{
 };
 
 const FORMAT: &str = "streamer-toolkit-backup";
-/// The newest format this version reads. A backup of both kinds is written as 1, which older versions read too; one
-/// of a single kind is 2, which they refuse as newer rather than take for a whole backup.
+/// The format written, and the newest one read.
 const FORMAT_VERSION: u32 = 2;
 const MANIFEST: &str = "manifest.json";
 const SETTINGS: &str = paths::SETTINGS_FILE;
@@ -139,8 +138,6 @@ pub(crate) struct BackupState {
 struct Manifest {
     format: String,
     format_version: u32,
-    /// Absent in backups made before kinds existed (format 1): both.
-    #[serde(default = "both")]
     contents: Vec<Content>,
     app_version: String,
     /// The newest migration applied to the database; 0 for an empty one.

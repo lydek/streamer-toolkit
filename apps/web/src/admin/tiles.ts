@@ -27,7 +27,7 @@ export const EXPANDS: Record<string, 'm' | 'l' | 'w'> = { stats: 'w', summary: '
 
 /** Default home order: the stage blocks, then one tile per module (and the event feed); a disabled module shows no tile. */
 const BUILT_TILES: Tile[] = [
-  // The stage blocks, shown on home itself (no drawer); the Host puts them first in lists saved before they joined.
+  // The stage blocks, shown on home itself (no drawer).
   { id: 'pending', icon: 'pi pi-exclamation-circle', always: true, size: 'w' },
   { id: 'checklist', icon: 'pi pi-verified', always: true, size: 'w' },
   { id: 'stats', icon: 'pi pi-chart-bar', always: true },

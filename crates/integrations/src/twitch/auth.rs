@@ -104,8 +104,7 @@ pub struct Token {
 /// Serialized form kept only in the secret store.
 #[derive(Serialize, Deserialize)]
 struct StoredToken {
-    /// The app registration the token was issued to; empty for tokens stored before this field existed.
-    #[serde(default)]
+    /// The app registration the token was issued to; empty only for the fake Twitch's, which any Client ID accepts.
     client_id: String,
     access_token: String,
     refresh_token: String,

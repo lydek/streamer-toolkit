@@ -45,10 +45,10 @@ describe('VTuber Plus interaction steps', () => {
     expect(nMax(rain('throw', 10, null as unknown as number))).toBe(30)
   })
 
-  it('read a rain saved without a rate as 1 a second and send the rate with it', () => {
-    const old = { kind: 'drop', item: 3, amount: { mode: 'for_seconds', seconds: 4 }, damage: 0 } as Step
-    expect(toForm(old)).toMatchObject({ mode: 'for_seconds', n: 4, perSecond: 1 })
-    expect(toStep({ ...toForm(old), perSecond: 3 })).toMatchObject({ amount: { mode: 'for_seconds', seconds: 4, per_second: 3 } })
+  it('read a rain with its rate and send the rate with it', () => {
+    const rain: Step = { kind: 'drop', item: 3, amount: { mode: 'for_seconds', seconds: 4, per_second: 2 }, damage: 0 }
+    expect(toForm(rain)).toMatchObject({ mode: 'for_seconds', n: 4, perSecond: 2 })
+    expect(toStep({ ...toForm(rain), perSecond: 3 })).toMatchObject({ amount: { mode: 'for_seconds', seconds: 4, per_second: 3 } })
     expect(toStep(blankStep())).toMatchObject({ amount: { mode: 'once', count: 1 } })
   })
 
@@ -64,7 +64,7 @@ describe('VTuber Plus interaction steps', () => {
       runSeconds([
         { kind: 'food', item: -1, amount: { mode: 'for_seconds', seconds: 10, per_second: 2 }, damage: 1 },
         { kind: 'timed', effect: 'fire', seconds: 5 },
-        { kind: 'throw', item: 0, amount: { mode: 'for_seconds', seconds: 3 }, damage: 0 },
+        { kind: 'throw', item: 0, amount: { mode: 'for_seconds', seconds: 3, per_second: 1 }, damage: 0 },
       ]),
     ).toBe(13)
   })
