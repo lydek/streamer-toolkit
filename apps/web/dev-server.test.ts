@@ -63,7 +63,7 @@ it('PREVIEW_PATHS matches the Host', () => {
 })
 
 it('picks the CSP the Host sends for each page', () => {
-  const admin = `${ADMIN_CSP}; frame-src http://localhost:5173/overlay/chat/ http://localhost:5173/overlay/alerts/ http://localhost:5173/overlay/checkin/`
+  const admin = `${ADMIN_CSP}; frame-src http://localhost:5173/overlay/chat/ http://localhost:5173/overlay/alerts/ http://localhost:5173/overlay/checkin/ http://localhost:5173/overlay/break/ http://localhost:5173/overlay/warnings/ http://localhost:5173/overlay/leaderboard/ http://localhost:5173/overlay/polls/ http://localhost:5173/overlay/songs/ http://localhost:5173/overlay/counter/ http://localhost:5173/overlay/marathon/`
   expect(devCsp('/admin/', 'localhost:5173')).toBe(admin)
   expect(devCsp('/port/', 'localhost:5173')).toBe(admin)
   const connect = "connect-src 'self' ws://localhost:5173"

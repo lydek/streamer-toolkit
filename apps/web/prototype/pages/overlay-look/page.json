@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "route": "/overlay-look",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/OverlayLookPage.vue"
-  }
-}

@@ -39,7 +39,6 @@
       "heading": "Overlay 外觀",
       "status": "主題：{theme}",
       "theme": "主題",
-      "sampleTag": "正在演唱",
       "sampleTitle": "歌曲名稱",
       "themes": {
         "dark": "深色",
@@ -47,7 +46,20 @@
         "contrast": "高對比"
       },
       "textSize": "文字大小",
-      "textSizeHint": "套用到所有內建 Overlay（含聊天室）；只改字的大小，OBS 來源的尺寸不變"
+      "textSizeHint": "OBS 來源的尺寸不變",
+      "previews": "Overlay 預覽",
+      "unaffected": "不跟著變",
+      "custom": "自訂樣板",
+      "customChat": "聊天室（自訂樣板）",
+      "sample": {
+        "artist": "歌手",
+        "nextSong": "下一首歌",
+        "poll": "下一個玩什麼？",
+        "pollA": "恐怖遊戲",
+        "pollB": "雜談",
+        "counter": "今天跌倒",
+        "break": "休息一下，馬上回來"
+      }
     },
     "media": {
       "heading": "兌換時播影片或 GIF",

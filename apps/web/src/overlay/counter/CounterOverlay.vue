@@ -19,7 +19,7 @@ import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import type { Incoming } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 
 // `/overlay/counter/`: every counter's name and value, kept current by `counter.values`.
 // How long a `counter.test` value stays; another one starts the time again.
@@ -48,7 +48,7 @@ function receive(msg: Incoming) {
   }
 }
 
-const stop = connectOverlaySocket<Incoming>('counter', receive)
+const stop = connectOverlayFeed<Incoming>('counter', receive)
 onBeforeUnmount(() => {
   stop()
   clearTimeout(hideTest)

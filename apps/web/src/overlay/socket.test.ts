@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { connectOverlaySocket } from './socket'
+import { connectOverlayFeed, connectOverlaySocket } from './socket'
 
 class FakeSocket {
   static all: FakeSocket[] = []
@@ -70,5 +70,39 @@ describe('connectOverlaySocket', () => {
     FakeSocket.all[0]?.onclose?.()
     vi.advanceTimersByTime(2000)
     expect(log).toEqual(['connect', 'open', 'close', 'connect'])
+  })
+})
+
+describe('connectOverlayFeed', () => {
+  const parent = {}
+  let window: EventTarget & { parent?: unknown }
+  const send = (source: unknown, origin: string, data: unknown) =>
+    window.dispatchEvent(Object.assign(new Event('message'), { source, origin, data }))
+
+  beforeEach(() => {
+    window = Object.assign(new EventTarget(), { parent })
+    vi.stubGlobal('window', window)
+  })
+
+  it('in ?preview opens no socket and takes only what its parent posts from its own origin', () => {
+    vi.stubGlobal('location', { search: '?preview', origin: 'http://localhost:1234' })
+    const got: unknown[] = []
+    const stop = connectOverlayFeed('polls', (m) => got.push(m))
+    send(parent, 'http://localhost:1234', { seq: 1 })
+    send({}, 'http://localhost:1234', { seq: 2 })
+    send(parent, 'http://evil.test', { seq: 3 })
+    stop()
+    send(parent, 'http://localhost:1234', { seq: 4 })
+    expect(got).toEqual([{ seq: 1 }])
+    expect(FakeSocket.all).toHaveLength(0)
+  })
+
+  it('otherwise connects, and ignores posted messages', () => {
+    vi.stubGlobal('location', { search: '', host: 'localhost:1234', origin: 'http://localhost:1234' })
+    const got: unknown[] = []
+    connectOverlayFeed('polls', (m) => got.push(m))
+    send(parent, 'http://localhost:1234', { seq: 1 })
+    expect(got).toEqual([])
+    expect(FakeSocket.all).toHaveLength(1)
   })
 })

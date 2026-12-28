@@ -9,7 +9,7 @@ import { followAppearance } from '../appearance'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Incoming } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 import { type WarningId, type Warnings, activeWarnings } from './warnings'
 import { tickWhile } from '../tick'
 
@@ -40,7 +40,7 @@ function receive(msg: Incoming) {
   }
 }
 
-const stop = connectOverlaySocket<Incoming>('warnings', receive)
+const stop = connectOverlayFeed<Incoming>('warnings', receive)
 onBeforeUnmount(stop)
 </script>
 

@@ -98,10 +98,21 @@ base-uri 'none'";
 /// Template and card pack files (`/templates/`): no script at all, nothing from elsewhere, never framed.
 const TEMPLATE_CSP: &str = "default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; \
 img-src 'self' data:; font-src 'self' data:; media-src 'self'; base-uri 'none'; frame-ancestors 'none'";
-/// The only pages the admin window may frame: the chat and alert overlays as template previews and the stamp card
-/// overlay as the card style preview, which the admin UI puts in `sandbox="allow-scripts"` iframes. The release IPC
+/// The only pages the admin window may frame: the built-in overlays that take the theme and text size, as the
+/// previews of 畫面工具's overlay look, of templates and of the card style, all in `sandbox="allow-scripts"` iframes. The release IPC
 /// capability covers the whole Host origin, so no other same-origin page may be framed.
-const PREVIEW_PATHS: [&str; 3] = ["/overlay/chat/", "/overlay/alerts/", "/overlay/checkin/"];
+const PREVIEW_PATHS: [&str; 10] = [
+    "/overlay/chat/",
+    "/overlay/alerts/",
+    "/overlay/checkin/",
+    "/overlay/break/",
+    "/overlay/warnings/",
+    "/overlay/leaderboard/",
+    "/overlay/polls/",
+    "/overlay/songs/",
+    "/overlay/counter/",
+    "/overlay/marathon/",
+];
 
 /// The CSP of each kind of built page, for this Host's addresses.
 #[derive(Clone)]

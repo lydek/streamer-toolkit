@@ -14,7 +14,18 @@ export const OVERLAY_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
   `img-src 'self' data: https://${TWITCH_CDN_HOST}; font-src 'self' data:; media-src 'self'; object-src 'none'; ` +
   "base-uri 'none'"
-export const PREVIEW_PATHS = ['/overlay/chat/', '/overlay/alerts/', '/overlay/checkin/']
+export const PREVIEW_PATHS = [
+  '/overlay/chat/',
+  '/overlay/alerts/',
+  '/overlay/checkin/',
+  '/overlay/break/',
+  '/overlay/warnings/',
+  '/overlay/leaderboard/',
+  '/overlay/polls/',
+  '/overlay/songs/',
+  '/overlay/counter/',
+  '/overlay/marathon/',
+]
 
 // Nothing from a Host header gets into a policy except a plain host name and port.
 const plainHost = (host: string) => /^[\w.-]+(:\d+)?$/.test(host)

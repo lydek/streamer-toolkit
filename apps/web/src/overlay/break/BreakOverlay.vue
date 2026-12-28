@@ -11,7 +11,7 @@
 import { followAppearance } from '../appearance'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { Incoming } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 import { countdownText } from '../../clock'
 import { type BreakCard, breakLeftMs } from './breakCard'
 import BreakCardFace from './BreakCardFace.vue'
@@ -40,7 +40,7 @@ function receive(msg: Incoming) {
   }
 }
 
-const stop = connectOverlaySocket<Incoming>('break', receive)
+const stop = connectOverlayFeed<Incoming>('break', receive)
 onBeforeUnmount(stop)
 </script>
 

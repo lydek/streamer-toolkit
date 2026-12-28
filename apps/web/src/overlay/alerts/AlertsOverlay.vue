@@ -12,7 +12,7 @@
 import { followAppearance } from '../appearance'
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { type Incoming, stopsStage } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 import type { AlertPayload } from './alerts'
 import type { components } from '../../api/schema'
 
@@ -28,7 +28,7 @@ const REPLAY_MS = 600
 // own; less than the pause before the next alert.
 const SOUND_SLACK_MS = 500
 const params = new URLSearchParams(location.search)
-// `?preview`: the admin UI's template preview (see onPreviewMessage); `&template=<id>` previews that built-in
+// `?preview`: the admin UI's template preview (see connectOverlayFeed); `&template=<id>` previews that built-in
 // template instead of the selected one.
 const preview = params.has('preview')
 const builtIn = preview ? params.get('template') : null
@@ -202,23 +202,14 @@ function releaseVideo() {
   video.value.load()
 }
 
-// `?preview`: in a sandbox="allow-scripts" iframe its origin is `null`, so it cannot reach the Host's WebSocket;
-// the admin window posts the same messages instead (docs/architecture.md §5). location.origin is still the page
-// URL's origin, which is the admin window's.
-function onPreviewMessage(e: MessageEvent) {
-  if (e.source === window.parent && e.origin === location.origin) receive(e.data as Incoming)
-}
-
-if (preview) window.addEventListener('message', onPreviewMessage)
-const stop = preview ? undefined : connectOverlaySocket<Incoming>('alerts', receive)
+const stop = connectOverlayFeed<Incoming>('alerts', receive)
 reload()
 onBeforeUnmount(() => {
-  stop?.()
+  stop()
   clearTimeout(hide)
   clearTimeout(hideMedia)
   playing = undefined
   stopSounds()
-  window.removeEventListener('message', onPreviewMessage)
 })
 </script>
 

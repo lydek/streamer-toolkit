@@ -31,7 +31,7 @@ import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 import { daysAgo, hintText as text } from './hint'
 
 type Queue = components['schemas']['SongsQueuePayload']
@@ -67,7 +67,7 @@ function receive(msg: Incoming) {
   }
 }
 
-const stop = connectOverlaySocket<Incoming>('songs', receive)
+const stop = connectOverlayFeed<Incoming>('songs', receive)
 onBeforeUnmount(() => {
   stop()
   clearTimeout(hintTimer)

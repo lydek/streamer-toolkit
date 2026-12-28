@@ -8,10 +8,7 @@
           class="theme"
           :class="{ active: theme.value.value === v, disabled: !appearance }"
         >
-          <span class="tp" :style="THEME_STYLES[v]" aria-hidden="true">
-            <i>{{ t('screenTools.appearance.sampleTag') }}</i>
-            <b>{{ t('screenTools.appearance.sampleTitle') }}</b>
-          </span>
+          <span class="tp" :style="THEME_STYLES[v]" aria-hidden="true">Aa</span>
           <button
             ref="themeBtns"
             type="button"
@@ -48,10 +45,12 @@
       <template #hint><span id="overlay-text-size-hint">{{ t('screenTools.appearance.textSizeHint') }}</span></template>
     </FormRow>
   </FormPanel>
+
+  <OverlayPreviews :appearance="preview" />
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Appearance } from '../overlay/appearance'
 import { api, client } from './api'
@@ -59,6 +58,7 @@ import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import limits from '../api/limits.json'
+import OverlayPreviews from './OverlayPreviews.vue'
 
 type Theme = Appearance['theme']
 const THEMES: Theme[] = ['dark', 'cream', 'contrast']
@@ -98,6 +98,9 @@ const queue = settingQueue()
 const theme = useDrawerSetting(savedTheme, (v) => save({ theme: v }), queue)
 const size = useDrawerSetting(savedSize, (v) => save({ textSize: v }), queue)
 
+// What the previews wear: also the size being dragged, before it is saved.
+const preview = computed<Appearance>(() => ({ theme: theme.value.value, textSize: sizeDraft.value ?? size.value.value }))
+
 const themeBtns = ref<HTMLButtonElement[]>([])
 
 function pickTheme(v: Theme) {
@@ -125,17 +128,17 @@ function commitSize(e: Event) {
 
 <style scoped>
 .themes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
-  gap: 0.75rem;
-  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .theme {
   position: relative;
-  display: grid;
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.375rem;
   border: 2px solid var(--p-surface-800);
   border-radius: 6px;
   background: var(--p-surface-950);
@@ -157,23 +160,13 @@ function commitSize(e: Event) {
 }
 
 .tp {
-  display: grid;
-  gap: 0.125rem;
-  padding: 0.625rem;
+  padding: 0.25rem 0.5rem;
   border-radius: 4px;
+  font-weight: 700;
   background: var(--bg);
   color: var(--tx);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 15%, transparent);
-}
-
-.tp i {
-  font-style: normal;
-  font-size: 0.6875rem;
-  color: var(--ac);
-}
-
-.tp b {
-  font-size: 0.875rem;
+  /* The theme's highlight colour, as a rule under its text colour. */
+  box-shadow: inset 0 -3px 0 var(--ac);
 }
 
 .tn {

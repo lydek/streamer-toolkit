@@ -33,7 +33,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { type Incoming, stopsStage } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 import { stylesheetsLoaded } from '../chat/template'
 import { playSound, playTimeline, stopSounds } from '../sound'
 import { twitchImage } from './checkin'
@@ -43,7 +43,7 @@ type Stamped = components['schemas']['CheckinStampedPayload']
 
 // How long a pack's card waits for the pack's stylesheets before it shows anyway.
 const PACK_CSS_MS = 1000
-// `?preview`: the card style page's live preview (see onPreviewMessage).
+// `?preview`: the card style page's live preview (see connectOverlayFeed).
 const preview = new URLSearchParams(location.search).has('preview')
 // A day: longer than anyone keeps the card style page open.
 const PREVIEW_HOLD_MS = 86_400_000
@@ -184,23 +184,14 @@ function receive(msg: Incoming) {
   }
 }
 
-// `?preview`: in a sandbox="allow-scripts" iframe its origin is `null`, so it cannot reach the Host's WebSocket;
-// the admin window posts the messages instead (docs/architecture.md §5). location.origin is still the page URL's
-// origin, which is the admin window's.
-function onPreviewMessage(e: MessageEvent) {
-  if (e.source === window.parent && e.origin === location.origin) receive(e.data as Incoming)
-}
-
 window.addEventListener('resize', fit)
-if (preview) window.addEventListener('message', onPreviewMessage)
-const stop = preview ? undefined : connectOverlaySocket<Incoming>('checkin', receive)
+const stop = connectOverlayFeed<Incoming>('checkin', receive)
 onBeforeUnmount(() => {
-  stop?.()
+  stop()
   // A pack still loading shows nothing and plays nothing after the overlay is gone.
   generation++
   clearTimeout(hide)
   window.removeEventListener('resize', fit)
-  window.removeEventListener('message', onPreviewMessage)
 })
 
 defineExpose({ receive })
