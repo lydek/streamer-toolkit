@@ -207,18 +207,21 @@ it('disables raiding without its scope and the message without the chat one, and
   expect(button(w, t('raids.start')).attributes('disabled')).toBeDefined()
   expect(button(w, t('raids.cancel')).attributes('disabled')).toBeDefined()
   expect(w.get('#raid-announce').attributes('disabled')).toBeDefined()
-  // The page header asks for the feature's own permissions, the page for the chat one.
-  expect(w.find('.perm').exists()).toBe(true)
-  expect(w.get('.grant').text()).toContain('user:write:chat')
-  await button(w, t('raids.grant')).trigger('click')
-  expect(picking.value?.pre).toEqual(ALL)
+  // One notice, the page header's, asks for the feature's own permissions and the chat one together.
+  expect(w.findAll('.perm')).toHaveLength(1)
+  expect(w.get('.perm').text()).toContain(t('features.scopes.needed', { name: t('features.raids.name') }))
+  await w.get('.perm button').trigger('click')
+  expect([...picking.value!.pre].sort()).toEqual([...ALL].sort())
+  clearPicking()
 
-  const chatless = await open(['channel:manage:raids', 'user:read:follows'])
+  const chatless = await open(['channel:manage:raids', 'user:read:follows'], '/raids')
   await chatless.get('#raid-channel').setValue('pianocat')
   expect(button(chatless, t('raids.start')).attributes('disabled')).toBeUndefined()
   expect(chatless.get('#raid-announce').attributes('disabled')).toBeDefined()
   expect(chatless.get('.message').attributes('disabled')).toBeDefined()
-  expect(chatless.get('.grant').text()).not.toContain('channel:manage:raids')
+  expect(chatless.get('.perm').text()).toContain(t('features.scopes.needed', { name: t('raids.beforeItems.announce') }))
+  await chatless.get('.perm button').trigger('click')
+  expect(picking.value!.pre).toEqual(['user:write:chat'])
 })
 
 it('lists the live followed channels to choose from or pick at random', async () => {
@@ -238,6 +241,46 @@ it('lists the live followed channels to choose from or pick at random', async ()
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: t('raids.picked', { name: '鋼琴貓' }) }))
 })
 
+it('lists the live channels once the sign-in is known, which may be after the page opens', async () => {
+  const w = await open([])
+  expect(w.text()).not.toContain('夜貓')
+  setTwitchOverview(overview(ALL) as never)
+  await flushPromises()
+  expect(w.text()).toContain('夜貓')
+})
+
+it('takes the live channels away with the sign-in, also those still being read', async () => {
+  const w = await open(ALL)
+  expect(w.text()).toContain('夜貓')
+  setTwitchOverview(overview([]) as never)
+  await flushPromises()
+  expect(w.text()).not.toContain('夜貓')
+  expect(w.find('.empty').exists()).toBe(false)
+
+  let arrive!: () => void
+  vi.mocked(client.GET).mockImplementationOnce((() => new Promise((resolve) => (arrive = () => resolve({ data: live, response: new Response(null, { status: 200 }) })))) as never)
+  setTwitchOverview(overview(ALL) as never)
+  await flushPromises()
+  setTwitchOverview(overview([]) as never)
+  await flushPromises()
+  arrive()
+  await flushPromises()
+  expect(w.text()).not.toContain('夜貓')
+})
+
+it('reads the live channels again when asked after a failure', async () => {
+  const get = vi.mocked(client.GET)
+  const reads = get.getMockImplementation()!
+  get.mockImplementation(((path: string, init: never) => (path === '/api/admin/raids/live' ? refused('internal', 500) : (reads as (...a: unknown[]) => never)(path, init))) as never)
+  const w = await open(ALL)
+  expect(w.get('.load-failed span').text()).toBe(errorMessage('internal'))
+  get.mockImplementation(reads)
+  await w.get('.load-failed button').trigger('click')
+  await flushPromises()
+  expect(w.find('.load-failed').exists()).toBe(false)
+  expect(w.text()).toContain('夜貓')
+})
+
 it('says when nobody is live, and when everyone live was raided lately', async () => {
   live = { channels: [], excluded: 0 }
   expect((await open(ALL)).get('.empty').text()).toBe(t('raids.noneLive'))
@@ -253,10 +296,10 @@ it('disables the list without the follows scope', async () => {
   const get = vi.mocked(client.GET)
   const w = await open(['channel:manage:raids', 'user:write:chat'], '/raids')
   expect(get).not.toHaveBeenCalledWith('/api/admin/raids/live')
-  expect(w.get('.empty').text()).toBe(t('raids.followsNeeded'))
+  // The page header's notice says why the list is empty.
+  expect(w.find('.empty').exists()).toBe(false)
   expect(button(w, t('raids.pick')).attributes('disabled')).toBeDefined()
-  expect(w.find('.perm').exists()).toBe(true)
-  expect(w.find('.grant').exists()).toBe(false)
+  expect(w.get('.perm').text()).toContain(t('features.scopes.needed', { name: t('features.raids.name') }))
 })
 
 it('plays 片尾名單 first and raids once it has rolled, or not at all when canceled before then', async () => {

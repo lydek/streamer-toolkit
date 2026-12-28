@@ -56,7 +56,7 @@
          `.notice.need-scope`; the picker it opens lists the scopes). -->
     <p v-if="missing.length" role="status" class="banner perm page">
       <i class="pi pi-key" aria-hidden="true"></i>
-      <span>{{ t('features.scopes.needed', { name: t(`features.${featureOfPage(route.path)!.id}.name`) }) }}</span>
+      <span>{{ t('features.scopes.needed', { name: missingName }) }}</span>
       <span v-if="grantFailed" role="alert">{{ grantFailed }}</span>
       <Button :label="t('features.scopes.choose')" size="small" @click="grant" />
     </p>
@@ -107,6 +107,9 @@ const props = defineProps<{
   withoutObs?: boolean
   /** A page of local data (觀眾清單, 自訂身分組): no Twitch or permission notice; what needs Twitch says so itself. */
   withoutTwitch?: boolean
+  /** Scopes this page uses beyond its feature's, asked by the same notice; `name`: what needs them, said when
+   * the feature's own are granted. */
+  also?: { scopes: string[]; name: string }
 }>()
 
 const { t } = useI18n()
@@ -220,7 +223,13 @@ const down = computed(() => {
 // Only while signed in: signed out, the Twitch notice above already covers it.
 const missing = computed(() => {
   const f = featureOfPage(route.path)
-  return f && !props.withoutTwitch && twitchOverview.value?.status.state === 'signed_in' ? missingScopes(f) : []
+  if (!f || props.withoutTwitch || twitchOverview.value?.status.state !== 'signed_in') return []
+  const granted = new Set(twitchOverview.value.scopes ?? [])
+  return [...missingScopes(f), ...(props.also?.scopes.filter((s) => !granted.has(s)) ?? [])]
+})
+const missingName = computed(() => {
+  const f = featureOfPage(route.path)!
+  return missingScopes(f).length ? t(`features.${f.id}.name`) : props.also!.name
 })
 const router = useRouter()
 const grantFailed = ref('')

@@ -1,13 +1,9 @@
 <template>
   <!-- 揪團: start or cancel a raid on Twitch, optionally saying the saved message in chat once it is on; the followed
        channels that are live (without the ones raided lately) fill in the channel, one by one or at random. -->
-  <FullPage :status="t('raids.summary')">
+  <!-- One permission notice, the header's: the chat permission only this page needs is asked with the feature's own. -->
+  <FullPage :status="t('raids.summary')" :also="{ scopes: [SCOPES.chatWrite], name: t('raids.beforeItems.announce') }">
     <div class="raids">
-      <!-- The page header asks for the feature's permissions (features.ts); the chat permission only this page needs is asked here. -->
-      <p v-if="missing.length" class="grant">
-        <span>{{ t('raids.needScopes', { scopes: formatList(missing) }) }}</span>
-        <Button :label="t('raids.grant')" icon="pi pi-lock" severity="secondary" size="small" @click="grant" />
-      </p>
       <div class="split">
         <FormPanel :heading="t('raids.to')" data-fields>
           <FormRow :label="t('raids.channel')" input-id="raid-channel">
@@ -75,6 +71,7 @@
               <Button :label="t('raids.choose')" text size="small" @click="choose(c)" />
             </li>
           </ul>
+          <LoadFailed v-else-if="canFollow && liveFailed" :message="liveFailed" @retry="loadLive" />
           <div v-else-if="emptyText" class="empty"><i class="pi pi-send" aria-hidden="true"></i><b>{{ emptyText }}</b></div>
           </template>
           </ShownList>
@@ -95,7 +92,6 @@
           </div>
         </section>
       </div>
-      <p class="note">{{ t('raids.scopes') }}</p>
     </div>
   </FullPage>
 </template>
@@ -105,9 +101,8 @@ import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { changedSince } from './changedSince'
@@ -124,17 +119,14 @@ import { errorToast, infoToast, successToast, warnToast } from './toasts'
 import { twitchOverview } from './status'
 import { obsPresence, useObsSources } from './obsSources'
 import { cancelWait, markStops, waitThen, waiting } from './raidAfterCredits'
-import { requestScopes } from './scopes'
 import { filled, vFilled } from './validity'
 import { SCOPES } from './twitch'
-import { formatList } from '../format'
 import { latestOnly } from './latest'
 
 // A login, plus an optional `@`.
 const CHANNEL_MAX = limits.twitch.loginMax + 1
 
 const { t } = useI18n()
-const router = useRouter()
 const toast = useToast()
 const channel = ref('')
 const announce = ref(true)
@@ -154,11 +146,10 @@ const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_i
 const canRaid = computed(() => signedIn.value && granted.value.has(SCOPES.raids))
 const canChat = computed(() => signedIn.value && granted.value.has(SCOPES.chatWrite))
 const canFollow = computed(() => signedIn.value && granted.value.has(SCOPES.follows))
-const missing = computed(() => (signedIn.value && !granted.value.has(SCOPES.chatWrite) ? [SCOPES.chatWrite] : []))
 /** What the list says when it lists nobody; empty while it loads. */
 const emptyText = computed(() => {
-  if (!canFollow.value) return t('raids.followsNeeded')
-  if (liveFailed.value) return liveFailed.value
+  // Without the permission the header's notice says why; nothing is said twice.
+  if (!canFollow.value) return ''
   if (!live.value) return ''
   return live.value.excluded ? t('raids.allExcluded', { n: live.value.excluded }) : t('raids.noneLive')
 })
@@ -206,6 +197,8 @@ async function saveNow() {
 const readLive = latestOnly(
   () => api(client.GET('/api/admin/raids/live')),
   (now) => {
+    // Signed out meanwhile: the list is of the account that left.
+    if (!canFollow.value) return
     live.value = now
     liveFailed.value = ''
   },
@@ -215,7 +208,9 @@ const readLive = latestOnly(
   },
 )
 async function loadLive() {
-  if (canFollow.value) await readLive()
+  if (canFollow.value) return readLive()
+  live.value = undefined
+  liveFailed.value = ''
 }
 
 async function saveExclude() {
@@ -308,17 +303,11 @@ async function cancel() {
 }
 
 void load()
+// Read once the permission is there: already, or granted (or the sign-in read) while the page is open. Gone with it.
+watch(canFollow, loadLive, { immediate: true })
 </script>
 
 <style scoped>
-.grant {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  margin: 0 0 1rem;
-}
-
 .live {
   margin: 0;
   padding: 0;
