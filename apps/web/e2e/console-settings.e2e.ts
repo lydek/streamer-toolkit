@@ -81,8 +81,8 @@ test('on, with no devices: the URL to paste into OBS, and adding is open', async
   await expect(page.getByText(c.empty)).toBeVisible()
   await expect(page.getByRole('button', { name: c.revokeAll })).toHaveCount(0)
   await expect(addButton(page)).toBeEnabled()
-  await page.getByRole('button', { name: c.copy }).click()
-  await expect(page.getByText(c.copied)).toBeVisible()
+  await page.getByRole('button', { name: fill(zh.copy.label, { name: c.url }) }).click()
+  await expect(page.getByText(fill(zh.copy.done, { name: c.url }))).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('http://127.0.0.1:47820/')
 })
 

@@ -35,7 +35,7 @@
               </div>
               <p class="copy">
                 <code>{{ COPY.console }}</code>
-                <Button icon="pi pi-copy" text :aria-label="t('setup.copy.console')" @click="copy(COPY.console)" />
+                <CopyButton :text="COPY.console" :name="t('copy.consoleName')" />
               </p>
             </li>
             <li>{{ t('setup.register.name') }}</li>
@@ -43,7 +43,7 @@
               {{ t('setup.register.redirect') }}
               <p class="copy">
                 <code>{{ COPY.redirect }}</code>
-                <Button icon="pi pi-copy" text :aria-label="t('setup.copy.redirect')" @click="copy(COPY.redirect)" />
+                <CopyButton :text="COPY.redirect" name="Redirect URL" />
               </p>
             </li>
             <li>{{ t('setup.register.type') }}</li>
@@ -106,7 +106,7 @@
                     />
                     <small v-if="indirectIn(r, scene)" class="muted via">{{ t(`obsSources.via.${indirectIn(r, scene)}`) }}</small>
                   </td>
-                  <td><Button icon="pi pi-copy" text :aria-label="copyLabel(r)" @click="copy(overlayUrl(r))" /></td>
+                  <td><CopyButton :text="overlayUrl(r)" :name="t('copy.overlay', { name: overlayName(r, t) })" /></td>
                 </tr>
               </tbody>
             </table>
@@ -118,7 +118,7 @@
           <p v-for="r in rows" :key="r.key" class="copy">
             <span class="name">{{ overlayName(r, t) }}<small>{{ sizeText(r.entry.size, t) }}</small></span>
             <code>{{ overlayUrl(r) }}</code>
-            <Button icon="pi pi-copy" text :aria-label="copyLabel(r)" @click="copy(overlayUrl(r))" />
+            <CopyButton :text="overlayUrl(r)" :name="t('copy.overlay', { name: overlayName(r, t) })" />
           </p>
         </template>
       </section>
@@ -154,7 +154,8 @@ import { isPort } from '../ports'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { errorToast, successToast } from './toasts'
+import CopyButton from './CopyButton.vue'
+import { errorToast } from './toasts'
 import { followTwitch, setTwitchOverview, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
 import { type OverlayRow, indirectIn, overlayName, overlayRows, setOverlayInScene, sizeText } from './obsSources'
@@ -186,7 +187,6 @@ const checked = ref('')
 
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 const overlayUrl = (r: OverlayRow) => `${location.origin}${r.url}`
-const copyLabel = (r: OverlayRow) => t('setup.copy.overlay', { name: overlayName(r, t) })
 
 const sources = shallowRef<Schemas['ObsSources']>()
 const rows = computed(() => {
@@ -230,14 +230,6 @@ async function setInScene(r: OverlayRow, on: boolean) {
   }
 }
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.add(successToast(t('setup.copied')))
-  } catch {
-    toast.add(errorToast(t('chat.copyFailed')))
-  }
-}
 
 // Twitch's two-factor settings or Developer Console, opened by the desktop app (it takes the page's name, not a URL).
 const openPage = (page: 'security' | 'console') =>
@@ -467,7 +459,7 @@ onMounted(async () => {
   overflow-wrap: anywhere;
 }
 
-.copy .p-button {
+.copy :deep(.p-button) {
   flex: none;
 }
 

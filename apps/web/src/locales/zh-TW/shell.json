@@ -20,6 +20,17 @@
       "noneSelected": "尚未選擇"
     }
   },
+  "copy": {
+    "label": "複製{name}",
+    "done": "已複製{name}",
+    "url": "網址",
+    "code": "代碼",
+    "pairCode": "配對碼",
+    "consoleName": "Console 網址",
+    "obsAddress": "OBS 位址",
+    "overlay": "{name}網址",
+    "logLine": "{code} 紀錄"
+  },
   "closeHint": {
     "message": "程式會在系統匣繼續執行，Overlay 不受影響；要結束請在系統匣選「結束」。",
     "dontAskAgain": "不再提示",
@@ -789,12 +800,6 @@
       "type": "Category 選「Other」，Client Type 選「Public」，再按「Create」。",
       "manage": "回到清單，在你的 app 按「Manage」，複製最上方的 Client ID，下一步貼上。"
     },
-    "copy": {
-      "redirect": "複製 Redirect URL",
-      "console": "複製 Console 網址",
-      "overlay": "複製{name}網址"
-    },
-    "copied": "已複製。",
     "clientIdHint": "貼上剛剛複製的 Client ID。",
     "obs": {
       "where": "OBS 的「工具 › WebSocket 伺服器設定」裡可以找到這些值。"

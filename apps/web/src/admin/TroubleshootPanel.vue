@@ -42,6 +42,7 @@
         <dd>
           <span class="dot" :class="obsUp ? 'ok' : 'warn'" aria-hidden="true"></span>
           {{ t(obsUp ? 'troubleshoot.obsUp' : 'troubleshoot.obsDown', { address }) }}
+          <CopyButton v-if="address" :text="address" :name="t('copy.obsAddress')" />
           <RouterLink v-if="!obsUp" to="/settings/connections#obs" class="fix">{{ t('troubleshoot.fix') }}</RouterLink>
         </dd>
       </dl>
@@ -66,7 +67,10 @@
         <li v-for="(l, i) in lines" :key="i" :data-level="l.level">
           <time :datetime="l.at">{{ formatTime(l.at) }}</time>
           <span class="level">{{ t(`troubleshoot.levelNames.${l.level.toLowerCase()}`) }}</span>
-          <code v-if="l.code">{{ l.code }}</code>
+          <span v-if="l.code" class="log-code">
+            <code>{{ l.code }}</code>
+            <CopyButton :text="`${l.at} ${l.level} ${l.code} ${l.message}`" :name="t('copy.logLine', { code: l.code })" />
+          </span>
           <span>{{ l.message }}</span>
         </li>
       </ol>
@@ -90,6 +94,7 @@ import { errorMessage } from '../i18n'
 import { formatList } from '../format'
 import { type Schemas, api, client } from './api'
 import { errorToast, infoToast, successToast } from './toasts'
+import CopyButton from './CopyButton.vue'
 import PerformancePanel from './PerformancePanel.vue'
 import { saveFile } from './save'
 import { obsConnected } from './status'
@@ -312,12 +317,20 @@ void loadLog()
 }
 
 /* A line without a code: the message takes its place. */
-.log .level + span {
+.log .level + span:not(.log-code) {
   grid-column: 3 / -1;
 }
 
 .log time {
   color: var(--p-text-muted-color);
+}
+
+.log-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.25rem;
+  min-width: 0;
 }
 
 .log .level {
@@ -341,7 +354,7 @@ void loadLog()
     grid-template-columns: 10rem 1fr;
   }
 
-  .log li > :is(code, span:last-child) {
+  .log li > :is(.log-code, span:last-child) {
     grid-column: 1 / -1;
   }
 }

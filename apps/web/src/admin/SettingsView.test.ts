@@ -689,7 +689,7 @@ describe('SettingsView', () => {
     const dot = () => wrapper.find('.menu-dot')
     try {
       expect(dot().exists()).toBe(false)
-      setTwitchOverview({ client_id: 'cid', status: { state: 'pending' } } as never)
+      setTwitchOverview({ client_id: 'cid', status: { state: 'pending', user_code: 'ABCD' } } as never)
       setServicesDown({ twitch: true, obs: false })
       await flushPromises()
       expect(dot().classes()).toContain('reconnecting')

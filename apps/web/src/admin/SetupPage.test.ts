@@ -290,7 +290,7 @@ describe('首次設定', () => {
   it('says so when copying fails', async () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('busy')) } })
     const { w } = await open()
-    await w.get(`[aria-label="${t('setup.copy.redirect')}"]`).trigger('click')
+    await w.get(`[aria-label="${t('copy.label', { name: ' Redirect URL' })}"]`).trigger('click')
     await flushPromises()
     expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: t('chat.copyFailed') }))
     vi.unstubAllGlobals()

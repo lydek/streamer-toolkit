@@ -58,8 +58,6 @@
     "expired": "代碼過期了，請重新登入。",
     "enterCode": "按「開啟 Twitch 驗證頁」，代碼會自動帶入，再按「授權」就好。瀏覽器要登入你開台的 Twitch 帳號；沒有帶入時，輸入下面的代碼：",
     "openActivate": "開啟 Twitch 驗證頁",
-    "copyCode": "複製代碼",
-    "codeCopied": "已複製代碼。",
     "login": "登入 Twitch",
     "changeClientId": "變更 Client ID",
     "saved": "已儲存。"
@@ -81,10 +79,6 @@
       "left": "代碼 {time} 後失效",
       "lapsed": "代碼已失效。",
       "again": "重新取得代碼",
-      "copyUrl": "複製網址",
-      "copyCode": "複製代碼",
-      "urlCopied": "已複製網址。",
-      "codeCopied": "已複製代碼。",
       "cancel": "取消",
       "help": "機器人帳號另外登入、另外授權，拿不到你的實況主憑證。"
     },
@@ -200,9 +194,6 @@
         "portInUse": "連接埠被佔用，沒有啟動"
       },
       "url": "網址",
-      "copy": "複製網址",
-      "copied": "已複製網址。",
-      "copyFailed": "無法複製網址，請手動選取。",
       "urlHint": "貼到 OBS 的「自訂瀏覽器停駐視窗」。",
       "port": "連接埠",
       "apply": "套用",

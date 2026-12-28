@@ -1,8 +1,8 @@
 <template>
   <!-- The sign-in step of first-run setup: the permissions are ticked on the page itself instead of in a dialog; the
        code to enter and the signed-in account show as in the connections drawer. -->
-  <div ref="root" class="sign-in">
-    <TwitchSignIn v-if="!overview || state === 'pending' || state === 'signed_in'" :overview="overview" :busy="busy" :run="run" place="setup" />
+  <div class="sign-in">
+    <TwitchSignIn v-if="!overview || state === 'pending' || state === 'signed_in'" ref="account" :overview="overview" :busy="busy" :run="run" place="setup" />
     <template v-else>
       <p v-if="overview.status.state === 'failed'" role="alert">{{ errorMessage(overview.status.code) }}</p>
       <p>{{ t('setup.signIn.pick') }}</p>
@@ -28,7 +28,7 @@ import TwitchSignIn from './TwitchSignIn.vue'
 const props = defineProps<{ overview?: Schemas['Overview']; busy: boolean; run: (action: () => Promise<unknown>) => Promise<void> }>()
 const { t } = useI18n()
 const { modules } = useModules()
-const root = ref<HTMLElement>()
+const account = ref<InstanceType<typeof TwitchSignIn>>()
 const state = computed(() => props.overview?.status.state)
 
 // The usual ticks until the streamer changes one: what is granted and on can still arrive while the list shows.
@@ -38,7 +38,7 @@ const ticked = computed({ get: () => picked.value ?? usualTicks(modules.value ??
 async function getCode() {
   await props.run(() => startSignIn(chosen(ticked.value, modules.value ?? [])))
   // The list gave way to the code: 開啟 Twitch 驗證頁 is next.
-  await keepFocus(() => root.value?.querySelector<HTMLElement>('button'))
+  await keepFocus(() => account.value?.main())
 }
 </script>
 
