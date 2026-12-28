@@ -149,7 +149,7 @@ pub(crate) async fn snapshot(pool: &SqlitePool, target: &Path) -> Result<(), DbE
     Ok(())
 }
 
-/// Opens a database file that is not the running one (a snapshot or a staged restore) without changing it.
+/// Opens a database file (a snapshot, a staged restore, or the running one for an export) without changing it.
 pub(crate) async fn open_file(path: &Path) -> Result<SqlitePool, sqlx::Error> {
     SqlitePoolOptions::new()
         .max_connections(1)

@@ -10,6 +10,7 @@ use tower::ServiceExt;
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use super::{apply::*, export::*, validate::*, *};
+use crate::db::SqlitePool;
 
 /// Stages a backup given as bytes, through a file as an upload does.
 async fn stage_bytes(dir: &Path, bytes: Vec<u8>) -> Result<RestorePreview, BackupError> {
@@ -156,7 +157,7 @@ fn entries(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
 #[tokio::test]
 async fn export_takes_settings_database_templates_sounds_music_media_and_card_images_only() {
     let (dir, pool) = sample_folder("export").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     let entries = entries(&bytes);
     let mut names: Vec<&str> = entries.iter().map(|(n, _)| n.as_str()).collect();
     names.sort();
@@ -201,6 +202,19 @@ async fn export_takes_settings_database_templates_sounds_music_media_and_card_im
 }
 
 #[tokio::test]
+async fn an_export_does_not_need_the_connection_the_app_works_with() {
+    let (dir, pool) = sample_folder("export-busy").await;
+    let _held = pool.acquire().await.unwrap();
+    let exported = tokio::time::timeout(Duration::from_secs(10), export(&dir, "1.2.3")).await;
+    assert!(
+        !exported
+            .expect("not waiting for the app")
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
 async fn export_holds_no_credentials() {
     let (dir, pool) = sample_folder("secrets").await;
     // A paired console device: its session hash stays out of backups (AGENTS.md).
@@ -221,7 +235,7 @@ async fn export_holds_no_credentials() {
         "0123456789abcdef0123456789abcdef",
         &device_hash,
     ];
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     for (name, content) in entries(&bytes) {
         let text = String::from_utf8_lossy(&content).to_lowercase();
         for secret in secrets {
@@ -237,7 +251,7 @@ async fn the_exported_database_has_no_secret_like_columns() {
     // Columns reviewed and known to hold no secret; empty today.
     const ALLOWED: [&str; 0] = [];
     let (dir, pool) = sample_folder("secret-columns").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     pool.close().await;
     let (_, db) = entries(&bytes)
         .into_iter()
@@ -364,12 +378,10 @@ fn leftovers(dir: &Path) -> Vec<&'static str> {
 
 fn backup_state(
     dir: &Path,
-    pool: SqlitePool,
     restarted: Arc<AtomicBool>,
     free_space: fn(&Path) -> Option<u64>,
 ) -> BackupState {
     BackupState {
-        db: pool,
         data_dir: dir.to_owned(),
         app_version: "1.2.3".into(),
         restart: Arc::new(move || restarted.store(true, Ordering::SeqCst)),
@@ -379,8 +391,8 @@ fn backup_state(
     }
 }
 
-fn test_state(dir: &Path, pool: SqlitePool, restarted: Arc<AtomicBool>) -> Arc<BackupState> {
-    Arc::new(backup_state(dir, pool, restarted, |_| None))
+fn test_state(dir: &Path, restarted: Arc<AtomicBool>) -> Arc<BackupState> {
+    Arc::new(backup_state(dir, restarted, |_| None))
 }
 
 fn repack(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
@@ -421,7 +433,7 @@ fn with_file(bytes: &[u8], path: &str, new_path: &str, content: &[u8]) -> Vec<u8
 #[tokio::test]
 async fn export_then_restore_brings_back_the_same_settings_and_rows() {
     let (dir, pool) = sample_folder("round-trip").await;
-    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    let exported = export(&dir, "1.2.3").await.unwrap();
     let before = state_of(&dir).await;
     // Everything changes after the export.
     toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "changed".into()).unwrap();
@@ -460,7 +472,7 @@ async fn export_then_restore_brings_back_the_same_settings_and_rows() {
         "staging changes nothing in use"
     );
     let restarted = Arc::new(AtomicBool::new(false));
-    let state = test_state(&dir, pool.clone(), restarted.clone());
+    let state = test_state(&dir, restarted.clone());
     assert_eq!(
         confirm(state, &preview.staging_id).await.status(),
         StatusCode::ACCEPTED
@@ -508,10 +520,7 @@ async fn export_then_restore_brings_back_the_same_settings_and_rows() {
 #[tokio::test]
 async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
     let (dir, pool) = sample_folder("refused").await;
-    let good = export(&pool, &dir, "1.2.3").await.unwrap();
-    let data_only = export_of(&pool, &dir, "1.2.3", &[Content::Data])
-        .await
-        .unwrap();
+    let good = export(&dir, "1.2.3").await.unwrap();
     let before = state_of(&dir).await;
     let template = "templates/chat/template.html";
     let mut entries = entries(&good);
@@ -710,7 +719,7 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         assert_eq!(state_of(&dir).await, before, "{label}");
     }
     // Nothing staged: there is nothing to confirm.
-    let state = test_state(&dir, pool.clone(), Arc::default());
+    let state = test_state(&dir, Arc::default());
     assert_eq!(confirm(state, "x").await.status(), StatusCode::CONFLICT);
     pool.close().await;
 }
@@ -718,16 +727,14 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
 #[tokio::test]
 async fn confirming_a_backup_staged_since_the_preview_restores_nothing() {
     let (dir, pool) = sample_folder("staging-changed").await;
-    let a = export(&pool, &dir, "1.2.3").await.unwrap();
-    let b = export_of(&pool, &dir, "1.2.3", &[Content::Media])
-        .await
-        .unwrap();
+    let a = export(&dir, "1.2.3").await.unwrap();
+    let b = export_of(&dir, "1.2.3", &[Content::Media]).await.unwrap();
     let previewed = stage_bytes(&dir, a).await.unwrap();
     // Another tab uploads and checks a second backup.
     let other = stage_bytes(&dir, b).await.unwrap();
     assert_ne!(previewed.staging_id, other.staging_id);
     let restarted = Arc::new(AtomicBool::new(false));
-    let state = test_state(&dir, pool.clone(), restarted.clone());
+    let state = test_state(&dir, restarted.clone());
     let response = confirm(state.clone(), &previewed.staging_id).await;
     assert_eq!(response.status(), StatusCode::CONFLICT);
     let body = axum::body::to_bytes(response.into_body(), usize::MAX)
@@ -750,12 +757,10 @@ async fn confirming_a_backup_staged_since_the_preview_restores_nothing() {
 #[tokio::test]
 async fn nothing_replaces_the_staged_backup_once_a_restore_is_confirmed() {
     let (dir, pool) = sample_folder("pending-then-upload").await;
-    let a = export(&pool, &dir, "1.2.3").await.unwrap();
-    let b = export_of(&pool, &dir, "1.2.3", &[Content::Media])
-        .await
-        .unwrap();
+    let a = export(&dir, "1.2.3").await.unwrap();
+    let b = export_of(&dir, "1.2.3", &[Content::Media]).await.unwrap();
     let previewed = stage_bytes(&dir, a).await.unwrap();
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     let confirmed = serde_json::json!({ "staging_id": previewed.staging_id }).to_string();
     // Left by an earlier restore.
     fs::write(dir.join(DONE), "").unwrap();
@@ -827,9 +832,9 @@ async fn a_restored_picture_above_the_upload_cap_is_refused_before_anything_is_s
         let target = dir.join(path);
         // Exactly the cap restores.
         fs::write(&target, vec![0; cap]).unwrap();
-        let exact = export(&pool, &dir, "1.2.3").await.unwrap();
+        let exact = export(&dir, "1.2.3").await.unwrap();
         fs::write(&target, vec![0; cap + 1]).unwrap();
-        let big = export(&pool, &dir, "1.2.3").await.unwrap();
+        let big = export(&dir, "1.2.3").await.unwrap();
         pool.close().await;
 
         stage_bytes(&dir, exact).await.unwrap();
@@ -853,7 +858,7 @@ async fn a_manual_export_refuses_a_picture_a_restore_would_refuse_but_the_restor
     )
     .unwrap();
     let before = cache_files(&dir);
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     for uri in ["/api/admin/backup", "/api/admin/backup?contents=media"] {
         let (status, body) = send(&app, "GET", uri, Body::empty()).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
@@ -870,7 +875,7 @@ async fn a_manual_export_refuses_a_picture_a_restore_would_refuse_but_the_restor
     .await;
     assert_eq!(status, StatusCode::OK);
     // What a restore saves first still goes through.
-    export(&pool, &dir, "1.2.3").await.unwrap();
+    export(&dir, "1.2.3").await.unwrap();
     pool.close().await;
 }
 
@@ -885,7 +890,7 @@ async fn a_database_from_a_newer_version_is_refused_even_if_the_manifest_hides_i
     .execute(&pool)
     .await
     .unwrap();
-    let newer = export(&pool, &dir, "9.0.0").await.unwrap();
+    let newer = export(&dir, "9.0.0").await.unwrap();
     let before = state_of(&dir).await;
     let e = stage_bytes(&dir, newer.clone()).await.unwrap_err();
     assert_eq!(e.to_string(), "backup.newer_version");
@@ -902,7 +907,7 @@ async fn a_database_from_a_newer_version_is_refused_even_if_the_manifest_hides_i
 #[tokio::test]
 async fn a_restore_that_fails_half_way_puts_the_data_back() {
     let (dir, pool) = sample_folder("half-way").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     sqlx::query("DELETE FROM redemption_records")
         .execute(&pool)
         .await
@@ -956,7 +961,7 @@ async fn a_restore_cut_short_is_undone_on_the_next_start() {
 #[tokio::test]
 async fn a_restore_previous_left_by_an_earlier_restore_is_never_put_back() {
     let (dir, pool) = sample_folder("stale-previous").await;
-    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    let exported = export(&dir, "1.2.3").await.unwrap();
     let before = state_of(&dir).await;
     toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "changed".into()).unwrap();
     let changed = state_of(&dir).await;
@@ -971,7 +976,7 @@ async fn a_restore_previous_left_by_an_earlier_restore_is_never_put_back() {
     fs::write(previous.join(MOVED), "").unwrap();
     fs::write(previous.join(SETTINGS), "stale settings").unwrap();
     let preview = stage_bytes(&dir, exported).await.unwrap();
-    let state = test_state(&dir, pool.clone(), Arc::default());
+    let state = test_state(&dir, Arc::default());
     assert_eq!(
         confirm(state, &preview.staging_id).await.status(),
         StatusCode::ACCEPTED
@@ -1002,7 +1007,7 @@ async fn a_restore_previous_left_by_an_earlier_restore_is_never_put_back() {
 #[tokio::test]
 async fn an_empty_restore_marker_neither_puts_a_leftover_back_nor_applies() {
     let (dir, pool) = sample_folder("empty-marker").await;
-    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    let exported = export(&dir, "1.2.3").await.unwrap();
     toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "changed".into()).unwrap();
     let current = state_of(&dir).await;
     // An earlier restore unlinked its ID but could not remove its folder; then the app ended while writing the next
@@ -1062,7 +1067,7 @@ async fn a_marker_that_cannot_be_removed_is_reported_and_never_undoes_the_restor
     use std::os::windows::fs::OpenOptionsExt;
     const FILE_SHARE_READ: u32 = 1;
     let (dir, pool) = sample_folder("marker-left").await;
-    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    let exported = export(&dir, "1.2.3").await.unwrap();
     let before = state_of(&dir).await;
     toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "changed".into()).unwrap();
     stage_bytes(&dir, exported).await.unwrap();
@@ -1105,7 +1110,7 @@ fn hold_files(files: &[PathBuf]) -> Vec<fs::File> {
 async fn what_is_stored_after_a_restore_whose_manifest_and_marker_cannot_be_removed_stays() {
     for contents in [vec![Content::Media], vec![Content::Data, Content::Media]] {
         let (dir, pool) = sample_folder("manifest-left").await;
-        let bytes = export_of(&pool, &dir, "1.2.3", &contents).await.unwrap();
+        let bytes = export_of(&dir, "1.2.3", &contents).await.unwrap();
         change_everything(&dir, &pool).await;
         pool.close().await;
         stage_bytes(&dir, bytes).await.unwrap();
@@ -1159,7 +1164,7 @@ async fn the_leftovers_of_a_finished_restore_are_never_put_back() {
 #[tokio::test]
 async fn a_restore_that_failed_is_not_applied_later_when_its_files_cannot_be_removed() {
     let (dir, pool) = sample_folder("failed-files-left").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     change_everything(&dir, &pool).await;
     pool.close().await;
     stage_bytes(&dir, bytes).await.unwrap();
@@ -1267,7 +1272,7 @@ async fn the_originals_of_another_restore_are_named_where_they_are_until_they_ca
 #[tokio::test]
 async fn a_staged_backup_never_confirmed_is_dropped_on_start() {
     let (dir, pool) = sample_folder("unconfirmed").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     stage_bytes(&dir, bytes).await.unwrap();
     pool.close().await;
     let before = state_of(&dir).await;
@@ -1319,11 +1324,9 @@ fn uploads(dir: &Path) -> usize {
 #[tokio::test]
 async fn a_backup_uploaded_in_parts_is_checked_from_the_file_and_leaves_no_upload_behind() {
     let (dir, pool) = sample_folder("upload").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     let before = state_of(&dir).await;
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| {
-        Some(u64::MAX)
-    }));
+    let app = routes(backup_state(&dir, Arc::default(), |_| Some(u64::MAX)));
     let size = bytes.len();
     let (status, started) = send(
         &app,
@@ -1396,7 +1399,7 @@ async fn a_backup_uploaded_in_parts_is_checked_from_the_file_and_leaves_no_uploa
 #[tokio::test]
 async fn a_damaged_upload_is_refused_and_removed() {
     let (dir, pool) = sample_folder("upload-damaged").await;
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     let junk = b"not a backup".to_vec();
     let (_, started) = send(
         &app,
@@ -1432,7 +1435,7 @@ async fn a_damaged_upload_is_refused_and_removed() {
 #[tokio::test]
 async fn a_cancelled_replaced_or_cut_off_upload_leaves_nothing() {
     let (dir, pool) = sample_folder("upload-cancel").await;
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     let start = || {
         send(
             &app,
@@ -1488,9 +1491,7 @@ async fn a_cancelled_replaced_or_cut_off_upload_leaves_nothing() {
 async fn an_upload_without_room_or_above_the_cap_is_refused_before_anything_is_written() {
     let (dir, pool) = sample_folder("upload-room").await;
     // 1,000 bytes free: a 600-byte backup needs 1,200 (the upload, then its unpacked copy).
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| {
-        Some(1000)
-    }));
+    let app = routes(backup_state(&dir, Arc::default(), |_| Some(1000)));
     let (status, body) = send(
         &app,
         "POST",
@@ -1531,7 +1532,7 @@ async fn an_upload_without_room_or_above_the_cap_is_refused_before_anything_is_w
 #[tokio::test]
 async fn each_restore_cap_takes_a_backup_at_it_and_refuses_one_past_it() {
     let (dir, pool) = sample_folder("restore-caps").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     pool.close().await;
     let file = tempfile::NamedTempFile::new().unwrap();
     fs::write(file.path(), &bytes).unwrap();
@@ -1622,7 +1623,7 @@ async fn each_restore_cap_takes_a_backup_at_it_and_refuses_one_past_it() {
 async fn upload_sizes_and_parts_are_held_to_their_limits() {
     let (dir, pool) = sample_folder("upload-limits").await;
     // Free space unknown, so only the size cap can refuse a start.
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     let start = |size: u64| {
         let app = app.clone();
         async move {
@@ -1708,7 +1709,7 @@ fn cache_files(dir: &Path) -> Vec<String> {
 async fn an_export_above_the_caps_or_without_room_is_refused_and_leaves_nothing() {
     let (dir, pool) = sample_folder("export-limits").await;
     // The manifest is one more entry than the files it lists.
-    let files = manifest_of(&export(&pool, &dir, "1.2.3").await.unwrap())
+    let files = manifest_of(&export(&dir, "1.2.3").await.unwrap())
         .files
         .len();
     let before = cache_files(&dir);
@@ -1739,9 +1740,7 @@ async fn an_export_above_the_caps_or_without_room_is_refused_and_leaves_nothing(
         ),
     ];
     for (label, limits, code) in cases {
-        let e = export_file(&pool, &dir, "1.2.3", &BOTH, limits)
-            .await
-            .unwrap_err();
+        let e = export_file(&dir, "1.2.3", &BOTH, limits).await.unwrap_err();
         assert!(e.to_string().starts_with(code), "{label}: {e}");
         assert_eq!(cache_files(&dir), before, "{label}");
     }
@@ -1749,16 +1748,10 @@ async fn an_export_above_the_caps_or_without_room_is_refused_and_leaves_nothing(
         files: files + 1,
         ..Limits::REAL
     };
-    drop(
-        export_file(&pool, &dir, "1.2.3", &BOTH, one_more)
-            .await
-            .unwrap(),
-    );
+    drop(export_file(&dir, "1.2.3", &BOTH, one_more).await.unwrap());
 
     // The admin API reads the disk the state names: 507 with the bytes needed.
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| {
-        Some(0)
-    }));
+    let app = routes(backup_state(&dir, Arc::default(), |_| Some(0)));
     let (status, body) = send(&app, "GET", "/api/admin/backup", Body::empty()).await;
     assert_eq!(status, StatusCode::INSUFFICIENT_STORAGE);
     assert_eq!(body["code"], "backup.no_space");
@@ -1770,7 +1763,7 @@ async fn an_export_above_the_caps_or_without_room_is_refused_and_leaves_nothing(
 #[tokio::test]
 async fn a_restore_without_room_or_above_the_caps_for_the_current_data_changes_nothing() {
     let (dir, pool) = sample_folder("restore-limits").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     change_everything(&dir, &pool).await;
     pool.close().await;
     let before = state_of(&dir).await;
@@ -1869,9 +1862,7 @@ async fn unpacking_a_32_mib_file_holds_a_small_fixed_amount_of_memory() {
     const BIG: usize = 32 << 20;
     let (dir, pool) = sample_folder("memory").await;
     fs::write(dir.join("media/big.webm"), vec![7u8; BIG]).unwrap();
-    let bytes = export_of(&pool, &dir, "1.2.3", &[Content::Media])
-        .await
-        .unwrap();
+    let bytes = export_of(&dir, "1.2.3", &[Content::Media]).await.unwrap();
     pool.close().await;
     let file = tempfile::NamedTempFile::new().unwrap();
     fs::write(file.path(), &bytes).unwrap();
@@ -1929,9 +1920,7 @@ async fn restore_bytes(dir: &Path, bytes: Vec<u8>) -> RestorePreview {
 #[tokio::test]
 async fn a_data_only_restore_keeps_the_media_and_backs_up_only_the_data() {
     let (dir, pool) = sample_folder("data-only").await;
-    let bytes = export_of(&pool, &dir, "1.2.3", &[Content::Data])
-        .await
-        .unwrap();
+    let bytes = export_of(&dir, "1.2.3", &[Content::Data]).await.unwrap();
     let mut names: Vec<_> = entries(&bytes).into_iter().map(|(n, _)| n).collect();
     names.sort();
     assert_eq!(names, [MANIFEST, SETTINGS, db::DB_FILE]);
@@ -1962,9 +1951,7 @@ async fn a_data_only_restore_keeps_the_media_and_backs_up_only_the_data() {
 #[tokio::test]
 async fn a_media_only_restore_keeps_the_data_and_backs_up_only_the_media() {
     let (dir, pool) = sample_folder("media-only").await;
-    let bytes = export_of(&pool, &dir, "1.2.3", &[Content::Media])
-        .await
-        .unwrap();
+    let bytes = export_of(&dir, "1.2.3", &[Content::Media]).await.unwrap();
     assert!(
         entries(&bytes)
             .iter()
@@ -2050,7 +2037,7 @@ async fn a_manual_export_refuses_unreadable_settings_but_the_restore_backup_does
     let (dir, pool) = sample_folder("broken-settings").await;
     fs::write(dir.join(SETTINGS), "{ not json").unwrap();
     let before = cache_files(&dir);
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     let (status, body) = send(&app, "GET", "/api/admin/backup", Body::empty()).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(body["code"], "backup.export_failed");
@@ -2065,7 +2052,7 @@ async fn a_manual_export_refuses_unreadable_settings_but_the_restore_backup_does
     .await;
     assert_eq!(status, StatusCode::OK);
     // What a restore saves first still goes through, so the restore can replace the broken settings.
-    let saved = export(&pool, &dir, "1.2.3").await.unwrap();
+    let saved = export(&dir, "1.2.3").await.unwrap();
     assert!(entries(&saved).iter().any(|(n, _)| n == SETTINGS));
     pool.close().await;
 }
@@ -2077,14 +2064,14 @@ async fn a_linked_media_folder_is_neither_packed_nor_counted() {
     fs::write(outside.join("secret.mp3"), "outside").unwrap();
     fs::remove_dir_all(dir.join("sounds")).unwrap();
     link_dir(&outside, &dir.join("sounds"));
-    let packed = export(&pool, &dir, "1.2.3").await.unwrap();
+    let packed = export(&dir, "1.2.3").await.unwrap();
     assert!(
         entries(&packed)
             .iter()
             .all(|(n, _)| !n.starts_with("sounds/")),
         "the link is skipped"
     );
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     let (_, sizes) = send(&app, "GET", "/api/admin/backup/sizes", Body::empty()).await;
     let media: u64 = [
         "templates",
@@ -2117,9 +2104,9 @@ async fn a_linked_settings_file_is_neither_packed_nor_counted() {
         // Windows allows a file link only with the privilege (or Developer Mode).
         return;
     }
-    let packed = export(&pool, &dir, "1.2.3").await.unwrap();
+    let packed = export(&dir, "1.2.3").await.unwrap();
     assert!(entries(&packed).iter().all(|(n, _)| n != SETTINGS));
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     let (_, sizes) = send(&app, "GET", "/api/admin/backup/sizes", Body::empty()).await;
     // The link counts like a missing file: the same folder without it has the same data size (the database's own
     // files, the WAL included, are counted either way).
@@ -2159,7 +2146,7 @@ async fn putting_back_with_an_unreadable_moved_marker_deletes_nothing_it_cannot_
 #[tokio::test]
 async fn a_staged_database_gone_before_the_restart_leaves_the_current_one() {
     let (dir, pool) = sample_folder("staged-gone").await;
-    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    let exported = export(&dir, "1.2.3").await.unwrap();
     pool.close().await;
     let before = state_of(&dir).await;
     stage_bytes(&dir, exported).await.unwrap();
@@ -2286,7 +2273,7 @@ async fn putting_back_stops_when_its_notes_cannot_be_read() {
 #[tokio::test]
 async fn sizes_count_the_data_and_the_media_apart() {
     let (dir, pool) = sample_folder("sizes").await;
-    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let app = routes(backup_state(&dir, Arc::default(), |_| None));
     let (status, sizes) = send(&app, "GET", "/api/admin/backup/sizes", Body::empty()).await;
     assert_eq!(status, StatusCode::OK);
     let media: u64 = [
@@ -2333,9 +2320,7 @@ async fn a_media_only_backup_of_no_media_still_restores() {
     ] {
         let _ = fs::remove_dir_all(dir.join(folder));
     }
-    let bytes = export_of(&pool, &dir, "1.2.3", &[Content::Media])
-        .await
-        .unwrap();
+    let bytes = export_of(&dir, "1.2.3", &[Content::Media]).await.unwrap();
     assert_eq!(entries(&bytes).len(), 1, "only the manifest");
     pool.close().await;
     let preview = restore_bytes(&dir, bytes).await;
@@ -2391,9 +2376,7 @@ async fn a_file_of_4_gib_or_more_backs_up_and_checks_out() {
     let big = fs::File::create(dir.join("media/big.webm")).unwrap();
     big.set_len(u64::from(u32::MAX) + 1).unwrap();
     drop(big);
-    let bytes = export_of(&pool, &dir, "1.2.3", &[Content::Media])
-        .await
-        .unwrap();
+    let bytes = export_of(&dir, "1.2.3", &[Content::Media]).await.unwrap();
     pool.close().await;
     let file = tempfile::NamedTempFile::new().unwrap();
     fs::write(file.path(), bytes).unwrap();
@@ -2424,7 +2407,7 @@ async fn a_template_folder_survives_a_backup_round_trip() {
     assert!(checked.issues.is_empty(), "{:?}", checked.issues);
     let values = checked.template.unwrap().values;
 
-    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    let exported = export(&dir, "1.2.3").await.unwrap();
     fs::remove_dir_all(dir.join("templates")).unwrap();
     assert_ne!(state_of(&dir).await, before);
     let preview = stage_bytes(&dir, exported).await.unwrap();
@@ -2484,7 +2467,7 @@ async fn removing_a_damaged_restore_marker_keeps_the_originals_in_backups() {
 #[tokio::test]
 async fn a_new_restore_never_deletes_the_originals_of_one_cut_short() {
     let (dir, pool) = sample_folder("kept-before-a-new-restore").await;
-    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    let exported = export(&dir, "1.2.3").await.unwrap();
     pool.close().await;
     let previous = dir.join(PREVIOUS_DIR);
     fs::create_dir_all(&previous).unwrap();
@@ -2532,7 +2515,7 @@ fn damage_database(dir: &Path) -> Vec<u8> {
 #[tokio::test]
 async fn a_damaged_database_does_not_stop_a_good_backup_from_being_restored() {
     let (dir, pool) = sample_folder("damaged-current").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    let bytes = export(&dir, "1.2.3").await.unwrap();
     pool.close().await;
     let good = state_of(&dir).await;
     let damaged = damage_database(&dir);
@@ -2568,9 +2551,7 @@ async fn an_export_without_room_is_refused_before_the_snapshot() {
         ..Limits::REAL
     };
     // The snapshot of this database would fail.
-    let e = export_file(&pool, &dir, "1.2.3", &BOTH, limits)
-        .await
-        .unwrap_err();
+    let e = export_file(&dir, "1.2.3", &BOTH, limits).await.unwrap_err();
     assert!(matches!(e, BackupError::NoSpace(_)), "{e}");
     pool.close().await;
 }
@@ -2590,8 +2571,8 @@ async fn an_export_cut_short_leaves_nothing_after_the_next_start() {
 #[tokio::test]
 async fn a_check_whose_request_is_gone_still_runs_to_its_end() {
     let (dir, pool) = sample_folder("check-dropped").await;
-    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
-    let state = Arc::new(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let bytes = export(&dir, "1.2.3").await.unwrap();
+    let state = Arc::new(backup_state(&dir, Arc::default(), |_| None));
     let upload = upload::start(
         State(state.clone()),
         Json(serde_json::from_value(serde_json::json!({ "size": bytes.len() })).unwrap()),

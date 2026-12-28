@@ -33,7 +33,6 @@ pub(super) struct Snapshot {
 
 /// The backup file of the kinds in `contents`, in `cache/` until it is dropped or persisted.
 pub(super) async fn export_file(
-    pool: &SqlitePool,
     data_dir: &Path,
     app_version: &str,
     contents: &[Content],
@@ -41,7 +40,16 @@ pub(super) async fn export_file(
 ) -> Result<tempfile::NamedTempFile, BackupError> {
     room_for(data_dir, contents, limits).await?;
     let snapshot = match contents.contains(&Content::Data) {
-        true => Some(snapshot(pool, data_dir).await?),
+        true => {
+            // Its own connection: copying a large database takes seconds, and the running one is the only one the
+            // rest of the app has.
+            let reader = db::open_file(&data_dir.join(db::DB_FILE))
+                .await
+                .map_err(export_failed)?;
+            let copy = snapshot(&reader, data_dir).await;
+            reader.close().await;
+            Some(copy?)
+        }
         false => None,
     };
     pack(data_dir, app_version, contents, snapshot, limits).await
@@ -289,23 +297,18 @@ impl Write for LimitedWriter<'_> {
 }
 
 #[cfg(test)]
-pub(super) async fn export(
-    pool: &SqlitePool,
-    data_dir: &Path,
-    app_version: &str,
-) -> Result<Vec<u8>, BackupError> {
-    export_of(pool, data_dir, app_version, &BOTH).await
+pub(super) async fn export(data_dir: &Path, app_version: &str) -> Result<Vec<u8>, BackupError> {
+    export_of(data_dir, app_version, &super::BOTH).await
 }
 
 #[cfg(test)]
 pub(super) async fn export_of(
-    pool: &SqlitePool,
     data_dir: &Path,
     app_version: &str,
     contents: &[Content],
 ) -> Result<Vec<u8>, BackupError> {
     let mut bytes = Vec::new();
-    export_file(pool, data_dir, app_version, contents, Limits::REAL)
+    export_file(data_dir, app_version, contents, Limits::REAL)
         .await?
         .read_to_end(&mut bytes)
         .map_err(export_failed)?;
