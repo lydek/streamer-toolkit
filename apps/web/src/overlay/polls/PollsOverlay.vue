@@ -32,7 +32,7 @@ import { shortClockText } from '../../clock'
 import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 import { tickWhile } from '../tick'
 import { formatNumber } from '../../format'
 
@@ -102,7 +102,7 @@ function receive(msg: Incoming) {
   }
 }
 
-const stop = connectOverlaySocket<Incoming>('polls', receive)
+const stop = connectOverlayFeed<Incoming>('polls', receive)
 onBeforeUnmount(stop)
 </script>
 

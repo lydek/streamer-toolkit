@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import vue from '@vitejs/plugin-vue'
 import { type Plugin, type PreviewServer, type ViteDevServer, defineConfig, normalizePath } from 'vite'
-import { devServer } from '../dev-server.ts'
+import { PREVIEW_PATHS, devServer } from '../dev-server.ts'
 import app, { woff2Icons } from '../vite.config.ts'
 
 const here = import.meta.dirname
@@ -28,6 +28,7 @@ const CSP =
   "base-uri 'none'; form-action 'none'"
 // Only for accept.mjs's negative control, which builds into its own folder.
 const noCsp = !!process.env.PROTOTYPE_NO_CSP
+
 
 // A header on every response as well as the meta tag: a same-origin frame of anything without them (a 404, an HTML file
 // under a path devServer() leaves alone) would hand the page that frame's own unrestricted fetch and WebSocket.
@@ -250,7 +251,7 @@ export default defineConfig(({ command, isPreview }) => ({
     emptyOutDir: true,
     rollupOptions: {
       input: Object.fromEntries(
-        ['admin', 'overlay/chat', 'overlay/alerts', 'overlay/checkin'].map((p) => [p.replace('/', '-'), resolve(here, p, 'index.html')]),
+        ['admin', ...PREVIEW_PATHS.map((path) => path.slice(1, -1))].map((p) => [p.replace('/', '-'), resolve(here, p, 'index.html')]),
       ),
     },
   },

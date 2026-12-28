@@ -178,15 +178,26 @@ async fn admin_gets_csp_and_spa_fallback() {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::OK, "{uri}");
-        // Same-origin pages could reach the admin IPC capability if framed: only the preview page may be.
+        // Same-origin pages could reach the admin IPC capability if framed: only the previewed overlays may be.
+        let framed = ["127.0.0.1", "localhost"].map(|host| {
+            [
+                "chat",
+                "alerts",
+                "checkin",
+                "break",
+                "warnings",
+                "leaderboard",
+                "polls",
+                "songs",
+                "counter",
+                "marathon",
+            ]
+            .map(|page| format!("http://{host}:47810/overlay/{page}/"))
+            .join(" ")
+        });
         assert_eq!(
             res.headers()[header::CONTENT_SECURITY_POLICY],
-            format!(
-                "{ADMIN_CSP}; frame-src http://127.0.0.1:47810/overlay/chat/ \
-                 http://127.0.0.1:47810/overlay/alerts/ http://127.0.0.1:47810/overlay/checkin/ \
-                 http://localhost:47810/overlay/chat/ http://localhost:47810/overlay/alerts/ \
-                 http://localhost:47810/overlay/checkin/"
-            )
+            format!("{ADMIN_CSP}; frame-src {}", framed.join(" "))
         );
         assert_eq!(
             res.headers()[header::REFERRER_POLICY],

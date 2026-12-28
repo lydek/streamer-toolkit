@@ -37,3 +37,18 @@ export function connectOverlaySocket<T>(kind: string, onMessage: (msg: T) => voi
     ws?.close()
   }
 }
+
+/**
+ * `connectOverlaySocket`, except in `?preview`: the admin UI frames that in a sandbox="allow-scripts" iframe, whose
+ * origin is `null` and cannot reach the Host's WebSocket, so the admin window posts the same messages instead
+ * (docs/architecture.md §5). Only its own are taken: location.origin is still the page URL's origin, which is the
+ * admin window's.
+ */
+export function connectOverlayFeed<T>(kind: string, onMessage: (msg: T) => void) {
+  if (!new URLSearchParams(location.search).has('preview')) return connectOverlaySocket(kind, onMessage)
+  const receive = (e: MessageEvent) => {
+    if (e.source === window.parent && e.origin === location.origin) onMessage(e.data as T)
+  }
+  window.addEventListener('message', receive)
+  return () => window.removeEventListener('message', receive)
+}

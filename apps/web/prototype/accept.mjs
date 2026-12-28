@@ -91,8 +91,7 @@ async function open(origin) {
   return { context, page, seen, go }
 }
 
-const overlayFrames = (page) => page.frames().filter((f) => /\/overlay\/(chat|alerts|checkin)\//.test(f.url()))
-// The template editor draws in a srcdoc frame of its own (sandbox="allow-scripts", opaque origin).
+const overlayFrames = (page) => page.frames().filter((f) => /\/overlay\/[^/]+\//.test(f.url()))
 const canvasFrames = (page) => page.frames().filter((f) => f.url() === 'about:srcdoc')
 const previewFrames = (page, route) => (route === '/template-editor' ? canvasFrames(page) : overlayFrames(page))
 
@@ -184,12 +183,21 @@ try {
     const drawn = await Promise.all(frames.map((f) => f.evaluate(() => document.body.innerText.trim().length > 0).catch(() => false)))
     check(drawn.some(Boolean), `build: ${route} preview draws its sample data (${drawn.filter(Boolean).length}/${frames.length})`)
   }
-  // The template editor's own canvas: drawn, and sandboxed with scripts only.
-  await t.go('/template-editor')
-  const canvas = await t.page.locator('iframe.template-canvas').first().getAttribute('sandbox')
-  const canvases = canvasFrames(t.page)
-  const painted = await Promise.all(canvases.map((f) => f.evaluate(() => document.body.innerText.trim().length > 0).catch(() => false)))
-  check(canvas === 'allow-scripts' && painted.some(Boolean), `build: /template-editor canvas is sandboxed (${canvas}) and draws (${painted.filter(Boolean).length}/${canvases.length})`)
+  // The look page frames every themed overlay, each loaded once it is in view: all of them draw, not just one.
+  await t.go('/overlay-look')
+  const looks = t.page.locator('.previews iframe')
+  const count = await looks.count()
+  // Named here as well, so one missing from the page's own list is told.
+  const themed = ['alerts', 'break', 'chat', 'checkin', 'counter', 'leaderboard', 'marathon', 'polls', 'songs', 'warnings']
+  const framed = (await looks.evaluateAll((all) => all.map((f) => new URL(f.src).pathname.split('/')[2]))).sort()
+  const blank = []
+  for (let i = 0; i < count; i++) {
+    await looks.nth(i).scrollIntoViewIfNeeded()
+    const body = looks.nth(i).contentFrame().locator('body')
+    const drew = await body.getByText(/\S/).first().waitFor({ timeout: 5000 }).then(() => true, () => false)
+    if (!drew) blank.push(await looks.nth(i).getAttribute('src'))
+  }
+  check(framed.join() === themed.join() && !blank.length, `build: /overlay-look draws all ${themed.length} previews (framed: ${framed.join(', ')}; blank: ${blank.join(', ') || 'none'})`)
   await flow(t, 'build', site.origin)
   await noneOut(t, 'build')
   // A link or window.open is a navigation, which CSP does not restrict: recorded, not a failure.

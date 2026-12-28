@@ -9,7 +9,7 @@ import { followAppearance } from '../appearance'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { clockText } from '../../clock'
 import type { Incoming } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 import { type Marathon, remainingMs } from './marathon'
 import { tickWhile } from '../tick'
 
@@ -44,7 +44,7 @@ function receive(msg: Incoming) {
   }
 }
 
-const stop = connectOverlaySocket<Incoming>('marathon', receive)
+const stop = connectOverlayFeed<Incoming>('marathon', receive)
 onBeforeUnmount(() => {
   stop()
   clearTimeout(hideTest)

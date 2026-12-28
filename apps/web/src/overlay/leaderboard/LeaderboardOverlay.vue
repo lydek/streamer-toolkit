@@ -16,7 +16,7 @@ import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
-import { connectOverlaySocket } from '../socket'
+import { connectOverlayFeed } from '../socket'
 import { formatNumber } from '../../format'
 
 type Boards = components['schemas']['LeaderboardPayload']
@@ -43,7 +43,7 @@ function receive(msg: Incoming) {
   }
 }
 
-const stop = connectOverlaySocket<Incoming>('leaderboard', receive)
+const stop = connectOverlayFeed<Incoming>('leaderboard', receive)
 onBeforeUnmount(stop)
 </script>
 
