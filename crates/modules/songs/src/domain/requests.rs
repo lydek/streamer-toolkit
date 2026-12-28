@@ -284,6 +284,10 @@ pub(crate) fn fill(template: &str, v: &ReplyVars) -> String {
         }
     }
     out.push_str(rest);
+    // The bot posts it as it is, so the viewer's words must not start a command here.
+    if template.contains(&var::braced(var::WORDS)) {
+        out = var::without_viewers_command(template, &out).to_owned();
+    }
     out
 }
 
@@ -377,6 +381,24 @@ mod tests {
             ),
             "小魚 點了「{觀眾}」第 3 首；你打了 {歌名} {計數:x} {未知}，2 天"
         );
+    }
+
+    #[test]
+    fn a_viewers_words_never_start_a_command() {
+        let vars = ReplyVars {
+            viewer: "小魚",
+            title: "",
+            artist: "",
+            position: None,
+            words: "!so /ban",
+            days: None,
+        };
+        assert_eq!(fill("{輸入} 找不到", &vars), "so /ban 找不到");
+        assert_eq!(fill("{歌手} {輸入}", &vars), "so /ban");
+        assert_eq!(fill("找不到 {輸入}", &vars), "找不到 !so /ban");
+        // The streamer's own command stays.
+        assert_eq!(fill("!log {輸入}", &vars), "!log !so /ban");
+        assert_eq!(fill("!log {觀眾}", &vars), "!log 小魚");
     }
 
     #[test]

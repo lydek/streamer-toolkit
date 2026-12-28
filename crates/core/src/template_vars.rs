@@ -24,6 +24,20 @@ pub fn hashed(name: &str) -> String {
     format!("#{name}#")
 }
 
+/// What other chat bots take as the start of a command.
+fn starts_command(c: char) -> bool {
+    matches!(c, '!' | '/' | '.')
+}
+
+/// `text`, `template` with a viewer's own words filled in, without a command those words would start: only a
+/// template that starts with one itself posts one.
+pub fn without_viewers_command<'a>(template: &str, text: &'a str) -> &'a str {
+    if template.trim_start().starts_with(starts_command) {
+        return text;
+    }
+    text.trim_start_matches(|c: char| starts_command(c) || c.is_whitespace())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
