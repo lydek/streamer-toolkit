@@ -108,7 +108,7 @@
           <template #head>
           <div class="sq-head">
             <h2 id="song-queue">{{ t('songs.upNext') }}</h2>
-            <span class="muted">{{ t('songs.count', { n: board.queued.length }) }}</span>
+            <span class="muted">{{ board.queued.length ? t('songs.countAbout', { n: board.queued.length, minutes: queueMinutes }) : t('songs.count', { n: 0 }) }}</span>
             <!-- Reviews come first; this shows only them while there are some. -->
             <div v-if="board.reviews.length" class="filters" role="group" :aria-label="t('songs.show')">
               <Button
@@ -361,6 +361,11 @@ const PREPARE_NEXT = 3
 const SUMMARY_NEXT = 5
 /** 加歌: how many matches show. */
 const MATCHES_SHOWN = 5
+/** How many of the latest sung songs tell how long one takes, and how long before any was. */
+const SONGS_TIMED = 10
+const SONG_MS = 4 * 60_000
+/** Shorter than any song: 唱完了 pressed several times in a row for songs sung before. */
+const SONG_LEAST_MS = 30_000
 
 const { t } = useI18n()
 const toast = useToast()
@@ -428,6 +433,29 @@ const singingMeta = computed(() => {
     last && t('songs.lastWas', { when: lastSungText(last, now.value) }),
   ].filter((m): m is string => !!m)
 })
+
+// 大約幾分鐘後: no song says how long it is, so the middle one of the latest sung, from its start to its finish, stands
+// for each. (The middle: a song left on for an hour changes nothing.)
+const songMs = computed(() => {
+  const took = board.value.sung
+    .flatMap((r) => (r.started_at && r.finished_at ? [Date.parse(r.finished_at) - Date.parse(r.started_at)] : []))
+    .filter((ms) => ms >= SONG_LEAST_MS)
+    .slice(0, SONGS_TIMED)
+    .sort((a, b) => a - b)
+  // Of an even number, halfway between the middle two.
+  const middle = took.slice(Math.ceil(took.length / 2) - 1, Math.floor(took.length / 2) + 1)
+  return middle.length ? middle.reduce((a, b) => a + b) / middle.length : SONG_MS
+})
+const minutes = (ms: number) => Math.round(ms / 60_000)
+/** What is left of the song being sung; one that runs long is about to end. */
+const leftMs = computed(() => {
+  const at = board.value.singing?.started_at
+  if (!board.value.singing) return 0
+  return at ? Math.max(0, songMs.value - Math.max(0, now.value - Date.parse(at))) : songMs.value
+})
+/** Minutes until each queued song starts. */
+const waits = computed(() => new Map(board.value.queued.map((r, i) => [r.id, minutes(leftMs.value + i * songMs.value)])))
+const queueMinutes = computed(() => minutes(leftMs.value + board.value.queued.length * songMs.value))
 
 /** Sung in the last 24 hours: marked in the results, and still open to be requested again. */
 const justSung = (s: Song) => !!s.last_sung_at && now.value - Date.parse(s.last_sung_at) < 86_400_000
@@ -522,7 +550,9 @@ const matches = computed(() => {
   return q ? songs.value.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(q)).slice(0, MATCHES_SHOWN) : []
 })
 const detail = (r: Request) =>
-  [r.artist, r.viewer && `@${r.viewer}`, r.points && t('songs.points'), r.random && t('songs.random')].filter(Boolean).join(' · ')
+  [r.artist, r.viewer && `@${r.viewer}`, r.points && t('songs.points'), r.random && t('songs.random'), waits.value.get(r.id) && t('songs.eta', { n: waits.value.get(r.id)! })]
+    .filter(Boolean)
+    .join(' · ')
 
 // Only the latest read is shown (a change pushed over the socket and a button can read at the same time).
 const load = latestOnly(
