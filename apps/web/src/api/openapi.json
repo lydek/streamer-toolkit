@@ -952,7 +952,7 @@
             }
           },
           "400": {
-            "description": "`bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, either cooldown over 3600 s, or more than 100 commands",
+            "description": "`bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, more than 100 replies, either cooldown over 3600 s, or more than 100 commands",
             "content": {
               "application/json": {
                 "schema": {
@@ -16722,6 +16722,13 @@
           "enabled": {
             "type": "boolean"
           },
+          "more": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 99 more sentences like `reply`, of which each use posts one at random; absent is none."
+          },
           "name": {
             "type": "string",
             "description": "One word, with or without its `!`, up to 25 characters; unique among every feature's commands."
@@ -16746,6 +16753,7 @@
           "name",
           "allowed",
           "reply",
+          "more",
           "cooldown_seconds",
           "viewer_cooldown_seconds",
           "enabled"
@@ -16765,6 +16773,13 @@
           },
           "id": {
             "type": "string"
+          },
+          "more": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The other sentences it may answer with, each use picking one of `reply` and these at random."
           },
           "name": {
             "type": "string",

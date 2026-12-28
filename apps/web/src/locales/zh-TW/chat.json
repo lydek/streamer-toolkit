@@ -224,7 +224,13 @@
     },
     "commands": {
       "heading": "指令",
+      "addLine": "再加一句",
+      "removeLine": "刪除第 {n} 句",
+      "undoRemove": "復原刪除的那句",
       "pasteLeft": "最多 {max} 句，有 {n} 句沒有貼上",
+      "line": "回覆第 {n} 句",
+      "oneOf": "每次隨機回其中一句（{count} 句）",
+      "lines": "共 {count} 句",
       "help": {
         "title": "變數說明",
         "close": "關閉",

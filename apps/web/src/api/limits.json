@@ -28,6 +28,7 @@
   },
   "bot": {
     "commandsMax": 100,
+    "repliesMax": 100,
     "returnDaysMax": 365,
     "timerNameMax": 50,
     "timersMax": 20

@@ -409,9 +409,11 @@ impl BotService {
                 .cooldowns
                 .take(&command.id, &m.user_id, shared, own, now);
         if ready {
+            let mut replies = command.more;
+            replies.push(command.reply);
             let args = m.text.trim_start().split_once(char::is_whitespace);
             place.send(Outgoing {
-                template: command.reply,
+                template: replies.swap_remove(fastrand::usize(..replies.len())),
                 viewer: Some(m.user_name.clone()),
                 amount: None,
                 command: Some(Typed {

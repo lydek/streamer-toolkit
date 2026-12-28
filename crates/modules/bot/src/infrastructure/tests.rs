@@ -110,7 +110,15 @@ async fn commands_are_added_edited_and_deleted_and_never_clash_with_another_feat
         .unwrap();
     assert_eq!(res.status(), StatusCode::CONFLICT);
     assert_eq!(json(res).await["label"], "死亡次數");
+    let several = |more: Vec<String>| {
+        let mut body = command("many", "一");
+        body["more"] = more.into();
+        body
+    };
     for bad in [
+        several(vec![" ".into()]),
+        several(vec!["字".repeat(501)]),
+        several(vec!["x".into(); 100]),
         command("two words", "x"),
         command("ok", " "),
         command("ok", &"字".repeat(501)),
@@ -128,11 +136,21 @@ async fn commands_are_added_edited_and_deleted_and_never_clash_with_another_feat
         .oneshot(req(
             Method::PUT,
             &format!("/api/admin/bot/commands/{id}"),
-            Some(command("dc", "改了")),
+            Some({
+                let mut body = command("dc", "改了");
+                body["more"] = serde_json::json!([" 第二句 ", "第三句"]);
+                body
+            }),
         ))
         .await
         .unwrap();
-    assert_eq!(json(res).await["name"], "dc");
+    let changed = json(res).await;
+    assert_eq!(changed["name"], "dc");
+    assert_eq!(changed["more"], serde_json::json!(["第二句", "第三句"]));
+    assert_eq!(
+        settings::load(&dir).bot.commands[0].more,
+        ["第二句", "第三句"]
+    );
     let res = app
         .clone()
         .oneshot(req(Method::GET, "/api/admin/bot/commands", None))

@@ -200,6 +200,7 @@
     "redeemed": "{name} 兌換了「{reward}」"
   },
   "varInput": {
+    "full": "已達字數上限（{max} 字）",
     "insert": "插入變數",
     "insertOne": "插入 {name}",
     "unknown": "{names} 不是這個欄位的變數，會照原樣顯示。"

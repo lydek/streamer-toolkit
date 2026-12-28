@@ -12,7 +12,7 @@
       <BotRefusal v-else-if="account?.state === 'signed_in' && account.refusal" :refusal="account.refusal" :login="account.login" />
       <p v-if="dropped && part === 'mine'" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
       <section v-if="part === 'mine'" class="tbl-wrap" aria-labelledby="bot-commands">
-        <ShownList ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${c.reply}`">
+        <ShownList ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${[c.reply, ...c.more].join(' ')}`">
         <template #head>
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
         </template>
@@ -57,7 +57,7 @@
             <tr
               v-for="c in items"
               :key="c.id"
-              v-memo="[c.name, c.reply, c.allowed, c.cooldown_seconds, c.viewer_cooldown_seconds, switches.of(c.id, c.enabled), picked.has(c.id), saving === c.id]"
+              v-memo="[c.name, c.reply, c.more, c.allowed, c.cooldown_seconds, c.viewer_cooldown_seconds, switches.of(c.id, c.enabled), picked.has(c.id), saving === c.id]"
               :data-command="c.id"
             >
               <th scope="row">
@@ -66,7 +66,10 @@
                   <code>!{{ c.name }}</code>
                 </span>
               </th>
-              <td :data-label="t('bot.commands.reply')" class="reply">{{ c.reply }}</td>
+              <td :data-label="t('bot.commands.reply')" class="reply">
+                {{ c.reply }}
+                <small v-if="c.more.length" class="note">{{ t('bot.commands.lines', { count: c.more.length + 1 }) }}</small>
+              </td>
               <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${c.allowed}`) }}</td>
               <td :data-label="t('bot.commands.cooldown')" class="quiet">{{ cooldowns(c) }}</td>
               <td :data-label="t('bot.commands.enabled')" class="num">
@@ -150,10 +153,14 @@
             </div>
             <ReplyLines :key="opened" v-model="replies" v-model:removed="removedLine" :known="knows(COMMAND_VARS, true, counters)" :max="limits.chat.messageMax" @field="field = $event" />
             <BotVarBar :field="field" :vars="COMMAND_VARS" in-dialog />
+            <!-- Each on its own, as each is sent: together they would pass the length the Host takes. -->
+            <div>
+              <BotReplyCheck v-for="(line, i) in replies" :key="i" :message="{ template: line, viewer: t('bot.try.sampleViewer'), args: '' }" />
+            </div>
           </div>
           <div class="field span2">
             <span id="cmd-try" class="sr-only">{{ t('bot.try.run') }}</span>
-            <BotTryIt :key="opened" :template="form.reply" command aria-labelledby="cmd-try" role="group" />
+            <BotTryIt :key="opened" :template="replies[Number(field.split('-')[2] ?? 0)] ?? form.reply" command aria-labelledby="cmd-try" role="group" />
           </div>
           <div class="field span2">
             <label for="cmd-allowed">{{ t('bot.commands.allowed') }}</label>
@@ -192,7 +199,6 @@ import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
-import Textarea from 'openvue/textarea'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
@@ -210,6 +216,7 @@ import BotTryIt from './BotTryIt.vue'
 import BotVarBar from './BotVarBar.vue'
 import { COMMAND_VARS } from './botVars'
 import FullPage from './FullPage.vue'
+import ReplyLines from './ReplyLines.vue'
 import VarHelp from './VarHelp.vue'
 import { knows } from './varBlocks'
 import { useCounterNames } from './counterNames'
@@ -264,7 +271,14 @@ function reveal() {
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)
 const removedLine = ref<{ at: number; text: string }>()
+const blank: Body = { name: '', reply: '', more: [], allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
 const form = reactive<Body>({ ...blank })
+const replies = computed({
+  get: () => [form.reply, ...(form.more ?? [])],
+  set: ([first = '', ...rest]: string[]) => Object.assign(form, { reply: first, more: rest }),
+})
+/** The sentence the chips insert into and 試試看 fills. */
+const field = ref('cmd-reply')
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const cooldown = (s: number) =>
@@ -279,8 +293,8 @@ const options = (usual: number[], own: number) =>
 const sharedOptions = computed(() => options(COOLDOWNS, form.cooldown_seconds))
 const viewerOptions = computed(() => options(VIEWER_COOLDOWNS, form.viewer_cooldown_seconds))
 const allowedOptions = computed(() => ALLOWED.map((value) => ({ value, label: t(`commands.allowed.${value}`) })))
-const body = ({ name, reply, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled }: Command): Body =>
-  ({ name, reply, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled })
+const body = ({ name, reply, more, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled }: Command): Body =>
+  ({ name, reply, more, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled })
 
 // Where each feature's command is changed. SO's names are fixed, and the song request command has no setting yet.
 const OWNER_PAGES: Record<string, string> = { checkin: '/checkin-rules', counter: '/counters' }
@@ -325,6 +339,7 @@ function edit(c?: Command) {
   editing.value = c
   // The box shows the command as it is typed in chat; the Host strips the "!".
   Object.assign(form, c ? { ...body(c), name: `!${c.name}` } : blank)
+  field.value = 'cmd-reply'
   deleting.value = false
   failed.value = ''
   opened.value++

@@ -97,10 +97,25 @@ pub struct BotCommand {
     /// UUID v7; its key in the command table is `bot.<id>`.
     pub id: String,
     pub reply: String,
+    /// The other sentences it may answer with: each use posts `reply` or one of these, at random.
+    #[serde(default)]
+    pub more: Vec<String>,
     /// Shared by everyone; 0: no cooldown.
     pub cooldown_seconds: u32,
     /// Each viewer's own; 0: no cooldown.
     #[serde(default)]
     pub viewer_cooldown_seconds: u32,
     pub enabled: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BotCommand;
+
+    #[test]
+    fn a_command_saved_with_one_reply_still_loads() {
+        let saved = r#"{ "id": "c1", "reply": "嗨", "cooldown_seconds": 30, "enabled": true }"#;
+        let command: BotCommand = serde_json::from_str(saved).unwrap();
+        assert_eq!((command.reply.as_str(), command.more.len()), ("嗨", 0));
+    }
 }
