@@ -27,6 +27,7 @@ struct Screen {
     song_requests: Arc<songs::Requests>,
     screen_tools: Arc<overlays::Overlays>,
     outbox: Arc<toolkit_core::outbox::Outbox>,
+    played: TaskTracker,
     redemption: Arc<redemption::RedemptionService>,
 }
 
@@ -54,6 +55,7 @@ pub(super) fn start_features(
         song_requests: screen.song_requests,
         screen_tools: screen.screen_tools,
         outbox: screen.outbox,
+        played: screen.played,
         redemption: screen.redemption,
     }
 }
@@ -360,11 +362,12 @@ fn start_screen(
         toolkit_core::outbox::Outbox::new(config.db.clone(), modules.clone(), subscriptions);
     outbox.start();
     // What each Twitch redemption played, from the modules that showed it, goes to the redemption module.
+    let writes = TaskTracker::new();
     let report_played: toolkit_core::presentation::ReportPlayed = {
-        let outbox = outbox.clone();
+        let (outbox, writes) = (outbox.clone(), writes.clone());
         Arc::new(move |played| {
             let outbox = outbox.clone();
-            tokio::spawn(async move {
+            writes.spawn(async move {
                 let event = toolkit_core::outbox::OutboxEvent {
                     id: uuid::Uuid::now_v7().to_string(),
                     event_type: toolkit_core::presentation::REDEMPTION_PLAYED.into(),
@@ -398,6 +401,7 @@ fn start_screen(
         song_requests,
         screen_tools,
         outbox,
+        played: writes,
         redemption,
     }
 }

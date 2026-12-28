@@ -13,6 +13,7 @@ pub(crate) fn router(composed: Composed) -> Router {
         protected,
         public,
         chat: _,
+        played: _,
         hotkeys: _,
     } = composed;
     let mut router = Router::new();
