@@ -17,7 +17,6 @@
         <!-- The message, then lines from other viewers one after another, to see a busy chat. -->
         <Button :label="t('simulate.burst')" icon="pi pi-comments" severity="secondary" :disabled="busy" @click="filled($event) && sendChat(BURST)" />
       </form>
-      <DrawerNotice />
     </template>
   </AppDrawer>
 </template>
@@ -31,7 +30,6 @@ import limits from '../api/limits.json'
 import AppDrawer from './AppDrawer.vue'
 import type { ChatLog } from './chatLog'
 import ChatNow from './ChatNow.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { BURST, simulateChat } from './simulate'

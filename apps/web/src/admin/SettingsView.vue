@@ -9,6 +9,7 @@
         :class="{ 'at-end': menuAtEnd }"
         :aria-label="t('settings.sections')"
         @scroll.passive="checkMenuEnd"
+        @focusin="revealFocusedTab"
       >
         <template v-for="s in SECTIONS" :key="s">
           <RouterLink :to="`/settings/${s}`" replace :aria-current="s === section ? 'page' : undefined">
@@ -81,7 +82,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
-import { revealCurrentTab } from './tabs'
+import { revealCurrentTab, revealFocusedTab } from './tabs'
 import { FEATURES, reloadModules, useModules } from './features'
 import SettingsAbout from './SettingsAbout.vue'
 import SettingsBackup from './SettingsBackup.vue'
@@ -379,6 +380,11 @@ onBeforeUnmount(() => {
   .settings-menu a {
     flex: none;
     white-space: nowrap;
+  }
+
+  /* Inside the link: the row cuts off what lies outside. */
+  .settings-menu a:focus-visible {
+    outline-offset: -2px;
   }
 
   /* The row keeps to the main sections; 功能 has its own search. */

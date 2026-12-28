@@ -1,19 +1,6 @@
 // 聊天過濾 layout in a real browser, API mocked.
 import { expect, test } from '@playwright/test'
-import { mockAdmin, zh } from './fixtures'
-
-const rule = { enabled: false, action: 'delete', timeout_seconds: 600 }
-const settings = {
-  terms: rule,
-  links: rule,
-  repeats: { ...rule, action: 'timeout', timeout_seconds: 60, seconds: 30, times: 3 },
-  emotes: { ...rule, count: 15 },
-  caps: { ...rule, count: 10 },
-  chars: { ...rule, action: 'timeout', timeout_seconds: 30, count: 12 },
-  blocked_terms: [],
-  allowed_urls: [],
-  exempt: { vips: true, subscribers: true, groups: [] },
-}
+import { chatFilterSettings as settings, mockAdmin, zh } from './fixtures'
 
 test('every rule row is as tall as the others, with or without number boxes', async ({ page }) => {
   await mockAdmin(page)

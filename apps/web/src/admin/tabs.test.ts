@@ -190,6 +190,17 @@ describe('revealCurrentTab', () => {
     expect(el.scrollLeft).toBe(100)
   })
 
+  it('scrolls a tab past the left edge in, clear of the fade, or to the start', () => {
+    const el = row(100, 180)
+    el.scrollLeft = 150
+    revealCurrentTab(el)
+    expect(el.scrollLeft).toBe(68)
+    const first = row(10, 90)
+    first.scrollLeft = 150
+    revealCurrentTab(first)
+    expect(first.scrollLeft).toBe(0)
+  })
+
   it('leaves a tab already in view, and a row with no current tab', () => {
     const el = row(20, 120)
     revealCurrentTab(el)

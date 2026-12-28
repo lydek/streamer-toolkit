@@ -2,7 +2,7 @@
 // alerts and check-ins, with the admin API mocked (file checks and storage are tested on the real Host in
 // crates/modules/sound); then the overlays of a real Host playing the chosen sounds.
 import { randomUUID } from 'node:crypto'
-import { type Page, expect, test } from '@playwright/test'
+import { type Locator, type Page, expect, test } from '@playwright/test'
 import type { components } from '../src/api/schema'
 import { mockAdmin, pickPath, scrollsSideways, zh, zhError } from './fixtures'
 import { HOST_PORT } from './ports'
@@ -442,6 +442,9 @@ test('channel point rewards each choose a sound and test it in OBS', async ({ pa
   await test.first().click()
   await expect(page.getByText(zh.rewardPlayback.tested)).toBeVisible()
   expect(played).toEqual(['/api/admin/sounds/s1/play'])
+  // The button, now 停止播放, stays inside the table.
+  const right = (at: Locator) => at.evaluate((el) => el.getBoundingClientRect().right)
+  expect(await right(page.getByRole('button', { name: zh.sound.stopInObs }))).toBeLessThanOrEqual(await right(page.locator('.playback-table')))
 
   // Deleting it, on the sound library page, lists both rewards that use it.
   s.sounds[0].used_by = ['reward.gone', 'reward.r1']

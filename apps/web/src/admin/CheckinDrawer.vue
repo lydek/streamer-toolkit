@@ -40,7 +40,6 @@
         />
         <Button type="submit" :label="t('simulate.sendCheckin')" icon="pi pi-send" :disabled="busy" />
       </form>
-      <DrawerNotice />
     </template>
   </AppDrawer>
 </template>
@@ -54,7 +53,6 @@ import { useI18n } from 'vue-i18n'
 import limits from '../api/limits.json'
 import type { Schemas } from './api'
 import AppDrawer from './AppDrawer.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import CheckinOutbox from './CheckinOutbox.vue'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'

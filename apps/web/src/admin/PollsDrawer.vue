@@ -1,7 +1,6 @@
 <template>
   <AppDrawer id="polls" :title="title" full-page="/polls">
     <template #actions>
-      <DrawerNotice />
     </template>
     <template #now>
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
@@ -63,7 +62,6 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
 import { useContest } from './contest'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { keepFocus, keepFocusWhile, secondPress } from './page'
 import { ReplaceFailed, startPoll } from './startPoll'

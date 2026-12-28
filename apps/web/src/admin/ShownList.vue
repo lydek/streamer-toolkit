@@ -182,14 +182,6 @@ defineExpose({
 })
 </script>
 
-<style>
-/* A card without a table has nothing to scroll sideways. As a scroll box it would cut off the pager's menus and
-   bind the pinned heading to itself, not the page. */
-.tbl-wrap:has(> .shown-head):not(:has(table)) {
-  overflow-x: clip;
-}
-</style>
-
 <style scoped>
 .shown-head {
   box-sizing: border-box;

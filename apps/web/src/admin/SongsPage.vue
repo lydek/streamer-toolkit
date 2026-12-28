@@ -832,7 +832,7 @@ p {
   gap: 0.5rem;
 }
 
-/* The title on the left, the KEY at its right; the KEY goes under a title too long to share the line. */
+/* The title on the left, the KEY at its right; on a phone the KEY goes under a title too long to share the line. */
 .st-body {
   display: flex;
   flex-wrap: wrap;
@@ -904,6 +904,11 @@ p {
 }
 
 @container view (max-width: 37.5rem) {
+  .st-name {
+    flex-basis: auto;
+    min-width: 0;
+  }
+
   .st-name b {
     font-size: 1.75rem;
   }

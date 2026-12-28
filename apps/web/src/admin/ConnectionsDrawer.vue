@@ -1,7 +1,6 @@
 <template>
   <AppDrawer id="connections" :title="t('home.connections')">
     <template #now>
-      <DrawerNotice />
       <h4>{{ t('twitch.heading') }}</h4>
       <TwitchSignIn :overview="overview" :busy="busy" :run="run" />
 
@@ -22,7 +21,6 @@ import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
 import { useDrawer } from './drawer'
-import DrawerNotice from './DrawerNotice.vue'
 import { type LiveState } from './liveState'
 import { obsLight } from './status'
 import { useHomeDrawer } from './homeDrawer'

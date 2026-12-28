@@ -198,6 +198,8 @@ ol > li {
 
 .names {
   display: inline-grid;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* The page in view keeps its name; the parts before it give way first. */
@@ -251,6 +253,34 @@ ol > li:last-child {
 .caret {
   color: var(--p-text-muted-color);
   font-size: 0.75rem;
+}
+
+/* Too narrow for two names: the group is its icon and what waits there, its name for screen readers alone, and the part
+   after it is cut to what is left. */
+@container path (max-width: 15rem) {
+  ol > li:last-child {
+    flex: 0 1 auto;
+  }
+
+  ol > li:first-child:not(:last-child) {
+    flex: none;
+  }
+
+  ol > li:first-child:not(:last-child) > .seg > .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  ol > li:first-child:not(:last-child) > .seg > .caret {
+    display: none;
+  }
+
+  .seg {
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
+  }
 }
 
 .drop {

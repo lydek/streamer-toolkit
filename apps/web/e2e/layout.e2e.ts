@@ -2,9 +2,9 @@
 // container (<40px), and no interactive control clipped off-screen. A child of a `.stack` column (style.css,
 // `align-items: flex-start`) has only its content's width, so one that is (or holds) a size container has none and
 // collapses to 0 (the Mixer rows and the scene items table did).
-import { type Page, expect, test } from '@playwright/test'
+import { type Locator, type Page, expect, test } from '@playwright/test'
 import { FEATURES } from '../src/admin/features'
-import { mockAdmin } from './fixtures'
+import { mockAdmin, toLiveHome, zh } from './fixtures'
 import { E2E_VIEWPORTS, collectLayoutIssues } from './layoutChecks'
 
 const PAGES = [
@@ -88,6 +88,71 @@ test('a button past the right edge counts as clipped, and a too-wide block as ov
   const issues = await collectLayoutIssues(page)
   expect(issues.clipped).toEqual([expect.stringMatching(/^button\("Far"\) right=\d+>\d+$/)])
   expect(issues.overflow).toBe(true)
+})
+
+/** The widths of a choice's options, line by line, and the room its last line leaves empty at the end. */
+const choiceLines = (choice: Locator) =>
+  choice.evaluate((box) => {
+    const lines = new Map<number, number[]>()
+    for (const o of box.querySelectorAll<HTMLElement>('.p-togglebutton')) lines.set(o.offsetTop, [...(lines.get(o.offsetTop) ?? []), o.offsetWidth])
+    const widths = [...lines.values()]
+    return { widths, empty: box.clientWidth - widths.at(-1)!.reduce((a, b) => a + b, 0) }
+  })
+
+for (const [width, height] of [[1280, 900], [390, 844]] as const)
+  test(`every home drawer holds its content at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await mock(page)
+    await page.goto('/admin/')
+    await toLiveHome(page)
+    const ids = await page.locator('[data-drawer-tile]').evaluateAll((tiles) => tiles.map((el) => (el as HTMLElement).dataset.drawerTile!))
+    expect(ids).toEqual(expect.arrayContaining(['bgm', 'alerts']))
+    const wide: string[] = []
+    for (const id of ids) {
+      await page.locator(`[data-drawer-tile="${id}"]`).click()
+      const content = page.locator('.drawer-content')
+      await expect(content).toBeVisible()
+      if (await content.evaluate((el) => el.scrollWidth > el.clientWidth)) wide.push(id)
+      if (id === 'alerts') {
+        // Two lines of three, all as wide as each other.
+        const { widths } = await choiceLines(content.locator('.p-selectbutton'))
+        expect.soft(widths.map((w) => w.length)).toEqual([3, 3])
+        expect.soft(Math.max(...widths.flat()) - Math.min(...widths.flat())).toBeLessThanOrEqual(1)
+      }
+      await page.locator('[data-drawer-close]').click()
+      await expect(content).toBeHidden()
+    }
+    expect(wide).toEqual([])
+  })
+
+test('a choice that wraps on a phone fills its lines', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mock(page)
+  // The sizes in the options' names make them too long for one line.
+  await page.route('**/api/admin/backup/sizes', (r) => r.fulfill({ json: { data: 90_000_000, media: 1_400_000_000 } }))
+  await page.goto('/admin/settings/backup')
+  const choice = page.getByRole('group', { name: zh.backup.choice })
+  await expect.poll(async () => (await choiceLines(choice)).widths.length).toBeGreaterThan(1)
+  expect((await choiceLines(choice)).empty).toBeLessThanOrEqual(1)
+})
+
+test('the overlay themes share one line on a wide page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await mock(page)
+  await page.goto('/admin/overlay-look')
+  const themes = page.locator('.themes > *')
+  await expect(themes).toHaveCount(3)
+  const tops = await themes.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+  expect(new Set(tops).size).toBe(1)
+})
+
+test('an empty song list shows its icon clear of the search bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await mock(page)
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  await page.goto('/admin/song-list')
+  const [bar, icon] = await Promise.all([page.locator('.list-bar').boundingBox(), page.locator('.tbl-wrap .empty > .pi').boundingBox()])
+  expect(icon!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height)
 })
 
 test('the break card is in the middle of OBS’s picture, as large a part of it as in the preview', async ({ page }) => {

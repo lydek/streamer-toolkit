@@ -256,3 +256,17 @@ export const scrollsSideways = (target: Page | Locator) =>
   'goto' in target
     ? target.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
     : target.evaluate((el) => el.scrollWidth > el.clientWidth)
+
+const filterRule = { enabled: false, action: 'delete', timeout_seconds: 600 }
+/** 聊天過濾 with every rule off and both lists empty. */
+export const chatFilterSettings = {
+  terms: filterRule,
+  links: filterRule,
+  repeats: { ...filterRule, action: 'timeout', timeout_seconds: 60, seconds: 30, times: 3 },
+  emotes: { ...filterRule, count: 15 },
+  caps: { ...filterRule, count: 10 },
+  chars: { ...filterRule, action: 'timeout', timeout_seconds: 30, count: 12 },
+  blocked_terms: [],
+  allowed_urls: [],
+  exempt: { vips: true, subscribers: true, groups: [] },
+}

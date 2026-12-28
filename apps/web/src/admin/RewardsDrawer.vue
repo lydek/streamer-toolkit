@@ -1,7 +1,6 @@
 <template>
   <AppDrawer id="rewards" :title="title" full-page="/rewards">
     <template #actions>
-      <DrawerNotice />
     </template>
     <template #now>
       <!-- On is open for redemption. Only the toolkit's own rewards can be paused; the Twitch dashboard's are read-only. -->
@@ -41,7 +40,6 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
 import { useDrawer } from './drawer'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { keepFocusWhile } from './page'
 import { latestOnly } from './latest'

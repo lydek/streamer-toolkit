@@ -1,7 +1,6 @@
 <template>
   <AppDrawer id="avatar" :title="title" full-page="/avatar">
     <template #actions>
-      <DrawerNotice />
     </template>
     <template #now>
       <!-- Why every button is greyed. -->
@@ -45,7 +44,6 @@ import AppDrawer from './AppDrawer.vue'
 import { FACES, runSeconds } from './avatarSteps'
 import { DRAWER_ROWS, useDrawer } from './drawer'
 import DrawerMore from './DrawerMore.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { latestOnly } from './latest'
 import type { LiveState } from './liveState'

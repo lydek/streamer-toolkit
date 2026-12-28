@@ -35,7 +35,6 @@
         </template>
         <Button type="submit" :label="t('simulate.sendAlert')" icon="pi pi-send" :disabled="busy" />
       </form>
-      <DrawerNotice />
     </template>
   </AppDrawer>
 </template>
@@ -50,7 +49,6 @@ import { useI18n } from 'vue-i18n'
 import limits from '../../../src/api/limits.json'
 import { ALERT_KINDS, type AlertKind } from '../../../src/overlay/alerts/alerts'
 import AppDrawer from '../../../src/admin/AppDrawer.vue'
-import DrawerNotice from '../../../src/admin/DrawerNotice.vue'
 import { useHomeDrawer } from '../../../src/admin/homeDrawer'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
 import RecentAlerts from '../../../src/admin/RecentAlerts.vue'

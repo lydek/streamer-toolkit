@@ -9,6 +9,7 @@
         <span id="sim-kind">{{ t('simulate.kind') }}</span>
         <SelectButton
           v-model="simAlert.kind"
+          class="kinds"
           :options="ALERT_KINDS"
           :option-label="(k: AlertKind) => t(`alerts.kinds.${k}`)"
           :allow-empty="false"
@@ -34,7 +35,6 @@
         </template>
         <Button type="submit" :label="t('simulate.sendAlert')" icon="pi pi-send" :disabled="busy" />
       </form>
-      <DrawerNotice />
     </template>
   </AppDrawer>
 </template>
@@ -49,7 +49,6 @@ import { useI18n } from 'vue-i18n'
 import limits from '../api/limits.json'
 import { ALERT_KINDS, type AlertKind } from '../overlay/alerts/alerts'
 import AppDrawer from './AppDrawer.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'
 import RecentAlerts from './RecentAlerts.vue'
@@ -74,3 +73,15 @@ const sendAlert = () =>
     notify(t('simulate.alertSent'), false)
   })
 </script>
+
+<style scoped>
+/* Six kinds take two rows or more: equal columns that leave no empty place, so the lines between them meet. */
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+}
+
+.kinds :deep(.p-togglebutton .p-togglebutton-content) {
+  padding-inline: 0.25rem;
+}
+</style>

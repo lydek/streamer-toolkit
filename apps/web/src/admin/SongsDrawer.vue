@@ -2,7 +2,6 @@
   <AppDrawer id="songs" :title="title" full-page="/songs">
     <template #actions>
       <ObsStatusLink overlay="/overlay/songs/" />
-      <DrawerNotice />
     </template>
     <template #now>
       <!-- The song being sung with 唱完了, and the next three, as on the song request page. -->
@@ -51,7 +50,6 @@ import { ApiError, type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
 import BoothChip from './BoothChip.vue'
 import { useDrawer } from './drawer'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { latestOnly } from './latest'
 import ObsStatusLink from './ObsStatusLink.vue'

@@ -1,4 +1,5 @@
 import { ref, type Ref } from 'vue'
+import { revealFocusedTab } from './tabs'
 
 // Pixels a mouse moves before a press on the row turns into a drag rather than a click.
 const DRAG_FROM = 5
@@ -74,6 +75,6 @@ export function useSideScroll(row: Ref<HTMLElement | undefined>) {
     atEnd,
     check,
     click,
-    on: { pointerdown, pointermove, pointerup, pointercancel, wheel, scroll: check, dragstart: (e: DragEvent) => e.preventDefault() },
+    on: { pointerdown, pointermove, pointerup, pointercancel, wheel, scroll: check, focusin: revealFocusedTab, dragstart: (e: DragEvent) => e.preventDefault() },
   }
 }

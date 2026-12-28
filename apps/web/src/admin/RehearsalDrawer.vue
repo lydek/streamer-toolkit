@@ -1,7 +1,6 @@
 <template>
   <AppDrawer id="rehearsal" :title="title" full-page="/rehearsal">
     <template #actions>
-      <DrawerNotice />
     </template>
     <template #now>
       <ul class="rehearsal-list">
@@ -19,7 +18,6 @@
 import Button from 'openvue/button'
 import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { useLiveEvents } from './liveState'
 import { BUILT_IN, runBuiltIn, stopScript } from './rehearsal'

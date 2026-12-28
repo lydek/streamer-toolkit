@@ -71,6 +71,30 @@ for (const [width, most] of [
       expect(parts.slice(1).filter(([left], i) => left! < parts[i]![1]! - 1)).toEqual([])
     })
 
+test('in a narrow window the parts of the path never lie over each other, with a count beside the group', async ({ page }) => {
+  await open(page, '/admin/song-rules')
+  // More than fits in two digits, waiting in another group.
+  await page.route('**/api/admin/redemptions*', (r) => r.fulfill({ json: { total: 120, failed_writes: 0, items: [] } }))
+  await page.reload()
+  const path = page.locator('nav.crumb')
+  for (const width of [600, 620, 640, 641, 660, 680, 700, 728, 760, 832]) {
+    await page.setViewportSize({ width, height: 800 })
+    const over = () =>
+      path.evaluate((nav) => {
+        const parts = [...nav.querySelectorAll('ol > li > .slash, ol > li > .seg > :not(.sr-only), ol > li > .stack > button > *')]
+          .map((e) => e.getBoundingClientRect())
+          .filter((r) => r.width > 1)
+        const right = nav.getBoundingClientRect().right
+        return parts.filter((r, i) => r.right > (parts[i + 1]?.left ?? right) + 0.5).length
+      })
+    await expect.poll(over, `${width}px`).toBe(0)
+    await expect(path.locator('.pending-count')).toBeVisible()
+    // The page's name stays readable, and the group keeps its name for screen readers.
+    await expect.poll(() => path.locator('.stack > button .label').first().evaluate((e) => e.clientWidth), `${width}px`).toBeGreaterThan(30)
+    await expect(path.locator('ol > li').first().getByRole('button')).toHaveAccessibleName(new RegExp(`^${zh.nav.groups.song}\\s`))
+  }
+})
+
 test('modes shown as icons only never repeat one: the two moons wait behind 更多', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 })
   await open(page)

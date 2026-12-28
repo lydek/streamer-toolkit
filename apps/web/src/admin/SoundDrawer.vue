@@ -2,7 +2,6 @@
   <AppDrawer id="sound" :title="title" full-page="/sounds">
     <template #actions>
       <ObsStatusLink overlay="/overlay/sound/" />
-      <DrawerNotice />
     </template>
     <template #now>
       <p v-if="sounds.state === 'failed'" role="alert">{{ t('sound.loadFailed') }}</p>
@@ -28,7 +27,6 @@ import { DRAWER_ROWS } from './drawer'
 import DrawerMore from './DrawerMore.vue'
 import type { Schemas } from './api'
 import AppDrawer from './AppDrawer.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { testSound } from './simulate'

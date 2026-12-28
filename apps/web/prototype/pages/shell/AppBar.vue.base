@@ -756,8 +756,8 @@ onBeforeUnmount(() => {
     0 0.5rem 1rem -0.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
 }
 
-/* A phone keeps the icon alone. */
-@container top (max-width: 37.5rem) {
+/* The icon alone until the path beside it has room for its names. */
+@container top (max-width: 43rem) {
   .estop :deep(.p-button-label) {
     display: none;
   }

@@ -58,6 +58,7 @@ defineProps<{
 
 .field.end {
   justify-self: end;
+  max-width: 100%;
 }
 
 .hint {

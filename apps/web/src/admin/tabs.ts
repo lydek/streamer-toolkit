@@ -261,13 +261,24 @@ export function firstKeeping<T>(items: readonly T[], n: number, keep: (item: T) 
   return first
 }
 
-/** Scrolls a sideways tab row (never the page) so its current tab shows, clear of the row's 2rem edge fade. */
+/** Scrolls a sideways tab row (never the page) so its current tab shows. */
 export function revealCurrentTab(row: HTMLElement | null | undefined) {
   const tab = row?.querySelector<HTMLElement>('[aria-current]')
-  if (!row || !tab) return
+  if (row && tab) revealTab(row, tab)
+}
+
+/** On the row's `focusin`: the same for a tab the keyboard reached, since the browser leaves one that shows in part where
+    it is. Not for a press, which would move the tab away from the pointer. */
+export function revealFocusedTab(e: FocusEvent) {
+  const tab = e.target as HTMLElement
+  if (tab.matches(':focus-visible')) revealTab(e.currentTarget as HTMLElement, tab)
+}
+
+/** Clear of the row's 2rem edge fades. */
+function revealTab(row: HTMLElement, tab: HTMLElement) {
   const fade = 32
   const r = row.getBoundingClientRect()
   const c = tab.getBoundingClientRect()
-  if (c.left < r.left) row.scrollLeft -= r.left - c.left
+  if (c.left < r.left + fade) row.scrollLeft = Math.max(0, row.scrollLeft - (r.left + fade - c.left))
   else if (c.right > r.right - fade) row.scrollLeft += Math.min(c.right - (r.right - fade), c.left - r.left)
 }
