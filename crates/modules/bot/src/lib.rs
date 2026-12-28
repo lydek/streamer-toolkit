@@ -7,5 +7,5 @@ mod infrastructure;
 
 pub use application::{BotLookups, BotService, BoxFuture, ChatSender};
 pub use infrastructure::{
-    COMMANDS_MAX, RETURN_DAYS, TIMER_NAME_MAX_CHARS, TIMERS_MAX, openapi, routes,
+    COMMANDS_MAX, REPLIES_MAX, RETURN_DAYS, TIMER_NAME_MAX_CHARS, TIMERS_MAX, openapi, routes,
 };

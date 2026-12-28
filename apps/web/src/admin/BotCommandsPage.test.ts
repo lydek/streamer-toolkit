@@ -16,7 +16,7 @@ const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(nu
 const taken = () =>
   Promise.resolve({ error: { code: 'commands.taken', module: 'counter', label: '死亡次數' }, response: new Response(null, { status: 409 }) })
 
-const command = { id: 'c1', name: 'discord', allowed: 'subscriber', reply: '歡迎加入 <b>Discord</b>', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
+const command = { id: 'c1', name: 'discord', allowed: 'subscriber', reply: '歡迎加入 <b>Discord</b>', more: [], cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
 let list: unknown[]
 let others: unknown[]
 
@@ -86,7 +86,9 @@ it('lists the commands with their reply as text, and says how many messages were
 
 it('adds a command, saying which feature already has the name', async () => {
   const post = vi.fn((): Promise<unknown> => taken())
-  vi.spyOn(client, 'POST').mockImplementation(post as never)
+  // On a slow machine the form also asks what the reply would become.
+  vi.spyOn(client, 'POST').mockImplementation(((path: string, init: unknown) =>
+    path === '/api/admin/bot/preview' ? ok({ text: '', left: [] }) : (post as (...args: unknown[]) => unknown)(path, init)) as never)
   const w = await open()
   await button(w, t('bot.commands.add')).trigger('click')
   await w.get('#cmd-name').setValue('!死亡')
@@ -94,7 +96,7 @@ it('adds a command, saying which feature already has the name', async () => {
   await w.get('#cmd-form').trigger('submit')
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/bot/commands', {
-    body: { name: '!死亡', reply: '死了 {計數:死亡次數} 次', allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true },
+    body: { name: '!死亡', reply: '死了 {計數:死亡次數} 次', more: [], allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true },
   })
   expect(w.get('.command-dialog [role="alert"]').text()).toBe(t('errors.commands.taken', { feature: t('modules.names.counter'), label: '死亡次數' }))
 
@@ -127,6 +129,41 @@ it('shows the per-viewer cooldown when a command has one, and keeps it when savi
 
 const switchOf = (w: Awaited<ReturnType<typeof open>>, name: string) =>
   w.get<HTMLInputElement>(`[aria-label="${t('bot.commands.enableLabel', { name })}"]`)
+
+it('keeps every sentence of a reply: from the switch, and when one is changed, removed and brought back in the dialog', async () => {
+  list = [{ ...command, more: ['乙', '丙'] }]
+  const put = vi.fn<(...args: unknown[]) => unknown>(() => ok(command))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const sent = () => (put.mock.lastCall![1] as { body: { reply: string; more: string[] } }).body
+  const w = await open()
+  await switchOf(w, 'discord').setValue(false)
+  await flushPromises()
+  expect(sent()).toMatchObject({ enabled: false, reply: command.reply, more: ['乙', '丙'] })
+
+  await w.get(`[aria-label="${t('bot.commands.editLabel', { name: 'discord' })}"]`).trigger('click')
+  // A variable goes into the sentence last typed in.
+  const second = w.get<HTMLTextAreaElement>('#cmd-reply-1')
+  second.element.focus()
+  await second.trigger('focus')
+  second.element.setSelectionRange(1, 1)
+  await w.get('.command-dialog [data-var="user"]').trigger('click')
+  await flushPromises()
+  const texts = () => w.findAll<HTMLTextAreaElement>('.reply-lines textarea').map((a) => a.element.value)
+  const changed = second.element.value
+  expect(changed).not.toBe('乙')
+  expect(texts()).toEqual([command.reply, changed, '丙'])
+
+  // Removed, then asked about deleting the command and back: 復原 is still there.
+  await w.get(`[aria-label="${t('bot.commands.removeLine', { n: 2 })}"]`).trigger('click')
+  expect(texts()).toEqual([command.reply, '丙'])
+  await w.get('.command-dialog .delete').trigger('click')
+  await w.get('.command-dialog [autofocus]').trigger('click')
+  await w.get('.reply-lines .undo').trigger('click')
+  expect(texts()).toEqual([command.reply, changed, '丙'])
+  await w.get('#cmd-form').trigger('submit')
+  await flushPromises()
+  expect(sent()).toMatchObject({ reply: command.reply, more: [changed, '丙'] })
+})
 
 it('puts a switch back to what is saved when the save fails', async () => {
   vi.spyOn(client, 'PUT').mockImplementation((() => taken()) as never)
@@ -200,7 +237,7 @@ it('turns a command off from its switch, and deletes one after asking', async ()
   await flushPromises()
   expect(put).toHaveBeenCalledWith('/api/admin/bot/commands/{id}', {
     params: { path: { id: 'c1' } },
-    body: { name: 'discord', reply: '歡迎加入 <b>Discord</b>', allowed: 'subscriber', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: false },
+    body: { name: 'discord', reply: '歡迎加入 <b>Discord</b>', more: [], allowed: 'subscriber', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: false },
   })
 
   await w.get(`[aria-label="${t('bot.commands.editLabel', { name: 'discord' })}"]`).trigger('click')
@@ -280,7 +317,9 @@ it('lists other features’ commands read-only, and will not save a name one of 
   const said = () => (w.find('#cmd-name-clash').exists() ? w.get('#cmd-name-clash').text() : '')
   await w.get('#cmd-name').setValue(' !打卡 ')
   expect(said()).toContain(t('bot.commands.takenBy', { name: '!打卡', feature: t('bot.owners.checkin') }))
-  expect(w.get('#cmd-name-clash a').attributes('href')).toContain('/checkin-rules')
+  // Where to change it, but no link: leaving the page would drop what is typed.
+  expect(said()).toContain(t('bot.commands.editThere', { feature: t('bot.owners.checkin') }))
+  expect(w.find('.command-dialog a').exists()).toBe(false)
   expect(refused()).toBe(true)
   await w.get('#cmd-name').setValue('SO')
   expect(said()).toBe(t('bot.commands.takenFixed', { name: '!SO', feature: '推薦頻道' }))

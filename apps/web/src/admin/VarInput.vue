@@ -20,6 +20,7 @@
         <template v-for="(p, i) in pieces" :key="i"><span v-if="p.name !== undefined" class="var" :class="{ bad: !p.ok }">{{ p.ok ? p.name : p.text }}</span><template v-else>{{ p.text }}</template></template>
       </p>
       <p :id="warnId" class="warn" aria-live="polite">{{ warn }}</p>
+      <p class="full" role="status">{{ full }}</p>
     </div>
   </div>
 </template>
@@ -64,6 +65,11 @@ const warn = computed(() => {
   return bad.length ? t('varInput.unknown', { names: formatList(bad) }) : ''
 })
 
+const max = computed(() => Number(attrs.maxlength ?? Infinity))
+/** The text an insert did not fit into; typing anything lets go of it. */
+const refused = ref<string>()
+const full = computed(() => (model.value.length >= max.value || refused.value === model.value ? t('varInput.full', { max: max.value }) : ''))
+
 const warnId = useId()
 /** The warning too, while it says something, beside whatever the page already described the field with. */
 const describedBy = computed(() => [attrs['aria-describedby'], open.value && warn.value ? warnId : ''].filter(Boolean).join(' ') || undefined)
@@ -103,6 +109,7 @@ function commit() {
 }
 
 function put(text: string, from: number, to: number) {
+  if (model.value.length - (to - from) + text.length > max.value) return void (refused.value = model.value)
   typeInto(field.value!, from, to, text)
 }
 function insert(n: string) {
@@ -174,6 +181,12 @@ p {
   font-size: 0.8125rem;
 }
 
+.full {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+.full:empty,
 .warn:empty {
   display: none;
 }

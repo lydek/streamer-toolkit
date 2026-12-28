@@ -79,8 +79,13 @@ it('leaves the variable the caret is in, and a sample still selected, whole', as
 
 it('inserts nothing past the field’s limit, and disables what the field cannot use', async () => {
   const { field, chip } = setup('1234', 7, ['user'])
+  const note = () => document.querySelector('.var-bar .full')!.textContent
   await chip('user').trigger('click')
   expect(field.value).toBe('1234')
+  expect(note()).toBe(t('varInput.full', { max: 7 }))
+  field.dispatchEvent(new Event('input'))
+  await Promise.resolve()
+  expect(note()).toBe('')
   expect(chip('args').attributes('disabled')).toBeDefined()
   expect(chip('user').attributes('disabled')).toBeUndefined()
 })

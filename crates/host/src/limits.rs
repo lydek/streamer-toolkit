@@ -181,6 +181,7 @@ pub fn limits() -> Value {
         "roles": { "groupNameMax": ::viewers::GROUP_NAME_MAX },
         "bot": {
             "commandsMax": ::bot::COMMANDS_MAX,
+            "repliesMax": ::bot::REPLIES_MAX,
             "timersMax": ::bot::TIMERS_MAX,
             "timerNameMax": ::bot::TIMER_NAME_MAX_CHARS,
             "returnDaysMax": ::bot::RETURN_DAYS.end(),

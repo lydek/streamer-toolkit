@@ -13,6 +13,7 @@ const command = (name: string, reply: string, extra: Partial<Command> = {}): Com
   id: `c${++count}`,
   name,
   reply,
+  more: [],
   allowed: 'everyone',
   cooldown_seconds: 30,
   viewer_cooldown_seconds: 0,
@@ -22,6 +23,7 @@ const command = (name: string, reply: string, extra: Partial<Command> = {}): Com
 let commands = [
   command('discord', '歡迎加入 Discord：discord.gg/xxxx', { reply_en: 'Join our Discord: discord.gg/xxxx', viewer_cooldown_seconds: 300 }),
   command('歌單', '歌單在這裡：example.com/songs', { allowed: 'subscriber', cooldown_seconds: 60, enabled: false }),
+  command('運勢', '{觀眾} 今天大吉！做什麼都很順，記得把握機會。', { more: ['{觀眾} 今天小吉，慢慢來，好事會自己找上門。', '{觀眾} 今天諸事不宜……那就留在聊天室陪主播吧。'] }),
 ]
 
 commands = grow(commands, Infinity, (i) => command(word(i), line(i), { allowed: at(['everyone', 'subscriber', 'moderator'] as const, i) }))
@@ -61,14 +63,17 @@ let greetings: Schemas['BotGreetings'] = {
 
 // What the Host fills in, with the sample values it would have.
 function filled(body: Schemas['BotPreviewBody']): Schemas['BotPreview'] {
+  // Only a command has one, with or without words after it.
+  const target = body.args == null ? undefined : body.args.trim().split(/\s+/)[0]?.replace(/^@+/, '') || body.viewer || undefined
   const values: Record<string, string | undefined> = {
     user: body.viewer ?? undefined,
     觀眾: body.viewer ?? undefined,
     args: body.args ?? undefined,
     參數: body.args ?? undefined,
-    target: body.args?.replace(/^@/, '') || body.viewer || undefined,
+    target,
     amount: body.amount?.toString(),
     數量: body.amount?.toString(),
+    對象: target,
     followage: '3 個月',
     追隨時間: '3 個月',
     uptime: '1 小時 23 分鐘',
@@ -114,7 +119,7 @@ export default {
     post: (_, body) => {
       if (commandInvalid(body)) return new Fail('bot.invalid', 400)
       if (taken(named(body).name)) return new Fail('commands.taken', 409)
-      const added = { ...named(body), id: `c${++count}` }
+      const added = { ...named(body), more: body.more ?? [], id: `c${++count}` }
       commands = [...commands, added]
       return added
     },
@@ -137,7 +142,8 @@ export default {
   },
   '/api/admin/bot/other-commands': { get: () => others },
   '/api/admin/bot/status': { get: () => ({ dropped: 0 }) },
-  '/api/admin/bot/preview': { post: (_, body) => filled(body) },
+  // As the Host: one message of up to 500 characters.
+  '/api/admin/bot/preview': { post: (_, body) => ([...body.template].length > 500 ? new Fail('bot.invalid', 400) : filled(body)) },
   '/api/admin/bot/timers': {
     get: () => timers,
     post: (_, body) => {

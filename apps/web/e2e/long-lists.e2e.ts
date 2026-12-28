@@ -1,6 +1,9 @@
 // Rules for the lists that grow with use, on the pages with commands, counters, interactions and audio inputs.
 import { type Page, expect, test } from '@playwright/test'
+import type { components } from '../src/api/schema'
 import { mockAdmin, pushAdmin, scrollsSideways, zh } from './fixtures'
+
+type Schemas = components['schemas']
 
 const modules = ['chat', 'alerts', 'bot', 'counter', 'mixer', 'scene', 'avatar', 'checkin', 'redemption', 'sound', 'screen-tools'].map((id) => ({ id, enabled: true, closed: false }))
 const rows = <T>(make: (i: number) => T) => Array.from({ length: 20 }, (_, i) => make(i))
@@ -11,7 +14,7 @@ async function open(page: Page, path: string, width: number, textSize = 100, mor
   await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: textSize }))
   await page.route('**/api/admin/bot/commands', (r) =>
     r.fulfill({
-      json: rows((i) => ({ id: `c${i}`, name: `指令${i}`, reply: '歡迎加入 Discord，活動與開台通知都會貼在那裡', allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 60, enabled: true })),
+      json: rows((i) => ({ id: `c${i}`, name: `指令${i}`, reply: '歡迎加入 Discord，活動與開台通知都會貼在那裡', more: [], allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 60, enabled: true }) satisfies Schemas['BotCommandView']),
     }),
   )
   await page.route('**/api/admin/bot/other-commands', (r) => r.fulfill({ json: [] }))
@@ -170,7 +173,7 @@ test.describe('ticked commands', () => {
   test('leave the focus on the add button when the list is too short to search', async ({ page }) => {
     await open(page, 'commands', 1280)
     await page.route('**/api/admin/bot/commands', (r) =>
-      r.fulfill({ json: [{ id: 'c0', name: '指令0', reply: '嗨', allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }] }),
+      r.fulfill({ json: [{ id: 'c0', name: '指令0', reply: '嗨', more: [], allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }] satisfies Schemas['BotCommandView'][] }),
     )
     await page.reload()
     await pick(page, 0).check()

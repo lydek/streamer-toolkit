@@ -24,6 +24,8 @@ use crate::{
 use toolkit_core::time;
 
 pub const COMMANDS_MAX: usize = 100;
+/// The sentences one command can answer with, `reply` and `more` together.
+pub const REPLIES_MAX: usize = 100;
 pub const TIMERS_MAX: usize = 20;
 pub const TIMER_NAME_MAX_CHARS: usize = 50;
 const EVERY_MINUTES: std::ops::RangeInclusive<u32> = 5..=120;
@@ -47,6 +49,8 @@ pub struct BotCommandView {
     name: String,
     allowed: Allowed,
     reply: String,
+    /// The other sentences it may answer with, each use picking one of `reply` and these at random.
+    more: Vec<String>,
     /// Shared by everyone; 0: no cooldown.
     cooldown_seconds: u32,
     /// Each viewer's own; 0: no cooldown.
@@ -61,6 +65,9 @@ pub struct BotCommandBody {
     allowed: Allowed,
     /// Up to 500 characters; may use `{觀眾}`, `{計數:名稱}` and `{直播時長}`.
     reply: String,
+    /// Up to 99 more sentences like `reply`, of which each use posts one at random; absent is none.
+    #[serde(default)]
+    more: Vec<String>,
     /// Shared by everyone. 0–3600; 0 is no cooldown.
     cooldown_seconds: u32,
     /// Each viewer's own. 0–3600; 0 is no cooldown.
@@ -172,6 +179,7 @@ fn views(s: &BotService) -> Vec<BotCommandView> {
                 name: entry.name,
                 allowed: entry.allowed,
                 reply: c.reply.clone(),
+                more: c.more.clone(),
                 cooldown_seconds: c.cooldown_seconds,
                 viewer_cooldown_seconds: c.viewer_cooldown_seconds,
                 enabled: c.enabled,
@@ -188,10 +196,12 @@ pub(crate) async fn list_commands(State(s): State<Arc<BotService>>) -> Json<Vec<
 /// Saves command `id` (its name in the command table, the rest in the bot's settings) in one write.
 fn save(s: &BotService, id: &str, body: BotCommandBody, adding: bool) -> Response {
     let reply = body.reply.trim().to_owned();
+    let more: Vec<String> = body.more.iter().map(|r| r.trim().to_owned()).collect();
+    let fits = |r: &String| !r.is_empty() && r.chars().count() <= MESSAGE_MAX_CHARS;
     let name = command_name(&body.name);
     let (Some(name), true, true) = (
         name,
-        !reply.is_empty() && reply.chars().count() <= MESSAGE_MAX_CHARS,
+        more.len() < REPLIES_MAX && fits(&reply) && more.iter().all(fits),
         body.cooldown_seconds.max(body.viewer_cooldown_seconds) <= COOLDOWN_MAX_SECONDS,
     ) else {
         return error(StatusCode::BAD_REQUEST, "bot.invalid");
@@ -206,6 +216,7 @@ fn save(s: &BotService, id: &str, body: BotCommandBody, adding: bool) -> Respons
     let command = BotCommand {
         id: id.to_owned(),
         reply,
+        more,
         cooldown_seconds: body.cooldown_seconds,
         viewer_cooldown_seconds: body.viewer_cooldown_seconds,
         enabled: body.enabled,
@@ -250,7 +261,7 @@ fn save(s: &BotService, id: &str, body: BotCommandBody, adding: bool) -> Respons
     request_body = BotCommandBody,
     responses(
         (status = 200, body = BotCommandView),
-        (status = 400, description = "`bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, either cooldown over 3600 s, or more than 100 commands", body = ErrorBody),
+        (status = 400, description = "`bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, more than 100 replies, either cooldown over 3600 s, or more than 100 commands", body = ErrorBody),
         (status = 409, description = "`commands.taken`: another feature's command has the name", body = CommandTakenBody),
         (status = 500, description = "`settings.save_failed`", body = ErrorBody),
     )

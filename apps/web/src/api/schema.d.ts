@@ -4829,6 +4829,8 @@ export interface components {
              */
             cooldown_seconds: number;
             enabled: boolean;
+            /** @description Up to 99 more sentences like `reply`, of which each use posts one at random; absent is none. */
+            more?: string[];
             /** @description One word, with or without its `!`, up to 25 characters; unique among every feature's commands. */
             name: string;
             /** @description Up to 500 characters; may use `{觀眾}`, `{計數:名稱}` and `{直播時長}`. */
@@ -4849,6 +4851,8 @@ export interface components {
             cooldown_seconds: number;
             enabled: boolean;
             id: string;
+            /** @description The other sentences it may answer with, each use picking one of `reply` and these at random. */
+            more: string[];
             /** @description Without its `!`. */
             name: string;
             reply: string;
@@ -10501,7 +10505,7 @@ export interface operations {
                     "application/json": components["schemas"]["BotCommandView"];
                 };
             };
-            /** @description `bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, either cooldown over 3600 s, or more than 100 commands */
+            /** @description `bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, more than 100 replies, either cooldown over 3600 s, or more than 100 commands */
             400: {
                 headers: {
                     [name: string]: unknown;

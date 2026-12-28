@@ -37,6 +37,7 @@
       <span v-if="inDialog" class="to-counters">{{ t('bot.vars.toCounters') }}</span>
       <RouterLink v-else to="/counters">{{ t('bot.vars.toCounters') }}</RouterLink>
     </div>
+    <small class="full" role="status">{{ full ? t('varInput.full', { max: full }) : '' }}</small>
   </div>
 </template>
 
@@ -60,6 +61,8 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+/** The limit a variable did not fit under, when nothing around the field has said so. */
+const full = ref(0)
 
 const menu = useId()
 // A brace in a name would end the variable early.
@@ -94,6 +97,12 @@ function insert(v: BotVar, value?: string) {
   const text = value === undefined ? token(v) : `{${VAR_NAMES[v]}:${value}}`
   const caret = el.selectionStart ?? el.value.length
   const [start, end] = insertSpot(el.value, caret, el.selectionEnd ?? caret)
+  full.value = 0
+  if (el.maxLength >= 0 && el.value.length - (end - start) + text.length > el.maxLength) {
+    if (el.dispatchEvent(new Event('field-full', { bubbles: true, cancelable: true }))) full.value = el.maxLength
+    el.addEventListener('input', () => (full.value = 0), { once: true })
+    return
+  }
   typeInto(el, start, end, text)
   const sample = value === undefined && VAR_SAMPLES[v]
   // Right before the closing brace.
@@ -116,6 +125,15 @@ function saveUndone(e: Event) {
   flex-wrap: wrap;
   gap: 0.375rem;
   margin-top: 0.375rem;
+}
+
+.full {
+  flex-basis: 100%;
+  color: var(--p-text-muted-color);
+}
+
+.full:empty {
+  display: none;
 }
 
 /* By the chip that opens it, where the browser places a popover so; flipped up when there is no room below. One size

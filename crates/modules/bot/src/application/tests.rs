@@ -94,6 +94,7 @@ fn bot(commands: &[(&str, Allowed, &str, u32, bool)]) -> Bot {
             reply: (*reply).into(),
             cooldown_seconds: *cooldown,
             viewer_cooldown_seconds: 0,
+            more: Vec::new(),
             enabled: *enabled,
         });
         let all = saved.clone();
@@ -192,6 +193,25 @@ async fn simulated_chat_never_makes_it_post_and_neither_does_a_bot_that_is_off_o
     settle().await;
     assert!(posted(&b).is_empty());
     assert_eq!(b.service.dropped(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_command_with_several_replies_posts_one_of_them_each_time() {
+    let b = bot(&[("hi", Allowed::Everyone, "甲 {觀眾}", 0, true)]);
+    b.service.bot_commands.write().unwrap()[0].more = vec!["乙 {觀眾}".into()];
+    // Within the thirty-second limit; all nineteen the same has a chance of 2 in 2^19.
+    for id in 0..19 {
+        b.service.receive_chat(
+            &message(&id.to_string(), "7", "!hi", vec![]),
+            Source::Twitch,
+        );
+    }
+    settle().await;
+    let mut said = posted(&b);
+    assert_eq!(said.len(), 19);
+    said.sort();
+    said.dedup();
+    assert_eq!(said, ["乙 小魚", "甲 小魚"]);
 }
 
 #[tokio::test(start_paused = true)]
