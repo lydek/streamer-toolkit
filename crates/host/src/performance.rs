@@ -1,5 +1,5 @@
 //! 效能 (troubleshooting): this computer's CPU and memory, this app's, and OBS's CPU, dropped frames and stream
-//! bitrate, sampled every 2 seconds. Dropped frames and bitrate come from the last 60 seconds of OBS counters; above
+//! bitrate, sampled every 2 seconds; this computer's and this app's only while the page is open. Dropped frames and bitrate come from the last 60 seconds of OBS counters; above
 //! 5 % dropped the page warns. Admin route; the caller adds the token check.
 
 use std::{
@@ -11,12 +11,15 @@ use std::{
 use axum::{Json, Router, extract::State, routing::get};
 use serde::{Deserialize, Serialize};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
+use tokio::sync::watch;
 use toolkit_core::streaming::{StreamingSoftware, StreamingStats};
 use utoipa::ToSchema;
 
 use crate::obs::ObsLink;
 
 const EVERY: Duration = Duration::from_secs(2);
+/// How long after the last look the page still counts as open; it asks every 2 seconds.
+const WATCHED: Duration = Duration::from_secs(10);
 /// The window dropped frames and bitrate are worked out over.
 const WINDOW: Duration = Duration::from_secs(60);
 /// Dropped frames above this share of the window warn.
@@ -95,14 +98,17 @@ fn push(readings: &mut VecDeque<Reading>, reading: Reading) {
 #[derive(Clone)]
 pub(crate) struct PerformanceState {
     latest: Arc<Mutex<Option<Performance>>>,
+    looks: watch::Sender<Option<Instant>>,
 }
 
 /// Samples every 2 seconds. Needs a Tokio runtime.
 pub(crate) fn start(obs: Arc<ObsLink>) -> PerformanceState {
     let state = PerformanceState {
         latest: Arc::default(),
+        looks: watch::channel(None).0,
     };
     let latest = state.latest.clone();
+    let mut looks = state.looks.subscribe();
     // The first CPU reading opens Windows' performance counters, which blocks for 0.4 s or more. A plain thread
     // rather than `spawn_blocking`: dropping a runtime waits for its blocking tasks.
     let (opened, open) = tokio::sync::oneshot::channel();
@@ -125,17 +131,40 @@ pub(crate) fn start(obs: Arc<ObsLink>) -> PerformanceState {
         };
         let me = Pid::from_u32(std::process::id());
         let mut readings: VecDeque<Reading> = VecDeque::new();
+        let mut was_watched = false;
         let mut tick = tokio::time::interval(EVERY);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            tick.tick().await;
-            system.refresh_cpu_usage();
-            system.refresh_memory();
-            system.refresh_processes_specifics(
-                ProcessesToUpdate::Some(&[me]),
-                true,
-                ProcessRefreshKind::nothing().with_cpu().with_memory(),
-            );
+            // The page opening does not wait for the next tick.
+            tokio::select! {
+                _ = tick.tick() => {}
+                look = looks.wait_for(|look| !was_watched && is_watched(*look)) => {
+                    // The Host is gone, and with it everyone who could look.
+                    if look.is_err() {
+                        return;
+                    }
+                }
+            }
+            let watched = is_watched(*looks.borrow());
+            // Reading this app's own numbers walks every process, 20 ms each time.
+            let mut read_system = || {
+                system.refresh_cpu_usage();
+                system.refresh_memory();
+                system.refresh_processes_specifics(
+                    ProcessesToUpdate::Some(&[me]),
+                    true,
+                    ProcessRefreshKind::nothing().with_cpu().with_memory(),
+                );
+            };
+            if watched {
+                read_system();
+                if !was_watched {
+                    // CPU use is measured since the last read, which may be hours old.
+                    tokio::time::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL).await;
+                    read_system();
+                }
+            }
+            was_watched = watched;
             let obs_now = match obs.stats().await {
                 Ok(stats) => {
                     push(
@@ -157,6 +186,10 @@ pub(crate) fn start(obs: Arc<ObsLink>) -> PerformanceState {
                     None
                 }
             };
+            if !watched {
+                *latest.lock().unwrap() = None;
+                continue;
+            }
             let process = system.process(me);
             let mb = |bytes: u64| bytes / (1024 * 1024);
             let sample = Performance {
@@ -177,13 +210,17 @@ pub(crate) fn start(obs: Arc<ObsLink>) -> PerformanceState {
     state
 }
 
+fn is_watched(look: Option<Instant>) -> bool {
+    look.is_some_and(|at| at.elapsed() < WATCHED)
+}
+
 pub(crate) fn routes(state: PerformanceState) -> Router {
     Router::new()
         .route("/api/admin/performance", get(performance))
         .with_state(state)
 }
 
-/// The latest sample; `null` until the first one (2 seconds after start).
+/// The latest sample; `null` until the first one after the page opens, within a second or so.
 #[utoipa::path(
     get,
     path = "/api/admin/performance",
@@ -191,6 +228,7 @@ pub(crate) fn routes(state: PerformanceState) -> Router {
     responses((status = 200, body = Option<Performance>))
 )]
 pub(crate) async fn performance(State(s): State<PerformanceState>) -> Json<Option<Performance>> {
+    s.looks.send_replace(Some(Instant::now()));
     Json(s.latest.lock().unwrap().clone())
 }
 

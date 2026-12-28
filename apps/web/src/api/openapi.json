@@ -7973,7 +7973,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "The latest sample; `null` until the first one (2 seconds after start).",
+        "summary": "The latest sample; `null` until the first one after the page opens, within a second or so.",
         "operationId": "performance",
         "responses": {
           "200": {

@@ -70,3 +70,33 @@ it('reads again after a failed read', async () => {
   vi.advanceTimersByTime(2000)
   expect(get).toHaveBeenCalledTimes(2)
 })
+
+it('stops reading once it is gone, also with an answer still on its way', async () => {
+  vi.useFakeTimers()
+  let answer!: () => void
+  const get = vi.spyOn(client, 'GET').mockImplementation(
+    (() => new Promise((done) => (answer = () => done({ data: null, response: new Response(null, { status: 200 }) })))) as never,
+  )
+  mount(PerformancePanel, { global: { plugins: [i18n] } }).unmount()
+  answer()
+  await flushPromises()
+  vi.advanceTimersByTime(6000)
+  expect(get).toHaveBeenCalledTimes(1)
+})
+
+it('stops reading once it is gone, also with both the first numbers and the next sample waited for', async () => {
+  vi.useFakeTimers()
+  const answers: (() => void)[] = []
+  const get = vi.spyOn(client, 'GET').mockImplementation(
+    (() => new Promise((done) => answers.push(() => done({ data: null, response: new Response(null, { status: 200 }) })))) as never,
+  )
+  const wrapper = mount(PerformancePanel, { global: { plugins: [i18n] } })
+  await vi.advanceTimersByTimeAsync(1800)
+  answers[0]!()
+  await vi.advanceTimersByTimeAsync(200)
+  answers[1]!()
+  await vi.advanceTimersByTimeAsync(0)
+  wrapper.unmount()
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(get).toHaveBeenCalledTimes(2)
+})
