@@ -2378,7 +2378,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The latest sample; `null` until the first one (2 seconds after start). */
+        /** The latest sample; `null` until the first one after the page opens, within a second or so. */
         get: operations["performance"];
         put?: never;
         post?: never;

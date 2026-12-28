@@ -57,11 +57,16 @@ const metrics = computed(() => {
 
 // A read still waiting when the next tick comes is not doubled; the tick is skipped.
 let loading = false
+let gone = false
+let first: ReturnType<typeof setTimeout> | undefined
 async function load() {
-  if (loading) return
+  if (gone || loading) return
   loading = true
   try {
     perf.value = await api(client.GET('/api/admin/performance'))
+    // The Host reads this computer's numbers only while the page is open; the first are there in a moment.
+    clearTimeout(first)
+    if (!perf.value && !gone) first = setTimeout(() => void load(), 500)
   } catch {
     // The last numbers stay until the next sample.
   } finally {
@@ -71,7 +76,11 @@ async function load() {
 
 // The Host samples every 2 s.
 const timer = setInterval(() => void load(), 2000)
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  gone = true
+  clearInterval(timer)
+  clearTimeout(first)
+})
 void load()
 </script>
 
