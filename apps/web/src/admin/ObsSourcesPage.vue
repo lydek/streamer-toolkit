@@ -109,14 +109,8 @@
           </td>
           <td class="c-size" :data-label="t('obsSources.size')">{{ sizeText(r.entry.size, t) }}</td>
           <td class="end">
-            <Button
-              v-if="r.url"
-              :label="t('obsSources.copy')"
-              icon="pi pi-copy"
-              text
-              :aria-label="t('obsSources.copyFor', { name: rowName(r) })"
-              @click="copy(r.url)"
-            />
+            <!-- shortcut: under `tauri dev` this is the Vite URL, which works only while Vite runs. -->
+            <CopyButton v-if="r.url" :text="origin + r.url" :name="t('copy.overlay', { name: rowName(r) })" />
           </td>
         </tr>
       </tbody>
@@ -136,6 +130,7 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import ConfirmDialog from './ConfirmDialog.vue'
+import CopyButton from './CopyButton.vue'
 import LoadFailed from './LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { useModules } from './features'
@@ -151,6 +146,7 @@ import { keepFocus, keepFocusWhile } from './page'
 import { latestOnly } from './latest'
 
 const { t } = useI18n()
+const { origin } = location
 const toast = useToast()
 const { modules } = useModules()
 
@@ -272,16 +268,6 @@ const shows = (r: OverlayRow) =>
   r.board
     ? t('obsSources.boardShows', { board: t(`overlay.leaderboard.${r.board.board}`), period: t(`leaderboard.periods.${r.board.period}`) })
     : t(`obsSources.desc.${r.entry.id}`)
-
-async function copy(path: string) {
-  try {
-    // shortcut: under `tauri dev` this is the Vite URL, which works only while Vite runs.
-    await navigator.clipboard.writeText(`${location.origin}${path}`)
-    toast.add(successToast(t('chat.copied')))
-  } catch {
-    toast.add(errorToast(t('chat.copyFailed')))
-  }
-}
 
 void load()
 // Scenes and items come and go with OBS; read the sources again when its state changes.

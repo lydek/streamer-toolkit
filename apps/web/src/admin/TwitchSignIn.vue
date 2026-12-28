@@ -5,7 +5,7 @@
   <!-- Settings keeps 登入 Twitch in view and the Client ID in its fold below, open while there is none. -->
   <form v-else-if="(!overview.client_id && place !== 'settings') || editingClientId" @submit.prevent="saveClientId">
     <i18n-t keypath="twitch.guide" tag="p" scope="global">
-      <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
+      <template #url><code>{{ TWITCH_REDIRECT_URL }}</code><CopyButton :text="TWITCH_REDIRECT_URL" name="Redirect URL" /></template>
     </i18n-t>
     <label for="client-id">{{ t('twitch.clientId') }}</label>
     <InputText id="client-id" ref="primary" v-model="clientIdInput" autocomplete="off" required />
@@ -23,12 +23,14 @@
 
     <div v-else-if="overview.status.state === 'pending'" class="stack">
       <p>{{ t(place === 'settings' ? 'settings.twitch.enterCode' : 'twitch.enterCode') }}</p>
-      <p class="user-code" aria-live="polite">{{ overview.status.user_code }}</p>
+      <div class="code-row">
+        <p class="user-code" aria-live="polite">{{ overview.status.user_code }}</p>
+        <!-- The default browser may not be the one signed in to the stream's account: the code can be pasted there. -->
+        <CopyButton :text="overview.status.user_code" :name="t('copy.code')" />
+      </div>
       <p class="muted">{{ codeLeft(overview.status.expires_at_ms) }}</p>
       <div class="row">
         <Button ref="primary" :label="t('twitch.openActivate')" icon="pi pi-external-link" @click="openActivate" />
-        <!-- The default browser may not be the one signed in to the stream's account: the code can be pasted there. -->
-        <Button :label="t('twitch.copyCode')" icon="pi pi-copy" severity="secondary" @click="copyCode(overview.status.user_code)" />
         <Button v-if="place !== 'drawer'" :label="t('twitch.cancel')" text :disabled="busy" @click="logout" />
       </div>
     </div>
@@ -51,7 +53,7 @@
           <template #hint>
             <span id="client-id-hint">
               <i18n-t keypath="settings.twitch.guide" scope="global">
-                <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
+                <template #url><code>{{ TWITCH_REDIRECT_URL }}</code><CopyButton :text="TWITCH_REDIRECT_URL" name="Redirect URL" /></template>
               </i18n-t>
             </span>
           </template>
@@ -73,8 +75,9 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import ConfirmDialog from './ConfirmDialog.vue'
+import CopyButton from './CopyButton.vue'
 import FormRow from './FormRow.vue'
-import { errorToast, successToast } from './toasts'
+import { successToast } from './toasts'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
 import { formatMinSec } from '../clock'
@@ -152,7 +155,7 @@ const logout = () => act(() => api(client.POST('/api/admin/twitch/logout')))
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const askLogout = () => confirm.value?.ask({ title: t('twitch.logoutTitle'), text: t('twitch.logoutText'), ok: t('twitch.logout'), then: () => void logout() })
 // The settings card's head button.
-defineExpose({ start: () => (props.overview?.client_id ? login() : toClientId()) })
+defineExpose({ start: () => (props.overview?.client_id ? login() : toClientId()), main: () => primary.value?.$el })
 function cancelEdit() {
   editingClientId.value = false
   void refocus()
@@ -185,15 +188,6 @@ const openActivate = () =>
       },
     ),
   )
-
-async function copyCode(code: string) {
-  try {
-    await navigator.clipboard.writeText(code)
-    toast.add(successToast(t('twitch.codeCopied')))
-  } catch {
-    toast.add(errorToast(t('chat.copyFailed')))
-  }
-}
 
 function startEditClientId() {
   clientIdInput.value = props.overview?.client_id ?? ''

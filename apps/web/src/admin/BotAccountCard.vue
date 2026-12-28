@@ -19,10 +19,13 @@
     <div v-if="bot?.state === 'pending'" class="pending">
       <i18n-t id="bot-how" keypath="settings.bot.how" tag="p" scope="global">
         <!-- Not a link: the default browser is usually signed in as the broadcaster. -->
-        <template #url><b class="copyable" translate="no">{{ bot.verification_uri }}</b></template>
+        <template #url><b class="copyable" translate="no">{{ bot.verification_uri }}</b><CopyButton v-if="left" data-copy-url :text="bot.verification_uri" :name="t('copy.url')" aria-describedby="bot-how bot-code" /></template>
       </i18n-t>
       <template v-if="left">
-        <p id="bot-code" class="code copyable" translate="no">{{ bot.user_code }}</p>
+        <div class="code-row">
+          <p id="bot-code" class="code copyable" translate="no">{{ bot.user_code }}</p>
+          <CopyButton :text="bot.user_code" :name="t('copy.code')" />
+        </div>
         <p class="muted">{{ t('settings.bot.left', { time: left }) }}</p>
       </template>
       <p v-else class="lapsed" role="alert">
@@ -30,10 +33,6 @@
         <Button data-bot :disabled="busy || signedOut" :label="t('settings.bot.again')" text @click="act('login')" />
       </p>
       <div class="actions">
-        <template v-if="left">
-          <Button data-copy-url :label="t('settings.bot.copyUrl')" icon="pi pi-link" aria-describedby="bot-how bot-code" @click="copy(bot.verification_uri, 'settings.bot.urlCopied')" />
-          <Button :label="t('settings.bot.copyCode')" icon="pi pi-copy" severity="secondary" @click="copy(bot.user_code, 'settings.bot.codeCopied')" />
-        </template>
         <Button data-bot :label="t('settings.bot.cancel')" text :disabled="busy" @click="act('cancel')" />
       </div>
     </div>
@@ -51,7 +50,6 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -59,8 +57,8 @@ import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
 import BotRefusal from './BotRefusal.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
+import CopyButton from './CopyButton.vue'
 import { keepFocus } from './page'
-import { errorToast, successToast } from './toasts'
 import { formatMinSec } from '../clock'
 
 // `run` is the parent's action runner: it sets `busy`, refreshes `overview` afterwards and reports failures.
@@ -74,7 +72,6 @@ const DOTS = { out: 'dot-muted', pending: 'dot-yellow', in: 'dot-green', expired
 const SHOWN = { signed_out: 'out', pending: 'pending', signed_in: 'in', expired: 'expired' } as const
 
 const { t } = useI18n()
-const toast = useToast()
 const card = ref<HTMLElement>()
 const bot = computed(() => props.overview?.bot_account)
 const shown = computed(() => SHOWN[bot.value?.state ?? 'signed_out'])
@@ -112,14 +109,6 @@ const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const askLogout = () =>
   confirm.value?.ask({ title: t('settings.bot.logoutTitle'), text: t('settings.bot.logoutText'), ok: t('settings.bot.logout'), then: () => void act('logout') })
 
-async function copy(text: string, done: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.add(successToast(t(done)))
-  } catch {
-    toast.add(errorToast(t('chat.copyFailed')))
-  }
-}
 </script>
 
 <style scoped src="./settingsCard.css"></style>

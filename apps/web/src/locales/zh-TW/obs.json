@@ -343,8 +343,6 @@
     "liveScene": "{scene}（直播中）",
     "switchHint": "打開開關就加進這個場景，寬高照建議大小",
     "audioOnly": "只有聲音",
-    "copy": "複製網址",
-    "copyFor": "複製網址：{name}",
     "sources": "{n} 個來源",
     "duplicate": "「{name}」在 OBS 有 {n} 個來源，{effect}。",
     "duplicateWhy": "同一個來源放在多個場景沒關係，同一個場景放兩次才會疊。",

@@ -122,7 +122,7 @@ test('signing in from setup: the code can be copied, and the Client ID is change
   await page.goto('/admin/setup')
   await expect(heading(page, 'signIn')).toBeVisible()
   await expect(page.getByRole('button', { name: zh.twitch.changeClientId })).toHaveCount(0)
-  await page.getByRole('button', { name: zh.twitch.copyCode }).click()
+  await page.getByRole('button', { name: zh.copy.label.replace('{name}', zh.copy.code) }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('WDJB-MJHT')
 })
 

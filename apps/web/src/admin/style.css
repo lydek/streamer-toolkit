@@ -144,6 +144,20 @@ dialog {
   user-select: text;
 }
 
+/* A code people type elsewhere and its copy button (CopyButton.vue) on one line; `!important` outranks the margins each
+   page gives its paragraphs. */
+.code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.code-row > p {
+  margin: 0 !important;
+}
+
 /* Highlighted text in the theme's accent, read in the text's own colour. */
 ::selection {
   background: color-mix(in srgb, var(--p-primary-color) 35%, transparent);

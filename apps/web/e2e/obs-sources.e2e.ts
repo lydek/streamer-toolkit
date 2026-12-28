@@ -94,7 +94,7 @@ test('「排行榜：其他」 adds a picked board to the scene, or copies its a
   await row.getByRole('combobox', { name: zh.leaderboard.period }).click()
   await page.getByRole('option', { name: zh.leaderboard.periods.month }).click()
 
-  await row.getByRole('button', { name: zh.obsSources.copyFor.replace('{name}', zh.obsSources.names.leaderboardOther) }).click()
+  await row.getByRole('button', { name: zh.copy.label.replace('{name}', zh.copy.overlay.replace('{name}', zh.obsSources.names.leaderboardOther)) }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(url, page.url()).href)
 
   const added = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/admin/obs/sources'))

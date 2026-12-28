@@ -25,7 +25,7 @@
       <FormRow :label="t('settings.console.url')">
         <span class="inline">
           <code>{{ consoleUrl(con.view.value) }}</code>
-          <Button :label="t('settings.console.copy')" icon="pi pi-copy" severity="secondary" size="small" aria-describedby="console-url-hint" @click="copyConsoleUrl" />
+          <CopyButton :text="consoleUrl(con.view.value)" :name="t('settings.console.url')" aria-describedby="console-url-hint" />
         </span>
         <template #hint><span id="console-url-hint">{{ t('settings.console.urlHint') }}</span></template>
       </FormRow>
@@ -108,11 +108,16 @@
   <AppDialog ref="pairEl" class="sheet" aria-labelledby="pair-title" @close="void con.dropCode()">
     <h2 id="pair-title">{{ t('settings.console.pairTitle') }}</h2>
     <template v-if="con.code.value && con.view.value">
-      <p class="copyable">{{ t('settings.console.pairText', { url: consoleUrl(con.view.value) }) }}</p>
-      <p class="code-big" :class="{ gone: !con.left.value }">
-        <span aria-hidden="true">{{ spacedCode(con.code.value.code) }}</span>
-        <span class="sr-only">{{ t('settings.console.codeLabel', { digits: con.code.value.code.split('').join(' ') }) }}</span>
-      </p>
+      <i18n-t keypath="settings.console.pairText" tag="p" class="copyable" scope="global">
+        <template #url>{{ consoleUrl(con.view.value) }}<CopyButton :text="consoleUrl(con.view.value)" :name="t('settings.console.url')" /></template>
+      </i18n-t>
+      <div class="code-row">
+        <p class="code-big" :class="{ gone: !con.left.value }">
+          <span aria-hidden="true">{{ spacedCode(con.code.value.code) }}</span>
+          <span class="sr-only">{{ t('settings.console.codeLabel', { digits: con.code.value.code.split('').join(' ') }) }}</span>
+        </p>
+        <CopyButton v-if="con.left.value" :text="con.code.value.code" :name="t('copy.pairCode')" />
+      </div>
       <p v-if="con.left.value" class="muted">{{ t('settings.console.left', { time: formatMinSec(con.left.value) }) }}</p>
       <p v-else class="field-error" role="alert">{{ t('settings.console.expired') }}</p>
     </template>
@@ -157,6 +162,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas } from './api'
+import CopyButton from './CopyButton.vue'
 import { ago, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
 import FormRow from './FormRow.vue'
 import LoadFailed from './LoadFailed.vue'
@@ -229,15 +235,6 @@ async function switchConsole(on: boolean) {
     await con.save(on, con.view.value!.port)
   } catch (e) {
     reportConsole(e)
-  }
-}
-
-async function copyConsoleUrl() {
-  try {
-    await navigator.clipboard.writeText(consoleUrl(con.view.value!))
-    toast.add(successToast(t('settings.console.copied')))
-  } catch {
-    toast.add(errorToast(t('settings.console.copyFailed')))
   }
 }
 
@@ -401,7 +398,6 @@ void con.load()
 }
 
 .code-big {
-  margin: 0.75rem 0 0.25rem;
   font-size: 2.25rem;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.15em;

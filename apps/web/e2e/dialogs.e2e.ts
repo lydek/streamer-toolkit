@@ -112,17 +112,15 @@ test('on a phone only the newest notification shows, but a failure stays', async
   await openAdmin(page, {
     overview: {
       client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' },
-      bot_account: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: Date.now() + 600_000 },
+      bot_account: { state: 'signed_in', login: 'mybot', refusal: { reason: 'followers_only', message: '' } },
     },
   })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/admin/settings/connections')
-  const copyUrl = page.getByRole('button', { name: zh.settings.bot.copyUrl })
-  await copyUrl.click()
-  await copyUrl.click()
-  await page.getByRole('button', { name: zh.settings.bot.copyCode }).click()
+  const copy = page.getByRole('button', { name: zh.bot.account.copyMod })
+  for (let i = 0; i < 3; i++) await copy.click()
   const shown = page.locator('.p-toast-message:visible')
-  await expect(shown).toHaveText([new RegExp(`${zh.toast.error}\\s*${zh.chat.copyFailed}`), new RegExp(`${zh.toast.success}\\s*${zh.settings.bot.codeCopied}`)])
+  await expect(shown).toHaveText([new RegExp(`${zh.toast.error}\\s*${zh.chat.copyFailed}`), new RegExp(`${zh.toast.success}\\s*${zh.bot.account.copied}`)])
   // One line each: the kind beside the words.
   for (const box of await shown.all()) expect((await box.boundingBox())!.height).toBeLessThan(60)
 

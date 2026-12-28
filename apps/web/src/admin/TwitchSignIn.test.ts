@@ -154,9 +154,10 @@ describe('TwitchSignIn code and place', () => {
     const writeText = vi.fn(() => Promise.resolve())
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     const wrapper = mountSignIn(pending, pending)
-    await press(wrapper, t('twitch.copyCode'))
+    await wrapper.get(`[aria-label="${t('copy.label', { name: t('copy.code') })}"]`).trigger('click')
+    await flushPromises()
     expect(writeText).toHaveBeenCalledWith('ABCD')
-    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('twitch.codeCopied') }))
+    expect(wrapper.get('[role="status"]').text()).toBe(t('copy.done', { name: t('copy.code') }))
     vi.unstubAllGlobals()
   })
 
