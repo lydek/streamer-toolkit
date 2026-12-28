@@ -56,6 +56,9 @@ function snapshot(state: object) {
   })
 }
 
+// A transform OBS has not changed.
+const unturned = { rotation: 0, flip_h: false, flip_v: false, crop: { top: 0, right: 0, bottom: 0, left: 0 }, bounds: 'none' }
+
 let put: ReturnType<typeof vi.fn>
 
 async function page() {
@@ -216,7 +219,6 @@ describe('ScenesPage', () => {
     snapshot(connected())
     await flushPromises()
     await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
-    expect(wrapper.text()).toContain(t('scene.canvasSize', { width: 1920, height: 1080 }))
     // No comparison bar outside studio mode.
     expect(wrapper.find('.studio-bar').exists()).toBe(false)
     const x = wrapper.get(`input[aria-label="${t('scene.x', { item: 'Chat overlay' })}"]`)
@@ -334,7 +336,7 @@ describe('ScenesPage', () => {
   it('resizes an item keeping its ratio unless 等比例 is turned off, and shows the size in its row', async () => {
     vi.spyOn(client, 'GET').mockImplementation((() =>
       Promise.resolve({
-        data: { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 400, height: 600 }] },
+        data: { ...unturned, canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 400, height: 600 }] },
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = await page()
@@ -380,11 +382,9 @@ describe('ScenesPage', () => {
       await flushPromises()
     }
     await leave()
-    for (const tab of ['transform', 'source'] as const) {
-      await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t(`scene.tabs.${tab}`))!.trigger('click')
-      await flushPromises()
-      await leave()
-    }
+    await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t('scene.tabs.source'))!.trigger('click')
+    await flushPromises()
+    await leave()
     expect(put.mock.calls).toEqual([])
   })
 
@@ -398,7 +398,7 @@ describe('ScenesPage', () => {
               ? init?.params?.query?.input === 'Capture'
                 ? { family: 'text', fields: { text: 'hi', font: { face: 'Arial', size: 48 } }, url_hidden: false }
                 : { family: 'browser', fields: { width: 400, height: 600 }, url_hidden: false }
-              : { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 640, height: 360 }] },
+              : { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 640, height: 360 }, { item: 1, x: 0, y: 0, align: 'top_left', width: 10, height: 10 }] },
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = await page()
@@ -419,8 +419,13 @@ describe('ScenesPage', () => {
       }
       expect(values(), `${name} ${tab}`).toEqual(shown)
     }
-    await clearAll('Chat overlay', 'layout', ['40', '30', '640', '360', '0', '0', '1'])
-    await clearAll('Chat overlay', 'transform', ['15', '1', '2', '3', '4'])
+    // X, Y, width, height; rotation and the crop (top, bottom, left, right); the order.
+    const layout = ['40', '30', '640', '360', '15', '1', '3', '4', '2', '1']
+    await clearAll('Chat overlay', 'layout', layout)
+    // With an item picked to align to, the offsets come first.
+    ;(wrapper.vm as unknown as { rel: { ref: string } }).rel.ref = '1'
+    await flushPromises()
+    await clearAll('Chat overlay', 'layout', ['0', '0', ...layout])
     await clearAll('Chat overlay', 'source', ['400', '600'])
     await clearAll('Capture', 'source', ['48'])
     expect(put.mock.calls).toEqual([])
@@ -429,7 +434,7 @@ describe('ScenesPage', () => {
   it('takes a typed limit on a field whose shown value is outside it', async () => {
     vi.spyOn(client, 'GET').mockImplementation((() =>
       Promise.resolve({
-        data: { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 0.4, height: 0.4 }] },
+        data: { ...unturned, canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 0.4, height: 0.4 }] },
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = await page()
@@ -446,7 +451,7 @@ describe('ScenesPage', () => {
   it('keeps a locked item where it is: its fields are off, its order still changes, and 解鎖 unlocks it', async () => {
     vi.spyOn(client, 'GET').mockImplementation((() =>
       Promise.resolve({
-        data: { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 400, height: 600 }] },
+        data: { ...unturned, canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 400, height: 600 }] },
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = await page()
@@ -463,7 +468,7 @@ describe('ScenesPage', () => {
     expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, locked: false } })
   })
 
-  it('aligns an item once below another, centred, with an offset, keeping its own align point', async () => {
+  it('aligns an item once below another, centred, with an offset, keeping its own align point, also turned', async () => {
     let rotation = 0
     vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
       Promise.resolve({
@@ -485,18 +490,19 @@ describe('ScenesPage', () => {
     await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
     const vm = wrapper.vm as unknown as { rel: { ref: string; side: string; cross: string; ox: number; oy: number } }
     Object.assign(vm.rel, { ref: '1', side: 'bottom', cross: 'middle', ox: 0, oy: 10 })
-    await wrapper.findAll('tr.editor button').find((b) => b.text() === t('scene.apply'))!.trigger('click')
+    await flushPromises()
+    await wrapper.findAll('tr.editor button').find((b) => b.text() === t('scene.moveThere'))!.trigger('click')
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', {
       body: { scene: 'Game', item: 2, placement: { x: 200, y: 310, align: 'top_left' } },
     })
-    // Turned: refused with the reason, nothing sent.
+    // Turned: both take the room they take turned (100 × 50 covers 50 × 100).
     rotation = 90
-    put.mockClear()
-    await wrapper.findAll('tr.editor button').find((b) => b.text() === t('scene.apply'))!.trigger('click')
+    await wrapper.findAll('tr.editor button').find((b) => b.text() === t('scene.moveThere'))!.trigger('click')
     await flushPromises()
-    expect(put).not.toHaveBeenCalled()
-    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('scene.relativeTurned') }))
+    expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', {
+      body: { scene: 'Game', item: 2, placement: { x: 75, y: 510, align: 'top_left' } },
+    })
   })
 
   it('aligns only to the reference chosen for this item, and never to a reference that is gone', async () => {
@@ -532,15 +538,22 @@ describe('ScenesPage', () => {
       await flushPromises()
     }
     const apply = async () => {
-      await wrapper.findAll('tr.editor button').find((b) => b.text() === t('scene.apply'))!.trigger('click')
+      await flushPromises()
+      await wrapper.findAll('tr.editor button').find((b) => b.text() === t('scene.moveThere'))!.trigger('click')
       await flushPromises()
     }
 
-    // Chosen for Chat overlay, then Capture opened: Capture starts from the whole screen.
+    // The canvas's own places are the nine buttons.
+    const onCanvas = async (at: string) => {
+      await wrapper.get(`tr.editor [role="group"] button[aria-label="${t(`scene.aligns.${at}`)}"]`).trigger('click')
+      await flushPromises()
+    }
+
+    // Chosen for Chat overlay, then Capture opened: Capture has no reference picked.
     await openItem('Chat overlay')
     Object.assign(vm.rel, { ref: '1', side: 'bottom' })
     await openItem('Capture')
-    expect(vm.rel.ref).toBe('canvas')
+    expect(vm.rel.ref).toBeNull()
 
     // A reference not in the list: said so, nothing moves.
     await openItem('Chat overlay')
@@ -582,8 +595,10 @@ describe('ScenesPage', () => {
     // Applied twice before the reads answer: only the latest choice moves the item.
     vm.rel.ref = '1'
     await apply()
-    vm.rel.ref = 'canvas'
-    await apply()
+    await onCanvas('bottom')
+    // The first one's reads answer, then the second's.
+    release()
+    await flushPromises()
     release()
     await flushPromises()
     expect(put).toHaveBeenCalledTimes(1)
@@ -604,7 +619,71 @@ describe('ScenesPage', () => {
     expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('scene.relativeMissing') }))
   })
 
-  it('turns, flips and resets an item under 變形, sending only the part changed', async () => {
+  it('drags an item on the map, asking OBS once when it is let go, and puts it at the canvas parts', async () => {
+    let at = { item: 2, x: 40, y: 30, align: 'top_left', width: 400, height: 600 }
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data: path === '/api/admin/obs/transform' ? unturned : { canvas: { width: 1920, height: 1080 }, items: [at] },
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    const wrapper = await page()
+    snapshot(connected())
+    await flushPromises()
+    await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('tr.editor figcaption').text()).toBe(t('scene.canvasSize', { width: 1920, height: 1080 }))
+    // One canvas pixel is one screen pixel here.
+    Object.assign(wrapper.get('tr.editor svg').element, { getScreenCTM: () => ({ a: 1 }) })
+    const x = () => wrapper.get<HTMLInputElement>(`input[aria-label="${t('scene.x', { item: 'Chat overlay' })}"]`).element.value
+    const drag = async (to: number) => {
+      const grab = wrapper.get('tr.editor rect.grab')
+      Object.assign(grab.element, { setPointerCapture() {} })
+      await grab.trigger('pointerdown', { button: 0, isPrimary: true, clientX: 0, clientY: 0 })
+      for (const clientX of [to / 4, to / 2, to]) await grab.trigger('pointermove', { clientX, clientY: 0 })
+      // A second finger or a pen on it neither moves it nor lets it go.
+      await grab.trigger('pointerdown', { pointerId: 2, button: 0, isPrimary: true, clientX: 600, clientY: 0 })
+      await grab.trigger('pointermove', { pointerId: 2, clientX: 700, clientY: 0 })
+      await grab.trigger('pointerup', { pointerId: 2 })
+      expect(x()).toBe(String(40 + to))
+      expect(put).not.toHaveBeenCalled()
+      await grab.trigger('pointerup')
+      await flushPromises()
+    }
+    await drag(100)
+    expect(put.mock.calls).toEqual([['/api/admin/obs/item', { body: { scene: 'Game', item: 2, placement: { x: 140, y: 30, align: 'top_left' } } }]])
+    expect(x()).toBe('140')
+
+    // Refused: the position is read again and shows what OBS has.
+    at = { ...at, x: 140 }
+    put.mockClear()
+    put.mockImplementation(() => fail('obs.command_failed', 502))
+    const grab = () => wrapper.get('tr.editor rect.grab')
+    Object.assign(wrapper.get('tr.editor svg').element, { getScreenCTM: () => ({ a: 1 }) })
+    Object.assign(grab().element, { setPointerCapture() {} })
+    await grab().trigger('pointerdown', { button: 0, isPrimary: true, clientX: 0, clientY: 0 })
+    await grab().trigger('pointermove', { clientX: 200, clientY: 0 })
+    await grab().trigger('pointerup')
+    await flushPromises()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error' }))
+    expect(x()).toBe('140')
+    expect(wrapper.findAll('tbody tr')[0].get('.geo').text()).toContain('140, 30')
+
+    put.mockClear()
+    put.mockImplementation(ok)
+    const places = wrapper.findAll(`tr.editor [role="group"][aria-label="${t('scene.toCanvas')}"] button`)
+    expect(places).toHaveLength(9)
+    // 400 × 600 on 1920 × 1080: each press moves it to that part, from where the one before left it.
+    for (const button of places) {
+      await button.trigger('click')
+      await flushPromises()
+    }
+    expect(put.mock.calls.map((c) => [c[1].body.placement.x, c[1].body.placement.y])).toEqual(
+      [0, 240, 480].flatMap((y) => [0, 760, 1520].map((px) => [px, y])),
+    )
+  })
+
+  it('turns, flips and resets an item in place, sending the part changed and the new position as one change', async () => {
     vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
       Promise.resolve({
         data:
@@ -617,28 +696,30 @@ describe('ScenesPage', () => {
     snapshot(connected())
     await flushPromises()
     await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
-    await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t('scene.tabs.transform'))!.trigger('click')
     await flushPromises()
+    // 400 × 600 from 40, 30: its middle stays at 240, 330.
+    const at = (x: number, y: number) => ({ x: expect.closeTo(x), y: expect.closeTo(y), align: 'top_left' })
     const button = (label: string) => wrapper.findAll('tr.editor button').find((b) => b.text() === label)!
     await button('90°').trigger('click')
     await flushPromises()
-    expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, transform: { rotation: 90 } } })
+    expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, transform: { rotation: 90 }, placement: at(540, 130) } })
     expect(wrapper.findAll('tbody tr')[0].get('.geo').text()).toContain('90°')
     await button(t('scene.flip_h')).trigger('click')
     await flushPromises()
-    expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, transform: { flip_h: true } } })
+    expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, transform: { flip_h: true }, placement: at(540, 530) } })
     const placementReads = () => vi.mocked(client.GET).mock.calls.filter((c) => c[0] === '/api/admin/obs/placements').length
     const before = placementReads()
     await button(t('scene.resetTransform')).trigger('click')
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', {
-      body: { scene: 'Game', item: 2, transform: { rotation: 0, flip_h: false, flip_v: false, crop: { top: 0, right: 0, bottom: 0, left: 0 }, bounds: 'none' } },
+      body: { scene: 'Game', item: 2, transform: unturned, placement: at(40, 30) },
     })
+    expect(put).toHaveBeenCalledTimes(3)
     // Crop and bounding box change the size on the canvas: the positions and sizes are read again.
     expect(placementReads()).toBe(before + 1)
   })
 
-  it('keeps the 變形 of the scene now edited when an older read answers late', async () => {
+  it('keeps the turn of the scene now edited when an older read answers late', async () => {
     let lateAnswer!: () => void
     const transform = (rotation: number) => ({ rotation, flip_h: false, flip_v: false, crop: { top: 0, right: 0, bottom: 0, left: 0 }, bounds: 'none' })
     const reply = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
@@ -653,7 +734,6 @@ describe('ScenesPage', () => {
     await flushPromises()
     const openTransform = async (name: string) => {
       await wrapper.findAll('.item-name').find((b) => b.text() === name)!.trigger('click')
-      await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t('scene.tabs.transform'))!.trigger('click')
       await flushPromises()
     }
     await openTransform('Chat overlay')
@@ -670,7 +750,7 @@ describe('ScenesPage', () => {
     expect(wrapper.findAll('tbody tr')[0].get('.geo').text()).toContain('90°')
   })
 
-  it('drops a late 變形 read once another scene is edited, even without a 變形 tab there', async () => {
+  it('drops a late transform read once another scene is edited, with a group there', async () => {
     let lateAnswer!: () => void
     const transform = { rotation: 45, flip_h: false, flip_v: false, crop: { top: 0, right: 0, bottom: 0, left: 0 }, bounds: 'none' }
     const reply = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
@@ -682,9 +762,8 @@ describe('ScenesPage', () => {
     snapshot(connected())
     await flushPromises()
     await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
-    await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t('scene.tabs.transform'))!.trigger('click')
     await flushPromises()
-    // The other scene's item 2 is a group: no 變形 tab, so nothing is read for it.
+    // The other scene's item 2 is a group, and its editor is closed: nothing is read for it.
     const other = connected('Opening')
     other.scenes[0].items = [item(2, 'Cam set', 'group')] as never[]
     send({ type: 'obs.state', payload: other })
