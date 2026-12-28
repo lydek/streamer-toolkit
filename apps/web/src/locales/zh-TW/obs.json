@@ -62,6 +62,7 @@
       "seconds": "「{title}」播幾秒",
       "secondsUnit": "秒",
       "reading": "讀取長度中",
+      "play": "播放「{title}」",
       "missing": "檔案不見了",
       "usedBy": "用在：{rewards}",
       "delete": "刪除「{title}」",

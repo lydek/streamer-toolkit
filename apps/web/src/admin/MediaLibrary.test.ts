@@ -2,11 +2,12 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import Select from 'openvue/select'
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import { measureUnmeasured } from './media'
 import MediaLibrary from './MediaLibrary.vue'
+import MediaThumb from './MediaThumb.vue'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
 
@@ -20,6 +21,17 @@ const gif: Schemas['MediaItem'] = { id: 'g1', title: '貓咪跳舞', format: 'gi
 const video: Schemas['MediaItem'] = { id: 'v1', title: '驚嚇', format: 'webm', duration_ms: null, url: '/media/v1', missing: false }
 
 beforeAll(() => {
+  // The stills are read once their rows are near the window; here every row is.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private seen: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.seen([{ isIntersecting: true }])
+      }
+      disconnect() {}
+    },
+  )
   // OpenVue's Select reads it.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -231,4 +243,82 @@ it('sorts by name, type or length, and narrows to one type until a file of anoth
   await input.trigger('change')
   await flushPromises()
   expect(ids()).toHaveLength(4)
+})
+
+it('shows a still per file that plays it large, and an icon for a file that is gone', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  items = [structuredClone(video), { ...gif, missing: true }]
+  const w = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  const still = w.get('[data-media="v1"] button.thumb')
+  expect(still.get('video').attributes('src')).toBe('/media/v1')
+  expect(w.get('[data-media="g1"] .thumb').element.tagName).toBe('SPAN')
+  await still.trigger('click')
+  await flushPromises()
+  expect(w.get('.media-player video').attributes('src')).toBe('/media/v1')
+})
+
+it('draws the still of a file that is back', async () => {
+  const wrapper = mount(MediaThumb, { props: { item: { ...video, missing: true } }, global: { plugins: [i18n] } })
+  expect(wrapper.find('video').exists()).toBe(false)
+  await wrapper.setProps({ item: video })
+  await flushPromises()
+  await wrapper.get('video').trigger('error')
+  expect(wrapper.find('video').exists()).toBe(false)
+  // The list read again says the same of it: not tried once more.
+  await wrapper.setProps({ item: { ...video } })
+  await flushPromises()
+  expect(wrapper.find('video').exists()).toBe(false)
+  // Gone and back again, it is tried again.
+  await wrapper.setProps({ item: { ...video, missing: true } })
+  await wrapper.setProps({ item: video })
+  await flushPromises()
+  expect(wrapper.find('video').exists()).toBe(true)
+})
+
+/** The images made during this test, of the size given. */
+function madeImages(width = 0, height = 0) {
+  const images: HTMLImageElement[] = []
+  const RealImage = Image
+  onTestFinished(() => void vi.stubGlobal('Image', RealImage))
+  vi.stubGlobal('Image', function () {
+    const image = new RealImage()
+    Object.defineProperties(image, { naturalWidth: { value: width }, naturalHeight: { value: height } })
+    images.push(image)
+    return image
+  })
+  return images
+}
+
+it.each([
+  ['a large one small', 1920, 1080, [240, 135]],
+  ['a tall one within the same height', 1080, 1920, [76, 135]],
+  ['a small one as it is', 100, 50, [100, 50]],
+])('keeps the still of a GIF: %s', async (_, width, height, size) => {
+  const drawImage = vi.fn()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as never)
+  const images = madeImages(width, height)
+  const w = mount(MediaThumb, { props: { item: gif }, global: { plugins: [i18n] } })
+  await flushPromises()
+  images[0]!.dispatchEvent(new Event('load'))
+  const canvas = w.get('canvas').element
+  expect([canvas.width, canvas.height]).toEqual(size)
+  // All of the frame, not its corner.
+  expect(drawImage.mock.calls).toEqual([[images[0], 0, 0, ...size]])
+})
+
+it('leaves the still of a GIF that is back alone when the read before it fails late', async () => {
+  const images = madeImages()
+  const w = mount(MediaThumb, { props: { item: gif }, global: { plugins: [i18n] } })
+  await flushPromises()
+  await w.setProps({ item: { ...gif, missing: true } })
+  await w.setProps({ item: gif })
+  await flushPromises()
+  expect(images).toHaveLength(2)
+  images[0]!.dispatchEvent(new Event('error'))
+  await flushPromises()
+  expect(w.find('canvas').exists()).toBe(true)
+  images[1]!.dispatchEvent(new Event('error'))
+  await flushPromises()
+  expect(w.find('canvas').exists()).toBe(false)
 })

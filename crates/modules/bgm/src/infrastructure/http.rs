@@ -1,7 +1,7 @@
 //! Admin API (behind the admin token, added by the host), the remote console's part and the read-only music file
 //! route.
 
-use std::{io::SeekFrom, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     Json, Router,
@@ -15,10 +15,10 @@ use axum::{
     routing::{delete, get, post, put},
 };
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use toolkit_core::{
     bus::{Event, EventBus},
     events::Source,
+    files::{self, PartError},
     settings::{BgmSettings, MusicEntry, Playlist, SceneRule},
 };
 use utoipa::{IntoParams, ToSchema};
@@ -733,23 +733,6 @@ pub(crate) async fn test_player(
     StatusCode::NO_CONTENT.into_response()
 }
 
-/// The most bytes one range request is answered with.
-const RANGE_MAX: u64 = 1024 * 1024;
-
-/// One `bytes=` range as `[start, end)` within `size`; `None` when it cannot be served.
-// shortcut: a single range only, which is what browsers ask for when playing media.
-fn byte_range(value: &str, size: u64) -> Option<(u64, u64)> {
-    let (first, last) = value.strip_prefix("bytes=")?.split_once('-')?;
-    let (start, end) = match (first.parse::<u64>(), last.parse::<u64>()) {
-        // The last `n` bytes.
-        (Err(_), Ok(n)) if first.is_empty() => (size.saturating_sub(n), size),
-        (Ok(start), Err(_)) if last.is_empty() => (start, size),
-        (Ok(start), Ok(last)) => (start, last.saturating_add(1).min(size)),
-        _ => return None,
-    };
-    (start < end).then_some((start, end))
-}
-
 /// A track's file with the Content-Type of its format, never sniffed. Answers byte ranges, so the overlay can start
 /// in the middle of a track.
 async fn music_file(
@@ -760,44 +743,26 @@ async fn music_file(
     let Some((path, format)) = s.file(&id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(mut file) = tokio::fs::File::open(&path).await else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok(size) = file.metadata().await.map(|m| m.len()) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let range = match request.get(header::RANGE) {
-        None => None,
-        Some(v) => match v.to_str().ok().and_then(|v| byte_range(v, size)) {
-            Some(r) => Some(r),
-            None => {
-                let mut res = StatusCode::RANGE_NOT_SATISFIABLE.into_response();
-                if let Ok(v) = HeaderValue::from_str(&format!("bytes */{size}")) {
-                    res.headers_mut().insert(header::CONTENT_RANGE, v);
-                }
-                return res;
+    let range = (request.get(header::RANGE)).map(|v| v.to_str().unwrap_or_default().to_owned());
+    let part = tokio::task::spawn_blocking(move || files::read_part(&path, range.as_deref()));
+    let part = match part.await.expect("reading a file does not panic") {
+        Ok(part) => part,
+        Err(PartError::NotFound) => return StatusCode::NOT_FOUND.into_response(),
+        Err(PartError::Unsatisfiable(size)) => {
+            let mut res = StatusCode::RANGE_NOT_SATISFIABLE.into_response();
+            if let Ok(v) = HeaderValue::from_str(&size) {
+                res.headers_mut().insert(header::CONTENT_RANGE, v);
             }
-        },
-    };
-    // A range is answered in pieces, so a long track is never read whole for one request; the player asks again.
-    let range = range.map(|(start, end)| (start, end.min(start.saturating_add(RANGE_MAX))));
-    let (start, end) = range.unwrap_or((0, size));
-    let mut bytes = Vec::new();
-    if file.seek(SeekFrom::Start(start)).await.is_err()
-        || file
-            .take(end - start)
-            .read_to_end(&mut bytes)
-            .await
-            .is_err()
-    {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let mut res = Response::new(Body::from(bytes));
-    if range.is_some() {
-        *res.status_mut() = StatusCode::PARTIAL_CONTENT;
-        if let Ok(v) = HeaderValue::from_str(&format!("bytes {start}-{}/{size}", end - 1)) {
-            res.headers_mut().insert(header::CONTENT_RANGE, v);
+            return res;
         }
+    };
+    let mut res = Response::new(Body::from(part.bytes));
+    if let Some(v) = part
+        .content_range
+        .and_then(|v| HeaderValue::from_str(&v).ok())
+    {
+        *res.status_mut() = StatusCode::PARTIAL_CONTENT;
+        res.headers_mut().insert(header::CONTENT_RANGE, v);
     }
     let headers = res.headers_mut();
     headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
