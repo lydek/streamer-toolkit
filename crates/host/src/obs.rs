@@ -12,7 +12,7 @@ pub(crate) use events::{ObsStateEvent, ObsStatusEvent};
 #[cfg(test)]
 pub(crate) use events::{publish, publish_state, retain};
 pub(crate) use link::ObsLink;
-pub(crate) use overlay_sources::own_overlay;
+pub(crate) use overlay_sources::{own_overlay, refresh_blank};
 pub(crate) use routes::{command_response, console_routes, error_code, routes};
 
 #[cfg(test)]
@@ -25,13 +25,23 @@ mod tests {
         },
         routes::valid_host,
     };
-    use axum::extract::{Query, State};
-    use fakes::{metrics::Recorder, obs::FakeObs};
+    use crate::overlay::OverlayKind;
+    use fakes::{
+        metrics::{Fault, Recorder},
+        obs::FakeObs,
+    };
     use integrations::{
         obs::ObsStatus,
         secrets::{SecretStore, SecretStoreError},
     };
-    use std::{sync::Arc, task::Poll::Ready, time::Duration};
+    use std::{
+        sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        },
+        task::Poll::Ready,
+        time::Duration,
+    };
     use toolkit_core::{
         bus::EventBus,
         settings::{self, ExternalService},
@@ -295,6 +305,126 @@ mod tests {
             states.wait_for(there).await.unwrap();
         }
         (fake, link)
+    }
+
+    #[tokio::test]
+    async fn overlays_without_an_open_page_are_loaded_again_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sources = [
+            ("Preview", "/overlay/credits/?preview"),
+            ("Credits", "/overlay/credits/"),
+            ("My board", "/overlay/leaderboard/?board=bits"),
+            ("Other page", "/overlay/unknown/"),
+        ];
+        let (fake, link) = link_with(tmp.path(), &sources).await;
+        // Every overlay of the sample scenes but the leaderboard is open. A page loaded again connects at once, and one
+        // open page is enough for its kind to count as open.
+        let loaded = fake.clone();
+        refresh_blank(link.clone(), move |kind| {
+            let refreshed = loaded.snapshot().refreshed;
+            let one_of = |names: &[&str]| refreshed.iter().any(|n| names.contains(&n.as_str()));
+            match kind {
+                OverlayKind::Credits => one_of(&["Credits"]),
+                OverlayKind::Leaderboard => one_of(&["Leaderboard", "My board"]),
+                _ => true,
+            }
+        });
+        let refreshed = async |n: usize| {
+            for _ in 0..200 {
+                if fake.snapshot().refreshed.len() >= n {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            let mut names = fake.snapshot().refreshed;
+            names.sort();
+            names
+        };
+        let expected = ["Credits", "Leaderboard", "My board"];
+        assert_eq!(refreshed(3).await, expected);
+        // A later connection leaves the pages alone.
+        link.restart();
+        let mut states = link.states();
+        states.wait_for(|s| s.scene.is_some()).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(refreshed(3).await, expected);
+    }
+
+    /// Makes the fake OBS answer a press on a source's button late, or refuse it with `status`.
+    fn press_fault(fake: &FakeObs, status: Option<u16>, delay: Duration) {
+        let fault = Fault {
+            status,
+            close: false,
+            delay,
+            until: std::time::Instant::now() + Duration::from_secs(60),
+        };
+        fake.recorder().set_fault(PRESS, fault);
+    }
+    const PRESS: &str = "PressInputPropertiesButton";
+
+    #[tokio::test]
+    async fn overlays_left_when_obs_goes_away_are_loaded_again_once_it_is_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        // After the Leaderboard of the sample scenes: OBS goes away while Credits is loaded again.
+        let sources = [
+            ("Credits", "/overlay/credits/"),
+            ("My board", "/overlay/leaderboard/?board=bits"),
+        ];
+        let (fake, link) = link_with(tmp.path(), &sources).await;
+        press_fault(&fake, None, Duration::from_millis(100));
+        let loaded = fake.clone();
+        refresh_blank(link.clone(), move |kind| {
+            let refreshed = loaded.snapshot().refreshed;
+            match kind {
+                OverlayKind::Credits => refreshed.iter().any(|n| n == "Credits"),
+                OverlayKind::Leaderboard => refreshed.iter().any(|n| n != "Credits"),
+                _ => true,
+            }
+        });
+        let until = async |name: &str| {
+            for _ in 0..500 {
+                if fake.snapshot().refreshed.iter().any(|n| n == name) {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            panic!("{name} not loaded again: {:?}", fake.snapshot().refreshed);
+        };
+        until("Leaderboard").await;
+        assert_eq!(fake.snapshot().refreshed, ["Leaderboard"]);
+        link.restart();
+        // Its kind has an open page by now: the first leaderboard's.
+        until("My board").await;
+        until("Credits").await;
+        let refreshed = fake.snapshot().refreshed;
+        let first = refreshed.iter().filter(|n| *n == "Leaderboard").count();
+        assert_eq!(first, 1, "already loaded again: {refreshed:?}");
+    }
+
+    #[tokio::test]
+    async fn an_overlay_obs_refused_to_load_again_is_tried_a_few_times() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (fake, link) = link_with(tmp.path(), &[("Credits", "/overlay/credits/")]).await;
+        // Refused until asked `works_at` times whether the credits are open: once in each round.
+        let run = async |works_at: usize| {
+            press_fault(&fake, Some(604), Duration::ZERO);
+            let asked = Arc::new(AtomicUsize::new(0));
+            let (count, obs) = (asked.clone(), fake.clone());
+            refresh_blank(link.clone(), move |kind| {
+                if kind == OverlayKind::Credits
+                    && count.fetch_add(1, Ordering::SeqCst) + 1 == works_at
+                {
+                    obs.recorder().remove_fault(PRESS);
+                }
+                kind != OverlayKind::Credits
+            });
+            tokio::time::sleep(Duration::from_millis(800)).await;
+            asked.load(Ordering::SeqCst)
+        };
+        assert_eq!(run(2).await, 2);
+        assert_eq!(fake.snapshot().refreshed, ["Credits"]);
+        assert_eq!(run(usize::MAX).await, 3, "gives up");
+        assert_eq!(fake.snapshot().refreshed, ["Credits"]);
     }
 
     #[tokio::test]

@@ -149,6 +149,8 @@ pub(super) fn start_obs(
         config.obs_secrets.clone(),
         bus.clone(),
     );
+    let pages = overlays.clone();
+    obs::refresh_blank(obs.clone(), move |kind| pages.count(kind) > 0);
     // 跳跳 reads its mic from OBS's volume meters.
     let mic_detection = mic_avatar::detect::start(
         config.data_dir.clone(),

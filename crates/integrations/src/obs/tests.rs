@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 use tokio::sync::watch;
 use toolkit_core::streaming::{
-    Align, Bounds, Input, ItemSize, Monitor, Placement, Scene, SceneItem, StreamingError,
-    StreamingState, TransformChange,
+    Align, Bounds, Input, ItemGeometry, ItemSize, Monitor, Placement, Scene, SceneItem,
+    StreamingError, StreamingState, TransformChange,
 };
 
 /// A minimal obs-websocket 5 server: handshake, `GetVersion`, the requests the state is read with (one scene
@@ -45,6 +45,8 @@ struct FakeObs {
     mute: Arc<std::sync::atomic::AtomicBool>,
     /// Answers every item as hidden.
     hidden: Arc<Mutex<bool>>,
+    /// Answers the browser source as set to a local file.
+    local_file: Arc<Mutex<bool>>,
     /// Fields that replace the scene item transform's defaults (a flip, crop or bounding box).
     transform: Arc<Mutex<Value>>,
     /// `Set…` requests as `(requestType, requestData)`.
@@ -82,7 +84,8 @@ impl FakeObs {
                 json!({"defaultInputSettings": {"width": 800, "height": 600}})
             }
             "GetInputSettings" => json!({"inputKind": "browser_source",
-                "inputSettings": {"url": "http://127.0.0.1:47810/overlay/chat/", "width": 800}}),
+                "inputSettings": {"url": "http://127.0.0.1:47810/overlay/chat/", "width": 800,
+                    "is_local_file": *self.local_file.lock().unwrap()}}),
             "GetSceneList" => {
                 *self.scene_lists.lock().unwrap() += 1;
                 if self.flood && *self.scene_lists.lock().unwrap() == 1 {
@@ -623,14 +626,7 @@ async fn a_new_size_keeps_flips_leaves_out_the_crop_or_sets_the_bounding_box() {
     // Flipped horizontally, 100 px cropped off each side: 200 px shown at scale 1.
     *fake.transform.lock().unwrap() = json!({"scaleX": -1.0, "cropLeft": 100, "cropRight": 100});
     control
-        .set_item_size(
-            "Live",
-            1,
-            ItemSize {
-                width: 100.0,
-                height: 300.0,
-            },
-        )
+        .set_item_geometry("Live", 1, sized(100.0, 300.0))
         .await
         .unwrap();
     assert_eq!(last()["scaleX"], json!(-0.5));
@@ -646,19 +642,139 @@ async fn a_new_size_keeps_flips_leaves_out_the_crop_or_sets_the_bounding_box() {
     // A bounding box sets the size instead of the scale.
     *fake.transform.lock().unwrap() = json!({"boundsType": "OBS_BOUNDS_SCALE_INNER", "boundsWidth": 400.0, "boundsHeight": 600.0});
     control
-        .set_item_size(
-            "Live",
-            1,
-            ItemSize {
-                width: 200.0,
-                height: 300.0,
-            },
-        )
+        .set_item_geometry("Live", 1, sized(200.0, 300.0))
         .await
         .unwrap();
     assert_eq!(last()["boundsWidth"], json!(200.0));
     assert_eq!(last()["boundsHeight"], json!(300.0));
     assert!(last().get("scaleX").is_none());
+}
+
+fn sized(width: f32, height: f32) -> ItemGeometry {
+    ItemGeometry {
+        size: Some(ItemSize { width, height }),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn a_move_a_size_and_a_turn_go_to_obs_as_one_command_or_not_at_all() {
+    let fake = FakeObs::default();
+    let (mut status, _, control) = run_with_state(start(fake.clone()).await, None);
+    reaches(&mut status, ObsStatus::CONNECTED).await;
+    let sent = || std::mem::take(&mut *fake.commands.lock().unwrap());
+    *fake.transform.lock().unwrap() = json!({"scaleX": 1.0});
+    sent();
+    // 400 × 600 at scale 1: half the size, then flipped, moved and turned.
+    let change = ItemGeometry {
+        placement: Some(Placement {
+            x: 10.0,
+            y: 20.0,
+            align: Align::Center,
+        }),
+        size: Some(ItemSize {
+            width: 200.0,
+            height: 300.0,
+        }),
+        transform: Some(TransformChange {
+            rotation: Some(45.0),
+            flip_h: Some(true),
+            ..Default::default()
+        }),
+    };
+    control.set_item_geometry("Live", 1, change).await.unwrap();
+    assert_eq!(
+        sent(),
+        [(
+            "SetSceneItemTransform".to_owned(),
+            json!({"sceneName": "Live", "sceneItemId": 1, "sceneItemTransform": {
+                "positionX": 10.0, "positionY": 20.0, "alignment": 0, "rotation": 45.0,
+                "scaleX": -0.5, "scaleY": 0.5}})
+        )]
+    );
+    // Nothing to scale: the move asked with it is not sent either.
+    *fake.transform.lock().unwrap() = json!({"sourceWidth": 0.0, "sourceHeight": 0.0});
+    assert_eq!(
+        control.set_item_geometry("Live", 1, change).await,
+        Err(StreamingError::NotFound)
+    );
+    assert_eq!(sent(), []);
+}
+
+#[tokio::test]
+async fn a_size_is_of_the_item_as_its_crop_and_bounding_box_change_with_it() {
+    let fake = FakeObs::default();
+    let (mut status, _, control) = run_with_state(start(fake.clone()).await, None);
+    reaches(&mut status, ObsStatus::CONNECTED).await;
+    let resize = async |now: Value, turn: TransformChange| {
+        *fake.transform.lock().unwrap() = now;
+        let change = ItemGeometry {
+            transform: Some(turn),
+            ..sized(200.0, 300.0)
+        };
+        control.set_item_geometry("Live", 1, change).await.unwrap();
+        let (_, sent) = fake.commands.lock().unwrap().pop().unwrap();
+        sent["sceneItemTransform"].clone()
+    };
+    // 400 × 600 with 200 cropped off its sides: 200 of its own pixels are left.
+    let crop = toolkit_core::streaming::ItemCrop {
+        left: 100,
+        right: 100,
+        ..Default::default()
+    };
+    let turn = TransformChange {
+        crop: Some(crop),
+        ..Default::default()
+    };
+    let sent = resize(json!({}), turn).await;
+    assert_eq!(
+        (&sent["scaleX"], &sent["scaleY"]),
+        (&json!(1.0), &json!(0.5))
+    );
+
+    let boxed = |b: Bounds| TransformChange {
+        bounds: Some(b),
+        ..Default::default()
+    };
+    // The box goes, so the size becomes a scale.
+    let had = json!({"boundsType": "OBS_BOUNDS_SCALE_INNER", "boundsWidth": 400.0, "boundsHeight": 600.0});
+    let sent = resize(had, boxed(Bounds::None)).await;
+    assert_eq!(
+        sent,
+        json!({"boundsType": "OBS_BOUNDS_NONE", "scaleX": 0.5, "scaleY": 0.5})
+    );
+    // The box comes, so the size is the box's.
+    let sent = resize(json!({}), boxed(Bounds::Stretch)).await;
+    assert_eq!(
+        sent,
+        json!({"boundsType": "OBS_BOUNDS_STRETCH", "boundsWidth": 200.0, "boundsHeight": 300.0})
+    );
+    // The box comes with a crop and no size: it is the size the crop leaves.
+    *fake.transform.lock().unwrap() = json!({});
+    let change = ItemGeometry {
+        transform: Some(TransformChange {
+            crop: Some(crop),
+            ..boxed(Bounds::Stretch)
+        }),
+        ..Default::default()
+    };
+    control.set_item_geometry("Live", 1, change).await.unwrap();
+    let (_, sent) = fake.commands.lock().unwrap().pop().unwrap();
+    let sent = &sent["sceneItemTransform"];
+    assert_eq!(
+        (&sent["boundsWidth"], &sent["boundsHeight"]),
+        (&json!(200.0), &json!(600.0))
+    );
+    // Nothing of it to see: no box either.
+    *fake.transform.lock().unwrap() = json!({"sourceWidth": 0.0, "sourceHeight": 0.0});
+    let change = ItemGeometry {
+        transform: Some(boxed(Bounds::Stretch)),
+        ..Default::default()
+    };
+    assert_eq!(
+        control.set_item_geometry("Live", 1, change).await,
+        Err(StreamingError::NotFound)
+    );
 }
 
 #[tokio::test]
@@ -781,6 +897,10 @@ async fn commands_go_through_the_current_connection() {
         (sources[0].name.as_str(), sources[0].url.as_str()),
         ("Chat", "http://127.0.0.1:47810/overlay/chat/")
     );
+    // Set to a local file it keeps the address, but does not open it.
+    *fake.local_file.lock().unwrap() = true;
+    assert_eq!(control.browser_sources().await.unwrap()[0].url, "");
+    *fake.local_file.lock().unwrap() = false;
     control.switch_scene("BRB").await.unwrap();
     control.set_item_enabled("Live", 1, false).await.unwrap();
     control.set_item_locked("Live", 2, true).await.unwrap();
@@ -816,40 +936,39 @@ async fn commands_go_through_the_current_connection() {
         )
     );
     control
-        .set_placement(
+        .set_item_geometry(
             "Live",
             2,
-            Placement {
-                x: 960.0,
-                y: 540.0,
-                align: Align::Center,
+            ItemGeometry {
+                placement: Some(Placement {
+                    x: 960.0,
+                    y: 540.0,
+                    align: Align::Center,
+                }),
+                ..Default::default()
             },
         )
         .await
         .unwrap();
     // The source is 400 × 600: half of it is a scale of 0.5.
     control
-        .set_item_size(
-            "Live",
-            2,
-            ItemSize {
-                width: 200.0,
-                height: 300.0,
-            },
-        )
+        .set_item_geometry("Live", 2, sized(200.0, 300.0))
         .await
         .unwrap();
     let t = control.item_transform("Live", 2).await.unwrap();
     assert_eq!((t.rotation, t.flip_h, t.bounds), (0.0, false, Bounds::None));
     // A flip turns the scale's sign; a bounding box starts at the item's size now.
     control
-        .set_item_transform(
+        .set_item_geometry(
             "Live",
             2,
-            TransformChange {
-                rotation: Some(90.0),
-                flip_h: Some(true),
-                bounds: Some(Bounds::ScaleInner),
+            ItemGeometry {
+                transform: Some(TransformChange {
+                    rotation: Some(90.0),
+                    flip_h: Some(true),
+                    bounds: Some(Bounds::ScaleInner),
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )

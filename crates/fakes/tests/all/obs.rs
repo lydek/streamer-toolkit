@@ -11,7 +11,9 @@ use integrations::{
     secrets::InMemory,
 };
 use tokio::{net::TcpListener, sync::watch};
-use toolkit_core::streaming::{ItemSize, Monitor, StreamingState, TransformChange};
+use toolkit_core::streaming::{
+    Align, ItemGeometry, ItemSize, Monitor, Placement, StreamingState, TransformChange,
+};
 
 struct Client {
     status: watch::Receiver<ObsStatus>,
@@ -250,12 +252,15 @@ async fn sizes_transforms_and_settings_read_back_as_written() {
         .id;
 
     c.control
-        .set_item_size(
+        .set_item_geometry(
             "Live",
             camera,
-            ItemSize {
-                width: 960.0,
-                height: 540.0,
+            ItemGeometry {
+                size: Some(ItemSize {
+                    width: 960.0,
+                    height: 540.0,
+                }),
+                ..Default::default()
             },
         )
         .await
@@ -265,14 +270,30 @@ async fn sizes_transforms_and_settings_read_back_as_written() {
     let (_, _, size) = items.iter().find(|(id, ..)| *id == camera).unwrap();
     assert_eq!((size.width.round(), size.height.round()), (960.0, 540.0));
 
-    let change = TransformChange {
-        rotation: Some(90.0),
+    // Turned and moved together, as a turn in place asks for.
+    let change = ItemGeometry {
+        placement: Some(Placement {
+            x: 100.0,
+            y: 200.0,
+            align: Align::Center,
+        }),
+        transform: Some(TransformChange {
+            rotation: Some(90.0),
+            ..Default::default()
+        }),
         ..Default::default()
     };
     c.control
-        .set_item_transform("Live", camera, change)
+        .set_item_geometry("Live", camera, change)
         .await
         .unwrap();
+    let (_, items) = c.control.placements("Live").await.unwrap();
+    let (_, placed, size) = items.iter().find(|(id, ..)| *id == camera).unwrap();
+    assert_eq!(
+        (placed.x, placed.y, placed.align),
+        (100.0, 200.0, Align::Center)
+    );
+    assert_eq!((size.width.round(), size.height.round()), (960.0, 540.0));
     assert_eq!(
         c.control
             .item_transform("Live", camera)
