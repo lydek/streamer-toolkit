@@ -17,7 +17,7 @@ use std::{
 };
 
 use host::{
-    AlertTiming, BoundHost, ChatService, CheckinTiming, HostConfig, HostError, PRESENTATION_GAP,
+    AlertTiming, BoundHost, CheckinTiming, ExitWork, HostConfig, HostError, PRESENTATION_GAP,
     TwitchEndpoints, settings,
 };
 use integrations::{
@@ -63,7 +63,7 @@ const DEV_DEFAULT_PORT: u16 = 47811;
 /// The remote console's default port in dev builds, so a dev build never takes a release build's
 /// (`host::CONSOLE_DEFAULT_PORT`, 47820).
 const DEV_CONSOLE_PORT: u16 = 47821;
-/// How long quitting waits for chat writes already accepted.
+/// How long quitting waits for writes already accepted (`host::ExitWork`).
 const EXIT_DRAIN: std::time::Duration = std::time::Duration::from_secs(10);
 
 struct AppState {
@@ -76,7 +76,7 @@ struct AppState {
     twitch: TwitchEndpoints,
     /// Set once the Host listens; lets the tray open the admin window later (e.g. after WebView2 is installed).
     host_port: Mutex<Option<u16>>,
-    chat: Mutex<Option<Arc<ChatService>>>,
+    exit_work: Mutex<Option<ExitWork>>,
     exiting: AtomicBool,
     db: host::db::SqlitePool,
     close_hint: Mutex<close_hint::CloseHint>,
@@ -411,6 +411,7 @@ fn set_up(
         bot_secrets,
         twitch: twitch.unwrap_or_default(),
         host_port: Mutex::new(None),
+        exit_work: Mutex::default(),
         exiting: AtomicBool::default(),
         db,
         close_hint: Mutex::default(),
@@ -871,7 +872,7 @@ fn start(app: &AppHandle, bound: BoundHost) -> tauri::Result<()> {
     let port = bound.port();
     tracing::info!(port, "host listening");
     *app.state::<AppState>().host_port.lock().unwrap() = Some(port);
-    *app.state::<AppState>().chat.lock().unwrap() = Some(bound.chat());
+    *app.state::<AppState>().exit_work.lock().unwrap() = Some(bound.exit_work());
     hotkeys::start(app, bound.hotkeys());
     tauri::async_runtime::spawn(async move {
         if let Err(e) = bound.serve().await {
@@ -886,18 +887,12 @@ fn finish_with_chat(app: &AppHandle, restart: bool) {
     if state.exiting.swap(true, Ordering::Relaxed) {
         return;
     }
-    let chat = state.chat.lock().unwrap().clone();
+    let work = state.exit_work.lock().unwrap().clone();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if let Some(chat) = chat {
-            tracing::info!("waiting for pending chat writes before exit");
-            // Storage retries a failing database forever; quitting must still quit.
-            if !chat.drain(EXIT_DRAIN).await {
-                tracing::error!(
-                    missed = chat.missed_writes(),
-                    "chat writes still pending at exit; leaving them unsaved"
-                );
-            }
+        if let Some(work) = work {
+            tracing::info!("waiting for pending writes before exit");
+            work.finish(EXIT_DRAIN).await;
         }
         if restart {
             app.request_restart();

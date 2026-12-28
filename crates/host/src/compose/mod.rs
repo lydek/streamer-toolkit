@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use axum::{Router, routing::get};
+use tokio_util::task::TaskTracker;
 use toolkit_core::time::Timestamp;
 
 use crate::modes;
@@ -35,6 +36,8 @@ pub(crate) struct Composed {
     /// Routes without the token: health, the sockets, files and templates.
     pub(crate) public: Vec<Router>,
     pub(crate) chat: Arc<ChatService>,
+    /// The writes of what each redemption played.
+    pub(crate) played: TaskTracker,
     pub(crate) hotkeys: Arc<hotkeys::Hotkeys>,
 }
 
@@ -156,6 +159,8 @@ struct Features {
     song_requests: Arc<songs::Requests>,
     screen_tools: Arc<overlays::Overlays>,
     outbox: Arc<toolkit_core::outbox::Outbox>,
+    /// The writes of what each redemption played.
+    played: TaskTracker,
     redemption: Arc<redemption::RedemptionService>,
 }
 
@@ -189,6 +194,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         protected: routes.protected,
         public: routes.public,
         chat: shared.chat,
+        played: features.played,
         hotkeys,
     })
 }

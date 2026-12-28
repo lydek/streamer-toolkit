@@ -47,6 +47,22 @@ fn the_fake_twitch_must_be_on_this_machine() {
     }
 }
 
+#[tokio::test]
+async fn closing_waits_for_the_results_of_redemptions_but_not_forever() {
+    use std::time::{Duration, Instant};
+    let (_app, work, _) = router_with_handles(test_config()).unwrap();
+    let write = work
+        .played
+        .spawn(tokio::time::sleep(Duration::from_millis(100)));
+    work.finish(Duration::from_secs(10)).await;
+    assert!(write.is_finished());
+
+    work.played.spawn(std::future::pending::<()>());
+    let started = Instant::now();
+    work.finish(Duration::from_millis(200)).await;
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
 const TOKEN: &str = "test-admin-token";
 
 struct NoSecrets;

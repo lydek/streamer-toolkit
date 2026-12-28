@@ -249,8 +249,39 @@ pub struct BoundHost {
     listener: TcpListener,
     router: Router,
     port: u16,
-    chat: Arc<ChatService>,
+    exit_work: ExitWork,
     hotkeys: Arc<Hotkeys>,
+}
+
+/// What still has to reach the database before the app closes.
+#[derive(Clone)]
+pub struct ExitWork {
+    chat: Arc<ChatService>,
+    played: tokio_util::task::TaskTracker,
+}
+
+impl ExitWork {
+    /// Waits up to `within` for the chat already accepted and the results of redemptions already played. Storage
+    /// retries a failing database for long; closing must still close.
+    pub async fn finish(&self, within: std::time::Duration) {
+        self.played.close();
+        let (chat, played) = tokio::join!(
+            self.chat.drain(within),
+            tokio::time::timeout(within, self.played.wait()),
+        );
+        if !chat {
+            tracing::error!(
+                missed = self.chat.missed_writes(),
+                "chat writes still pending at exit; leaving them unsaved"
+            );
+        }
+        if played.is_err() {
+            tracing::error!(
+                missed = self.played.len(),
+                "what redemptions played still pending at exit; leaving it unsaved"
+            );
+        }
+    }
 }
 
 /// Another program has the port, or Windows keeps it for one (Hyper-V, WSL or Docker reserve ranges; binding there
@@ -270,12 +301,12 @@ pub async fn bind(mut config: HostConfig) -> Result<BoundHost, HostError> {
     })?;
     config.port = listener.local_addr()?.port();
     let port = config.port;
-    let (router, chat, hotkeys) = router_with_handles(config)?;
+    let (router, exit_work, hotkeys) = router_with_handles(config)?;
     Ok(BoundHost {
         listener,
         router,
         port,
-        chat,
+        exit_work,
         hotkeys,
     })
 }
@@ -285,8 +316,8 @@ impl BoundHost {
         self.port
     }
 
-    pub fn chat(&self) -> Arc<ChatService> {
-        self.chat.clone()
+    pub fn exit_work(&self) -> ExitWork {
+        self.exit_work.clone()
     }
 
     pub fn hotkeys(&self) -> Arc<Hotkeys> {
@@ -319,12 +350,15 @@ impl Guard {
 pub fn router(config: HostConfig) -> Result<Router, HostError> {
     router_with_handles(config).map(|(router, ..)| router)
 }
-type Handles = (Router, Arc<ChatService>, Arc<Hotkeys>);
+type Handles = (Router, ExitWork, Arc<Hotkeys>);
 fn router_with_handles(config: HostConfig) -> Result<Handles, HostError> {
     let composed = compose::compose(config)?;
-    let chat = composed.chat.clone();
+    let exit_work = ExitWork {
+        chat: composed.chat.clone(),
+        played: composed.played.clone(),
+    };
     let hotkeys = composed.hotkeys.clone();
-    Ok((router::router(composed), chat, hotkeys))
+    Ok((router::router(composed), exit_work, hotkeys))
 }
 
 /// Blocks DNS rebinding (Host header) and cross-site WebSocket / state-changing requests (Origin).
