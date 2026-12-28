@@ -4,7 +4,9 @@ import OpenVue from 'openvue/config'
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
+import FilePick from './FilePick.vue'
 import SoundsPage from './SoundsPage.vue'
+import * as sounds from './sounds'
 import { testRouter } from './testRouter'
 
 vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
@@ -14,7 +16,7 @@ const stubBrowser = () => vi.stubGlobal('matchMedia', () => ({ matches: false, a
 describe('SoundsPage', () => {
   it('shows where each sound is used and saves its volume when the slider is let go', async () => {
     stubBrowser()
-    const sound = { id: 's1', label: 'Ding', volume: 80, used_by: ['checkin.full'] }
+    const sound = { id: 's1', label: 'Ding', volume: 80, used_by: ['checkin.full'], duration_ms: 1240 }
     vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({
       data: path === '/api/admin/sounds' ? { sounds: [sound], slots: {}, built_in_volumes: {}, volume: 100 } : [],
       response: new Response(null, { status: 200 }),
@@ -25,11 +27,39 @@ describe('SoundsPage', () => {
     const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
     await flushPromises()
     expect(wrapper.get('li.sound .used').text()).toBe(i18n.global.t('sound.where.checkinFull'))
+    expect(wrapper.get('li.sound .length').text()).toBe(i18n.global.t('sound.seconds', { s: '1.2' }))
     await wrapper.get('#sound-volume-s1').setValue('40')
     await flushPromises()
     expect(put.mock.calls).toEqual([
       ['/api/admin/sounds/{id}', { params: { path: { id: 's1' } }, body: { label: 'Ding', volume: 40 } }],
     ])
+    wrapper.unmount()
+    vi.restoreAllMocks()
+  })
+
+  it('shows the length of a sound just imported once it is measured', async () => {
+    stubBrowser()
+    const sound = { id: 's1', label: 'Ding', volume: 80, used_by: [], used_by_combos: [], duration_ms: null as number | null }
+    let listed: (typeof sound)[] = []
+    vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({
+      data: path === '/api/admin/sounds' ? { sounds: structuredClone(listed), slots: {}, built_in_volumes: {}, volume: 100 } : [],
+      response: new Response(null, { status: 200 }),
+    })) as never)
+    vi.spyOn(client, 'POST').mockImplementation((async () => {
+      listed = [sound]
+      return { data: sound, response: new Response(null, { status: 201 }) }
+    }) as never)
+    let measured!: () => void
+    vi.spyOn(sounds, 'measureUnmeasured').mockReturnValue(new Promise((r) => (measured = r)))
+    const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
+    await flushPromises()
+    wrapper.getComponent(FilePick).vm.$emit('pick', [new File(['x'], 'ding.wav')])
+    await flushPromises()
+    expect(wrapper.get('li.sound .length').text()).toBe('')
+    listed = [{ ...sound, duration_ms: 1240 }]
+    measured()
+    await flushPromises()
+    expect(wrapper.get('li.sound .length').text()).toBe(i18n.global.t('sound.seconds', { s: '1.2' }))
     wrapper.unmount()
     vi.restoreAllMocks()
   })

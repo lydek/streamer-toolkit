@@ -137,10 +137,10 @@ async function choose(files: File[]) {
   try {
     const sound = await importSound(file)
     toast.add(successToast(t('sound.imported', { label: sound.label })))
-    // Its length decides how long it holds the presentation queue; a failure is retried when the window opens.
-    void measureUnmeasured().catch(() => {})
     await load()
     reveal(sound.id)
+    // Its length decides how long it holds the presentation queue; a failure is retried when the window opens.
+    void measureUnmeasured().then(load, () => {})
   } catch (e) {
     importError.value = message(e)
   } finally {

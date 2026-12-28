@@ -18,6 +18,8 @@
         @keydown.enter="label.commit()"
         @blur="label.commit()"
       />
+      <!-- One not measured yet has no length: the page reads it when it opens. -->
+      <span class="length">{{ sound.duration_ms == null ? '' : t('sound.seconds', { s: (sound.duration_ms / 1000).toFixed(1) }) }}</span>
       <!-- Dragging changes only the number shown; letting go saves it. -->
       <span class="volume">
         <input
@@ -152,10 +154,10 @@ async function remove() {
   border-top: 1px solid var(--p-surface-800);
 }
 
-/* Play, name, volume, delete on one line; where it is used under the name. */
+/* Play, name, length, volume, delete on one line; where it is used under the name. */
 .line {
   display: grid;
-  grid-template-columns: auto minmax(8rem, 1fr) minmax(10rem, 16rem) auto;
+  grid-template-columns: auto minmax(8rem, 1fr) 4rem minmax(10rem, 16rem) auto;
   align-items: center;
   gap: 0.375rem 1rem;
 }
@@ -163,6 +165,14 @@ async function remove() {
 .name {
   min-width: 0;
   width: 100%;
+}
+
+.length {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
 }
 
 .volume {
@@ -208,20 +218,40 @@ async function remove() {
   overflow-wrap: anywhere;
 }
 
-/* Narrow page: the volume and the chips go under the name. */
+/* Narrow page: the length and volume go under the name, the chips under those. */
 @container view (max-width: 45rem) {
   .line {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
   }
 
-  .volume,
+  .name {
+    grid-column: 2 / 4;
+  }
+
+  .length {
+    grid-column: 2;
+    text-align: start;
+  }
+
+  .volume {
+    grid-column: 3 / -1;
+  }
+
   .used {
     grid-column: 2 / -1;
   }
 
   .delete {
-    grid-column: 3;
+    grid-column: 4;
     grid-row: 1;
+  }
+}
+
+/* A small phone, or large text: the volume has a line to itself, or its slider would have no length left. */
+@container view (max-width: 20rem) {
+  .length,
+  .volume {
+    grid-column: 2 / -1;
   }
 }
 

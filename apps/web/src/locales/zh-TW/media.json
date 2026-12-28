@@ -1,5 +1,6 @@
 {
   "sound": {
+    "seconds": "{s} 秒",
     "search": "搜尋音效",
     "count": "{n} 個音效",
     "empty": "還沒有音效",
