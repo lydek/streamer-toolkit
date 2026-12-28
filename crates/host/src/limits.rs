@@ -106,6 +106,7 @@ pub fn limits() -> Value {
             "capsCountMax": ::chat_filter::CAPS_COUNT.end(),
             "charsCountMin": ::chat_filter::CHARS_COUNT.start(),
             "charsCountMax": ::chat_filter::CHARS_COUNT.end(),
+            "termMaxChars": ::chat_filter::TERM_MAX_CHARS,
             "timeoutMaxSeconds": ::chat_filter::TIMEOUT_MAX_SECONDS,
         },
         "names": { "labelMax": LABEL_MAX },
