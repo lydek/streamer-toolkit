@@ -113,11 +113,6 @@ fn pick(options: &str) -> Option<String> {
     (!options.is_empty()).then(|| options[fastrand::usize(..options.len())].to_owned())
 }
 
-/// What other chat bots take as the start of a command.
-fn starts_command(c: char) -> bool {
-    matches!(c, '!' | '/' | '.')
-}
-
 /// `H:MM`.
 fn hours_minutes(d: Duration) -> String {
     let minutes = d.as_secs() / 60;
@@ -195,8 +190,8 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Filled {
     }
     out.push_str(rest);
     let mut text = out.trim();
-    if viewer_words && !template.trim_start().starts_with(starts_command) {
-        text = text.trim_start_matches(|c: char| starts_command(c) || c.is_whitespace());
+    if viewer_words {
+        text = var::without_viewers_command(template, text);
     }
     let text = (!text.is_empty()).then(|| text.chars().take(MESSAGE_MAX_CHARS).collect());
     Filled { text, left }
