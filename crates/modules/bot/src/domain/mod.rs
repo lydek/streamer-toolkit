@@ -87,17 +87,60 @@ fn after_prefix<'a>(key: &'a str, prefixes: [&str; 2]) -> Option<&'a str> {
     prefixes.iter().find_map(|p| key.strip_prefix(p))
 }
 
-/// `{隨機:最小-最大}`: both non-negative whole numbers, both ends included.
-fn random(range: &str) -> Option<u64> {
-    let number = |s: &str| {
+/// `{隨機:最小-最大}`, both ends included: whole numbers from 0, or numbers with a `-` or a decimal point, of up to 9
+/// digits and 6 decimals. The number drawn shows as many decimals as the end written with the most.
+fn random(range: &str) -> Option<String> {
+    let whole = |s: &str| {
         s.bytes()
             .all(|b| b.is_ascii_digit())
             .then(|| s.parse::<u64>().ok())
             .flatten()
     };
-    let (min, max) = range.split_once('-')?;
-    let (min, max) = (number(min)?, number(max)?);
-    (min <= max).then(|| fastrand::u64(min..=max))
+    // The `-` between the ends is the first one that follows a digit: any other is a minus sign.
+    let (at, _) = range
+        .match_indices('-')
+        .find(|(i, _)| range[..*i].ends_with(|c: char| c.is_ascii_digit()))?;
+    let (min, max) = (&range[..at], &range[at + 1..]);
+    if let (Some(min), Some(max)) = (whole(min), whole(max)) {
+        return (min <= max).then(|| fastrand::u64(min..=max).to_string());
+    }
+    let ((min, low_places), (max, high_places)) = (decimal(min)?, decimal(max)?);
+    let places = low_places.max(high_places);
+    // Both in the smaller unit, so every number drawn is exact.
+    let scaled = |n: i64, at: u32| n * 10_i64.pow(places - at);
+    let (min, max) = (scaled(min, low_places), scaled(max, high_places));
+    if min > max {
+        return None;
+    }
+    let drawn = fastrand::i64(min..=max);
+    let sign = if drawn < 0 { "-" } else { "" };
+    let (abs, unit) = (drawn.unsigned_abs(), 10_u64.pow(places));
+    Some(match places as usize {
+        0 => format!("{sign}{abs}"),
+        width => format!("{sign}{}.{:0width$}", abs / unit, abs % unit),
+    })
+}
+
+/// `-?` digits (up to 9), optionally `.` and 1–6 more: the number without its point, and how many decimals it has.
+fn decimal(text: &str) -> Option<(i64, u32)> {
+    let digits =
+        |s: &str, max: usize| (1..=max).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    let (whole, places) = match unsigned.split_once('.') {
+        Some((whole, places)) if digits(places, 6) => (whole, places),
+        Some(_) => return None,
+        None => (unsigned, ""),
+    };
+    if !digits(whole, 9) {
+        return None;
+    }
+    let value: i64 = format!("{whole}{places}").parse().ok()?;
+    let value = if unsigned.len() < text.len() {
+        -value
+    } else {
+        value
+    };
+    Some((value, places.len() as u32))
 }
 
 /// `{抽:甲|乙}`: one of the options that are not empty. A variable inside it leaves the whole thing as typed.
@@ -166,7 +209,7 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Filled {
             ),
             _ => {
                 if let Some(range) = after_prefix(key, RANDOM_PREFIXES) {
-                    random(range).map(|n| n.to_string())
+                    random(range)
                 } else if let Some(options) = after_prefix(key, PICK_PREFIXES) {
                     pick(options)
                 } else {
@@ -458,9 +501,33 @@ mod tests {
             assert!(["a", "b"].contains(&say("{抽: a || b }").as_str()));
         }
         assert_eq!(say("{隨機:5-5}"), "5");
+        for (range, only) in [
+            ("-3--3", "-3"),
+            ("-0.5--0.5", "-0.5"),
+            ("2-2.00", "2.00"),
+            ("-0.0-0", "0.0"),
+            ("999999999.000001-999999999.000001", "999999999.000001"),
+            ("-999999999--999999999", "-999999999"),
+            (
+                "18446744073709551615-18446744073709551615",
+                "18446744073709551615",
+            ),
+        ] {
+            assert_eq!(say(&format!("{{random:{range}}}")), only);
+        }
+        for _ in 0..50 {
+            assert!(["-2", "-1", "0", "1"].contains(&say("{隨機:-2-1}").as_str()));
+            assert!(["-0.1", "0.0", "0.1"].contains(&say("{隨機:-0.1-0.1}").as_str()));
+        }
         for typed in [
             "{隨機:9-1}",
-            "{隨機:-5-5}",
+            "{隨機:5--5}",
+            "{隨機:-1--2}",
+            "{隨機:.5-1}",
+            "{隨機:1.-2}",
+            "{隨機:0.1234567-1}",
+            "{隨機:-1000000000-0}",
+            "{隨機:0-18446744073709551616}",
             "{隨機:+1-5}",
             "{隨機:1}",
             "{隨機:a-b}",

@@ -85,6 +85,11 @@ function filled(body: Schemas['BotPreviewBody']): Schemas['BotPreview'] {
     const kind = { random: 'random', 隨機: 'random', pick: 'pick', 抽: 'pick', count: 'count', 計數: 'count' }[prefix ?? '']
     if (kind && VALUES[kind]!(given!) && (kind !== 'count' || counterNames().includes(given!))) {
       if (kind === 'pick') return given!.split('|').map((o) => o.trim()).find(Boolean)!
+      if (kind === 'count') return '7'
+      const { min, max, places } = randomRange(given!)!
+      const step = 10 ** places
+      const low = Math.round(min * step)
+      return ((low + Math.floor(Math.random() * (Math.round(max * step) - low + 1))) / step).toFixed(places)
     }
     const value = values[name]
     if (value !== undefined) return value
