@@ -16,6 +16,7 @@ use axum::{
 };
 use integrations::twitch::{
     auth::{AuthStatus, TwitchAuth},
+    eventsub::missing_subscriptions,
     helix::Helix,
 };
 use serde::{Deserialize, Serialize};
@@ -54,6 +55,8 @@ pub(crate) struct Connections {
     pub(crate) eventsub_connected: bool,
     /// Subscriptions Twitch holds for this app and account; `null` when it could not be read.
     pub(crate) eventsub_subscriptions: Option<u64>,
+    /// Notifications asked for that Twitch did not give this channel, by EventSub type; empty while not connected.
+    pub(crate) eventsub_missing: Vec<String>,
     pub(crate) obs_connected: bool,
 }
 
@@ -220,7 +223,9 @@ pub(crate) fn recent_lines(dir: &Path, level: &str, limit: usize) -> Vec<LogLine
 async fn check(s: &DiagnosticsState) -> Connections {
     let auth = s.twitch.read().await.clone();
     let signed_in = matches!(auth.status(), AuthStatus::SignedIn { .. });
-    let (latency, subscriptions) = if signed_in {
+    let up = (s.eventsub_up)();
+    let (latency, subscriptions, missing) = if signed_in {
+        let granted = auth.token().map(|t| t.scopes).unwrap_or_default();
         let helix = Helix::new(&s.helix, auth, s.http.clone());
         let start = Instant::now();
         match helix
@@ -230,17 +235,26 @@ async fn check(s: &DiagnosticsState) -> Connections {
             Ok(body) => (
                 Some(u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX)),
                 body["total"].as_u64(),
+                body["data"]
+                    .as_array()
+                    .filter(|_| up)
+                    .map(|rows| {
+                        let made: Vec<_> = rows.iter().filter_map(|r| r["type"].as_str()).collect();
+                        missing_subscriptions(&granted, &made)
+                    })
+                    .unwrap_or_default(),
             ),
-            Err(_) => (None, None),
+            Err(_) => (None, None, Vec::new()),
         }
     } else {
-        (None, None)
+        (None, None, Vec::new())
     };
     Connections {
         twitch_signed_in: signed_in,
         twitch_latency_ms: latency,
-        eventsub_connected: (s.eventsub_up)(),
+        eventsub_connected: up,
         eventsub_subscriptions: subscriptions,
+        eventsub_missing: missing.into_iter().map(str::to_owned).collect(),
         // A connected OBS always has a scene.
         obs_connected: !s.obs.borrow().scenes.is_empty(),
     }

@@ -1,6 +1,9 @@
 // What can be highlighted, as in a desktop app: only chat, typed text, codes, addresses, errors and diagnostics.
 import { type Locator, expect, test } from '@playwright/test'
+import type { components } from '../src/api/schema'
 import { mockAdmin } from './fixtures'
+
+type Schemas = components['schemas']
 
 const none = (l: Locator) => expect(l).toHaveCSS('user-select', 'none')
 const text = (l: Locator) => expect(l).toHaveCSS('user-select', 'text')
@@ -26,7 +29,7 @@ test('a dialog, modal by the browser, cannot be highlighted', async ({ page }) =
 test('records and statuses cannot be highlighted, diagnostics can', async ({ page }) => {
   await mockAdmin(page, { overview: { client_id: 'cid', scopes: [], status: { state: 'signed_in', user_id: '42', login: 'me' } } })
   await page.route('**/api/admin/diagnostics/connections', (r) =>
-    r.fulfill({ json: { twitch_signed_in: false, twitch_latency_ms: null, eventsub_connected: false, eventsub_subscriptions: null, obs_connected: false } }),
+    r.fulfill({ json: { twitch_signed_in: false, twitch_latency_ms: null, eventsub_connected: false, eventsub_subscriptions: null, eventsub_missing: [], obs_connected: false } satisfies Schemas['Connections'] }),
   )
 
   await page.goto('/admin/settings/connections')

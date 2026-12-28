@@ -1115,6 +1115,16 @@ async fn a_subscription_still_missing_at_a_reconnect_is_made_on_the_new_session(
     task.abort();
 }
 
+#[test]
+fn what_twitch_did_not_give_is_told_only_for_scopes_the_sign_in_has() {
+    let granted = [scopes::CHANNEL_READ_REDEMPTIONS.to_owned()];
+    let made = ["channel.raid", STREAM_ONLINE, REDEMPTION_ADD];
+    assert_eq!(
+        missing_subscriptions(&granted, &made),
+        [REDEMPTION_UPDATE, STREAM_OFFLINE]
+    );
+}
+
 #[tokio::test]
 async fn a_subscription_the_channel_is_not_offered_leaves_the_session_connected() {
     let script = Scripted::new(None, StatusCode::ACCEPTED);

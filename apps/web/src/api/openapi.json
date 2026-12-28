@@ -19773,11 +19773,19 @@
         "required": [
           "twitch_signed_in",
           "eventsub_connected",
+          "eventsub_missing",
           "obs_connected"
         ],
         "properties": {
           "eventsub_connected": {
             "type": "boolean"
+          },
+          "eventsub_missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Notifications asked for that Twitch did not give this channel, by EventSub type; empty while not connected."
           },
           "eventsub_subscriptions": {
             "type": [

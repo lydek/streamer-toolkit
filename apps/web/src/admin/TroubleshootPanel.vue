@@ -35,6 +35,7 @@
           <template v-if="conn.eventsub_subscriptions != null">
             · {{ t('troubleshoot.subscriptions', { n: conn.eventsub_subscriptions }) }}
           </template>
+          <template v-if="missing.length"> · {{ t('troubleshoot.missing', { names: formatList(missing) }) }}</template>
           <RouterLink v-if="!conn.eventsub_connected" to="/settings/connections#twitch" class="fix">{{ t('troubleshoot.fix') }}</RouterLink>
         </dd>
         <dt>OBS WebSocket</dt>
@@ -86,6 +87,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import { formatList } from '../format'
 import { type Schemas, api, client } from './api'
 import { errorToast, infoToast, successToast } from './toasts'
 import PerformancePanel from './PerformancePanel.vue'
@@ -101,6 +103,26 @@ const address = ref('')
 const conn = shallowRef<Schemas['Connections']>()
 // OBS follows the live state like every other OBS status; the read only covers the time it is unknown.
 const obsUp = computed(() => obsConnected.value ?? conn.value?.obs_connected)
+// What Twitch did not give this channel, by everyday name: several EventSub types make one kind.
+const EVENT_KINDS: [RegExp, string][] = [
+  [/^channel\.follow$/, 'follow'],
+  [/^channel\.subscri/, 'subscription'],
+  [/^channel\.cheer$/, 'cheer'],
+  [/^channel\.raid$/, 'raid'],
+  [/^channel\.channel_points_/, 'redemption'],
+  [/^stream\./, 'stream'],
+  [/^channel\.chat\./, 'chat'],
+  [/^channel\.poll\./, 'poll'],
+  [/^channel\.prediction\./, 'prediction'],
+]
+const missing = computed(() => [
+  ...new Set(
+    conn.value?.eventsub_missing.map((type) => {
+      const kind = EVENT_KINDS.find(([is]) => is.test(type))?.[1]
+      return kind ? t(`troubleshoot.events.${kind}`) : type
+    }),
+  ),
+])
 const twitch = shallowRef<Schemas['Overview']>()
 const checking = ref(false)
 const level = ref<Level>('warn')

@@ -637,6 +637,13 @@ describe('SettingsView', () => {
       setTwitchOverview({ client_id: 'cid', status: { state: 'signed_out' } } as never)
       await flushPromises()
       expect(dot().classes()).toContain('error')
+      // Signed in with no notification coming: said, though Twitch is not down.
+      setServicesDown({ twitch: false, obs: false })
+      setTwitchOverview({ client_id: 'cid', eventsub_connected: false, status: { state: 'signed_in', user_id: '1', login: 'me' } } as never)
+      await flushPromises()
+      expect(dot().classes()).toContain('reconnecting')
+      expect(dot().attributes('title')).toContain(i18n.global.t('home.status.twitch.noEvents'))
+      setTwitchOverview({ client_id: 'cid', status: { state: 'signed_out' } } as never)
       // Unused services are never down, whatever their state.
       setServicesDown({ twitch: false, obs: false })
       await flushPromises()

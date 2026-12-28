@@ -1,6 +1,9 @@
 // The settings page, a full page (page.ts, FullPage.vue), with the admin API and IPC mocked.
 import { type Page, expect, test } from '@playwright/test'
+import type { components } from '../src/api/schema'
 import { mockAdmin, openAdmin, pickPath, scrollsSideways, zh } from './fixtures'
+
+type Schemas = components['schemas']
 
 const gear = (page: Page) => page.getByRole('button', { name: zh.settings.title, exact: true })
 const title = (page: Page) => page.getByRole('heading', { level: 1, name: zh.settings.title })
@@ -308,7 +311,7 @@ test('without a Client ID the Twitch card shows 登入 Twitch with the Client ID
 })
 
 test("troubleshooting says how a first-time chatter is told, only while signed in", async ({ page }) => {
-  const conn = (signedIn: boolean) => ({ twitch_signed_in: signedIn, twitch_latency_ms: signedIn ? 80 : null, eventsub_connected: signedIn, eventsub_subscriptions: null, obs_connected: false })
+  const conn = (signedIn: boolean): Schemas['Connections'] => ({ twitch_signed_in: signedIn, twitch_latency_ms: signedIn ? 80 : null, eventsub_connected: signedIn, eventsub_subscriptions: null, eventsub_missing: [], obs_connected: false })
   let signedIn = true
   await mockAdmin(page, { overview: { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' } } })
   await page.route('**/api/admin/diagnostics/connections', (r) => r.fulfill({ json: conn(signedIn) }))
@@ -323,7 +326,7 @@ test("troubleshooting says how a first-time chatter is told, only while signed i
 
 test('troubleshooting is three cards: connections, performance, then the log', async ({ page }) => {
   await mockAdmin(page)
-  await page.route('**/api/admin/diagnostics/connections', (r) => r.fulfill({ json: { twitch_signed_in: false, twitch_latency_ms: null, eventsub_connected: false, eventsub_subscriptions: null, obs_connected: false } }))
+  await page.route('**/api/admin/diagnostics/connections', (r) => r.fulfill({ json: { twitch_signed_in: false, twitch_latency_ms: null, eventsub_connected: false, eventsub_subscriptions: null, eventsub_missing: [], obs_connected: false } satisfies Schemas['Connections'] }))
   await page.goto('/admin/settings/debug')
   const cards = page.locator('.cards > .card')
   await expect(cards).toHaveCount(3)

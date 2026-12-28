@@ -95,7 +95,8 @@ import SettingsProfiles from './SettingsProfiles.vue'
 import { activeName, loadProfiles, useProfiles } from './profiles'
 import { GROUPS } from './tabs'
 import { errorToast } from './toasts'
-import { isDown, obsLight, servicesDown, setTwitchOverview, twitchLight, twitchOverview } from './status'
+import { useServices } from './services'
+import { NO_EVENTS, isDown, obsLight, servicesDown, setTwitchOverview, twitchLight, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
 import { formatList } from '../format'
 
@@ -138,17 +139,19 @@ const loadFailed = ref(false)
 const busy = ref(false)
 // One live stream for the page: the OBS status (connections) and the paired devices (console).
 const live = useLiveEvents()
+const services = useServices()
 // Computed, so the page renders again only when these change, not on every live message.
 const liveObs = computed(() => live.value.obs)
 const liveDevices = computed(() => live.value.consoleDevices)
 const liveScenes = computed(() => live.value.obsState?.scenes.map((s) => s.name))
-// 連線's dot: red when Twitch or OBS in use is down, yellow while it only reconnects; none when fine or unused.
+// 連線's dot: red when Twitch or OBS in use is down, yellow while it only reconnects or sends no notification; none when
+// fine or unused.
 const connectionDot = computed(() => {
   const failed = live.value.status === 'failed'
   const down = [
     { service: 'Twitch', down: servicesDown.twitch, light: twitchLight(twitchOverview.value, failed) },
     { service: 'OBS', down: servicesDown.obs, light: obsLight(live.value) },
-  ].filter((s) => s.down && isDown(s.light))
+  ].filter((s) => (s.down && isDown(s.light)) || (s.light.key === NO_EVENTS && !services.unused.includes('twitch')))
   if (!down.length) return undefined
   return {
     state: down.some((s) => s.light.state === 'error') ? 'error' : 'reconnecting',

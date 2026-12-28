@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
-import { isDown, obsLight, twitchLight } from './status'
+import { NO_EVENTS, isDown, obsLight, twitchLight } from './status'
 
 describe('twitchLight', () => {
-  const overview = (status: Schemas['AuthStatus'], client_id = 'abc'): Schemas['Overview'] => ({
+  const overview = (status: Schemas['AuthStatus'], client_id = 'abc', eventsub_connected = true): Schemas['Overview'] => ({
     client_id,
     status,
-    eventsub_connected: false,
+    eventsub_connected,
     irc_connected: false, scopes: [],
   })
 
@@ -27,6 +27,12 @@ describe('twitchLight', () => {
     expect(twitchLight(overview({ state: 'signed_out' }), false).key).toBe('home.status.twitch.signedOut')
   })
 
+  it('is not green while no notification comes, though Twitch is not down', () => {
+    const light = twitchLight(overview({ state: 'signed_in', user_id: '1', login: 'me' }, 'abc', false), false)
+    expect(light).toEqual({ state: 'reconnecting', key: NO_EVENTS })
+    expect(isDown(light)).toBe(false)
+  })
+
   it('has a translation for every key', () => {
     const states: Schemas['AuthStatus'][] = [
       { state: 'signed_in', user_id: '1', login: 'me' },
@@ -39,6 +45,7 @@ describe('twitchLight', () => {
       ...states.map((s) => twitchLight(overview(s), false).key),
       twitchLight(overview({ state: 'signed_out' }, ''), false).key,
       twitchLight(undefined, true).key,
+      NO_EVENTS,
       ...(['connected', 'reconnecting', 'error'] as const).map(
         (s) => obsLight({ status: 'open', lastSeq: 0, obs: { state: s, reason: null } }).key,
       ),
