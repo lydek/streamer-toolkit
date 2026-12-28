@@ -20,7 +20,7 @@ const song = (sid: string, title: string, artist: string, category_id: string | 
 })
 let songs = [
   song('s1', '晴天', '周杰倫', 'c-zh', ago(0), 14, { youtube_url: 'https://youtu.be/sunny' }),
-  song('s2', 'Lemon', '米津玄師', 'c-ja', ago(3), 9, { youtube_url: 'https://youtu.be/lemon', cooling_down: true }),
+  song('s2', 'Lemon', '米津玄師', 'c-ja', ago(3), 9, { youtube_url: 'https://youtu.be/lemon' }),
   song('s3', '修煉愛情', '林俊傑', 'c-zh', ago(41), 3),
   song('s4', '新歌練習中', '', 'c-no', null, 0),
 ]
@@ -44,12 +44,8 @@ const found = (sid: string): Found => ({ id: sid, ...(candidates[sid] ?? { sure:
 const request = (rid: string, title: string, artist: string, viewer: string | null, at: string, extra: Partial<Request> = {}): Request => ({
   id: rid, title, artist, viewer, requested_at: today(at), by_hand: false, points: false, cost: null, random: false, key_shift: 0, started_at: null, finished_at: null, song_id: null, ...extra,
 })
-/** Minutes each queued song takes, and what is left of the one being sung. */
-const length: Record<string, number> = { q1: 4, q2: 5, q3: 5, q4: 4, q5: 4 }
-const REMAINING = 4
-
 let singing: Request | null = request('r0', '晴天', '周杰倫', '小魚', '21:00', {
-  song_id: 's1', points: true, cost: 500, key_shift: 2, started_at: new Date(Date.now() - 151_000).toISOString(), viewer_initial: '魚', viewer_color: '#3a3f6b',
+  song_id: 's1', points: true, cost: 500, key_shift: 2, started_at: new Date(Date.now() - 151_000).toISOString(),
 })
 let queued: Request[] = [
   request('q1', '小幸運', '田馥甄', '橘子', '21:10'),
@@ -79,11 +75,7 @@ function board(): Board {
   let eta = singing ? REMAINING : 0
   return {
     singing,
-    queued: queued.map((r) => {
-      const row = { ...r, eta_min: eta }
-      eta += length[r.id] ?? 4
-      return row
-    }),
+    queued,
     sung,
     reviews,
     unsettled,

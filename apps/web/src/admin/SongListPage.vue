@@ -63,7 +63,8 @@
               <td :data-label="t('songList.artist')">{{ s.artist || EMPTY }}</td>
               <td :data-label="t('songList.category')">{{ categoryName(s.category_id) }}</td>
               <td class="last-sung" :data-label="t('songList.lastSung')">
-                {{ lastSungText(s.last_sung_at) }}
+                {{ lastSungText(s.last_sung_at, now) }}
+                <span v-if="coolingDown(s)" class="tag-pill">{{ t('songList.coolingDown') }}</span>
               </td>
               <td :data-label="t('songList.requested')" class="num">{{ s.request_count }}</td>
               <td class="num">
@@ -405,6 +406,14 @@ function skipText(s: Schemas['ImportSkipped']) {
   return t('app.labelled', { label: where, value: t(`songList.skip.${s.reason}`, skipLimits) })
 }
 
+const sameSongDays = ref(0)
+// A cooldown ends with no event to tell the page.
+const now = ref(Date.now())
+const minuteTimer = window.setInterval(() => (now.value = Date.now()), 60_000)
+onBeforeUnmount(() => window.clearInterval(minuteTimer))
+/** Sung too lately to be requested again. */
+const coolingDown = (s: Song) => !!s.last_sung_at && now.value - Date.parse(s.last_sung_at) < sameSongDays.value * 86_400_000
+
 const load = latestOnly(
   () => api(client.GET('/api/admin/song-list')),
   (library) => {
@@ -596,6 +605,10 @@ async function applyImport() {
 }
 
 void retry()
+// 同一首冷卻 from the request rules; without them the list only says when each was last sung.
+api(client.GET('/api/admin/song-rules'))
+  .then((r) => (sameSongDays.value = r.rules.same_song_days))
+  .catch(() => {})
 </script>
 
 <style scoped>

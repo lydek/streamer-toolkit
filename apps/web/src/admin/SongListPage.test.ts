@@ -69,6 +69,16 @@ async function open() {
   return w
 }
 
+it('marks a song sung too lately to be requested again', async () => {
+  const get = vi.mocked(client.GET).getMockImplementation() as unknown as (path: string) => unknown
+  const rules = { same_song_days: 4 }
+  vi.mocked(client.GET).mockImplementation(((path: string) => (path === '/api/admin/song-rules' ? ok({ rules }) : get(path))) as never)
+  const marked = async () => (await open()).findAll('tr[data-song]').filter((r) => r.text().includes(t('songList.coolingDown'))).map((r) => r.attributes('data-song'))
+  expect(await marked()).toEqual(['s2'])
+  rules.same_song_days = 3
+  expect(await marked()).toEqual([])
+})
+
 it('lists each song with its category, when it was last sung and how often it was requested', async () => {
   const w = await open()
   const rows = w.findAll('tbody tr').map((r) => r.findAll('th, td').map((c) => c.text()))

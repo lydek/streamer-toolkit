@@ -170,8 +170,8 @@ it('shows the song being sung, the queue in order and what was sung', async () =
   expect(w.get('[data-singing]').text()).toContain('晴天')
   expect(w.get('[data-singing]').text()).toContain(t('songs.by', { viewer: '小魚' }))
   expect(w.findAll('.timeline.queue li').map((li) => li.find('.t').text())).toEqual([
-    `小幸運田馥甄 · @橘子 · ${t('songs.points')}`,
-    `告白氣球${t('songs.random')}`,
+    `小幸運田馥甄 · @橘子 · ${t('songs.points')} · ${t('songs.eta', { n: 4 })}`,
+    `告白氣球${t('songs.random')} · ${t('songs.eta', { n: 8 })}`,
   ])
   expect(w.get('.sung li').text()).toContain('稻香')
   // While a song is being sung, no other one can start.
@@ -659,6 +659,32 @@ describe('今天', () => {
     ]
     const w = await open()
     expect(tiles(w)).toEqual(['3', '2', t('songs.days', { n: 7 })])
+  })
+
+  it('says about how long the queue takes, from how long the latest songs took', async () => {
+    const took = (id: string, from: number, to: number) => request(id, id, { started_at: at(2026, 10, 28, 20, from), finished_at: at(2026, 10, 28, 20, to) })
+    board.singing = null
+    board.queued = [request('q1', '甲'), request('q2', '乙')]
+    // Four minutes each before any was timed.
+    let w = await open()
+    expect(w.text()).toContain(t('songs.countAbout', { n: 2, minutes: 8 }))
+    expect(w.text()).toContain(t('songs.eta', { n: 4 }))
+    // 5 minutes each: the one left on for 45 changes nothing. Two of the current song's are gone.
+    board.sung = [took('a', 0, 5), took('b', 5, 50), took('c', 50, 55), request('d', 'D', { finished_at: at(2026, 10, 28, 19, 0) })]
+    board.singing = request('r1', '丙', { started_at: at(2026, 10, 28, 21, 58) })
+    w = await open()
+    expect(w.text()).toContain(t('songs.countAbout', { n: 2, minutes: 13 }))
+    expect(w.get('[data-request="q1"]').text()).toContain(t('songs.eta', { n: 3 }))
+    expect(w.get('[data-request="q2"]').text()).toContain(t('songs.eta', { n: 8 }))
+    // 唱完了 pressed in a row for the songs sung before: a second each, which is no song.
+    board.sung = [...['x', 'y', 'z'].map((id) => request(id, id, { started_at: '2026-11-28T12:55:00Z', finished_at: '2026-11-28T12:55:01Z' })), ...board.sung]
+    w = await open()
+    expect(w.text()).toContain(t('songs.countAbout', { n: 2, minutes: 13 }))
+    // 2 and 8 minutes: 5 each.
+    board.sung = [took('a', 0, 2), took('b', 5, 13)]
+    board.singing = null
+    w = await open()
+    expect(w.text()).toContain(t('songs.countAbout', { n: 2, minutes: 10 }))
   })
 
   it('counts again after midnight without an event', async () => {
