@@ -95,19 +95,23 @@
               </div>
             </FormRow>
             <FormRow v-for="key in REWARDS" :key="key" :label="t(`songRules.${key}`)" :label-id="`sr-${key}`" end>
-              <Select
-                :model-value="form.rules[key] ?? NONE"
-                :options="rewardOptions(key)"
-                :filter="rewardOptions(key).length > 15"
-                option-label="label"
-                option-value="value"
-                :aria-labelledby="`sr-${key}`"
-                :pt="{ label: { 'aria-describedby': rewardHint(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
-                @update:model-value="(v: string) => pickReward(key, v)"
-              />
-              <template v-if="rewardHint(form.rules[key])" #hint>
-                <span :id="`sr-${key}-hint`">{{ t(rewardHint(form.rules[key])!) }}</span>
-              </template>
+              <span class="reward">
+                <!-- On the row's own line, so picking a reward moves nothing; it leads to where the reward is taken over. -->
+                <RouterLink v-if="rewardHint(form.rules[key])" class="no-refund" to="/rewards" :title="t(rewardHint(form.rules[key])!)">
+                  <i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span class="words">{{ t('songRules.noRefund') }}</span>
+                </RouterLink>
+                <span v-if="rewardHint(form.rules[key])" :id="`sr-${key}-hint`" class="sr-only">{{ t(rewardHint(form.rules[key])!) }}</span>
+                <Select
+                  :model-value="form.rules[key] ?? NONE"
+                  :options="rewardOptions(key)"
+                  :filter="rewardOptions(key).length > 15"
+                  option-label="label"
+                  option-value="value"
+                  :aria-labelledby="`sr-${key}`"
+                  :pt="{ label: { 'aria-describedby': rewardHint(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
+                  @update:model-value="(v: string) => pickReward(key, v)"
+                />
+              </span>
             </FormRow>
             <FormRow :label="t('songRules.randomCooldown')" input-id="sr-random" end>
               <span class="unit-field">
@@ -341,19 +345,46 @@ api(client.GET('/api/admin/rewards')).then(
   padding-block: 0.25rem;
 }
 
-.song-rules {
-  /* The longest unit (天內不能再點), so the number boxes end at the same x. */
-  --unit-w: 6em;
+.reward {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: flex-end;
 }
 
-.blocked {
-  display: grid;
-  gap: 0.5rem;
-  color: var(--p-text-color);
-  font-size: 1rem;
+/* The same width whatever is picked. */
+.reward .p-select {
+  flex: none;
+  width: 14rem;
 }
 
-.names {
+.no-refund {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+/* A narrow row has room for the sign only; it still says it all to a screen reader and on hover. */
+@container view (max-width: 40rem) {
+  .reward {
+    gap: 0.5rem;
+  }
+
+  .reward .p-select {
+    width: 9rem;
+  }
+
+  .no-refund .words {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.5rem;

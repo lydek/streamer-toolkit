@@ -1,17 +1,5 @@
 <template>
   <FullPage class="scenes-page" tile="scene" :status="state?.scene ? t('scene.headLine', { scene: state.scene, count: state.scenes.length }) : undefined">
-    <template v-if="state && obsReady(state)" #actions>
-      <span class="switch">
-        <Checkbox
-          input-id="studio-mode"
-          binary
-          :model-value="switches.of('studio', !!state.studioMode)"
-          :disabled="studioBusy || obsDown"
-          @update:model-value="switchStudio"
-        />
-        <label for="studio-mode">{{ t('scene.studio') }}</label>
-      </span>
-    </template>
     <p v-if="live.status === 'loading'">{{ t('app.loading') }}</p>
     <!-- OBS down: the page's notice (FullPage) says so; nothing more here. -->
     <template v-else-if="!obsReady(state) && servicesDown.obs" />
@@ -23,10 +11,22 @@
          right, so a long list on either side never pushes the other out of reach. -->
     <div v-else class="scene-panes">
       <section class="stack pane" aria-labelledby="scene-list">
-        <h2 id="scene-list">{{ t('scene.scenes') }}</h2>
+        <div class="scenes-head">
+          <h2 id="scene-list">{{ t('scene.scenes') }}</h2>
+          <span class="switch">
+            <Checkbox
+              input-id="studio-mode"
+              binary
+              :model-value="switches.of('studio', !!state.studioMode)"
+              :disabled="studioBusy || obsDown"
+              @update:model-value="switchStudio"
+            />
+            <label for="studio-mode">{{ t('scene.studio') }}</label>
+          </span>
+        </div>
         <!-- Studio mode: the preview and the scene on air side by side, with the transition between them. -->
         <div v-if="state.studioMode" class="studio-bar">
-          <div class="slot preview"><small>{{ t('scene.preview') }}</small><b>{{ state.preview ?? EMPTY }}</b></div>
+          <div class="slot preview"><small>{{ t('scene.preview') }}</small><b :title="state.preview ?? undefined">{{ state.preview ?? EMPTY }}</b></div>
           <Select
             v-model="transition"
             class="pick"
@@ -41,7 +41,7 @@
             :disabled="studioBusy || obsDown || !state.preview"
             @click="takeLive"
           />
-          <div class="slot live"><small>{{ t('scene.onAir') }}</small><b>{{ state.scene ?? EMPTY }}</b></div>
+          <div class="slot live"><small>{{ t('scene.onAir') }}</small><b :title="state.scene ?? undefined">{{ state.scene ?? EMPTY }}</b></div>
         </div>
         <ShownList whole skip no-search :items="state.scenes" :label="t('scene.scenes')" :text="(s) => s.name">
           <SceneList :state="state" list @error="report" />
@@ -588,14 +588,6 @@ main.scenes-page {
   }
 }
 
-/* A narrow page lists every scene. */
-@container view (max-width: 45rem) {
-  .pane:first-child :deep(.scene-list.scene-list) {
-    max-height: none;
-    mask-image: none;
-  }
-}
-
 .pane h2 {
   margin: 0;
 }
@@ -1019,8 +1011,20 @@ tr.faded > * {
   color: var(--p-text-muted-color);
 }
 
+/* The switch sits right above the bar it opens. */
+.scenes-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+/* As wide as the list below, so a scene's name never changes its size. */
 .studio-bar {
   display: grid;
+  width: 100%;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     'prev live'

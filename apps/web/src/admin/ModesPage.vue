@@ -45,7 +45,9 @@
           </div>
         </li>
       </ul>
-      <div v-else-if="loaded" class="empty"><i class="pi pi-sliders-v" aria-hidden="true"></i><b>{{ t('modes.empty') }}</b></div>
+      <div v-else-if="loaded" class="tbl-wrap">
+        <div class="empty"><i class="pi pi-sliders-v" aria-hidden="true"></i><b>{{ t('modes.empty') }}</b></div>
+      </div>
     </section>
     <ModeDialog ref="dialog" :modes="modes" :obs="live.obsState" :playlists="playlists" @saved="load" @deleted="removed" />
   </FullPage>
@@ -140,6 +142,12 @@ async function removed(list: Mode[], index: number) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* A long name wraps, not this. */
+.top > .p-tag {
+  flex: none;
+  white-space: nowrap;
 }
 
 .grid ul {

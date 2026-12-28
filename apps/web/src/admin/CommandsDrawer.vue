@@ -1,7 +1,6 @@
 <template>
   <AppDrawer id="commands" :title="title" full-page="/commands">
     <template #actions>
-      <DrawerNotice />
     </template>
     <template #now>
       <!-- The timers and the automatic greetings, each switched on or off as on their pages. -->
@@ -48,7 +47,6 @@ import { ApiError, type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
 import { timerDue } from './botVars'
 import { useDrawer } from './drawer'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import { keepFocusWhile } from './page'
 import { latestOnly } from './latest'

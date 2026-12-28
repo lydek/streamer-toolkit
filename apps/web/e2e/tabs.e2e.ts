@@ -2,7 +2,7 @@
 // (docs/decisions.md 管理 UI 版面), with the API mocked.
 import { type Page, expect, test } from '@playwright/test'
 import { THEME_IDS } from '../src/admin/themes'
-import { mockAdmin, openAdmin, pathList, pathPart, pickPath, scrollsSideways, toLiveHome, zh, twitchStatus } from './fixtures'
+import { chatFilterSettings, mockAdmin, openAdmin, pathList, pathPart, pickPath, scrollsSideways, toLiveHome, zh, twitchStatus } from './fixtures'
 
 /** The path of a desktop window, or a phone's bottom bar. */
 const tabs = (page: Page) => page.getByRole('navigation', { name: zh.nav.label })
@@ -442,19 +442,22 @@ for (const [theme, alpha] of [['quiet', 0.5], ['studio-warm', 0.5], ['daylight',
     const bar = page.getByRole('banner')
     await expect(bar).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme)
-    // Scrolled again on each try: the page may still be settling when the first scroll lands.
+    // Scrolled again on each try: the page may still be settling when the first scroll lands, and settling scrolls it
+    // back. So the shadow is read in the same step as the class, not after it.
+    let shadow = ''
     await expect
-      .poll(() =>
-        page.evaluate(() => {
+      .poll(async () => {
+        shadow = await page.evaluate(() => {
           document.body.style.minHeight = '300vh'
           window.scrollTo(0, 200)
           window.dispatchEvent(new Event('scroll'))
-          return document.querySelector('.app-bar')!.classList.contains('scrolled')
-        }),
-      )
-      .toBe(true)
+          const el = document.querySelector('.app-bar')!
+          return el.classList.contains('scrolled') ? getComputedStyle(el).boxShadow : ''
+        })
+        return shadow
+      })
+      .not.toBe('')
     // The second layer is the drop shadow (the first is the hairline).
-    const shadow = await bar.evaluate((el) => getComputedStyle(el).boxShadow)
     const drop = shadow.split(/,(?![^(]*\))/)[1]
     expect(Number(drop.match(/rgba\(0, 0, 0, ([\d.]+)\)/)?.[1]), shadow).toBeCloseTo(alpha, 3)
   })
@@ -550,3 +553,65 @@ test('narrowing the window scrolls the sub-tabs and the settings menu to the cur
     await expect.poll(inRow, path).toBe(true)
   }
 })
+
+for (const [what, path, width, selector] of [
+  ['a page tab', '/admin/song-list', 1280, '.page-tabs > a'],
+  ['a settings link on a phone', '/admin/settings/profiles', 390, '.settings-menu a:visible'],
+  ['the blocked words’ panel', '/admin/chat-filter', 1280, '.lists .p-tabpanel-active'],
+] as const)
+  test(`the focus ring of ${what} shows whole`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await openAdmin(page)
+    await page.route('**/api/admin/chat-filter', (r) => r.fulfill({ json: chatFilterSettings }))
+    await page.goto(path)
+    const target = page.locator(selector).first()
+    await expect(target).toBeVisible()
+    await page.keyboard.press('Tab')
+    await target.focus()
+    await expect(target).toHaveCSS('outline-style', 'solid')
+    // How far the ring reaches past what the nearest clipping parent shows, on any side.
+    const past = await target.evaluate((el) => {
+      const { outlineWidth, outlineOffset } = getComputedStyle(el)
+      const o = parseFloat(outlineWidth) + parseFloat(outlineOffset)
+      let clip = el.parentElement!
+      while (getComputedStyle(clip).overflowX === 'visible') clip = clip.parentElement!
+      const [r, c] = [el.getBoundingClientRect(), clip.getBoundingClientRect()]
+      const [left, top] = [c.left + clip.clientLeft, c.top + clip.clientTop]
+      return Math.max(left - (r.left - o), top - (r.top - o), r.right + o - (left + clip.clientWidth), r.bottom + o - (top + clip.clientHeight))
+    })
+    expect(past).toBeLessThanOrEqual(0.5)
+  })
+
+for (const [what, path, selector] of [
+  ['categories', '/admin/redemptions', '.sub-tabs'],
+  ['page tabs', '/admin/chat', '.page-tabs'],
+  ['settings menu', '/admin/settings/profiles', '.settings-menu'],
+] as const)
+  test(`on a phone each of the ${what} the keyboard reaches comes wholly into view`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openAdmin(page)
+    await page.goto(path)
+    const row = page.locator(selector)
+    const links = row.locator('a:visible')
+    await expect(links.first()).toBeVisible()
+    await expect.poll(() => scrollsSideways(row)).toBe(true)
+    const count = await links.count()
+    await page.keyboard.press('Tab')
+    await links.first().focus()
+    const whole = async (i: number) => {
+      await expect(links.nth(i)).toBeFocused()
+      const [r, l] = await Promise.all([row.boundingBox(), links.nth(i).boundingBox()])
+      expect(l!.x, `link ${i}`).toBeGreaterThanOrEqual(r!.x - 0.5)
+      expect(l!.x + l!.width, `link ${i}`).toBeLessThanOrEqual(r!.x + r!.width + 0.5)
+    }
+    // There and back: the last ones hide past the right edge, the first ones then past the left.
+    await whole(0)
+    for (let i = 1; i < count; i++) {
+      await page.keyboard.press('Tab')
+      await whole(i)
+    }
+    for (let i = count - 2; i >= 0; i--) {
+      await page.keyboard.press('Shift+Tab')
+      await whole(i)
+    }
+  })

@@ -540,18 +540,6 @@ async function remove() {
   margin-inline-end: auto;
 }
 
-/* Save stays in reach however long the form is, over the dialog's own bottom padding. A phone's sheet does this in style.css. */
-@media (min-width: 600px) {
-  .mode-dialog .buttons {
-    position: sticky;
-    bottom: -1rem;
-    z-index: 3;
-    margin-bottom: -1rem;
-    padding: 0.75rem 0 1rem;
-    background: var(--p-content-background);
-  }
-}
-
 .failed {
   color: var(--p-red-400);
 }

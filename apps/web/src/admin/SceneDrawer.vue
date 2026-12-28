@@ -1,7 +1,6 @@
 <template>
   <AppDrawer id="scene" :title="title" full-page="/scenes">
     <template #actions>
-      <DrawerNotice />
     </template>
     <template #now>
       <template v-if="obsReady(live.obsState)">
@@ -37,7 +36,6 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'
 import DrawerMore from './DrawerMore.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import { DRAWER_ROWS } from './drawer'
 import type { LiveState } from './liveState'
 import { useHomeDrawer } from './homeDrawer'

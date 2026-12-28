@@ -369,8 +369,9 @@ if (showMedia.value) {
   width: 9rem;
 }
 
+/* 停止播放, the longer of its button's two names. */
 .w-act {
-  width: 7rem;
+  width: 8rem;
 }
 
 .slider {

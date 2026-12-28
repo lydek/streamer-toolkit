@@ -414,6 +414,7 @@
     "random_reward_id": "隨機點歌的頻道點數獎勵",
     "noReward": "不使用",
     "notOurs": "在 Twitch 建立的獎勵不會自動退點，請在 Twitch 處理，或先到頻道點數接管",
+    "noRefund": "不會自動退點",
     "skipsQueue": "這個獎勵兌換後直接完成，被拒絕的點歌無法退點",
     "fuzzy": "比對打錯字、羅馬拼音、假名",
     "perViewer": "每人同時最多",

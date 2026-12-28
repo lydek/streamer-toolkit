@@ -253,8 +253,8 @@ test('stacked, the scenes go in a grid and the items table fills its card; on a 
   await expect.poll(measure).toEqual({ columns: 1, tableFills: true, nameWhole: true, noSideScroll: true })
 })
 
-// Stacked when narrow (800 × 900) and when wide but too short for two panes (1440 × 500, more across, so more scenes).
-for (const [count, fades, width, height] of [[24, true, 800, 900], [3, false, 800, 900], [30, true, 1440, 500]] as const) {
+// Stacked when narrow (800 × 900, a phone) and when wide but too short for two panes (1440 × 500, more across, so more scenes).
+for (const [count, fades, width, height] of [[24, true, 800, 900], [3, false, 800, 900], [24, true, 390, 844], [30, true, 1440, 500]] as const) {
   test(`stacked at ${width} × ${height}, ${count} scenes: the list ${fades ? 'is exactly five rows high, its last row fading until scrolled to the end' : 'stays within five rows and does not fade'}`, async ({ page }) => {
     await mockAdmin(page)
     const names = Array.from({ length: count }, (_, i) => `Scene ${i + 1}`)

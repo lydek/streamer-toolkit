@@ -1,5 +1,5 @@
 <template>
-  <FormPanel fit>
+  <FormPanel>
     <FormRow :label="t('screenTools.appearance.theme')" label-id="overlay-theme-label" top>
       <div class="themes" role="radiogroup" aria-labelledby="overlay-theme-label">
         <div

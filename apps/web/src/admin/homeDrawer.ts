@@ -1,6 +1,6 @@
 import { type InjectionKey, type Ref, inject } from 'vue'
 
-/** A result shown inside the open drawer (toasts sit under a modal drawer). */
+/** A result shown inside the open drawer: a modal one makes the toasts inert, so they would not be read out. */
 export type DrawerNotice = { text: string; error: boolean }
 
 /** What the home page shares with its drawers: one notice, and its run / notify / busy, so a drawer's action

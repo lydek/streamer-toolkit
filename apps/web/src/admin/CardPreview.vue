@@ -91,6 +91,11 @@ watch([() => props.style.animation, active], replay)
   align-content: start;
 }
 
+/* Its own width, not the card's. */
+.previews > .p-selectbutton {
+  justify-self: start;
+}
+
 .stage {
   position: relative;
   display: grid;

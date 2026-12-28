@@ -2,7 +2,6 @@
   <AppDrawer id="credits" :title="title" full-page="/credits">
     <template #actions>
       <ObsStatusLink overlay="/overlay/credits/" />
-      <DrawerNotice />
     </template>
     <template #now>
       <p v-if="credits.state === 'loading'">{{ t('app.loading') }}</p>
@@ -31,7 +30,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'
 

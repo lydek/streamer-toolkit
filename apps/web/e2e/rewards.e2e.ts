@@ -73,6 +73,29 @@ for (const [width, height] of [
   })
 }
 
+test('on a phone nothing of a dialog shows below its buttons while it scrolls', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+  await page.setViewportSize({ width: 390, height: 560 })
+  await page.goto('/admin/rewards')
+  await page.getByRole('button', { name: zh.rewards.add }).click()
+  const dialog = page.locator('dialog.sheet[open]')
+  const look = () =>
+    dialog.evaluate((d) => {
+      const row = d.querySelector('.sheet-actions')!
+      const longer = d.scrollHeight - d.clientHeight
+      return [0, longer / 2, longer].map((top) => {
+        d.scrollTop = top
+        const end = d.getBoundingClientRect().bottom
+        const button = Math.max(...[...row.children].map((c) => c.getBoundingClientRect().bottom))
+        const below = Array.from({ length: 12 }, (_, i) => document.elementFromPoint(20 + i * 30, (button + end) / 2)!)
+        return { scrolls: longer > 100, onlyTheRow: below.every((e) => row.contains(e)), room: Math.round(end - button) }
+      })
+    })
+  // Polled: the sheet slides up first.
+  await expect.poll(look).toEqual(Array(3).fill({ scrolls: true, onlyTheRow: true, room: 16 }))
+})
+
 const manyRewards = Array.from({ length: 40 }, (_, i) => ({
   id: `r${i}`, title: `獎勵 ${i}`, prompt: '', cost: 100 + i, background_color: '#9146FF', is_enabled: true, is_paused: false,
   is_user_input_required: false, skip_queue: false, cooldown_seconds: null, max_per_stream: null, max_per_user_per_stream: null, manageable: true,

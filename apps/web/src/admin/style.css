@@ -91,6 +91,12 @@
   color: var(--p-text-color);
 }
 
+/* Inside the tab: the row scrolls sideways, so it cuts off what lies outside, and the tab's last pixel, which lies on
+   the row's line. */
+.tab-row > :is(a, button):focus-visible {
+  outline-offset: -3px;
+}
+
 .tab-row > [aria-current] {
   border-bottom-color: var(--p-primary-color);
   color: var(--p-primary-color);
@@ -201,6 +207,11 @@ main :is(form, p) {
    its rem does not follow the text size. */
 body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   --toast-right: clamp(1.5rem, (100vw - 51.5rem) * 999, 25.5rem);
+}
+
+/* Above the result and the links at the foot of a drawer docked beside the tiles (AppDrawer.vue gives their height). */
+body:has(:where(.drawer-aside:not([hidden]) .drawer-end)) .p-toast.p-toast-bottom-right {
+  bottom: calc(var(--drawer-end-h, 4rem) + 0.75rem) !important;
 }
 
 /* The bar over ticked rows (BulkBar.vue, BulkRows.vue) floats at the foot of the window, over the page rather than in it:
@@ -315,8 +326,10 @@ body:has(.bulk-float) .p-toast.p-toast-bottom-right.p-toast-bottom-right {
   flex-wrap: wrap;
 }
 
-/* An option longer than the line it has (large text on a phone) wraps inside itself instead of being cut. */
+/* An option longer than the line it has (large text on a phone) wraps inside itself instead of being cut. Options share
+   the room left on their line, so a line shorter than the box leaves no empty end. */
 .p-selectbutton .p-togglebutton {
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
   word-break: keep-all;
@@ -421,6 +434,12 @@ input[type='range'] {
   background: var(--p-surface-900);
   /* A table wider than its card scrolls sideways instead of losing its last columns. */
   overflow-x: auto;
+}
+
+/* A card without a table has nothing to scroll sideways. As a scroll box it would cut off the pager's menus and bind
+   the pinned heading to itself, not the page: pushed down, it covered the empty state. */
+.tbl-wrap:has(> :is(.shown-head, .list-bar)):not(:has(table)) {
+  overflow-x: clip;
 }
 
 /* A number with its unit: one box width and a unit slot, so the boxes on a card end at the same x whatever the
@@ -764,6 +783,39 @@ input[type='range'] {
   margin-inline-start: -1px;
 }
 
+/* A dialog (drawers too) clips and scrolls its content, and OpenVue picks up or down by the window's room, not the
+   dialog's: a list opened near its foot was cut off and scrolled the dialog. Fixed to its field instead, the list
+   leaves the dialog and flips by the window. !important: OpenVue writes the position as inline styles. A browser
+   without `anchor-scope` keeps the list inside the dialog. */
+@supports (anchor-scope: --field) {
+  dialog :is(.p-select, .p-multiselect, .p-autocomplete, .p-datepicker) {
+    anchor-name: --field;
+    anchor-scope: --field;
+  }
+
+  dialog :is(.p-select-overlay, .p-multiselect-overlay, .p-autocomplete-overlay, .p-datepicker-panel:not(.p-datepicker-panel-inline)) {
+    position: fixed !important;
+    position-anchor: --field;
+    /* The flips swap these; an !important inset or position-area would beat the swapped value and pin the list. */
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    inset: auto !important;
+    margin: 2px 0 !important;
+    min-width: anchor-size(width) !important;
+  }
+
+  /* A long name wraps instead of widening the list past its field; a narrow field's list may still be wider. */
+  dialog :is(.p-select-overlay, .p-multiselect-overlay, .p-autocomplete-overlay) {
+    max-width: max(anchor-size(width), min(16rem, 100dvw - 2rem)) !important;
+  }
+
+  /* In a short window neither side of a field holds the full list: it gets shorter and scrolls, leaving room in half
+     the window for the search box above it. */
+  dialog :is(.p-select-list-container, .p-multiselect-list-container, .p-autocomplete-list-container) {
+    max-height: clamp(6rem, 50dvh - 6rem, 14rem) !important;
+  }
+}
+
 /* A list never wider than the window: a long option wraps instead of widening it (and the page) past the edge. */
 :is(.p-select-overlay, .p-multiselect-overlay, .p-autocomplete-overlay) {
   max-width: calc(100vw - 1rem);
@@ -883,6 +935,13 @@ form.filters .sep {
    box (`.unit-field`). */
 main :is(form, .stack, .form-row .field) > :is(.p-select, input.p-inputtext):not(.wide) {
   width: min(20rem, 100%);
+}
+
+/* At a row's right end the field is as wide as what it holds. With the limit in the width, as above, the whole name of
+   the choice counts, however much of it is cut off. */
+main .form-row .field.end > .p-select:not(.wide) {
+  width: 100%;
+  max-width: 20rem;
 }
 
 main :is(form, .stack, .form-row .field) > .p-inputnumber:not(.wide) {
@@ -1024,6 +1083,8 @@ a {
 :is(a, button):focus-visible {
   outline: 2px solid var(--p-primary-color);
   outline-offset: 2px;
+  /* A list that scrolls to it shows the ring under it too. */
+  scroll-margin-bottom: 0.25rem;
 }
 
 .sr-only {
@@ -1070,6 +1131,10 @@ a {
 /* A dialog with class "sheet" looks like the prototype's dialog.dlg: a thin border, the card surface and a dimmed
    page behind it, not the browser's thick frame. A component's own scoped rules still win. */
 dialog.sheet {
+  /* Its bottom padding, which the buttons cover. */
+  --sheet-end: 1rem;
+  /* A focused field scrolls clear of those buttons. */
+  scroll-padding-bottom: 5rem;
   border: 1px solid var(--p-content-border-color);
   border-radius: var(--p-content-border-radius);
   background: var(--p-content-background);
@@ -1093,6 +1158,21 @@ dialog.sheet :where(.sheet-actions) {
   margin-top: 1rem;
 }
 
+/* They stay in reach however long the content is, over the dialog's own bottom padding too, or the content shows below
+   them as it scrolls. */
+dialog.sheet .sheet-actions {
+  position: sticky;
+  /* Over a table's own sticky header. */
+  z-index: 3;
+  bottom: calc(-1 * var(--sheet-end));
+  margin-bottom: calc(-1 * var(--sheet-end));
+  padding-bottom: var(--sheet-end);
+  /* Solid: its parent may be a form without a background, and the content scrolls under it. The shadow covers the gap
+     above the buttons without taking room. */
+  background: var(--p-content-background);
+  box-shadow: 0 -0.5rem 0 var(--p-content-background);
+}
+
 /*
  * Below 600px a dialog with class "sheet" is a full-width sheet from the bottom: its content scrolls, its buttons
  * stay at the bottom edge, at least 44px tall and sharing the width. Higher specificity than a component's own
@@ -1109,15 +1189,12 @@ dialog.sheet :where(.sheet-actions) {
     align-items: stretch;
     border-width: 1px 0 0;
     border-radius: 1rem 1rem 0 0;
-    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    --sheet-end: calc(1rem + env(safe-area-inset-bottom));
+    padding-bottom: var(--sheet-end);
   }
 
   dialog.sheet .sheet-actions {
-    position: sticky;
-    bottom: 0;
     padding-top: 0.5rem;
-    /* Solid: its parent may be a form without a background, and the content scrolls under it. */
-    background: var(--p-content-background);
   }
 
   dialog.sheet .sheet-actions > * {
@@ -1186,6 +1263,16 @@ dialog[tabindex='-1']:focus {
 @container view (max-width: 60rem) {
   .fixed-cols {
     table-layout: auto;
+  }
+
+  /* A set width still comes first when laid out by content, so a column without one got only what was left over: a long
+     song title ran one character to a line beside half-empty columns. The set widths go too, but not the last column's,
+     whose buttons would stack, nor in the two tables that stay fixed when narrow, where no widths would mean equal
+     columns. The media library's last column holds one button and would crowd out the others, so it goes too.
+     `!important` outranks each page's scoped `thead th:nth-child(n)` rules. */
+  .fixed-cols:not(.source-list, .playback-table) thead th:not(:last-child),
+  .media-wrap .fixed-cols thead th:last-child {
+    width: auto !important;
   }
 }
 

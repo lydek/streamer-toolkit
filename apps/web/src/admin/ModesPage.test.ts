@@ -134,7 +134,7 @@ const submit = async (w: VueWrapper) => {
 describe('模式', () => {
   it('starts empty and saves only what was chosen', async () => {
     const w = await page()
-    expect(w.get('.empty').text()).toBe(t('modes.empty'))
+    expect(w.get('.tbl-wrap > .empty').text(), 'on a card, as every empty list').toBe(t('modes.empty'))
     await button(w, t('modes.add')).trigger('click')
     await flushPromises()
     await w.get('#mode-name').setValue('  Singing ')

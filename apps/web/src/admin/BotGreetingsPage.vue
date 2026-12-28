@@ -247,17 +247,22 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
     grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
   }
+
+  .tier :deep(.line .p-inputtext) {
+    max-width: 20rem;
+  }
 }
 
-/* Stacked, the switch stays beside its row's field instead of taking a line under it. */
+/* Stacked, the switch sits beside its row's name, so the field has the whole line. `!important`: the component writes
+   `position: relative` on the element. */
 @media (max-width: 900px) {
   .fields {
     min-width: 0;
   }
 
   .greet > .p-toggleswitch {
-    position: absolute;
-    top: 1rem;
+    position: absolute !important;
+    top: 0.5rem;
     right: 0;
   }
 
@@ -267,7 +272,7 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
   }
 
   .greetings :deep(.form-row.top .label) {
-    padding-right: 3.5rem;
+    padding: 0 3.5rem 0 0;
   }
 
   .greetings :deep(.form-row.top .field) {

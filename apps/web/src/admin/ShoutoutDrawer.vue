@@ -2,7 +2,6 @@
   <AppDrawer id="shoutouts" :title="title" full-page="/shoutouts">
     <template #actions>
       <ObsStatusLink overlay="/overlay/clip/" />
-      <DrawerNotice />
     </template>
     <template #now>
       <p v-if="live.clip"><b>{{ t(`shoutouts.state.${live.clip.state}`) }}</b></p>
@@ -22,7 +21,6 @@ import InputText from 'openvue/inputtext'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import type { LiveState } from './liveState'
 import ObsStatusLink from './ObsStatusLink.vue'

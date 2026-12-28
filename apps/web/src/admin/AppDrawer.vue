@@ -30,24 +30,30 @@
       </section>
       <!-- Below 現在, with no heading of its own (the simulate forms). -->
       <slot name="after" />
-      <!-- Stays at the bottom while the content above scrolls. -->
-      <footer v-if="hasOverlay || fullPage" class="drawer-foot">
-        <RouterLink v-if="hasOverlay" to="/obs-sources"><i class="pi pi-clone" aria-hidden="true"></i>{{ t('pages.obsSources.name') }}</RouterLink>
-        <RouterLink v-if="fullPage" class="full-page" :to="fullPage">{{ t('drawer.fullPage') }}<i class="pi pi-arrow-right" aria-hidden="true"></i></RouterLink>
-      </footer>
+      <!-- Stays at the bottom while the content above scrolls, so a button's result shows wherever the button is. -->
+      <div v-if="notice || hasOverlay || fullPage" ref="end" class="drawer-end">
+        <p v-if="notice" class="drawer-notice" :role="notice.error ? 'alert' : 'status'">{{ notice.text }}</p>
+        <footer v-if="hasOverlay || fullPage" class="drawer-foot">
+          <RouterLink v-if="hasOverlay" to="/obs-sources"><i class="pi pi-clone" aria-hidden="true"></i>{{ t('pages.obsSources.name') }}</RouterLink>
+          <RouterLink v-if="fullPage" class="full-page" :to="fullPage">{{ t('drawer.fullPage') }}<i class="pi pi-arrow-right" aria-hidden="true"></i></RouterLink>
+        </footer>
+      </div>
     </div>
   </Teleport>
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import { drawerId, useDrawer } from './drawer'
+import { HOME_DRAWER } from './homeDrawer'
 import { TILES } from './tiles'
 
 const props = defineProps<{ id: string; title: string; fullPage?: RouteLocationRaw }>()
+// The home page's result of the last action in its open drawer.
+const notice = inject(HOME_DRAWER, undefined)?.notice
 
 // The tile's icon; the connections drawer has no tile.
 const look = computed(() => TILES.find((tile) => tile.id === props.id) ?? { icon: 'pi pi-link' })
@@ -61,6 +67,7 @@ const titleId = useId()
 const aside = ref<HTMLElement>()
 const dialog = ref<HTMLDialogElement>()
 const content = ref<HTMLElement>()
+const end = ref<HTMLElement>()
 const mounted = ref(false)
 const isOpen = computed(() => current.value === props.id)
 let pressedBackdrop = false
@@ -132,6 +139,14 @@ watch(modal, async (toModal) => {
   else closeDialog()
   for (const [el, top] of scrolled) el.scrollTop = top
   focused?.focus({ preventScroll: true })
+})
+
+// Notifications sit above it, however many lines it takes (style.css).
+watch(end, (el, _, onCleanup) => {
+  if (!el || typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--drawer-end-h', `${el.offsetHeight}px`))
+  observer.observe(el)
+  onCleanup(() => observer.disconnect())
 })
 
 onMounted(() => {
@@ -233,17 +248,26 @@ onUnmounted(() => {
   border-radius: 6px;
 }
 
-.drawer-foot {
+.drawer-end {
   position: sticky;
   bottom: -1rem;
   z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
   margin: auto -1rem -1rem;
   padding: 0.5rem 1rem calc(1rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--p-surface-800);
   background: var(--p-surface-900);
+}
+
+.drawer-notice {
+  margin: 0;
+  padding-block: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.drawer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
 }
 
 .drawer-foot a {

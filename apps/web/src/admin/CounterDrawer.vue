@@ -2,7 +2,6 @@
   <AppDrawer id="counter" :title="title" full-page="/counters">
     <template #actions>
       <ObsStatusLink overlay="/overlay/counter/" />
-      <DrawerNotice />
     </template>
     <template #now>
       <p v-if="!counters">{{ t('app.loading') }}</p>

@@ -2,7 +2,6 @@
   <AppDrawer id="screen-tools" :title="title" full-page="/screen-tools">
     <template #actions>
       <ObsStatusLink overlay="/overlay/break/" />
-      <DrawerNotice />
     </template>
     <template #now>
       <p v-if="!live.breakCard">{{ t('app.loading') }}</p>
@@ -29,7 +28,6 @@
 import Button from 'openvue/button'
 import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'
-import DrawerNotice from './DrawerNotice.vue'
 import type { LiveState } from './liveState'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'

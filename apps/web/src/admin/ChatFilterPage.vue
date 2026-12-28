@@ -795,6 +795,11 @@ api(client.GET('/api/admin/viewers/groups'))
   background: none;
 }
 
+/* Inside the panel: the card cuts off what lies outside. */
+.lists :deep(.p-tabpanel:focus-visible) {
+  outline-offset: -1px;
+}
+
 /* Beside the rules the card is as tall as they are and adds no height of its own; the rows fill what is left and scroll. */
 @container view (min-width: 64.02rem) {
   .split {
