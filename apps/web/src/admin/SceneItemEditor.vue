@@ -11,270 +11,316 @@
       <span class="tab-label" :data-label="t(`scene.tabs.${tab}`)">{{ t(`scene.tabs.${tab}`) }}</span>
     </button>
   </nav>
-  <div v-if="shownTab(item) === 'layout'" class="editor-grid">
-    <template v-if="item.kind === 'group'">
-      <span></span>
-      <span class="hint">{{ t('scene.groupBox') }}</span>
-    </template>
-    <!-- Locked in OBS: where it sits and how large it is stay as they are; its order still changes. -->
-    <template v-if="item.locked">
-      <span></span>
-      <span class="locked-note">
-        <i class="pi pi-lock" aria-hidden="true"></i>{{ t('scene.lockedNote') }}
-        <Button :label="t('scene.unlock')" size="small" text :disabled="busy" @click="$emit('change', { locked: false })" />
-      </span>
-    </template>
-    <template v-if="placements.get(item.id)">
-      <span>{{ t('scene.position') }}</span>
-      <span class="fields">
-        <small>X</small>
-        <NumberBox
-          :model-value="round(placements.get(item.id)!.x, 1)"
-          :max-fraction-digits="1"
-          :disabled="busy || item.locked"
-          :aria-label="t('scene.x', { item: item.source })"
-          class="coord"
-          :save="(x: number) => place(item, { x })"
-        />
-        <small>Y</small>
-        <NumberBox
-          :model-value="round(placements.get(item.id)!.y, 1)"
-          :max-fraction-digits="1"
-          :disabled="busy || item.locked"
-          :aria-label="t('scene.y', { item: item.source })"
-          class="coord"
-          :save="(y: number) => place(item, { y })"
-        />
-        <span v-if="canvas" class="unit-note">{{ t('scene.canvasSize', { width: canvas.width, height: canvas.height }) }}</span>
-      </span>
-      <!-- Size on the canvas; 等比例 keeps its width ÷ height (on unless turned off). -->
-      <span>{{ t('scene.size') }}</span>
-      <span class="fields">
-        <small>{{ t('scene.wide') }}</small>
-        <NumberBox
-          :model-value="Math.round(placements.get(item.id)!.width)"
-          v-bind="within(Math.round(placements.get(item.id)!.width), 1)"
-          :use-grouping="false"
-          :disabled="busy || item.locked || !placements.get(item.id)!.width"
-          :aria-label="t('scene.width', { item: item.source })"
-          class="coord"
-          :save="(v: number) => resize(item, 'width', v)"
-        />
-        <Button
-          :label="t('scene.ratio')"
-          :icon="unlocked.has(item.id) ? 'pi pi-lock-open' : 'pi pi-lock'"
-          :aria-pressed="!unlocked.has(item.id)"
-          size="small"
-          severity="secondary"
-          :disabled="busy || item.locked"
-          @click="toggleRatio(item)"
-        />
-        <small>{{ t('scene.tall') }}</small>
-        <NumberBox
-          :model-value="Math.round(placements.get(item.id)!.height)"
-          v-bind="within(Math.round(placements.get(item.id)!.height), 1)"
-          :use-grouping="false"
-          :disabled="busy || item.locked || !placements.get(item.id)!.height"
-          :aria-label="t('scene.height', { item: item.source })"
-          class="coord"
-          :save="(v: number) => resize(item, 'height', v)"
-        />
-      </span>
-      <span>{{ t('scene.align') }}</span>
-      <span class="fields">
-        <Select
-          :model-value="placements.get(item.id)!.align"
-          :options="ALIGNS"
-          :option-label="(a: Align) => t(`scene.aligns.${a}`)"
-          :disabled="busy || item.locked"
-          :aria-label="t('scene.alignOf', { item: item.source })"
-          @update:model-value="(align: Align) => place(item, { align })"
-        />
-        <span v-if="!item.group && outside(placements.get(item.id)!)" class="warn">{{ t('scene.outside') }}</span>
-      </span>
-      <!-- Against the canvas (inside it) or another item (outside it), once: nothing follows later. -->
-      <template v-if="item.group">
+  <div v-if="shownTab(item) === 'layout'" :key="refused" class="arrange">
+    <ItemMap v-if="map" class="map" :label="t('scene.map', { item: item.source })" v-bind="map" :movable="!busy && !item.locked" @grab="grab" @move="drag" @drop="drop" @cancel="dragged = null">
+      <template v-if="canvas && !item.group" #default>{{ t('scene.canvasSize', { width: canvas.width, height: canvas.height }) }}</template>
+    </ItemMap>
+    <div class="editor-grid">
+      <SelectButton
+        v-if="parts.length > 1"
+        v-model="part"
+        class="parts"
+        :options="parts"
+        :option-label="(p: EditorPart) => t(`scene.parts.${p}`)"
+        :allow-empty="false"
+        :aria-label="t('scene.editItem', { item: item.source })"
+      />
+      <template v-if="item.kind === 'group'">
         <span></span>
-        <span class="hint">{{ t('scene.inGroup', { group: item.group }) }}</span>
+        <span class="hint">{{ t('scene.groupBox') }}</span>
       </template>
-      <template v-if="placements.get(item.id)!.width && !item.group">
-        <span>{{ t('scene.relative') }}</span>
-        <!-- Where it goes, then by how much and 套用. -->
-        <span class="rel">
-          <span class="fields">
-            <Select
-              v-model="rel.ref"
-              :options="refOptions(item)"
-              option-label="label"
-              option-value="value"
-              :aria-label="t('scene.relativeRef', { item: item.source })"
-              :disabled="busy || item.locked"
-            />
-            <SelectButton
-              v-model="rel.side"
-              :options="SIDES"
-              :option-label="(v: Side) => t(`scene.sides.${v}`)"
-              :allow-empty="false"
-              :aria-label="t('scene.relativeSide')"
-              :disabled="busy || item.locked"
-            />
-            <SelectButton
-              v-model="rel.cross"
-              :options="CROSSES"
-              :option-label="(v: Cross) => t(`scene.crosses.${v}`)"
-              :allow-empty="false"
-              :aria-label="t('scene.relativeCross')"
-              :disabled="busy || item.locked || rel.side === 'center'"
-            />
-          </span>
-          <span class="fields">
-            <small>{{ t('scene.offset') }}</small>
-            <small>X</small>
-            <NumberBox
-              v-model="rel.ox"
-              :max-fraction-digits="1"
-              :use-grouping="false"
-              :aria-label="t('scene.offsetX')"
-              class="coord"
-              :disabled="busy || item.locked"
-            />
-            <small>Y</small>
-            <NumberBox
-              v-model="rel.oy"
-              :max-fraction-digits="1"
-              :use-grouping="false"
-              :aria-label="t('scene.offsetY')"
-              class="coord"
-              :disabled="busy || item.locked"
-            />
-            <Button :label="t('scene.apply')" size="small" severity="secondary" :disabled="busy || item.locked" @click="alignOnce(item)" />
-          </span>
+      <!-- Locked in OBS: where it sits and how large it is stay as they are; its order still changes. -->
+      <template v-if="item.locked">
+        <span></span>
+        <span class="locked-note">
+          <i class="pi pi-lock" aria-hidden="true"></i>{{ t('scene.lockedNote') }}
+          <Button :label="t('scene.unlock')" size="small" text :disabled="busy" @click="$emit('change', { locked: false })" />
         </span>
-        <span></span>
-        <span class="hint">{{ t('scene.relativeHint') }}</span>
       </template>
-    </template>
-    <p v-else class="muted">{{ t('scene.noPlacement') }}</p>
-    <!-- Order: a number counted from the front (1), or right below another item. -->
-    <span>{{ t('scene.move') }}</span>
-    <span class="fields">
-      <label :for="`index-${item.id}`">{{ t('scene.indexBefore') }}</label>
-      <NumberBox
-        :input-id="`index-${item.id}`"
-        :model-value="at + 1"
-        :min="1"
-        :max="siblings.length"
-        :max-fraction-digits="0"
-        :use-grouping="false"
-        :disabled="busy"
-        class="index"
-        :save="(n: number) => move(n - 1)"
-      />
-      <span>{{ t('scene.indexAfter') }}</span>
-      <Select
-        :model-value="null"
-        :options="siblings.filter((o) => o.id !== item.id)"
-        :option-label="(o: ItemRow) => o.source"
-        :placeholder="t('scene.belowPick')"
-        ref="belowSelect"
-        :input-id="`below-${item.id}`"
-        :aria-label="t('scene.belowLabel', { item: item.source })"
-        :disabled="busy"
-        @update:model-value="(o: ItemRow) => $emit('moveBelow', o)"
-      />
-      <span>{{ t('scene.belowAfter') }}</span>
-    </span>
-  </div>
-  <!-- 變形: turn, flip, crop and fit; only the part changed is sent, the rest of OBS's transform stays. -->
-  <div v-else-if="shownTab(item) === 'transform'" class="editor-grid">
-    <template v-if="item.locked">
-      <span></span>
-      <span class="locked-note">
-        <i class="pi pi-lock" aria-hidden="true"></i>{{ t('scene.lockedNote') }}
-        <Button :label="t('scene.unlock')" size="small" text :disabled="busy" @click="$emit('change', { locked: false })" />
-      </span>
-    </template>
-    <template v-if="transforms.get(item.id)">
-      <span>{{ t('scene.rotation') }}</span>
-      <span class="fields">
-        <NumberBox
-          :model-value="round(transforms.get(item.id)!.rotation, 1)"
-          :max-fraction-digits="1"
-          v-bind="within(round(transforms.get(item.id)!.rotation, 1), -360, 360)"
-          :use-grouping="false"
-          :aria-label="t('scene.rotationOf', { item: item.source })"
-          :disabled="busy || item.locked"
-          class="index"
-          :save="(v: number) => transform(item, { rotation: v })"
-        />
-        <small>{{ t('scene.degrees') }}</small>
-        <Button
-          v-for="d in [0, 90, 180, 270]"
-          :key="d"
-          :label="`${d}°`"
-          size="small"
-          text
-          :aria-pressed="transforms.get(item.id)!.rotation === d"
-          :disabled="busy || item.locked"
-          @click="transform(item, { rotation: d })"
-        />
-      </span>
-      <span>{{ t('scene.flip') }}</span>
-      <span class="fields">
-        <Button
-          v-for="f in (['flip_h', 'flip_v'] as const)"
-          :key="f"
-          :label="t(`scene.${f}`)"
-          :icon="f === 'flip_h' ? 'pi pi-arrows-h' : 'pi pi-arrows-v'"
-          size="small"
-          severity="secondary"
-          :aria-pressed="transforms.get(item.id)![f]"
-          :disabled="busy || item.locked"
-          @click="transform(item, { [f]: !transforms.get(item.id)![f] })"
-        />
-      </span>
-      <span>{{ t('scene.crop') }}</span>
-      <span class="fields">
-        <template v-for="side in (['top', 'right', 'bottom', 'left'] as const)" :key="side">
-          <span>{{ t(`scene.cropSides.${side}`) }}</span>
+      <template v-if="placements.get(item.id)">
+        <template v-if="item.group">
+          <span></span>
+          <span class="hint">{{ t('scene.inGroup', { group: item.group }) }}</span>
+        </template>
+        <div class="part" :class="{ on: part === 'align' }">
+          <!-- To a part of the canvas, inside its edges, or beside another item; once: nothing follows later. -->
+          <template v-if="placements.get(item.id)!.width && !item.group">
+            <span>{{ t('scene.toCanvas') }}</span>
+            <div class="nine" role="group" :aria-label="t('scene.toCanvas')" @mouseleave="over = null" @focusout="over = null">
+              <button
+                v-for="a in ALIGNS"
+                :key="a"
+                type="button"
+                :aria-label="t(`scene.aligns.${a}`)"
+                :disabled="busy || item.locked"
+                @mouseenter="over = onCanvas(a)"
+                @focus="over = onCanvas(a)"
+                @click="alignOnce(item, onCanvas(a))"
+              ></button>
+            </div>
+            <span>{{ t('scene.relative') }}</span>
+            <span class="rel">
+              <span class="fields">
+                <Select
+                  v-model="rel.ref"
+                  :options="refOptions(item)"
+                  option-label="label"
+                  option-value="value"
+                  :placeholder="t('scene.belowPick')"
+                  :aria-label="t('scene.relativeRef', { item: item.source })"
+                  :disabled="busy || item.locked"
+                />
+              </span>
+              <span v-if="rel.ref" class="fields">
+                <!-- The other item, and the places around it. -->
+                <span class="around" role="group" :aria-label="t('scene.relativeSide')" @mouseleave="over = null" @focusout="over = null">
+                  <span class="it"></span>
+                  <button
+                    v-for="s in AROUND"
+                    :key="`${s.side} ${s.cross}`"
+                    type="button"
+                    :class="[s.side, s.cross]"
+                    :style="{ gridArea: `${s.row} / ${s.col}` }"
+                    :aria-label="spotName(s)"
+                    :aria-pressed="rel.side === s.side && (s.side === 'center' || rel.cross === s.cross)"
+                    :disabled="busy || item.locked"
+                    @mouseenter="over = { ...(rel as Goal), side: s.side, cross: s.cross }"
+                    @focus="over = { ...(rel as Goal), side: s.side, cross: s.cross }"
+                    @click="Object.assign(rel, { side: s.side, cross: s.cross })"
+                  ></button>
+                </span>
+                <span class="fields">
+                  <small>{{ t('scene.offset') }}</small>
+                  <span class="pair">
+                    <small>X</small>
+                    <NumberBox
+                      v-model="rel.ox"
+                      :max-fraction-digits="1"
+                      :use-grouping="false"
+                      :aria-label="t('scene.offsetX')"
+                      class="coord"
+                      :disabled="busy || item.locked"
+                    />
+                  </span>
+                  <span class="pair">
+                    <small>Y</small>
+                    <NumberBox
+                      v-model="rel.oy"
+                      :max-fraction-digits="1"
+                      :use-grouping="false"
+                      :aria-label="t('scene.offsetY')"
+                      class="coord"
+                      :disabled="busy || item.locked"
+                    />
+                  </span>
+                  <Button :label="t('scene.moveThere')" size="small" :disabled="busy || item.locked" @click="alignOnce(item, { ...(rel as Goal) })" />
+                </span>
+              </span>
+            </span>
+          </template>
+        </div>
+        <div class="part" :class="{ on: part === 'place' }">
+          <span>{{ t('scene.position') }}</span>
+          <span class="fields">
+            <span class="pair">
+              <small>X</small>
+              <NumberBox
+                :model-value="round((dragged ?? placements.get(item.id)!).x, 1)"
+                :max-fraction-digits="1"
+                :disabled="busy || item.locked"
+                :aria-label="t('scene.x', { item: item.source })"
+                class="coord"
+                :save="(x: number) => place(item, { x })"
+              />
+            </span>
+            <span class="pair">
+              <small>Y</small>
+              <NumberBox
+                :model-value="round((dragged ?? placements.get(item.id)!).y, 1)"
+                :max-fraction-digits="1"
+                :disabled="busy || item.locked"
+                :aria-label="t('scene.y', { item: item.source })"
+                class="coord"
+                :save="(y: number) => place(item, { y })"
+              />
+            </span>
+            <!-- Where on the item X and Y are measured from: the dot on the map. The item stays where it is. -->
+            <span class="pair">
+              <small>{{ t('scene.align') }}</small>
+              <Select
+                :model-value="placements.get(item.id)!.align"
+                :options="ALIGNS"
+                :option-label="(a: Align) => t(`scene.aligns.${a}`)"
+                :disabled="busy || item.locked"
+                :aria-label="t('scene.alignOf', { item: item.source })"
+                @update:model-value="(align: Align) => anchor(item, align)"
+              />
+            </span>
+            <span v-if="!item.group && outside(placements.get(item.id)!)" class="warn">{{ t('scene.outside') }}</span>
+          </span>
+          <!-- Size on the canvas; 等比例 keeps its width ÷ height (on unless turned off). -->
+          <span>{{ t('scene.size') }}</span>
+          <span class="fields">
+            <span class="pair">
+              <small>{{ t('scene.wide') }}</small>
+              <NumberBox
+                :model-value="Math.round(placements.get(item.id)!.width)"
+                v-bind="within(Math.round(placements.get(item.id)!.width), 1)"
+                :use-grouping="false"
+                :disabled="busy || item.locked || !placements.get(item.id)!.width"
+                :aria-label="t('scene.width', { item: item.source })"
+                class="coord"
+                :save="(v: number) => resize(item, 'width', v)"
+              />
+            </span>
+            <Button
+              :label="t('scene.ratio')"
+              :icon="unlocked.has(item.id) ? 'pi pi-lock-open' : 'pi pi-lock'"
+              :aria-pressed="!unlocked.has(item.id)"
+              size="small"
+              severity="secondary"
+              :disabled="busy || item.locked"
+              @click="toggleRatio(item)"
+            />
+            <span class="pair">
+              <small>{{ t('scene.tall') }}</small>
+              <NumberBox
+                :model-value="Math.round(placements.get(item.id)!.height)"
+                v-bind="within(Math.round(placements.get(item.id)!.height), 1)"
+                :use-grouping="false"
+                :disabled="busy || item.locked || !placements.get(item.id)!.height"
+                :aria-label="t('scene.height', { item: item.source })"
+                class="coord"
+                :save="(v: number) => resize(item, 'height', v)"
+              />
+            </span>
+          </span>
+        </div>
+        <div class="part" :class="{ on: part === 'turn' }">
+          <!-- Turn, flip, crop and fit: only the part changed is sent, the rest of OBS's transform stays. -->
+          <template v-if="turnable && transforms.get(item.id)">
+            <span>{{ t('scene.rotation') }}</span>
+            <span class="fields">
+              <span class="pair">
+                <NumberBox
+                  :model-value="round(transforms.get(item.id)!.rotation, 1)"
+                  :max-fraction-digits="1"
+                  v-bind="within(round(transforms.get(item.id)!.rotation, 1), -360, 360)"
+                  :use-grouping="false"
+                  :aria-label="t('scene.rotationOf', { item: item.source })"
+                  :disabled="busy || item.locked"
+                  class="index"
+                  :save="(v: number) => transform(item, { rotation: v })"
+                />
+                <small>{{ t('scene.degrees') }}</small>
+              </span>
+              <span class="turns">
+                <Button
+                  v-for="d in [0, 90, 180, 270]"
+                  :key="d"
+                  :label="`${d}°`"
+                  size="small"
+                  text
+                  :aria-pressed="transforms.get(item.id)!.rotation === d"
+                  :disabled="busy || item.locked"
+                  @click="transform(item, { rotation: d })"
+                />
+              </span>
+            </span>
+            <span>{{ t('scene.flip') }}</span>
+            <span class="fields flips">
+              <Button
+                v-for="f in (['flip_h', 'flip_v'] as const)"
+                :key="f"
+                :label="t(`scene.${f}`)"
+                :icon="f === 'flip_h' ? 'pi pi-arrows-h' : 'pi pi-arrows-v'"
+                size="small"
+                severity="secondary"
+                :aria-pressed="transforms.get(item.id)![f]"
+                :disabled="busy || item.locked"
+                @click="transform(item, (now) => ({ [f]: !now[f] }))"
+              />
+            </span>
+            <span>{{ t('scene.crop') }}</span>
+            <span class="fields">
+              <!-- Two and two when they do not fit on one line. -->
+              <span v-for="sides in ([['top', 'bottom'], ['left', 'right']] as const)" :key="sides[0]" class="pair">
+                <template v-for="side in sides" :key="side">
+                  <small>{{ t(`scene.cropSides.${side}`) }}</small>
+                  <NumberBox
+                    :model-value="transforms.get(item.id)!.crop[side]"
+                    :min="0"
+                    :max-fraction-digits="0"
+                    :use-grouping="false"
+                    :aria-label="t('scene.cropOf', { item: item.source, side: t(`scene.cropSides.${side}`) })"
+                    :disabled="busy || item.locked"
+                    class="index"
+                    :save="(v: number) => transform(item, (now) => ({ crop: { ...now.crop, [side]: Math.max(0, v) } }))"
+                  />
+                </template>
+              </span>
+            </span>
+            <span>{{ t('scene.bounds') }}</span>
+            <span class="fields">
+              <Select
+                :model-value="transforms.get(item.id)!.bounds"
+                :options="BOUNDS"
+                :option-label="(b: BoundsKind) => t(`scene.boundsKinds.${b}`)"
+                :aria-label="t('scene.boundsOf', { item: item.source })"
+                :disabled="busy || item.locked"
+                @update:model-value="(b: BoundsKind) => transform(item, { bounds: b })"
+              />
+              <span class="hint">{{ t(transforms.get(item.id)!.bounds === 'none' ? 'scene.boundsNone' : 'scene.boundsBox') }}</span>
+            </span>
+            <span></span>
+            <span class="fields">
+              <Button
+                :label="t('scene.resetTransform')"
+                icon="pi pi-undo"
+                size="small"
+                text
+                :disabled="busy || item.locked"
+                @click="resetTransform"
+              />
+            </span>
+          </template>
+        </div>
+      </template>
+      <p v-else class="muted">{{ t('scene.noPlacement') }}</p>
+      <div class="part" :class="{ on: part === 'order' }">
+        <!-- Order: a number counted from the front (1), or right below another item. -->
+        <span>{{ t('scene.move') }}</span>
+        <span class="fields">
+          <label :for="`index-${item.id}`">{{ t('scene.indexBefore') }}</label>
           <NumberBox
-            :model-value="transforms.get(item.id)!.crop[side]"
-            :min="0"
+            :input-id="`index-${item.id}`"
+            :model-value="at + 1"
+            :min="1"
+            :max="siblings.length"
             :max-fraction-digits="0"
             :use-grouping="false"
-            :aria-label="t('scene.cropOf', { item: item.source, side: t(`scene.cropSides.${side}`) })"
-            :disabled="busy || item.locked"
+            :disabled="busy"
             class="index"
-            :save="(v: number) => transform(item, { crop: { ...transforms.get(item.id)!.crop, [side]: Math.max(0, v) } })"
+            :save="(n: number) => move(n - 1)"
           />
-        </template>
-        <small>px</small>
-      </span>
-      <span>{{ t('scene.bounds') }}</span>
-      <span class="fields">
-        <Select
-          :model-value="transforms.get(item.id)!.bounds"
-          :options="BOUNDS"
-          :option-label="(b: BoundsKind) => t(`scene.boundsKinds.${b}`)"
-          :aria-label="t('scene.boundsOf', { item: item.source })"
-          :disabled="busy || item.locked"
-          @update:model-value="(b: BoundsKind) => transform(item, { bounds: b })"
-        />
-        <span class="hint">{{ t(transforms.get(item.id)!.bounds === 'none' ? 'scene.boundsNone' : 'scene.boundsBox') }}</span>
-      </span>
-      <span></span>
-      <span class="fields">
-        <Button
-          :label="t('scene.resetTransform')"
-          icon="pi pi-undo"
-          size="small"
-          text
-          :disabled="busy || item.locked"
-          @click="resetTransform"
-        />
-      </span>
-    </template>
-    <p v-else class="muted">{{ t('app.loading') }}</p>
+          <span>{{ t('scene.indexAfter') }}</span>
+          <span class="pair">
+            <Select
+              :model-value="null"
+              :options="siblings.filter((o) => o.id !== item.id)"
+              :option-label="(o: ItemRow) => o.source"
+              :placeholder="t('scene.belowPick')"
+              ref="belowSelect"
+              :input-id="`below-${item.id}`"
+              :aria-label="t('scene.belowLabel', { item: item.source })"
+              :disabled="busy"
+              @update:model-value="(o: ItemRow) => $emit('moveBelow', o)"
+            />
+            <span>{{ t('scene.belowAfter') }}</span>
+          </span>
+        </span>
+      </div>
+    </div>
   </div>
   <!-- 來源設定: the source's own settings, shared by every scene that shows it. -->
   <div v-else-if="shownTab(item) === 'source'" class="editor-grid">
@@ -429,12 +475,13 @@ import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import Textarea from 'openvue/textarea'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useToast } from 'openvue/usetoast'
 import { useI18n } from 'vue-i18n'
 import { infoToast } from './toasts'
-import type { Cross, Side } from './relativeAlign'
-import { ALIGNS, type Align, BOUNDS, type BoundsKind, CROSSES, type ItemChange, type ItemEditor, RESET, SIDES } from './sceneItemEditor'
+import { type Cross, type Side, boxOf } from './relativeAlign'
+import ItemMap from './ItemMap.vue'
+import { ALIGNS, AROUND, type Align, BOUNDS, type BoundsKind, type EditorPart, type Goal, type ItemChange, type ItemEditor, RESET, extentOf, flips, onCanvas, snapped } from './sceneItemEditor'
 import type { ItemRow } from './scenes'
 import NumberBox from './NumberBox.vue'
 
@@ -454,11 +501,19 @@ defineEmits<{ change: [what: ItemChange]; moveBelow: [other: ItemRow] }>()
 
 const belowSelect = useTemplateRef<{ $el: HTMLElement }>('belowSelect')
 /** Focus the 「放到某項之後」 picker (the page calls it after opening the layout tab). */
-defineExpose({ focusBelow: () => belowSelect.value?.$el.querySelector<HTMLElement>('[role="combobox"]')?.focus() })
+defineExpose({
+  focusBelow: async () => {
+    editorPart.value = 'order'
+    await nextTick()
+    belowSelect.value?.$el.querySelector<HTMLElement>('[role="combobox"]')?.focus()
+  },
+})
 
 const { t } = useI18n()
 const {
   editorTab,
+  editorPart,
+  refused,
   tabsOf,
   shownTab,
   placements,
@@ -470,8 +525,11 @@ const {
   toggleRatio,
   rel,
   refOptions,
+  pointFor,
   alignOnce,
+  anchor,
   transforms,
+  readTurns,
   transform,
   sources,
   field,
@@ -498,6 +556,103 @@ function commitFace(value = faceDraft.value) {
   void setField(item, 'font', { ...fontOf(item), face: value })
 }
 const at = computed(() => siblings.findIndex((r) => r.id === item.id))
+
+// Without a size there is nothing to turn, unless it was cropped away: then the crop has to stay in reach.
+const turnable = computed(
+  () => item.kind !== 'group' && (!!placements.value.get(item.id)?.width || Object.values(transforms.value.get(item.id)?.crop ?? {}).some((side) => side > 0)),
+)
+// The parts that have something in them for this item; the one shown in a small window.
+const parts = computed(() => {
+  const own = placements.value.get(item.id)
+  const all: [EditorPart, boolean][] = [
+    ['align', !!own?.width && !item.group],
+    ['place', !!own],
+    ['turn', turnable.value],
+    ['order', true],
+  ]
+  return all.flatMap(([p, has]) => (has ? [p] : []))
+})
+const part = computed({
+  get: () => (parts.value.includes(editorPart.value) ? editorPart.value : parts.value[0]),
+  set: (p) => (editorPart.value = p),
+})
+
+// The map shows where the place under the pointer or the keyboard would put the item, else the one picked beside another item.
+const over = ref<Goal | null>(null)
+const goal = computed(() => over.value ?? (rel.value.ref ? (rel.value as Goal) : undefined))
+// The item dragged on the map: only shown here until it is let go, then sent to OBS once and kept until OBS has it.
+const dragged = ref<{ x: number; y: number } | null>(null)
+let start: Parameters<typeof extentOf>[0] | undefined
+const map = computed(() => {
+  const saved = placements.value.get(item.id)
+  if (!saved?.width || !canvas.value) return
+  const own = { ...saved, ...dragged.value }
+  const boxed = siblings.flatMap((o) => {
+    const p = placements.value.get(o.id)
+    // shortcut: an item not opened, picked or dragged past yet is drawn unturned (the positions read do not say how it is
+    // turned), until the Host sends that along.
+    return p?.width ? [{ id: o.id, shown: o.enabled, ...shapeOf(p, transforms.value.get(o.id)) }] : []
+  })
+  // A group's items are placed in the group's own coordinates: what they cover together stands for the canvas.
+  const left = Math.min(...boxed.map((o) => o.extent.left))
+  const top = Math.min(...boxed.map((o) => o.extent.top))
+  const frame = item.group
+    ? {
+        left,
+        top,
+        width: Math.max(...boxed.map((o) => o.extent.left + o.extent.width)) - left,
+        height: Math.max(...boxed.map((o) => o.extent.top + o.extent.height)) - top,
+      }
+    : { left: 0, top: 0, ...canvas.value }
+  const tr = transforms.value.get(item.id)
+  const to = goal.value && pointFor(item, goal.value)
+  return {
+    frame,
+    others: boxed.filter((o) => o.shown && o.id !== item.id),
+    current: shapeOf(own, tr),
+    point: { x: own.x, y: own.y },
+    reference: boxed.find((o) => String(o.id) === goal.value?.ref),
+    target: to && (to.x !== own.x || to.y !== own.y) ? shapeOf({ ...own, ...to }, tr) : undefined,
+  }
+})
+function grab() {
+  const own = placements.value.get(item.id)
+  start = own && { ...own, ...dragged.value }
+  void readTurns(siblings.filter((o) => o.enabled && o.id !== item.id && placements.value.get(o.id)?.width))
+}
+function drag(by: { x: number; y: number }, near: number) {
+  if (!start || !map.value) return
+  const { frame, others } = map.value
+  const box = extentOf(start, transforms.value.get(item.id) ?? RESET)
+  const along = (side: 'left' | 'top', size: 'width' | 'height', moved: number) => {
+    // Only the ones whose turn is known: else their edges may be somewhere else.
+    const edges = [frame, ...others.filter((o) => transforms.value.has(o.id)).map((o) => o.extent)].flatMap((b) => [b[side], b[side] + b[size]])
+    const to = snapped(box[side] + moved, box[size], edges, frame[side] + frame[size] / 2, near)
+    // Never wholly out of sight, where it could not be taken hold of again.
+    return Math.min(frame[side] + frame[size] - near, Math.max(frame[side] - box[size] + near, to)) - box[side]
+  }
+  dragged.value = { x: Math.round(start.x + along('left', 'width', by.x)), y: Math.round(start.y + along('top', 'height', by.y)) }
+}
+async function drop() {
+  const to = dragged.value
+  if (!to || !start) return
+  // Locked in OBS while it was dragged.
+  if (item.locked) return void (dragged.value = null)
+  if (to.x !== start.x || to.y !== start.y) await place(item, to)
+  if (dragged.value === to) dragged.value = null
+}
+function shapeOf(p: Parameters<typeof extentOf>[0], tr = RESET) {
+  const turned = tr.rotation % 360 !== 0 || tr.flip_h || tr.flip_v
+  return {
+    box: boxOf(p, p),
+    extent: extentOf(p, tr),
+    turn: turned ? `translate(${p.x} ${p.y}) rotate(${tr.rotation}) scale(${flips(tr).join(' ')}) translate(${-p.x} ${-p.y})` : undefined,
+  }
+}
+const spotName = ({ side, cross }: { side: Side; cross: Cross }) =>
+  side === 'center'
+    ? t('scene.sides.center')
+    : t('scene.spot', { side: t(`scene.sides.${side}`), along: t(`scene.${side === 'left' || side === 'right' ? 'crossesDown' : 'crossesAcross'}.${cross}`) })
 // OpenVue's InputNumber writes its shown text back on every blur and Enter, edited or not, and NumberBox saves only
 // another value. A field showing fewer digits than OBS has is given the rounded number, and one already outside its
 // limits is widened to it, or the write back would be kept within them and count as a change.
@@ -513,15 +668,199 @@ const round = (v: number, digits: number) => Number(v.toFixed(digits))
   font-size: 0.875rem;
 }
 
+/* The map beside the fields when both fit, else above them. */
+.arrange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 1rem 1.5rem;
+}
+
+.arrange > .map {
+  flex: 1 1 16rem;
+  max-width: 26rem;
+}
+
+.arrange > .editor-grid {
+  flex: 2 1 25.5rem;
+  align-content: start;
+  min-width: 0;
+}
+
 .rel {
   display: grid;
   gap: 0.5rem;
 }
 
-/* Its label beside the first of the two lines. */
-.editor-grid > span:not([class]):has(+ .rel) {
-  align-self: start;
-  padding-top: 0.5rem;
+.pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.turns {
+  display: inline-flex;
+}
+
+/* How the item is turned and flipped now: the map's plain box cannot show a flip. */
+:is(.turns, .flips) > [aria-pressed='true'] {
+  border-color: var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-color) 20%, transparent);
+  color: var(--p-primary-color);
+}
+
+/* The map stays in sight while the fields scroll: below the app bar where the page scrolls, at the pane's top where the
+   pane does (Page's items-pane), and below the list's head where it has one. */
+.arrange {
+  --bar: var(--appbar-h, 0px);
+}
+
+@media (min-height: 560px) {
+  @container items-pane (min-width: 0) {
+    .arrange {
+      --bar: 0px;
+    }
+  }
+}
+
+.arrange > .map {
+  position: sticky;
+  top: calc(var(--bar) + 3rem);
+  z-index: 1;
+}
+
+/* Above the fields: over the whole width, as they pass under it, and at most about a third of the room. */
+@container view (max-width: 45rem) {
+  .arrange > .map {
+    top: var(--bar);
+    flex-basis: 100%;
+    max-width: none;
+    padding-block: 0.25rem;
+    background: var(--p-surface-900);
+  }
+
+  .arrange > .map :deep(svg) {
+    max-width: 26rem;
+    max-height: min(16rem, (100vh - var(--appbar-h, 0px) - 4rem) * 0.35);
+  }
+
+  /* Going back by keyboard, a field stops below the map instead of under it. */
+  .arrange > .editor-grid :deep(:is(input, button, [role='combobox'])) {
+    scroll-margin-top: calc(var(--bar) + 16rem);
+  }
+}
+
+/* The canvas in nine parts; the other item with the places around it, each block against the edge it would touch. */
+.nine,
+.around {
+  display: grid;
+  grid-template-columns: repeat(3, 2.75rem);
+  grid-auto-rows: minmax(1.75rem, auto);
+  justify-self: start;
+}
+
+.nine {
+  border: 1px solid var(--p-surface-500);
+  border-radius: 4px;
+}
+
+.around {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(100%, 13.75rem);
+}
+
+.around .it {
+  grid-area: 2 / 2 / 5 / 5;
+  border: 1.5px solid var(--p-text-color);
+  background: color-mix(in srgb, var(--p-text-color) 12%, transparent);
+}
+
+:is(.nine, .around) button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--p-text-muted-color);
+  cursor: pointer;
+}
+
+:is(.nine, .around) button::before {
+  width: 0.75rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: currentcolor;
+  content: '';
+}
+
+.around button {
+  padding: 0.125rem;
+}
+
+.around button::before {
+  width: 1.25rem;
+  height: 0.75rem;
+}
+
+.around .top {
+  align-items: end;
+}
+
+.around .bottom {
+  align-items: start;
+}
+
+.around .left {
+  justify-items: end;
+}
+
+.around .right {
+  justify-items: start;
+}
+
+.around :is(.top, .bottom).start {
+  justify-items: start;
+}
+
+.around :is(.top, .bottom).end {
+  justify-items: end;
+}
+
+.around :is(.left, .right).start {
+  align-items: start;
+}
+
+.around :is(.left, .right).end {
+  align-items: end;
+}
+
+:is(.nine, .around) button:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--p-surface-800);
+  color: var(--p-primary-color);
+}
+
+/* The place picked: filled, the others only outlined. */
+.around button:not([aria-pressed='true'])::before {
+  border: 1.5px solid currentcolor;
+  background: none;
+}
+
+.around button[aria-pressed='true'] {
+  color: var(--p-primary-color);
+}
+
+:is(.nine, .around) button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A label beside fields that wrap stays by their first line. */
+@container view (min-width: 45.0625rem) {
+  .arrange :is(.editor-grid, .part) > span:not([class]) {
+    align-self: start;
+    padding-top: 0.5rem;
+  }
 }
 
 .wide {
@@ -577,8 +916,42 @@ const round = (v: number, digits: number) => Number(v.toFixed(digits))
   align-items: center;
 }
 
+/* All parts at once, their rows in the one grid. */
+.part {
+  display: contents;
+}
+
+.parts {
+  display: none;
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-bottom: 0.25rem;
+}
+
+/* A window too narrow or too short for all of them: one at a time, so the map stays in sight above it (or beside it).
+   The same rules twice: a container query and a media query cannot share one block. */
+@container view (max-width: 45rem) {
+  .parts {
+    display: inline-flex;
+  }
+
+  .part:not(.on) {
+    display: none;
+  }
+}
+
+@media (max-height: 559.98px) {
+  .parts {
+    display: inline-flex;
+  }
+
+  .part:not(.on) {
+    display: none;
+  }
+}
+
 /* The labels (spans without a class; the empty ones only push a note into the second column). */
-.editor-grid > span:not([class]) {
+:is(.editor-grid, .part) > span:not([class]) {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
 }
@@ -596,11 +969,11 @@ const round = (v: number, digits: number) => Number(v.toFixed(digits))
     gap: 0.25rem;
   }
 
-  .editor-grid > span:empty {
+  :is(.editor-grid, .part) > span:empty {
     display: none;
   }
 
-  .editor-grid > span:not([class]):not(:first-child) {
+  :is(.editor-grid, .part) > span:not([class]):not(:first-child) {
     margin-top: 0.5rem;
   }
 }
@@ -610,11 +983,6 @@ const round = (v: number, digits: number) => Number(v.toFixed(digits))
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-
-.unit-note {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
 }
 
 .coord :deep(.p-inputnumber-input) {

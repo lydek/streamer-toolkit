@@ -194,7 +194,7 @@
     },
     "boundsNone": "大小直接縮放內容",
     "boundsBox": "「大小」變成外框，內容依這裡的方式放進去",
-    "resetTransform": "變形全部還原",
+    "resetTransform": "還原旋轉、翻轉、裁切和外框",
     "sourceShared": "來源設定整個來源共用：其他場景裡的「{source}」也會一起變。",
     "src": {
       "url": "網址",
@@ -225,30 +225,20 @@
     },
     "sourceInObs": "外掛的來源，這裡只能看；要改請到 OBS 的「屬性」。",
     "sourceUrlHidden": "這個瀏覽器來源開啟的不是本工具 Overlay，網址不在這裡顯示，請在 OBS 修改。",
-    "relative": "相對對齊",
-    "relativeRef": "「{item}」對齊哪裡",
+    "relative": "對齊物件",
+    "relativeRef": "「{item}」對齊哪個物件",
     "relativeSide": "放在哪一側",
-    "relativeCross": "另一個方向",
-    "canvas": "整個畫面",
-    "canvasSize": "px · 畫布 {width} × {height}",
+    "canvasSize": "{width} × {height} px",
     "sides": {
-      "top": "上",
-      "bottom": "下",
-      "left": "左",
-      "right": "右",
-      "center": "中"
-    },
-    "crosses": {
-      "start": "靠前",
-      "middle": "置中",
-      "end": "靠後"
+      "top": "上方",
+      "bottom": "下方",
+      "left": "左側",
+      "right": "右側",
+      "center": "正中"
     },
     "offsetX": "水平偏移",
     "offsetY": "垂直偏移",
-    "apply": "套用",
-    "relativeTurned": "物件或參照物件有旋轉或翻轉，相對對齊算不準；先在「變形」還原再對齊。",
     "relativeMissing": "找不到參照物件，請重新選擇。",
-    "relativeHint": "整個畫面：貼齊畫面內側。參照物件：放在它的外側；「中」是疊在它正中間。只算一次，參照物件之後移動不會跟著動。",
     "moreMoves": "更多排序：{item}",
     "toFront": "移到最上",
     "toBack": "移到最下",
@@ -260,7 +250,6 @@
     "belowAfter": "的下方",
     "tabs": {
       "layout": "排列",
-      "transform": "變形",
       "source": "來源設定"
     },
     "order": "由上到下＝由前到後",
@@ -282,8 +271,8 @@
     "transitionKind": "轉場方式",
     "studioNote": "工作室模式：改的是預覽畫面，按「轉場」後才會上直播。",
     "addOverlay": "加入 Overlay",
-    "align": "對齊",
-    "alignOf": "「{item}」的對齊方式",
+    "align": "定位點",
+    "alignOf": "「{item}」的定位點",
     "x": "「{item}」的 X",
     "y": "「{item}」的 Y",
     "outside": "超出畫布",
@@ -329,10 +318,29 @@
     "tall": "高",
     "degrees": "度",
     "transformReset": "「{item}」的變形還原了。",
-    "aligned": "「{item}」移到 {x}, {y}。",
     "geometry": "位置 · 大小",
     "offset": "偏移",
-    "leaderboard": "排行榜"
+    "leaderboard": "排行榜",
+    "parts": {
+      "align": "對齊",
+      "place": "位置大小",
+      "turn": "變形",
+      "order": "順序"
+    },
+    "map": "「{item}」在畫面上的位置",
+    "toCanvas": "對齊畫面",
+    "spot": "{side}，{along}",
+    "crossesAcross": {
+      "start": "靠左",
+      "middle": "置中",
+      "end": "靠右"
+    },
+    "crossesDown": {
+      "start": "靠上",
+      "middle": "置中",
+      "end": "靠下"
+    },
+    "moveThere": "移過去"
   },
   "obsStatus": {
     "in": "在 OBS：{n} 個場景，{live}",

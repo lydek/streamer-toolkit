@@ -450,7 +450,7 @@ function onDrop(e: DragEvent, target: ItemRow) {
 }
 
 // The open item's editor; its state lives as long as the page, not the editor row.
-const editor = useItemEditor({ state, target, current, rows, siblings, change, report })
+const editor = useItemEditor({ state, target, current, rows, siblings, report })
 const { open, editorTab, placements, transforms, rel } = editor
 // The relative alignment's choice, which the page's tests set directly.
 defineExpose({ rel })

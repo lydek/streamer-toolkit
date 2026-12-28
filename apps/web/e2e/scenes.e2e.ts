@@ -178,10 +178,10 @@ test('the editor row keeps each label beside its fields when wide, and over them
     await page.getByRole('button', { name: 'Chat overlay', exact: true }).click()
     await expect(page.locator('tr.editor .locked-note')).toBeVisible()
   }
-  /** Each label in the layout tab and the box of the cell after it. */
+  /** Each label shown in the layout tab and the box of the cell after it. */
   const pairs = () =>
     page.locator('tr.editor .editor-grid').first().evaluate((grid) =>
-      [...grid.querySelectorAll(':scope > span:not([class]):not(:empty)')].map((label) => {
+      [...grid.querySelectorAll(':scope > .part > span:not([class]):not(:empty)')].filter((label) => label.checkVisibility()).map((label) => {
         const [l, f] = [label, label.nextElementSibling!].map((e) => e.getBoundingClientRect())
         return { text: label.textContent, label: { top: l.top, bottom: l.bottom, mid: l.top + l.height / 2, right: l.right }, field: { top: f.top, mid: f.top + f.height / 2, left: f.left, right: f.right } }
       }),
@@ -191,7 +191,9 @@ test('the editor row keeps each label beside its fields when wide, and over them
   await page.setViewportSize({ width: 1280, height: 900 })
   await openEditor()
   await expect(page.locator('tr.editor').getByText(zh.scene.noPlacement)).toBeVisible()
-  for (const p of await pairs()) {
+  const beside = await pairs()
+  expect(beside.length).toBeGreaterThan(0)
+  for (const p of beside) {
     expect(Math.abs(p.field.mid - p.label.mid), p.text!).toBeLessThan(24)
     expect(p.field.left, p.text!).toBeGreaterThan(p.label.right)
   }
@@ -200,10 +202,17 @@ test('the editor row keeps each label beside its fields when wide, and over them
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 })
     await openEditor()
-    await expect(page.locator('tr.editor .coord').first()).toBeVisible()
     const [editor, note] = await Promise.all([page.locator('tr.editor > td').boundingBox(), page.locator('tr.editor .locked-note').first().boundingBox()])
     expect(note!.width, `${width}px`).toBeGreaterThan(editor!.width / 2)
-    const all = await pairs()
+    // One part at a time on a phone.
+    const all: Awaited<ReturnType<typeof pairs>> = []
+    for (const part of [zh.scene.parts.align, zh.scene.parts.place, zh.scene.parts.order]) {
+      await page.locator('tr.editor .parts').getByRole('button', { name: part, exact: true }).click()
+      if (part === zh.scene.parts.place) await expect(page.locator('tr.editor .coord').first()).toBeVisible()
+      const shown = await pairs()
+      expect(shown.length, `${width}px ${part}`).toBeGreaterThan(0)
+      all.push(...shown)
+    }
     expect(all.length, `${width}px`).toBeGreaterThan(2)
     for (const p of all) {
       expect(p.field.top, `${width}px ${p.text}`).toBeGreaterThanOrEqual(p.label.bottom - 1)

@@ -138,6 +138,17 @@ function box(i: Item) {
   const y = Math.min(...sized.map((c) => c.y))
   return { x, y, width: Math.max(...sized.map((c) => c.x + c.w)) - x, height: Math.max(...sized.map((c) => c.y + c.h)) - y }
 }
+/** How far the align point is from the box's left and top, as a share of its size. */
+const share = (a: Schemas['Align']) => [
+  a.endsWith('left') ? 0 : a.endsWith('right') ? 1 : 0.5,
+  a.startsWith('top') ? 0 : a.startsWith('bottom') ? 1 : 0.5,
+]
+/** Where OBS says the item is: its align point (boxes are kept by their top left here). */
+function placement(i: Item): Schemas['Placement'] & Schemas['ItemSize'] {
+  const { x, y, width, height } = box(i)
+  const [sx, sy] = share(i.align)
+  return { x: x + sx * width, y: y + sy * height, align: i.align, width, height }
+}
 /** Moving or resizing a group moves or scales what is in it. */
 function setBox(i: Item, next: { x: number; y: number; width: number; height: number }) {
   if (!i.children) return void Object.assign(i, { x: next.x, y: next.y, w: next.width, h: next.height })
@@ -161,11 +172,13 @@ function updateItem(body: Schemas['ItemBody']) {
   const { item, list } = found
   if (body.enabled !== undefined && body.enabled !== null) item.enabled = body.enabled
   if (body.locked !== undefined && body.locked !== null) item.locked = body.locked
-  if (body.placement) {
-    item.align = body.placement.align
-    setBox(item, { ...box(item), x: body.placement.x, y: body.placement.y })
+  if (body.placement || body.size) {
+    // The align point stays where it is while the size changes.
+    const { x, y, align, width, height } = { ...placement(item), ...body.placement, ...body.size }
+    const [sx, sy] = share(align)
+    item.align = align
+    setBox(item, { x: x - sx * width, y: y - sy * height, width, height })
   }
-  if (body.size) setBox(item, { ...box(item), ...body.size })
   if (body.transform) Object.assign(item.transform, Object.fromEntries(Object.entries(body.transform).filter(([, v]) => v !== null)))
   if (body.position !== undefined && body.position !== null) {
     list.splice(list.indexOf(item), 1)
@@ -299,7 +312,7 @@ export default {
   '/api/admin/obs/placements': {
     get: () => {
       const all = [...scenes.values()].flat().flatMap((i) => [i, ...(i.children ?? [])])
-      return { canvas: { width: 1920, height: 1080 }, items: all.map((i) => ({ item: i.id, align: i.align, ...box(i) })) }
+      return { canvas: { width: 1920, height: 1080 }, items: all.map((i) => ({ item: i.id, ...placement(i) })) }
     },
   },
   '/api/admin/obs/transform': {
