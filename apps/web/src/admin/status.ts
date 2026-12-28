@@ -39,7 +39,11 @@ export const obsConnected = computed(() => obsUp.value)
 export const setObsConnected = (next: boolean | undefined) => {
   obsUp.value = next
 }
-export const isDown = (l: Light) => (l.state === 'error' || l.state === 'reconnecting') && l.key !== 'home.status.failed'
+/** Signed in, but no notification comes (chat, alerts, redemptions). Twitch itself answers, so it is not down: titles and
+ *  viewers still work. */
+export const NO_EVENTS = 'home.status.twitch.noEvents'
+export const isDown = (l: Light) =>
+  (l.state === 'error' || l.state === 'reconnecting') && l.key !== 'home.status.failed' && l.key !== NO_EVENTS
 
 /** A status light in the status bar. `key` is the i18n key of its state text. */
 export interface Light {
@@ -54,7 +58,9 @@ export function twitchLight(overview: Schemas['Overview'] | undefined, failed: b
   if (!overview.client_id) return { state: 'error', key: 'home.status.twitch.setup' }
   switch (overview.status.state) {
     case 'signed_in':
-      return { state: 'connected', key: 'home.status.connected' }
+      return overview.eventsub_connected
+        ? { state: 'connected', key: 'home.status.connected' }
+        : { state: 'reconnecting', key: NO_EVENTS }
     case 'pending':
       return { state: 'reconnecting', key: 'home.status.twitch.pending' }
     case 'failed':

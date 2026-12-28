@@ -1,7 +1,10 @@
 // The chat log page: 即時 and past periods, filters, search, hiding bots and 在 Twitch 開啟 (API, IPC and
 // `/ws/admin` mocked).
 import { type Page, type Route, type WebSocketRoute, expect, test } from '@playwright/test'
+import type { components } from '../src/api/schema'
 import { invokes, mockAdmin, twitchStatus, zh, zhError } from './fixtures'
+
+type Schemas = components['schemas']
 
 const payload = (userName: string, text: string, over: object = {}) => ({
   userId: userName.toLowerCase(),
@@ -269,7 +272,7 @@ test('在 Twitch 開啟 hands only the login to the desktop', async ({ page }) =
 test('settings say where 第一次聊天 comes from', async ({ page }) => {
   await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
   await page.route('**/api/admin/diagnostics/connections', (r) =>
-    r.fulfill({ json: { twitch_signed_in: true, twitch_latency_ms: 80, eventsub_connected: true, eventsub_subscriptions: null, obs_connected: false } }),
+    r.fulfill({ json: { twitch_signed_in: true, twitch_latency_ms: 80, eventsub_connected: true, eventsub_subscriptions: null, eventsub_missing: [], obs_connected: false } satisfies Schemas['Connections'] }),
   )
   // In troubleshooting's connections, with the other connection facts (the Twitch card keeps to the account).
   await page.goto('/admin/settings/debug')

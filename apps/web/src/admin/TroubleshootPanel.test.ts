@@ -10,6 +10,7 @@ import { testRouter } from './testRouter'
 import TroubleshootPanel from './TroubleshootPanel.vue'
 
 const t = i18n.global.t
+const MISSING = ['channel.subscription.gift', 'channel.poll.begin', 'channel.poll.end', 'channel.new_kind']
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn(async () => {}) }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
@@ -23,7 +24,7 @@ beforeEach(() => {
       path === '/api/admin/performance'
         ? null
         : path === '/api/admin/diagnostics/connections'
-        ? { twitch_signed_in: true, twitch_latency_ms: 87, eventsub_connected: true, eventsub_subscriptions: 9, obs_connected: false }
+        ? { twitch_signed_in: true, twitch_latency_ms: 87, eventsub_connected: true, eventsub_subscriptions: 9, eventsub_missing: MISSING, obs_connected: false }
         : path === '/api/admin/obs'
         ? { host: '127.0.0.1', port: 4455, password_set: false, status: { state: 'error', reason: null } }
         : [{ at: '2026-11-22T09:00:00Z', level: 'WARN', code: 'obs.unreachable', message: 'OBS is not running' }],
@@ -41,6 +42,9 @@ it('shows the connection checks and the log, and opens only the logs folder', as
   await flushPromises()
   expect(wrapper.text()).toContain(t('troubleshoot.latency', { ms: 87 }))
   expect(wrapper.text()).toContain(t('troubleshoot.subscriptions', { n: 9 }))
+  // Each kind once, by its everyday name; one without a name as Twitch calls it.
+  const names = [t('troubleshoot.events.subscription'), t('troubleshoot.events.poll'), 'channel.new_kind']
+  expect(wrapper.text()).toContain(t('troubleshoot.missing', { names: names.join('、') }))
   expect(wrapper.text()).toContain('obs.unreachable')
   // The address says which OBS it could not reach.
   expect(wrapper.text()).toContain(t('troubleshoot.obsDown', { address: '127.0.0.1:4455' }))

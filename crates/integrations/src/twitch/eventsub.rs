@@ -440,7 +440,7 @@ impl EventSub {
             .unwrap_or_default();
         for &(kind, version, scope) in OTHER_SUBSCRIPTIONS {
             // A token from before the scope was added; the admin UI asks to sign in again.
-            if scope.is_some_and(|s| !granted.iter().any(|g| g == s)) {
+            if !allowed(scope, &granted) {
                 continue;
             }
             let condition = match kind {
@@ -467,6 +467,20 @@ impl EventSub {
         }
         Ok(missing)
     }
+}
+
+fn allowed(scope: Option<&str>, granted: &[String]) -> bool {
+    scope.is_none_or(|s| granted.iter().any(|g| g == s))
+}
+
+/// The notifications a session with the scopes `granted` asks for that are not among the types `made`: Twitch refused
+/// them (channel points need Affiliate or Partner), or could not make them yet.
+pub fn missing_subscriptions(granted: &[String], made: &[&str]) -> Vec<&'static str> {
+    OTHER_SUBSCRIPTIONS
+        .iter()
+        .filter(|(kind, _, scope)| allowed(*scope, granted) && !made.contains(kind))
+        .map(|(kind, ..)| *kind)
+        .collect()
 }
 
 /// The log code of a notification of type `kind` that could not be read. The diagnostic report carries only codes, so

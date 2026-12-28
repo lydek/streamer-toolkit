@@ -169,6 +169,7 @@
       "twitch": {
         "setup": "尚未設定",
         "pending": "等待登入",
+        "noEvents": "已登入，但還收不到聊天與通知",
         "signedOut": "未登入",
         "failed": "登入失敗",
         "relogin": "需要重新登入"

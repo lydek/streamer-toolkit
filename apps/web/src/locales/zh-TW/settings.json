@@ -312,6 +312,18 @@
     "connected": "已連線",
     "disconnected": "沒有連上",
     "subscriptions": "訂閱 {n} 種事件",
+    "missing": "收不到：{names}",
+    "events": {
+      "follow": "追隨",
+      "subscription": "訂閱",
+      "cheer": "小奇點",
+      "raid": "揪團",
+      "redemption": "兌換",
+      "stream": "開台與關台",
+      "chat": "刪除訊息",
+      "poll": "投票",
+      "prediction": "預測"
+    },
     "log": "最近的記錄",
     "level": "等級",
     "levels": {

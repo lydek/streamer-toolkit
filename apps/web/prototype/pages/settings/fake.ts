@@ -39,7 +39,7 @@ export function snapshot() {
   return { 'console.devices': [{ payload: { devices } }] }
 }
 
-const connections: Schemas['Connections'] = { twitch_signed_in: true, twitch_latency_ms: 120, eventsub_connected: true, eventsub_subscriptions: 9, obs_connected: false }
+const connections: Schemas['Connections'] = { twitch_signed_in: true, twitch_latency_ms: 120, eventsub_connected: true, eventsub_subscriptions: 9, eventsub_missing: ['channel.poll.begin', 'channel.prediction.begin'], obs_connected: false }
 const LOG: Schemas['LogLine'][] = [
   { at: today('21:40:12'), level: 'WARN', target: 'integrations::obs', code: 'obs.unreachable', message: '連不到 OBS，5 秒後重試' },
   { at: today('21:05:33'), level: 'ERROR', target: 'host::outbox', code: 'outbox.dead_letter', message: '打卡事件重試 5 次失敗，移到無法處理' },

@@ -6161,6 +6161,8 @@ export interface components {
         /** @description What the connection checks found just now. */
         Connections: {
             eventsub_connected: boolean;
+            /** @description Notifications asked for that Twitch did not give this channel, by EventSub type; empty while not connected. */
+            eventsub_missing: string[];
             /**
              * Format: int64
              * @description Subscriptions Twitch holds for this app and account; `null` when it could not be read.

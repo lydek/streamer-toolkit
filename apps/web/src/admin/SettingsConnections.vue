@@ -238,7 +238,7 @@ const obsHostInput = useTemplateRef<{ $el: HTMLElement }>('obsHostInput')
 
 const twitchDotClass = computed(() => {
   const s = overview.value?.status.state
-  if (s === 'signed_in') return 'dot-green'
+  if (s === 'signed_in') return overview.value?.eventsub_connected ? 'dot-green' : 'dot-yellow'
   if (s === 'pending') return 'dot-yellow'
   if (s === 'failed') return 'dot-red'
   return 'dot-muted'
