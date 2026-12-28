@@ -83,7 +83,7 @@
                   <template #default="{ items: rows }">
                     <!-- Above the rows: adding does not mean going past them first. -->
                     <form class="cf-add" @submit.prevent="add(list)">
-                      <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
+                      <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" :data-add="list.id" autocomplete="off" @paste="pasted(list, $event)" />
                       <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
                     </form>
                     <!-- A narrow list has no column heading to sort by. -->
@@ -92,13 +92,26 @@
                       <table class="fixed-cols table">
                         <thead>
                           <tr>
+                            <th scope="col" class="tick">
+                              <Checkbox
+                                binary
+                                :model-value="selections[list.id].all.value"
+                                :indeterminate="!selections[list.id].all.value && selections[list.id].picked.value.length > 0"
+                                :aria-label="t('bulk.all')"
+                                data-select-all
+                                @update:model-value="selections[list.id].setAll"
+                              />
+                            </th>
                             <SortTh column="item" :sort="sortOf(list)" @sort="(next) => pressed(list, next)">{{ t(`chatFilter.column.${list.id}`) }}</SortTh>
                             <th scope="col" class="w-remove"><span class="sr-only">{{ t('chatFilter.remove') }}</span></th>
                           </tr>
                         </thead>
                         <tbody>
                           <tr v-for="item in rows" :key="item" :data-item="item" tabindex="-1">
-                            <td>{{ item }}</td>
+                            <td class="tick">
+                              <Checkbox binary :model-value="selections[list.id].has(item)" :aria-label="t('bulk.row', { name: item })" @update:model-value="(on: boolean) => selections[list.id].toggle(item, on)" />
+                            </td>
+                            <td class="item">{{ item }}</td>
                             <td class="end">
                               <Button icon="pi pi-times" text rounded size="small" :aria-label="t('chatFilter.removeItem', { item })" @click="secondPress($event) || remove(list, item, $event)" />
                             </td>
@@ -107,6 +120,15 @@
                       </table>
                     </div>
                     <p v-else class="empty-cell">{{ t(list.empty) }}</p>
+                    <BulkBar
+                      :count="selections[list.id].picked.value.length"
+                      :ticks="selections[list.id].ticks.value"
+                      :away="selections[list.id].away.value"
+                      :all="selections[list.id].all.value"
+                      @all="selections[list.id].setAll(true)"
+                      @clear="clearPicks(list)"
+                      @delete="removePicked(list)"
+                    />
                     <p v-if="list.note" class="note below">{{ t(list.note) }}</p>
                   </template>
                 </ShownList>
@@ -205,8 +227,9 @@ import TabPanels from 'openvue/tabpanels'
 import Tabs from 'openvue/tabs'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, shallowReactive } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BulkBar from './BulkBar.vue'
 import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
 import SortTh from './SortTh.vue'
@@ -227,6 +250,8 @@ import { formatDayClock, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
 import { latestOnly } from './latest'
 import { keepFocus, nextRow, secondPress } from './page'
+import { pastedItems } from './pastedItems'
+import { useRowSelection } from './rowSelection'
 
 type Settings = Schemas['ChatFilterSettings']
 
@@ -451,12 +476,16 @@ void loadRecord()
 
 // 封鎖字詞 and 允許的網址: a tab each, a box to add from over a table of rows.
 const lists = reactive([
-  { id: 'terms', field: 'blocked_terms' as const, typed: '', empty: 'chatFilter.noTerms', hint: 'chatFilter.termHint', label: 'chatFilter.addTerm', note: '', added: 'chatFilter.termAdded', removed: 'chatFilter.termRemoved' },
-  { id: 'urls', field: 'allowed_urls' as const, typed: '', empty: 'chatFilter.noUrls', hint: 'chatFilter.urlHint', label: 'chatFilter.addUrl', note: 'chatFilter.urlNote', added: 'chatFilter.urlAdded', removed: 'chatFilter.urlRemoved' },
+  { id: 'terms' as const, field: 'blocked_terms' as const, typed: '', empty: 'chatFilter.noTerms', hint: 'chatFilter.termHint', label: 'chatFilter.addTerm', note: '', added: 'chatFilter.termAdded', removed: 'chatFilter.termRemoved' },
+  { id: 'urls' as const, field: 'allowed_urls' as const, typed: '', empty: 'chatFilter.noUrls', hint: 'chatFilter.urlHint', label: 'chatFilter.addUrl', note: 'chatFilter.urlNote', added: 'chatFilter.urlAdded', removed: 'chatFilter.urlRemoved' },
 ])
 type List = (typeof lists)[number]
-type Revealer = { reveal: (match: (item: string) => boolean) => void } | null
-const shownLists: Record<string, Revealer> = {}
+type Revealer = { reveal: (match: (item: string) => boolean) => void; shown: string[] } | null
+const shownLists = shallowReactive<Record<string, Revealer>>({})
+// Ticked rows of each list, for one delete; a row is known by its text.
+const ids = (items: readonly string[] = []) => items.map((id) => ({ id }))
+const selectionOf = (list: List) => useRowSelection(() => ids(shownLists[list.id]?.shown), () => ids(s.value?.[list.field]))
+const selections = { terms: selectionOf(lists[0]!), urls: selectionOf(lists[1]!) }
 // In the order they were added until the column is pressed, then by their text.
 const listTab = ref<string | number>(lists[0]!.id)
 const sorts = reactive<Record<string, TableSort<'added' | 'item'>>>({})
@@ -491,12 +520,51 @@ async function add(to: List) {
   // The Host keeps one of each.
   const added = s.value[to.field].length > before
   toast.add(added ? successToast(t(to.added, { item: s.value[to.field].at(-1) })) : infoToast(t('chatFilter.listed', { item })))
-  if (!added) return
-  const newest = s.value[to.field].at(-1)!
+  if (added) await showNewest(to)
+}
+async function showNewest(to: List) {
+  const newest = s.value![to.field].at(-1)!
   shownLists[to.id]?.reveal((x) => x === newest)
   // Sorted or not, it can be anywhere in the box: scrolled into sight.
   await nextTick()
   document.querySelector(`.list-box[data-list="${to.id}"] tr[data-item="${CSS.escape(newest)}"]`)?.scrollIntoView?.({ block: 'nearest' })
+}
+
+// A pasted list goes in at once, in one write. The box holds one line, so it is read before the box drops the line
+// breaks; one item is pasted into the box as usual.
+async function pasted(to: List, event: ClipboardEvent) {
+  const { items, bad } = pastedItems(to.id, event.clipboardData?.getData('text') ?? '')
+  if (items.length + bad.length < 2) return
+  event.preventDefault()
+  // What is left out is named: nothing pasted goes missing unsaid.
+  if (bad.length) toast.add(errorToast(t('chatFilter.pasteBad', { n: bad.length, items: formatList(bad.slice(0, 5)) })))
+  if (!items.length) return
+  let before = 0
+  const append = (now: Settings) => {
+    before = now[to.field].length
+    return { [to.field]: [...now[to.field], ...items] }
+  }
+  if (!(await put(append))) return
+  // The Host keeps one of each, so it decides which were new.
+  const added = s.value![to.field].length - before
+  const listed = items.length - added
+  const said = [added ? t('chatFilter.pasteAdded', { n: added }) : '', listed ? t('chatFilter.pasteListed', { n: listed }) : ''].join('')
+  toast.add(added ? successToast(said) : infoToast(said))
+  if (added) await showNewest(to)
+}
+
+const addBox = (from: List) => document.querySelector<HTMLElement>(`[data-add="${from.id}"]`)
+async function clearPicks(from: List) {
+  selections[from.id].clear()
+  // The bar is gone with the ticks.
+  await keepFocus(() => addBox(from))
+}
+async function removePicked(from: List) {
+  const gone = new Set(selections[from.id].picked.value)
+  if (!(await put((now) => ({ [from.field]: now[from.field].filter((x) => !gone.has(x)) })))) return
+  for (const item of gone) selections[from.id].toggle(item, false)
+  toast.add(successToast(t('chatFilter.bulkRemoved', { n: gone.size })))
+  await keepFocus(() => addBox(from))
 }
 
 // Focus goes to the row that took its place, not to its button (the same key would remove it too), else to the card's input.
@@ -505,6 +573,7 @@ async function remove(from: List, item: string, event: Event) {
   const card = button.closest('[role="tabpanel"]')!
   const next = nextRow('[data-item]', button.closest('tr'), card)
   if (!(await put((now) => ({ [from.field]: now[from.field].filter((x) => x !== item) })))) return
+  selections[from.id].toggle(item, false)
   toast.add(infoToast(t(from.removed, { item })))
   await keepFocus(() => next() ?? card.querySelector<HTMLElement>('.cf-add input'))
 }
@@ -850,6 +919,13 @@ api(client.GET('/api/admin/viewers/groups'))
   overflow-wrap: anywhere;
 }
 
+/* The ticks' own narrow column; the text starts close beside it. */
+.list-box .table .tick {
+  width: 2.5rem;
+}
+.list-box .table .tick + * {
+  padding-left: 0.25rem;
+}
 .list-box .table td.end {
   width: 1%;
   padding-inline: 0 0.75rem;
@@ -860,12 +936,13 @@ api(client.GET('/api/admin/viewers/groups'))
   flex-wrap: nowrap;
 }
 
-.list-box .table tbody tr > td:first-child {
+.list-box .table tbody tr > td.item {
   flex: 1 1 0;
 }
 
 @container view (max-width: 45rem) {
-  .list-box .table td.end {
+  .list-box .table td.end,
+  .list-box .table td.tick {
     flex: none;
     width: auto;
   }

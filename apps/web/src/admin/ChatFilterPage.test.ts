@@ -7,6 +7,7 @@ import ToastService from 'openvue/toastservice'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
+import BulkBar from './BulkBar.vue'
 import ChatFilterPage from './ChatFilterPage.vue'
 import { setTwitchOverview } from './status'
 import { testRouter } from './testRouter'
@@ -139,6 +140,53 @@ describe('聊天過濾', () => {
     await cross('乙').trigger('click', { detail: 2 })
     await flushPromises()
     expect(sent().blocked_terms).toEqual(['乙', '丙'])
+    w.unmount()
+  })
+
+  const paste = async (box: { element: Element }, text: string) => {
+    const event = new Event('paste', { cancelable: true, bubbles: true })
+    Object.assign(event, { clipboardData: { getData: () => text } })
+    box.element.dispatchEvent(event)
+    await flushPromises()
+    return event
+  }
+  it('adds a pasted list in one write, naming what it leaves out', async () => {
+    const w = await page()
+    const said = vi.spyOn(w.vm.$.appContext.config.globalProperties.$toast, 'add')
+    const [terms, urls] = w.findAll('.cf-add')
+    expect((await paste(terms!.get('input'), '代刷')).defaultPrevented).toBe(false)
+    expect(client.PUT).not.toHaveBeenCalled()
+
+    client.PUT.mockImplementationOnce((_: string, { body }: { body: { blocked_terms: string[] } }) => ok({ ...body, blocked_terms: [...new Set(body.blocked_terms)] }))
+    expect((await paste(terms!.get('input'), '代刷\r\n買粉\n**\n點我, 領取')).defaultPrevented).toBe(true)
+    expect(client.PUT).toHaveBeenCalledTimes(1)
+    expect(sent().blocked_terms).toEqual(['買粉', '代刷', '買粉', '點我, 領取'])
+    expect(said.mock.calls.map(([m]) => m.summary)).toEqual([
+      t('chatFilter.pasteBad', { n: 1, items: '**' }),
+      t('chatFilter.pasteAdded', { n: 2 }) + t('chatFilter.pasteListed', { n: 1 }),
+    ])
+
+    await paste(urls!.get('input'), 'instagram.com, https://a.org/x,1')
+    expect(sent().allowed_urls).toEqual(['instagram.com', 'https://a.org/x,1'])
+    w.unmount()
+  })
+
+  it('removes every ticked entry in one write, once confirmed', async () => {
+    client.GET.mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? { ...saved(), blocked_terms: ['甲', '乙', '丙'] } : path === '/api/admin/chat-filter/actions' ? record : []))
+    const w = await page()
+    for (const name of ['甲', '丙']) await w.get(`[aria-label="${t('bulk.row', { name })}"]`).setValue(true)
+    client.PUT.mockResolvedValueOnce({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
+    const bar = () => w.getComponent(BulkBar)
+    expect(bar().props('count')).toBe(2)
+    bar().vm.$emit('delete')
+    await flushPromises()
+    // Refused: both stay listed and ticked.
+    expect(bar().props('count')).toBe(2)
+    bar().vm.$emit('delete')
+    await flushPromises()
+    expect(sent().blocked_terms).toEqual(['乙'])
+    expect(bar().props('count')).toBe(0)
+    expect(w.findAll('tr[data-item]').map((r) => r.attributes('data-item'))).toEqual(['乙'])
     w.unmount()
   })
 

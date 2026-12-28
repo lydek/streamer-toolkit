@@ -61,6 +61,7 @@
     "repeatsSecondsMin": 1,
     "repeatsTimesMax": 100,
     "repeatsTimesMin": 2,
+    "termMaxChars": 100,
     "timeoutMaxSeconds": 1209600
   },
   "chatWindow": {
