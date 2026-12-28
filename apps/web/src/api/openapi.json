@@ -6683,6 +6683,68 @@
         }
       }
     },
+    "/api/admin/music/playlists/{id}/tracks": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replaces a playlist's songs: added, removed and reordered in one save. A run of the playlist takes it up at once.",
+        "operationId": "set_playlist_tracks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistTracks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`music.invalid`: a track more than once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`music.not_found`: no such playlist or track",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`music.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/music/scene-rules": {
       "put": {
         "tags": [
@@ -24708,6 +24770,21 @@
           "name": {
             "type": "string",
             "description": "1–100 characters after trimming."
+          }
+        }
+      },
+      "PlaylistTracks": {
+        "type": "object",
+        "required": [
+          "tracks"
+        ],
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The playlist's songs in play order, none twice."
           }
         }
       },

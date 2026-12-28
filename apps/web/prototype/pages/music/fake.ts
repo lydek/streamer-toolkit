@@ -2,7 +2,7 @@
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
-import { grow, name, song } from '../../many'
+import { grow, many, name, song } from '../../many'
 import { removeYoutube, youtube, youtubeOf } from './youtube'
 
 type Schemas = components['schemas']
@@ -37,6 +37,8 @@ let rules: Schemas['SceneRuleBody'][] = [
 ]
 
 playlists = grow(playlists, Infinity, (i) => ({ id: `pm${i}`, name: name(i), tracks: ids(4, 4 + (i % 18)) }))
+// One playlist as long as the library is, with songs left to add.
+if (many) playlists[0]!.tracks = [...new Set([...playlists[0]!.tracks, ...tracks.filter((_, i) => i % 3).map((t) => t.id)])]
 rules = grow(rules, Infinity, (i) => rule(`rm${i}`, name(i + 2), [name(i)], playlists[i % playlists.length]!.id, i % 2 === 0, 20 + i))
 
 const playlistOf = (p: (typeof playlists)[number]): Schemas['MusicPlaylist'] => ({
@@ -111,6 +113,7 @@ const keepPlaying = (change: () => void) => {
   playerChanged()
 }
 
+
 export const snapshot = () => ({ 'bgm.player': [{ payload: payload(), occurredAt: new Date().toISOString() }] })
 
 let nextId = 100
@@ -172,6 +175,12 @@ export default {
     delete: (id) => {
       keepPlaying(() => (playlists = playlists.filter((p) => p.id !== id)))
       rules = rules.map((r) => (r.playlist === id ? { ...r, playlist: null } : r))
+    },
+  },
+  '/api/admin/music/playlists/{id}/tracks': {
+    put: (id, body) => {
+      if (!playlists.some((p) => p.id === id)) return new Fail('music.not_found', 404)
+      keepPlaying(() => (playlists = playlists.map((p) => (p.id === id ? { ...p, tracks: body.tracks } : p))))
     },
   },
   '/api/admin/music/scene-rules': { put: (_id, body) => (rules = body) },

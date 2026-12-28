@@ -2,6 +2,7 @@
 //! lengths and the playlists live in `settings.json`.
 
 use std::{
+    collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
 };
@@ -154,6 +155,25 @@ impl BgmService {
             }
         })?;
         known.then_some(()).ok_or(BgmError::NotFound)
+    }
+
+    /// Makes `tracks` the playlist's songs, in play order.
+    pub fn set_tracks(&self, id: &str, tracks: Vec<String>) -> Result<(), BgmError> {
+        if (tracks.iter().collect::<HashSet<_>>()).len() != tracks.len() {
+            return Err(BgmError::Invalid);
+        }
+        let mut found = false;
+        settings::update(&self.data_dir, |s| {
+            let known: HashSet<_> = s.bgm.library.iter().map(|e| &e.id).collect();
+            if !tracks.iter().all(|t| known.contains(t)) {
+                return;
+            }
+            if let Some(p) = s.bgm.playlists.iter_mut().find(|p| p.id == id) {
+                p.tracks = tracks;
+                found = true;
+            }
+        })?;
+        found.then_some(()).ok_or(BgmError::NotFound)
     }
 
     pub fn create_playlist(&self, name: &str) -> Result<Playlist, BgmError> {

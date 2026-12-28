@@ -145,8 +145,9 @@ const playing = computed(() => status.value?.state === 'playing')
 const where = computed(() => {
   const s = status.value
   if (!s?.track) return ''
-  const place = t('music.player.trackOf', { index: (s.trackIndex ?? 0) + 1, count: s.trackCount })
-  return s.rule ? `${t('music.player.rule', { rule: s.rule.name })} · ${place}` : place
+  // A song taken out of the playlist while it plays has no place in it.
+  const place = s.trackIndex === null ? '' : t('music.player.trackOf', { index: s.trackIndex + 1, count: s.trackCount })
+  return [s.rule && t('music.player.rule', { rule: s.rule.name }), place].filter(Boolean).join(' · ')
 })
 const chosen = ref<string>()
 // Follows the playlist started anywhere, the home drawer included.
