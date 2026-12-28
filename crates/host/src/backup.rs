@@ -24,7 +24,7 @@ use toolkit_core::paths;
 
 use crate::{
     admin::{ErrorBody, error},
-    db::{self, SqlitePool},
+    db,
 };
 
 const FORMAT: &str = "streamer-toolkit-backup";
@@ -121,7 +121,6 @@ fn items(contents: &[Content]) -> impl Iterator<Item = &'static str> + '_ {
 }
 
 pub(crate) struct BackupState {
-    pub db: SqlitePool,
     pub data_dir: PathBuf,
     pub app_version: String,
     /// Restarts the app so the next start applies a confirmed restore.
@@ -414,7 +413,7 @@ pub(crate) async fn export_backup(
         free_space: s.free_space,
         ..Limits::REAL
     };
-    match export_file(&s.db, &s.data_dir, &s.app_version, &contents, limits).await {
+    match export_file(&s.data_dir, &s.app_version, &contents, limits).await {
         // The file's name goes now; the open handle streams it and the file is gone once closed.
         Ok(file) => (
             [

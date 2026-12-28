@@ -223,7 +223,6 @@ pub(super) fn start_obs(
         .protected
         .push(performance::routes(performance::start(obs.clone())));
     routes.protected.push(backup::routes(backup::BackupState {
-        db: config.db.clone(),
         data_dir: config.data_dir.clone(),
         app_version: config.app_version.clone(),
         restart: config.restart.clone(),
