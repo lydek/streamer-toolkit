@@ -92,6 +92,7 @@ struct World {
     meter_interval: Duration,
     /// Extra inputs in the audio meters only, for load runs.
     meter_extra: usize,
+    refreshed: Vec<String>,
 }
 
 /// What the fake OBS looks like now, for the control panel.
@@ -111,6 +112,8 @@ pub struct ObsSnapshot {
     pub audio: Vec<AudioView>,
     pub meter_extra: usize,
     pub meter_interval: Duration,
+    /// Browser sources whose page was asked to load again, in order.
+    pub refreshed: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -218,6 +221,7 @@ impl World {
             stats: Stats::default(),
             meter_interval: Duration::from_millis(50),
             meter_extra: 0,
+            refreshed: Vec::new(),
             counters: Counters {
                 render_total: 0.0,
                 render_skipped: 0.0,
@@ -740,7 +744,10 @@ impl World {
                 json!({ "propertyItems": items })
             }
             "PressInputPropertiesButton" => {
-                self.input_index(data)?;
+                let input = self.input_index(data)?;
+                if data["propertyName"] == "refreshnocache" {
+                    self.refreshed.push(self.inputs[input].name.clone());
+                }
                 Value::Null
             }
             "GetRecordStatus" => json!({"outputActive": self.recording, "outputPaused": false,
@@ -1301,6 +1308,7 @@ impl FakeObs {
                 .collect(),
             meter_extra: w.meter_extra,
             meter_interval: w.meter_interval,
+            refreshed: w.refreshed.clone(),
         }
     }
 

@@ -9,6 +9,7 @@ use std::{
     },
 };
 
+use super::events::{publish, publish_state, retain};
 use integrations::{
     obs::{Obs, ObsControl, ObsStatus},
     secrets::SecretStore,
@@ -18,13 +19,10 @@ use toolkit_core::{
     bus::EventBus,
     settings::{self, ExternalService},
     streaming::{
-        BrowserSource, Canvas, InputMeter, ItemSize, ItemTransform, Monitor, Placement,
-        StreamingError, StreamingSoftware, StreamingState, StreamingStats, TransformChange,
+        BrowserSource, Canvas, InputMeter, ItemGeometry, ItemSize, ItemTransform, Monitor,
+        Placement, StreamingError, StreamingSoftware, StreamingState, StreamingStats,
     },
 };
-
-use super::events::{publish, publish_state, retain};
-
 /// The shortest time between two `obs.state` events.
 const STATE_GAP: std::time::Duration = std::time::Duration::from_millis(150);
 
@@ -307,14 +305,14 @@ impl StreamingSoftware for ObsLink {
         self.control.item_transform(scene, item).await
     }
 
-    async fn set_item_transform(
+    async fn set_item_geometry(
         &self,
         scene: &str,
         item: i64,
-        change: TransformChange,
+        change: ItemGeometry,
     ) -> Result<(), StreamingError> {
         self.check(scene, Some(item))?;
-        self.control.set_item_transform(scene, item, change).await
+        self.control.set_item_geometry(scene, item, change).await
     }
 
     async fn input_settings(
@@ -358,26 +356,6 @@ impl StreamingSoftware for ObsLink {
 
     async fn set_input_monitor(&self, input: &str, monitor: Monitor) -> Result<(), StreamingError> {
         self.control.set_input_monitor(input, monitor).await
-    }
-
-    async fn set_item_size(
-        &self,
-        scene: &str,
-        item: i64,
-        size: ItemSize,
-    ) -> Result<(), StreamingError> {
-        self.check(scene, Some(item))?;
-        self.control.set_item_size(scene, item, size).await
-    }
-
-    async fn set_placement(
-        &self,
-        scene: &str,
-        item: i64,
-        placement: Placement,
-    ) -> Result<(), StreamingError> {
-        self.check(scene, Some(item))?;
-        self.control.set_placement(scene, item, placement).await
     }
 
     async fn set_studio_mode(&self, enabled: bool) -> Result<(), StreamingError> {

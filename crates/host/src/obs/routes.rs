@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use toolkit_core::{
     settings::{self},
     streaming::{
-        Canvas, InputMeter, ItemSize, ItemTransform, Monitor, Placement, StreamingError,
+        Canvas, ItemGeometry, ItemSize, ItemTransform, Monitor, Placement, StreamingError,
         StreamingSoftware, TransformChange,
     },
 };
@@ -263,19 +263,18 @@ pub(crate) async fn update_item(
     {
         return command_response(Err(e));
     }
-    if let Some(placement) = body.placement
-        && let Err(e) = link.set_placement(&body.scene, body.item, placement).await
-    {
-        return command_response(Err(e));
-    }
-    if let Some(size) = body.size
-        && let Err(e) = link.set_item_size(&body.scene, body.item, size).await
-    {
-        return command_response(Err(e));
-    }
-    if let Some(change) = body.transform
+    // One command to OBS: a turn that fails must not leave the item moved.
+    if (body.placement.is_some() || body.size.is_some() || body.transform.is_some())
         && let Err(e) = link
-            .set_item_transform(&body.scene, body.item, change)
+            .set_item_geometry(
+                &body.scene,
+                body.item,
+                ItemGeometry {
+                    placement: body.placement,
+                    size: body.size,
+                    transform: body.transform,
+                },
+            )
             .await
     {
         return command_response(Err(e));

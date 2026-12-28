@@ -1,6 +1,6 @@
 //! The browser sources that show this Host's overlays: listing them, and adding or removing one in a scene.
 
-use std::{collections::HashSet, sync::Arc};
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use axum::{
     Json,
@@ -17,7 +17,10 @@ use toolkit_core::streaming::{
 use utoipa::ToSchema;
 
 use super::{ObsLink, routes::command_response};
-use crate::admin::{ErrorBody, error};
+use crate::{
+    admin::{ErrorBody, error},
+    overlay::OverlayKind,
+};
 
 /// The overlay path, with its query, that `url` opens on this Host (port `port`); `None` for any other address.
 /// Other addresses go no further than this: they may hold another service's token. An address with a user name or
@@ -211,6 +214,106 @@ pub(crate) async fn overlay_sources(State(link): State<Arc<ObsLink>>) -> Respons
         sources,
     })
     .into_response()
+}
+
+/// How long an overlay page that did load may take to connect (it tries every 2 seconds).
+const PAGES_CONNECT: Duration = if cfg!(test) {
+    Duration::from_millis(50)
+} else {
+    Duration::from_secs(10)
+};
+
+/// How often [`refresh_blank`] goes through the sources at most, when OBS goes away or refuses on the way.
+const REFRESH_ROUNDS: u32 = 3;
+
+/// Loads this Host's overlays again in an OBS that was open before the Host: OBS found nothing at their address then
+/// and never tries again by itself, so they would stay blank. Once per start, and only the overlays without an open
+/// page (`is_open`), so one already on screen never blinks. When OBS goes away on the way, the rest follow once it is
+/// back. Needs a Tokio runtime.
+pub(crate) fn refresh_blank(
+    link: Arc<ObsLink>,
+    is_open: impl Fn(OverlayKind) -> bool + Send + Sync + 'static,
+) {
+    let mut states = link.states();
+    tokio::spawn(async move {
+        let mut rounds = 0;
+        // The sources loaded again so far, with their kind.
+        let mut loaded: Vec<(String, OverlayKind)> = Vec::new();
+        'connected: loop {
+            if states.wait_for(|s| s.scene.is_some()).await.is_err() {
+                return;
+            }
+            tokio::time::sleep(PAGES_CONNECT).await;
+            // Taken before anything about it is read.
+            let connection = link.control.connection();
+            // On another computer 127.0.0.1 is not this Host.
+            if !link.obs_is_local() {
+                return;
+            }
+            // OBS went away meanwhile: wait for it to come back.
+            let (Ok(connection), Ok(sources)) = (connection, link.browser_sources().await) else {
+                continue;
+            };
+            if rounds == REFRESH_ROUNDS {
+                tracing::warn!("blank overlays given up on");
+                return;
+            }
+            rounds += 1;
+            let shown = |s: &BrowserSource| kind_of(&shown_overlay(&s.url, link.port)?);
+            // Asked once, before any is loaded: two sources of one kind (two leaderboards) are counted together, so the
+            // first one's page would make the second one look open.
+            let closed: Vec<_> = (sources.iter().filter_map(shown))
+                .filter(|kind| !is_open(*kind))
+                .collect();
+            let mut failed = false;
+            for BrowserSource { name, .. } in sources {
+                // Read again (kept while nothing changed): the source may show another page by now.
+                let Ok(now) = link.control.recent_browser_sources().await else {
+                    continue 'connected;
+                };
+                // Connected again since, maybe to another OBS with a source of the same name: start over there.
+                if !link.control.is_current(&connection) {
+                    continue 'connected;
+                }
+                let Some(kind) = now.iter().find(|s| s.name == name).and_then(shown) else {
+                    continue;
+                };
+                // A kind may be open only through a source loaded in an earlier round: its other sources are still blank.
+                let blank = closed.contains(&kind)
+                    || (loaded.iter().any(|(_, k)| *k == kind)
+                        && !loaded.iter().any(|(n, _)| *n == name));
+                if !blank {
+                    continue;
+                }
+                let pressed = (link.control)
+                    .press_input_button_on(&connection, &name, "refreshnocache")
+                    .await;
+                match pressed {
+                    Ok(()) => {
+                        tracing::info!(source = name, "blank overlay loaded again");
+                        loaded.push((name, kind));
+                    }
+                    Err(e) => {
+                        tracing::warn!(source = name, error = ?e, "blank overlay not loaded again");
+                        // A source that is gone needs no other try.
+                        failed |= e != StreamingError::NotFound;
+                    }
+                }
+            }
+            if !failed {
+                return;
+            }
+        }
+    });
+}
+
+/// The kind of the overlay at `path`: the folder under `/overlay/`, named as its page connects.
+fn kind_of(path: &str) -> Option<OverlayKind> {
+    let folder = path.strip_prefix("/overlay/")?.split(['/', '?']).next()?;
+    OverlayKind::deserialize(
+        serde::de::value::StrDeserializer::<serde::de::value::Error>::new(folder),
+    )
+    .ok()
 }
 
 /// The browser sources showing `overlay`, by name. As in the admin UI, an overlay given with a query (a

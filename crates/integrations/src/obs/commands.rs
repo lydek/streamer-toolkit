@@ -28,8 +28,8 @@ use obws::{
     responses::StatusCode,
 };
 use toolkit_core::streaming::{
-    Align, Bounds, BrowserSource, Canvas, InputMeter, ItemCrop, ItemSize, ItemTransform, Monitor,
-    Placement, StreamingError, StreamingStats, TransformChange,
+    Align, Bounds, BrowserSource, Canvas, InputMeter, ItemCrop, ItemGeometry, ItemSize,
+    ItemTransform, Monitor, Placement, StreamingError, StreamingStats,
 };
 
 use super::ObsControl;
@@ -252,10 +252,13 @@ impl ObsControl {
                 .settings::<serde_json::Value>(InputId::Name(&input.id.name))
                 .await
                 .map_err(command_error)?;
-            let url = settings.settings["url"]
-                .as_str()
-                .unwrap_or_default()
-                .to_owned();
+            // A source set to a local file keeps the address it had, but does not open it.
+            let url = match settings.settings["is_local_file"].as_bool() {
+                Some(true) => String::new(),
+                _ => (settings.settings["url"].as_str())
+                    .unwrap_or_default()
+                    .to_owned(),
+            };
             Ok::<_, StreamingError>(BrowserSource {
                 name: input.id.name,
                 url,
@@ -387,86 +390,6 @@ impl ObsControl {
         .await
     }
 
-    /// `SetSceneItemTransform` with the position and alignment only; scale, rotation and crop stay.
-    pub async fn set_placement(
-        &self,
-        scene: &str,
-        item: i64,
-        placement: Placement,
-    ) -> Result<(), StreamingError> {
-        self.run(|client| async move {
-            client
-                .scene_items()
-                .set_transform(SetTransform {
-                    scene: SceneId::Name(scene),
-                    item_id: item,
-                    transform: SceneItemTransform {
-                        position: Some(Position {
-                            x: Some(placement.x),
-                            y: Some(placement.y),
-                        }),
-                        alignment: Some(alignment_of(placement.align)),
-                        ..Default::default()
-                    },
-                })
-                .await
-                .map_err(command_error)
-        })
-        .await
-    }
-
-    /// `GetSceneItemTransform`, then `SetSceneItemTransform` with what sets the size on the canvas: the bounding box
-    /// when one is on, else the scale of the source's size less the crop (flips kept); position, rotation and crop
-    /// stay.
-    pub async fn set_item_size(
-        &self,
-        scene: &str,
-        item: i64,
-        size: ItemSize,
-    ) -> Result<(), StreamingError> {
-        self.run(|client| async move {
-            let t = client
-                .scene_items()
-                .transform(SceneId::Name(scene), item)
-                .await
-                .map_err(command_error)?;
-            let transform = if t.bounds_type == BoundsType::None {
-                let shown_w = t.source_width - (t.crop_left + t.crop_right) as f32;
-                let shown_h = t.source_height - (t.crop_top + t.crop_bottom) as f32;
-                if shown_w <= 0.0 || shown_h <= 0.0 {
-                    return Err(StreamingError::NotFound);
-                }
-                // A flip is a negative scale: the new scale keeps each side's sign.
-                SceneItemTransform {
-                    scale: Some(Scale {
-                        x: Some(size.width / shown_w * t.scale_x.signum()),
-                        y: Some(size.height / shown_h * t.scale_y.signum()),
-                    }),
-                    ..Default::default()
-                }
-            } else {
-                SceneItemTransform {
-                    bounds: Some(ObsBounds {
-                        width: Some(size.width),
-                        height: Some(size.height),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }
-            };
-            client
-                .scene_items()
-                .set_transform(SetTransform {
-                    scene: SceneId::Name(scene),
-                    item_id: item,
-                    transform,
-                })
-                .await
-                .map_err(command_error)
-        })
-        .await
-    }
-
     /// `GetSceneItemTransform`: rotation, flips (negative scales), crop and bounding box type.
     pub async fn item_transform(
         &self,
@@ -495,54 +418,95 @@ impl ObsControl {
         .await
     }
 
-    /// `SetSceneItemTransform` with only the parts `change` gives. A flip turns a scale's sign; a bounding box
-    /// turned on starts at the item's size now, so nothing jumps.
-    pub async fn set_item_transform(
+    /// One `SetSceneItemTransform` with only the parts `change` gives, after `GetSceneItemTransform` when a size or a
+    /// turn needs it. A size sets the bounding box when one is on, else the scale of the source's size less the crop
+    /// (flips kept). A flip turns a scale's sign; a bounding box turned on starts at the item's size, so nothing jumps.
+    pub async fn set_item_geometry(
         &self,
         scene: &str,
         item: i64,
-        change: TransformChange,
+        change: ItemGeometry,
     ) -> Result<(), StreamingError> {
         self.run(|client| async move {
-            let t = client
-                .scene_items()
-                .transform(SceneId::Name(scene), item)
-                .await
-                .map_err(command_error)?;
-            let flip = |want: Option<bool>, scale: f32| {
-                want.map(|f| if f { -scale.abs() } else { scale.abs() })
-            };
-            let scale = match (
-                flip(change.flip_h, t.scale_x),
-                flip(change.flip_v, t.scale_y),
-            ) {
-                (None, None) => None,
-                (x, y) => Some(Scale { x, y }),
-            };
-            let bounds = change.bounds.map(|b| ObsBounds {
-                r#type: Some(bounds_type_of(b)),
-                width: (b != Bounds::None).then_some(shown_size(&t).width.max(1.0)),
-                height: (b != Bounds::None).then_some(shown_size(&t).height.max(1.0)),
-                ..Default::default()
-            });
-            let crop = change.crop.map(|c| ObsCrop {
-                top: Some(c.top),
-                right: Some(c.right),
-                bottom: Some(c.bottom),
-                left: Some(c.left),
-            });
+            let mut transform = SceneItemTransform::default();
+            if let Some(placement) = change.placement {
+                transform.position = Some(Position {
+                    x: Some(placement.x),
+                    y: Some(placement.y),
+                });
+                transform.alignment = Some(alignment_of(placement.align));
+            }
+            if change.size.is_some() || change.transform.is_some() {
+                let mut t = client
+                    .scene_items()
+                    .transform(SceneId::Name(scene), item)
+                    .await
+                    .map_err(command_error)?;
+                let turn = change.transform.unwrap_or_default();
+                // The size is of the item as this change leaves it, so its crop and bounding box come first.
+                if let Some(c) = turn.crop {
+                    t.crop_top = c.top;
+                    t.crop_right = c.right;
+                    t.crop_bottom = c.bottom;
+                    t.crop_left = c.left;
+                }
+                let shown = shown_size(&t);
+                if let Some(b) = turn.bounds {
+                    t.bounds_type = bounds_type_of(b);
+                }
+                let boxed = t.bounds_type != BoundsType::None;
+                if let Some(size) = change.size.filter(|_| !boxed) {
+                    let shown_w = t.source_width - (t.crop_left + t.crop_right) as f32;
+                    let shown_h = t.source_height - (t.crop_top + t.crop_bottom) as f32;
+                    if shown_w <= 0.0 || shown_h <= 0.0 {
+                        return Err(StreamingError::NotFound);
+                    }
+                    // A flip is a negative scale: the new scale keeps each side's sign.
+                    t.scale_x = size.width / shown_w * t.scale_x.signum();
+                    t.scale_y = size.height / shown_h * t.scale_y.signum();
+                    transform.scale = Some(Scale {
+                        x: Some(t.scale_x),
+                        y: Some(t.scale_y),
+                    });
+                }
+                let flip = |want: Option<bool>, scale: f32| {
+                    want.map(|f| if f { -scale.abs() } else { scale.abs() })
+                };
+                let (x, y) = (flip(turn.flip_h, t.scale_x), flip(turn.flip_v, t.scale_y));
+                if x.is_some() || y.is_some() {
+                    let sized = transform.scale.take();
+                    transform.scale = Some(Scale {
+                        x: x.or(sized.as_ref().and_then(|s| s.x)),
+                        y: y.or(sized.as_ref().and_then(|s| s.y)),
+                    });
+                }
+                if turn.bounds.is_some() || (boxed && change.size.is_some()) {
+                    let size = change.size.unwrap_or(shown);
+                    // Nothing of it to see now: a box of that size would keep it a dot once there is.
+                    if boxed && (size.width <= 0.0 || size.height <= 0.0) {
+                        return Err(StreamingError::NotFound);
+                    }
+                    transform.bounds = Some(ObsBounds {
+                        r#type: turn.bounds.map(bounds_type_of),
+                        width: boxed.then_some(size.width.max(1.0)),
+                        height: boxed.then_some(size.height.max(1.0)),
+                        ..Default::default()
+                    });
+                }
+                transform.rotation = turn.rotation;
+                transform.crop = turn.crop.map(|c| ObsCrop {
+                    top: Some(c.top),
+                    right: Some(c.right),
+                    bottom: Some(c.bottom),
+                    left: Some(c.left),
+                });
+            }
             client
                 .scene_items()
                 .set_transform(SetTransform {
                     scene: SceneId::Name(scene),
                     item_id: item,
-                    transform: SceneItemTransform {
-                        rotation: change.rotation,
-                        scale,
-                        bounds,
-                        crop,
-                        ..Default::default()
-                    },
+                    transform,
                 })
                 .await
                 .map_err(command_error)
@@ -600,7 +564,18 @@ impl ObsControl {
         input: &str,
         property: &str,
     ) -> Result<(), StreamingError> {
-        self.run(|client| async move {
+        self.press_input_button_on(&self.connection()?, input, property)
+            .await
+    }
+
+    /// [`Self::press_input_button`] in the OBS of `connection` only.
+    pub async fn press_input_button_on(
+        &self,
+        connection: &Connection,
+        input: &str,
+        property: &str,
+    ) -> Result<(), StreamingError> {
+        self.run_on(connection, |client| async move {
             client
                 .inputs()
                 .press_properties_button(InputId::Name(input), property)

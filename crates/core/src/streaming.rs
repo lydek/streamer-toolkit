@@ -183,6 +183,14 @@ pub struct TransformChange {
     pub bounds: Option<Bounds>,
 }
 
+/// What to change of where an item sits, how large it is and how it is turned; absent parts stay.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ItemGeometry {
+    pub placement: Option<Placement>,
+    pub size: Option<ItemSize>,
+    pub transform: Option<TransformChange>,
+}
+
 /// The canvas size in pixels (OBS: the base resolution).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Canvas {
@@ -280,33 +288,20 @@ pub trait StreamingSoftware: Send + Sync {
         &self,
         scene: &str,
     ) -> impl Future<Output = Result<(Canvas, Vec<(i64, Placement, ItemSize)>), StreamingError>> + Send;
-    /// Scales item `item` of `scene` to `size`; position, rotation and crop stay. `NotFound` for an item with
-    /// nothing to scale (sound only).
-    fn set_item_size(
-        &self,
-        scene: &str,
-        item: i64,
-        size: ItemSize,
-    ) -> impl Future<Output = Result<(), StreamingError>> + Send;
-    /// Moves item `item` of `scene` to `placement`.
-    fn set_placement(
-        &self,
-        scene: &str,
-        item: i64,
-        placement: Placement,
-    ) -> impl Future<Output = Result<(), StreamingError>> + Send;
     /// How item `item` of `scene` is turned, flipped, cropped and fitted.
     fn item_transform(
         &self,
         scene: &str,
         item: i64,
     ) -> impl Future<Output = Result<ItemTransform, StreamingError>> + Send;
-    /// Changes the parts of item `item`'s transform that `change` gives; position and size stay.
-    fn set_item_transform(
+    /// Moves, sizes and turns item `item` of `scene` as `change` gives, all in one command: a refused change leaves
+    /// the item as it was. A size keeps position, rotation and crop; `NotFound` for one on an item with nothing to
+    /// scale (sound only).
+    fn set_item_geometry(
         &self,
         scene: &str,
         item: i64,
-        change: TransformChange,
+        change: ItemGeometry,
     ) -> impl Future<Output = Result<(), StreamingError>> + Send;
     /// Input `input`'s kind and its settings as the program stores them (callers pick the fields they show).
     fn input_settings(
