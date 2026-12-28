@@ -9,12 +9,15 @@ use axum::{
         DefaultBodyLimit, Path, Query, State,
         rejection::{BytesRejection, JsonRejection, QueryRejection},
     },
-    http::{HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
 use serde::{Deserialize, Serialize};
-use toolkit_core::events::Source;
+use toolkit_core::{
+    events::Source,
+    files::{self, PartError},
+};
 use utoipa::{IntoParams, ToSchema};
 
 use super::{ErrorBody, Overlays, error};
@@ -421,18 +424,39 @@ pub(crate) async fn delete_media(
     }
 }
 
-/// An item's file with the Content-Type of its format, never sniffed.
-// shortcut: the whole file, no byte ranges; enough for short clips played from the start. Add ranges (as
-// `/music/{id}` has) if seeking is ever needed.
-async fn media_file(State(s): State<Arc<Overlays>>, Path(id): Path<String>) -> Response {
+/// An item's file with the Content-Type of its format, never sniffed. Answers byte ranges, so a video can be read
+/// from the middle. Kept by the browser: an ID is made new for each import and its file never changes.
+async fn media_file(
+    State(s): State<Arc<Overlays>>,
+    Path(id): Path<String>,
+    request: HeaderMap,
+) -> Response {
     let Some((path, format)) = s.media_file(&id).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(bytes) = tokio::fs::read(&path).await else {
-        return StatusCode::NOT_FOUND.into_response();
+    let range = (request.get(header::RANGE)).map(|v| v.to_str().unwrap_or_default().to_owned());
+    let part = tokio::task::spawn_blocking(move || files::read_part(&path, range.as_deref()));
+    let part = match part.await.expect("reading a file does not panic") {
+        Ok(part) => part,
+        Err(PartError::NotFound) => return StatusCode::NOT_FOUND.into_response(),
+        Err(PartError::Unsatisfiable(size)) => {
+            let mut res = StatusCode::RANGE_NOT_SATISFIABLE.into_response();
+            if let Ok(v) = HeaderValue::from_str(&size) {
+                res.headers_mut().insert(header::CONTENT_RANGE, v);
+            }
+            return res;
+        }
     };
-    let mut res = Response::new(Body::from(bytes));
+    let mut res = Response::new(Body::from(part.bytes));
+    if let Some(v) = part
+        .content_range
+        .and_then(|v| HeaderValue::from_str(&v).ok())
+    {
+        *res.status_mut() = StatusCode::PARTIAL_CONTENT;
+        res.headers_mut().insert(header::CONTENT_RANGE, v);
+    }
     let headers = res.headers_mut();
+    headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     headers.insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static(format.content_type()),
@@ -441,6 +465,9 @@ async fn media_file(State(s): State<Arc<Overlays>>, Path(id): Path<String>) -> R
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, max-age=31536000, immutable"),
+    );
     res
 }

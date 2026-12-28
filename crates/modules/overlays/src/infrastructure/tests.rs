@@ -491,6 +491,25 @@ async fn media_lengths_are_edited_and_files_served_and_deleted() {
         res.headers()[axum::http::header::X_CONTENT_TYPE_OPTIONS],
         "nosniff"
     );
+    assert_eq!(
+        res.headers()[axum::http::header::CACHE_CONTROL],
+        "private, max-age=31536000, immutable"
+    );
+
+    let part = |range: &str| {
+        let req = Request::get(format!("/media/{id}")).header("range", range);
+        files.clone().oneshot(req.body(Body::empty()).unwrap())
+    };
+    let res = part("bytes=4-7").await.unwrap();
+    assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
+    let range = format!("bytes 4-7/{}", MP4.len());
+    assert_eq!(res.headers()[axum::http::header::CONTENT_RANGE], range);
+    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(bytes[..], MP4[4..8]);
+    let res = part("bytes=999999-").await.unwrap();
+    assert_eq!(res.status(), StatusCode::RANGE_NOT_SATISFIABLE);
 
     let (status, _) = send(&r.app, "DELETE", &url, None).await;
     assert_eq!(status, StatusCode::NO_CONTENT);

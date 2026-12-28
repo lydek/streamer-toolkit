@@ -58,8 +58,11 @@
             </td>
             <th scope="row" :data-label="t('screenTools.media.title')">
               <span class="file-cell">
-                <span>{{ item.title }}</span>
-                <span v-if="item.missing" class="missing">{{ t('screenTools.media.missing') }}</span>
+                <MediaThumb :item="item" @play="player?.open(item)" />
+                <span class="file-name">
+                  {{ item.title }}
+                  <span v-if="item.missing" class="missing">{{ t('screenTools.media.missing') }}</span>
+                </span>
               </span>
             </th>
             <td :data-label="t('screenTools.media.type')"><span><Tag :value="item.format.toUpperCase()" severity="secondary" /></span></td>
@@ -108,6 +111,7 @@
     </template>
     </ShownList>
     </div>
+    <MediaPlayer ref="player" />
   </div>
 </template>
 
@@ -135,6 +139,8 @@ import { formatLength } from '../clock'
 import { keepFocus, nextRow, secondPress } from './page'
 import { revealFocus } from './revealFocus'
 import { EMPTY } from './units'
+import MediaPlayer from './MediaPlayer.vue'
+import MediaThumb from './MediaThumb.vue'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
 import { latestOnly } from './latest'
@@ -143,6 +149,7 @@ import { latestOnly } from './latest'
 defineProps<{ usedBy?: Map<string, string[]> }>()
 const emit = defineEmits<{ error: [unknown]; imported: [number]; loaded: [Schemas['MediaItem'][]] }>()
 const { t } = useI18n()
+const player = ref<InstanceType<typeof MediaPlayer>>()
 const pick = ref<InstanceType<typeof FilePick>>()
 const list = ref<{ reveal: (match: (item: { id: string }) => boolean) => void; shown: Schemas['MediaItem'][] }>()
 const items = shallowRef<Schemas['MediaItem'][]>()
@@ -324,10 +331,15 @@ void refresh()
 }
 
 .file-cell {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
+}
+
+.file-name {
+  /* The other columns would squeeze it to a letter a line. */
+  min-width: 8rem;
+  overflow-wrap: anywhere;
 }
 
 .chips {
@@ -371,6 +383,16 @@ void refresh()
 
 /* A narrow page: labelled fields, the file name among them. */
 @container view (max-width: 45rem) {
+  /* With no room beside the still, the name goes under it. */
+  .file-cell {
+    flex-wrap: wrap;
+  }
+
+  .file-name {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+
   .table tbody tr {
     position: relative;
     display: grid;
