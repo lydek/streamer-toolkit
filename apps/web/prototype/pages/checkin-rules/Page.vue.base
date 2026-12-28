@@ -3,7 +3,7 @@
        check-in looks on stream with the rules as typed. -->
   <FullPage tile="checkin" overlay="checkin">
     <div class="split">
-      <CheckinSettings ref="settings" @error="report">
+      <CheckinSettings ref="settings">
         <template #sounds>
           <SoundSlots
             layout="rows"
@@ -35,21 +35,16 @@
 </template>
 
 <script setup lang="ts">
-import { useToast } from 'openvue/usetoast'
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { errorMessage } from '../i18n'
-import { ApiError, type Schemas, api, client } from './api'
+import { type Schemas, api, client } from './api'
 import CardPreview from './CardPreview.vue'
 import CheckinSettings from './CheckinSettings.vue'
 import FullPage from './FullPage.vue'
-import { errorToast } from './toasts'
 import SoundSlots from './SoundSlots.vue'
 import limits from '../api/limits.json'
 
 const { t } = useI18n()
-const toast = useToast()
-const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
 
 const settings = useTemplateRef<InstanceType<typeof CheckinSettings>>('settings')
 const preview = computed(() => settings.value?.preview)

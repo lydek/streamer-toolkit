@@ -117,7 +117,7 @@ it('says why Twitch refused, and stays put while it cannot load', async () => {
 
   vi.spyOn(client, 'GET').mockImplementation((() => refused('twitch.sign_in_required')) as never)
   const failed = await open()
-  expect(failed.get('[role="alert"]').text()).toBe(t('errors.twitch.sign_in_required'))
+  expect(failed.get('[role="alert"] > span').text()).toBe(t('errors.twitch.sign_in_required'))
   expect(update(failed).attributes('disabled')).toBeDefined()
 })
 

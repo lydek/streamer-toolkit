@@ -47,7 +47,7 @@
     <Select
       v-if="!compact"
       append-to="self"
-      :model-value="input.monitor ?? 'off'"
+      :model-value="monitors.of('monitor', input.monitor ?? 'off')"
       :options="MONITORS"
       :option-label="(m: Monitor) => t(`mixer.monitor.${m}`)"
       :aria-label="t('mixer.monitorOf', { input: input.name })"
@@ -71,6 +71,7 @@ import { useDrawerSetting } from './drawer'
 import { DB_SILENT, FADER_BOTTOM, FADER_TOP, dbToPos, meterFill, parseDb, posToDb } from './mixer'
 import { kindIcon, kindKey } from './scenes'
 import { errorToast, infoToast, warnToast } from './toasts'
+import { useSwitchValues } from './switchValues'
 
 type Monitor = Schemas['Monitor']
 const MONITORS: Monitor[] = ['off', 'monitor_only', 'monitor_and_output']
@@ -91,6 +92,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const toast = useToast()
+const monitors = useSwitchValues<Monitor>()
 const icon = computed(() => {
   if (props.mic) return 'pi pi-microphone'
   return props.kind ? kindIcon(props.kind) : 'pi pi-volume-up'
@@ -135,6 +137,8 @@ async function change(body: Change) {
     if (props.mic && body.muted !== undefined) toast.add(body.muted ? warnToast(t('mixer.micMutedToast')) : infoToast(t('mixer.micOpenToast')))
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+    // The menu shows what OBS has again.
+    if (body.monitor) await monitors.click('monitor', body.monitor, async () => {})
   }
 }
 

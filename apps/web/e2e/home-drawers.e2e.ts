@@ -219,7 +219,7 @@ test('the chat bot drawer says why it cannot read the bot, as the pages do', asy
   await page.route('**/api/admin/bot/timers', (r) => r.fulfill({ status: 403, json: { code: 'twitch.scope_required' } }))
   await page.route('**/api/admin/bot/greetings', (r) => r.fulfill({ json: {} }))
   await page.locator('[data-drawer-tile="commands"]').click()
-  await expect(page.locator('#drawer-commands').getByRole('alert')).toHaveText(zh.errors.twitch.scope_required)
+  await expect(page.locator('#drawer-commands').getByRole('alert').locator('> span')).toHaveText(zh.errors.twitch.scope_required)
 })
 
 test('the song drawer shows the song being sung and the next three, and 唱完了 works as on the page', async ({ page }) => {

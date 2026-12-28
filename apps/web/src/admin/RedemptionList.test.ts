@@ -155,6 +155,26 @@ describe('handling a waiting redemption', () => {
     })
   })
 
+  it('keeps the buttons of each redemption off until its own answer, with two on their way', async () => {
+    signedIn(['channel:manage:redemptions'])
+    vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
+    const answers: (() => void)[] = []
+    vi.spyOn(client, 'PUT').mockImplementation((() => new Promise((r) => answers.push(() => r(ok() as never)))) as never)
+    const w = list([record(), record({ id: 'r2', twitch_id: 'rd-2' })])
+    await flushPromises()
+    const fulfil = (i: number) => w.findAll('.record')[i].findAll('button').find((b) => b.text() === t('redemption.fulfil'))!
+    const off = () => [0, 1].map((i) => fulfil(i).attributes('disabled') !== undefined)
+    await fulfil(0).trigger('click')
+    await fulfil(1).trigger('click')
+    expect(off()).toEqual([true, true])
+    answers[1]()
+    await flushPromises()
+    expect(off()).toEqual([true, false])
+    answers[0]()
+    await flushPromises()
+    expect(off()).toEqual([false, false])
+  })
+
   it('offers to grant the scope first when the sign-in lacks it', async () => {
     signedIn([])
     vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)

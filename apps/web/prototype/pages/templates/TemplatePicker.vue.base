@@ -1,7 +1,7 @@
 <template>
   <section class="preview-section" aria-labelledby="preview-heading">
     <h2 id="preview-heading">{{ t('preview.heading') }}</h2>
-    <p v-if="loadFailed" role="alert">{{ t('preview.loadFailed') }}</p>
+    <LoadFailed v-if="loadFailed" :message="t('preview.loadFailed')" @retry="refresh" />
     <p v-if="templateError" role="alert">{{ errorMessage(templateError) }}</p>
     <div class="picker" :class="overlay">
       <!-- One template per row; the one preview shows the template in use, or the one asked for with the eye. -->
@@ -61,6 +61,7 @@ import { errorToast } from './toasts'
 import { latestOnly } from './latest'
 import { useLiveEvents } from './liveState'
 import { OVERLAY_READS } from './overlayReads'
+import LoadFailed from './LoadFailed.vue'
 import { WS_RETRY_MS } from '../overlay/socket'
 
 // The built-in template picker of an overlay's full page: one row per template and one live preview.

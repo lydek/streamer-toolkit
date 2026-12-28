@@ -19,7 +19,7 @@
         />
       </div>
       <h3 ref="heading" tabindex="-1">{{ t('avatar.interactions') }}</h3>
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
       <p v-else-if="!interactions">{{ t('app.loading') }}</p>
       <p v-else-if="!interactions.length" class="muted">{{ t('avatar.noInteractions') }}</p>
       <template v-else>
@@ -48,6 +48,7 @@ import { useHomeDrawer } from './homeDrawer'
 import { latestOnly } from './latest'
 import type { LiveState } from './liveState'
 import { keepFocus } from './page'
+import LoadFailed from './LoadFailed.vue'
 
 type Interaction = Schemas['InteractionBody']
 

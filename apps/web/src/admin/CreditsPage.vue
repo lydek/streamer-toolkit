@@ -5,7 +5,7 @@
       <Button :label="t('credits.playThanks')" severity="secondary" :disabled="!credits" @click="play('rolling')" />
       <Button :label="t('credits.playEnd')" icon="pi pi-play" :disabled="!credits" @click="play('end')" />
     </template>
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="load" />
     <p v-else-if="credits === undefined">{{ t('app.loading') }}</p>
     <div v-else class="credits">
       <div class="kinds">
@@ -47,6 +47,7 @@ import CreditsBackgrounds from './CreditsBackgrounds.vue'
 import { formatList, formatNumber } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
 import { latestOnly } from './latest'
+import LoadFailed from './LoadFailed.vue'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
 type Kind = (typeof KINDS)[number]

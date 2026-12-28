@@ -5,7 +5,7 @@
     </template>
     <template #now>
       <!-- The song being sung with 唱完了, and the next three, as on the song request page. -->
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
       <p v-else-if="!board">{{ t('app.loading') }}</p>
       <template v-else>
         <div ref="stage" tabindex="-1" role="group" :aria-label="t('songs.now')">
@@ -55,6 +55,7 @@ import { latestOnly } from './latest'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { keepFocus, secondPress } from './page'
 import { keyShift, useSingingBooth } from './singingBooth'
+import LoadFailed from './LoadFailed.vue'
 
 type Request = Schemas['RequestBoard']['queued'][number]
 

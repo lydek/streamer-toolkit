@@ -13,7 +13,7 @@
     </div>
     <p v-if="period === 'all'" class="note">{{ t('leaderboard.allKept') }}</p>
 
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="load" />
     <p v-else-if="!boards">{{ t('app.loading') }}</p>
     <div v-else class="boards">
       <section v-for="k in KINDS" :key="k" class="board" :aria-labelledby="`lb-${k}`">
@@ -51,6 +51,7 @@ import { BOARDS as KINDS, PERIODS, leaderboardUrl, obsPresence, useObsSources } 
 import { formatNumber, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
 import { latestOnly } from './latest'
+import LoadFailed from './LoadFailed.vue'
 
 type Period = Schemas['Period']
 type Kind = Schemas['BoardKind']
@@ -73,8 +74,24 @@ const inObs = (k: Kind) =>
     return presence.kind === 'in' || presence.kind === 'duplicate'
   }).map((p) => t(`leaderboard.periods.${p}`))
 
+let pushes = 0
+/** Boards the Host has just worked out: newer than any read under way, and there after a failed one. */
+function pushed(now: Schemas['LeaderboardPayload']) {
+  pushes++
+  boards.value = now
+  failed.value = ''
+}
 const load = latestOnly(
-  () => api(client.GET('/api/admin/leaderboard')),
+  async () => {
+    const at = pushes
+    try {
+      const now = await api(client.GET('/api/admin/leaderboard'))
+      return at === pushes ? now : boards.value!
+    } catch (e) {
+      if (at === pushes) throw e
+      return boards.value!
+    }
+  },
   (now) => {
     boards.value = now
     failed.value = ''
@@ -88,11 +105,13 @@ void load()
 useLiveEvents(
   WS_RETRY_MS,
   (msg) => {
-    if (msg.type === 'leaderboard.update') boards.value = msg.payload
-    // A reconnect's snapshot holds the boards as they are now, which may have changed while it was cut off.
+    if (msg.type === 'leaderboard.update') pushed(msg.payload)
+    // A snapshot's boards may be old (nothing works them out while no page shows them): shown until a read or an update
+    // comes, and never instead of one. After a failed read, a reconnect reads them again.
     if (msg.type === 'snapshot') {
       const latest = msg.payload['leaderboard.update']?.at(-1)
       if (latest) boards.value = latest.payload
+      if (failed.value) void load()
     }
   },
   (send) => send(JSON.stringify({ action: 'subscribe', topic: 'leaderboard' })),

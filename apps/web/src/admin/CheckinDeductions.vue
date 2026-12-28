@@ -1,7 +1,7 @@
 <template>
   <section class="stack" aria-labelledby="deductions-heading">
     <h2 id="deductions-heading">{{ t('checkin.deduct.log') }}</h2>
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="load" />
     <p v-else-if="!items">{{ t('app.loading') }}</p>
     <p v-else-if="!items.length">{{ t('checkin.deduct.logEmpty') }}</p>
     <ul v-else class="log">
@@ -20,6 +20,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { latestOnly } from './latest'
+import LoadFailed from './LoadFailed.vue'
 
 const { t, locale } = useI18n()
 const items = shallowRef<Schemas['CheckinDeduction'][]>()

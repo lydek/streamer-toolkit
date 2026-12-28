@@ -7,16 +7,19 @@
       <ObsStatusLink v-if="showMedia" :label="t('rewardPlayback.mediaSource')" overlay="/overlay/alerts/" />
       <!-- Applies to redemptions that arrive from now on. -->
       <span v-if="autoSettle !== undefined" class="settle">
-        <ToggleSwitch :model-value="autoSettle" input-id="auto-settle" @update:model-value="setAutoSettle" />
+        <ToggleSwitch :model-value="settles.of('auto', autoSettle)" input-id="auto-settle" @update:model-value="(on: boolean) => settles.click('auto', on, () => setAutoSettle(on))" />
         <label for="auto-settle">{{ t('rewardPlayback.autoSettle') }}</label>
       </span>
     </div>
 
-    <p v-if="rewardError" role="alert">{{ rewardError }}</p>
-    <p v-if="loading && !rewardError">{{ t('app.loading') }}</p>
-    <p v-else-if="!rows.length && !rewardError">{{ t('screenTools.rules.noRewards') }}</p>
+    <!-- Without what is saved, every reward would look as if it played nothing: no table then. -->
+    <LoadFailed v-if="savedFailed" :message="savedFailed" @retry="loadSaved" />
+    <template v-else>
+    <LoadFailed v-if="rewardError" :message="rewardError" @retry="loadRewards" />
+    <p v-else-if="!savedLoaded || (!rewards && !rows.length)">{{ t('app.loading') }}</p>
+    <p v-else-if="!rows.length">{{ t('screenTools.rules.noRewards') }}</p>
 
-    <div v-if="rows.length" class="tbl-wrap">
+    <div v-if="savedLoaded && rows.length" class="tbl-wrap">
       <ShownList skip v-slot="{ items }" :items="rows" head-class="tbl-top" :label="t('shownList.search.rewardPlayback')" :text="(row) => row.title">
       <table class="fixed-cols table playback-table">
         <thead>
@@ -52,7 +55,7 @@
                 <MultiSelect
                   :class="{ random: soundsOf(row.id).length > 1 }"
                   :dropdown-icon="soundsOf(row.id).length > 1 ? 'pi pi-plus' : undefined"
-                  :model-value="soundsOf(row.id)"
+                  :model-value="shownSounds.of(row.id, soundsOf(row.id))"
                   :options="soundOptions"
                   :filter="soundOptions.length > 15"
                   option-label="label"
@@ -62,29 +65,29 @@
                   :max-selected-labels="3"
                   :show-toggle-all="false"
                   :aria-label="t('rewardPlayback.soundFor', { reward: row.title })"
-                  @update:model-value="(ids: string[]) => setSounds(row.id, ids)"
+                  @update:model-value="(ids: string[]) => shownSounds.click(row.id, ids, () => setSounds(row.id, ids))"
                 />
               </td>
               <td :data-label="t('rewardPlayback.media')" class="media-cell" v-if="showMedia">
                 <Select
-                  :model-value="ruleOf(row.id)?.media_id ?? ''"
+                  :model-value="shownMedia.of(row.id, ruleOf(row.id)?.media_id ?? '')"
                   :options="[{ id: '', title: t('screenTools.rules.none') }, ...media]"
                   :filter="media.length > 15"
                   option-label="title"
                   option-value="id"
                   :placeholder="t('screenTools.rules.none')"
                   :aria-label="t('rewardPlayback.mediaFor', { reward: row.title })"
-                  @update:model-value="(id: string) => setMedia(row.id, id || null)"
+                  @update:model-value="(id: string) => shownMedia.click(row.id, id, () => setMedia(row.id, id || null))"
                 />
               </td>
               <td :data-label="t('screenTools.rules.position')" class="position-cell" v-if="showMedia">
                 <Select
-                  :model-value="ruleOf(row.id)?.position ?? 'bottom_right'"
+                  :model-value="shownPositions.of(row.id, ruleOf(row.id)?.position ?? 'bottom_right')"
                   :options="POSITIONS"
                   :option-label="(p: Position) => t(`screenTools.rules.positions.${p}`)"
                   :aria-label="t('screenTools.rules.positionFor', { reward: row.title })"
                   :disabled="!ruleOf(row.id)"
-                  @update:model-value="(position: Position) => saveRule(row.id, { position })"
+                  @update:model-value="(position: Position) => shownPositions.click(row.id, position, () => saveRule(row.id, { position }))"
                 />
               </td>
               <td :data-label="t('rewardPlayback.videoVolume')" v-if="showMedia">
@@ -92,10 +95,10 @@
                 <span v-else-if="isGif(row.id)" class="muted">{{ t('rewardPlayback.gifNoAudio') }}</span>
                 <span v-else class="volume">
                   <Checkbox
-                    :model-value="ruleOf(row.id)!.volume == null"
+                    :model-value="follows.of(row.id, ruleOf(row.id)!.volume == null)"
                     :input-id="`follow-${row.id}`"
                     binary
-                    @update:model-value="(follow: boolean) => saveRule(row.id, { volume: follow ? null : 100 })"
+                    @update:model-value="(follow: boolean) => follows.click(row.id, follow, () => saveRule(row.id, { volume: follow ? null : 100 }))"
                   />
                   <label :for="`follow-${row.id}`">{{ t('screenTools.rules.followMaster') }}</label>
                   <span v-if="ruleOf(row.id)!.volume != null" class="slider">
@@ -131,6 +134,7 @@
       </div>
       </ShownList>
     </div>
+    </template>
   </FullPage>
 </template>
 
@@ -149,10 +153,12 @@ import { ApiError, type Schemas, api, client } from './api'
 import { soundLabel } from './combo'
 import { useModules } from './features'
 import FullPage from './FullPage.vue'
+import LoadFailed from './LoadFailed.vue'
 import { errorToast, infoToast } from './toasts'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { EMPTY } from './units'
 import { slotSounds } from './sounds'
+import { useSwitchValues } from './switchValues'
 
 type Position = Schemas['MediaPosition']
 type Rule = Schemas['MediaRuleBody']
@@ -161,6 +167,13 @@ const POSITIONS: Position[] = ['top_left', 'top_right', 'bottom_left', 'bottom_r
 
 const { t } = useI18n()
 const toast = useToast()
+// By reward.
+const shownSounds = useSwitchValues<string[]>()
+const shownMedia = useSwitchValues<string>()
+const shownPositions = useSwitchValues<Position>()
+const follows = useSwitchValues()
+// 自動處理兌換, the only one of its kind.
+const settles = useSwitchValues()
 const { hidden } = useModules()
 const showSounds = computed(() => !hidden.value.has('/sounds'))
 const showMedia = computed(() => !hidden.value.has('/media'))
@@ -172,11 +185,11 @@ const rules = shallowRef<Rule[]>([])
 const rewards = shallowRef<Schemas['Reward'][]>()
 const checkinRewardId = ref<string | null>(null)
 const rewardError = ref('')
+const savedLoaded = ref(false)
+const savedFailed = ref('')
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const report = (e: unknown) => toast.add(errorToast(message(e)))
-
-const loading = computed(() => !rewards.value && !rows.value.length)
 
 const soundOptions = computed(() => (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: soundLabel(s, t) })))
 
@@ -230,29 +243,24 @@ function settleNote(rewardId: string) {
   return undefined
 }
 
-async function setAutoSettle(on: boolean) {
-  const before = autoSettle.value
-  autoSettle.value = on
-  try {
+// One save at a time, so each edit builds from the latest saved state and no older answer replaces a newer one.
+let queue: Promise<unknown> = Promise.resolve()
+function serial(task: () => Promise<void>) {
+  queue = queue.then(task).catch(report)
+  return queue
+}
+
+const setAutoSettle = (on: boolean) =>
+  serial(async () => {
     await api(client.PUT('/api/admin/redemptions/auto-settle', { body: on }))
-  } catch (e) {
-    autoSettle.value = before
-    report(e)
-  }
-}
+    autoSettle.value = on
+  })
 
-// Serialize media rule PUT/DELETE calls so each edit builds from the latest saved state.
-let ruleQueue: Promise<unknown> = Promise.resolve()
-function serialRule(task: () => Promise<void>) {
-  ruleQueue = ruleQueue.then(task).catch(report)
-  return ruleQueue
-}
-
-async function setSounds(rewardId: string, ids: string[]) {
-  const slot = `reward.${rewardId}`
-  // None: back to its default (nothing); one: that sound; more: a list to pick from.
-  const body = ids.length > 1 ? { sound: null, sounds: ids } : { sound: ids[0] ?? null }
-  try {
+const setSounds = (rewardId: string, ids: string[]) =>
+  serial(async () => {
+    const slot = `reward.${rewardId}`
+    // None: back to its default (nothing); one: that sound; more: a list to pick from.
+    const body = ids.length > 1 ? { sound: null, sounds: ids } : { sound: ids[0] ?? null }
     await api(client.PUT('/api/admin/sounds/slots/{slot}', { params: { path: { slot } }, body }))
     if (library.value) {
       const slots = { ...library.value.slots }
@@ -260,38 +268,44 @@ async function setSounds(rewardId: string, ids: string[]) {
       else slots[slot] = ids.length > 1 ? ids : ids[0]
       library.value = { ...library.value, slots }
     }
-  } catch (e) {
-    report(e)
-  }
+  })
+
+// What the Host answers to a save, in the rule's place: read again instead, a read that fails would leave the old one,
+// and the next save would write that back.
+function keepRule(rule: Rule) {
+  rules.value = ruleOf(rule.reward_id) ? rules.value.map((r) => (r.reward_id === rule.reward_id ? rule : r)) : [...rules.value, rule]
 }
 
 const saveRule = (rewardId: string, patch: Partial<Schemas['MediaRuleInput']>) =>
-  serialRule(async () => {
+  serial(async () => {
     const rule = ruleOf(rewardId)
     if (!rule) return
-    await api(
-      client.PUT('/api/admin/screen-tools/media-rules/{reward_id}', {
-        params: { path: { reward_id: rewardId } },
-        body: { media_id: rule.media_id, position: rule.position, volume: rule.volume ?? null, ...patch },
-      }),
-    )
-    rules.value = await api(client.GET('/api/admin/screen-tools/media-rules'))
-  })
-
-const setMedia = (rewardId: string, mediaId: string | null) =>
-  serialRule(async () => {
-    if (mediaId === null) {
-      await api(client.DELETE('/api/admin/screen-tools/media-rules/{reward_id}', { params: { path: { reward_id: rewardId } } }))
-    } else {
-      const rule = ruleOf(rewardId)
+    keepRule(
       await api(
         client.PUT('/api/admin/screen-tools/media-rules/{reward_id}', {
           params: { path: { reward_id: rewardId } },
-          body: { media_id: mediaId, position: rule?.position ?? 'bottom_right', volume: rule?.volume ?? null },
+          body: { media_id: rule.media_id, position: rule.position, volume: rule.volume ?? null, ...patch },
         }),
+      ),
+    )
+  })
+
+const setMedia = (rewardId: string, mediaId: string | null) =>
+  serial(async () => {
+    if (mediaId === null) {
+      await api(client.DELETE('/api/admin/screen-tools/media-rules/{reward_id}', { params: { path: { reward_id: rewardId } } }))
+      rules.value = rules.value.filter((r) => r.reward_id !== rewardId)
+    } else {
+      const rule = ruleOf(rewardId)
+      keepRule(
+        await api(
+          client.PUT('/api/admin/screen-tools/media-rules/{reward_id}', {
+            params: { path: { reward_id: rewardId } },
+            body: { media_id: mediaId, position: rule?.position ?? 'bottom_right', volume: rule?.volume ?? null },
+          }),
+        ),
       )
     }
-    rules.value = await api(client.GET('/api/admin/screen-tools/media-rules'))
   })
 
 const testing = ref<string>()
@@ -334,11 +348,35 @@ async function stopSound() {
   }
 }
 
-void api(client.GET('/api/admin/checkin/rewards')).then(
-  (r) => (rewards.value = r),
-  (e: unknown) => (rewardError.value = message(e)),
-)
-void api(client.GET('/api/admin/redemptions/auto-settle')).then((on) => (autoSettle.value = on), report)
+/** What each reward plays, with the files to pick from. */
+async function loadSaved() {
+  try {
+    const [settle, sounds, files, saved] = await Promise.all([
+      api(client.GET('/api/admin/redemptions/auto-settle')),
+      showSounds.value ? api(client.GET('/api/admin/sounds')) : undefined,
+      showMedia.value ? api(client.GET('/api/admin/screen-tools/media')) : [],
+      showMedia.value ? api(client.GET('/api/admin/screen-tools/media-rules')) : [],
+    ])
+    autoSettle.value = settle
+    library.value = sounds
+    media.value = files
+    rules.value = saved
+    savedLoaded.value = true
+    savedFailed.value = ''
+  } catch (e) {
+    savedFailed.value = message(e)
+  }
+}
+void loadSaved()
+async function loadRewards() {
+  try {
+    rewards.value = await api(client.GET('/api/admin/checkin/rewards'))
+    rewardError.value = ''
+  } catch (e) {
+    rewardError.value = message(e)
+  }
+}
+void loadRewards()
 // Only for the notes above: without the scope to read them, none show.
 void api(client.GET('/api/admin/rewards')).then(
   (r) => (channelRewards.value = r),
@@ -348,11 +386,6 @@ void api(client.GET('/api/admin/checkin/settings')).then(
   (s) => (checkinRewardId.value = s.reward_id ?? null),
   () => {},
 )
-if (showSounds.value) void api(client.GET('/api/admin/sounds')).then((l) => (library.value = l), report)
-if (showMedia.value) {
-  void api(client.GET('/api/admin/screen-tools/media')).then((m) => (media.value = m), report)
-  void api(client.GET('/api/admin/screen-tools/media-rules')).then((r) => (rules.value = r), report)
-}
 </script>
 
 <style scoped>

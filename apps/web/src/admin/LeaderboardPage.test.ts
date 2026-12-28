@@ -47,6 +47,12 @@ it('says it shows the boards on a socket of its own and takes them from a reconn
       close() {}
     },
   )
+  // The read fails late: the boards pushed meanwhile stay.
+  let fail!: () => void
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    path === '/api/admin/leaderboard'
+      ? new Promise((resolve) => (fail = () => resolve({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })))
+      : Promise.resolve({ data: { connected: false, sources: [] }, response: new Response(null, { status: 200 }) })) as never)
   const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   sockets.forEach((s) => s.onopen?.())
@@ -63,7 +69,57 @@ it('says it shows the boards on a socket of its own and takes them from a reconn
   own.onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 7, payload }) })
   await flushPromises()
   expect(wrapper.text()).toContain('莓莓')
-  expect(wrapper.text()).not.toContain('小魚')
+  own.onmessage!({ data: JSON.stringify({ ...update, seq: 8 }) })
+  fail()
+  await flushPromises()
+  expect(wrapper.text()).toContain('莓莓')
+  expect(wrapper.find('.load-failed').exists()).toBe(false)
+})
+
+it('never keeps the boards of a snapshot, which may be old, instead of a read', async () => {
+  const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+  vi.stubGlobal('WebSocket', class { onmessage?: () => void; constructor() { sockets.push(this) } send() {} close() {} })
+  const answers: ((v: unknown) => void)[] = []
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    path === '/api/admin/leaderboard'
+      ? new Promise((resolve) => answers.push(resolve))
+      : Promise.resolve({ data: { connected: false, sources: [] }, response: new Response(null, { status: 200 }) })) as never)
+  const board = (name: string) => ({ boards: [{ board: 'chat', period: 'stream', entries: [{ name, value: 5 }] }] })
+  const update = { id: 'u', type: 'leaderboard.update', version: 1, seq: 7, occurredAt: '', source: 'system', payload: board('舊的') }
+  const kinds = ['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'clip.state']
+  const more = ['counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance']
+  const payload = { ...Object.fromEntries([...kinds, ...more].map((k) => [k, []])), 'leaderboard.update': [update] }
+  const snapshot = JSON.stringify({ type: 'snapshot', version: 1, seq: 7, payload })
+  const reconnect = () => sockets.forEach((s) => s.onmessage?.({ data: snapshot }))
+  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  reconnect()
+  await flushPromises()
+  expect(wrapper.text()).toContain('舊的')
+  answers.shift()!({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
+  await flushPromises()
+  expect(wrapper.find('.load-failed').exists()).toBe(true)
+  reconnect()
+  await flushPromises()
+  answers.shift()!({ data: board('新的'), response: new Response(null, { status: 200 }) })
+  await flushPromises()
+  expect(wrapper.text()).toContain('新的')
+  expect(wrapper.text()).not.toContain('舊的')
+})
+
+it('shows the boards the Host sends after they could not be read', async () => {
+  const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+  vi.stubGlobal('WebSocket', class { onmessage?: () => void; constructor() { sockets.push(this) } send() {} close() {} })
+  vi.mocked(client.GET).mockResolvedValue({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) } as never)
+  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  expect(wrapper.find('.load-failed').exists()).toBe(true)
+  const boards = { boards: [{ board: 'chat', period: 'stream', entries: [{ name: '莓莓', value: 50 }] }] }
+  const update = { id: 'u', type: 'leaderboard.update', version: 1, seq: 7, occurredAt: '', source: 'system', payload: boards }
+  sockets.forEach((s) => s.onmessage?.({ data: JSON.stringify(update) }))
+  await flushPromises()
+  expect(wrapper.find('.load-failed').exists()).toBe(false)
+  expect(wrapper.text()).toContain('莓莓')
 })
 
 it('shows every board side by side for the chosen period, without copy buttons and with OBS status links', async () => {

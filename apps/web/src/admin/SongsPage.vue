@@ -342,6 +342,7 @@ import SongElapsed from './SongElapsed.vue'
 import { keyShift, preparable, useSingingBooth } from './singingBooth'
 import { errorToast, infoToast, successToast } from './toasts'
 import { lastSungText } from './lastSung'
+import { latestOnly } from './latest'
 import { useLiveEvents } from './liveState'
 import { useSteadyRows } from './steadyRows'
 import { filled, vFilled } from './validity'
@@ -378,7 +379,9 @@ const { rows: reviews, drop, on } = useSteadyRows(() => board.value.reviews, (r)
 // What each review would queue: the suggested song until the streamer types or picks another.
 const edits = reactive(new Map<string, { title: string; artist: string }>())
 const songs = shallowRef<Song[]>([])
-const loadFailed = ref('')
+// Why the latest read of the board or the song list failed; the next good one of the same takes it away.
+const failed = reactive({ board: '', songs: '' })
+const loadFailed = computed(() => failed.board || failed.songs)
 const query = ref('')
 const viewer = ref('')
 const busy = ref(false)
@@ -492,7 +495,7 @@ async function setKey(r: Request, step: number) {
   const slow = setTimeout(() => (slowKey.value = savingKey.value === id ? id : slowKey.value), 300)
   try {
     await api(client.PUT('/api/admin/song-requests/{id}/key', { params: { path: { id } }, body: { key_shift: r.key_shift + step } }))
-    await load().catch(() => {})
+    await load()
   } catch (e) {
     toast.add(errorToast(message(e)))
   } finally {
@@ -520,16 +523,17 @@ const detail = (r: Request) =>
   [r.artist, r.viewer && `@${r.viewer}`, r.points && t('songs.points'), r.random && t('songs.random')].filter(Boolean).join(' · ')
 
 // Only the latest read is shown (a change pushed over the socket and a button can read at the same time).
-let reads = 0
-async function load() {
-  const read = ++reads
-  const next = await api(client.GET('/api/admin/song-requests'))
-  if (read !== reads) return
-  for (const id of edits.keys()) if (![...next.reviews, ...reviews.value].some((r) => r.id === id)) edits.delete(id)
-  for (const r of next.reviews) if (!edits.has(r.id)) edits.set(r.id, { title: r.song?.title ?? '', artist: r.song?.artist ?? '' })
-  board.value = next
-  boardLoaded.value = true
-}
+const load = latestOnly(
+  () => api(client.GET('/api/admin/song-requests')),
+  (next) => {
+    for (const id of edits.keys()) if (![...next.reviews, ...reviews.value].some((r) => r.id === id)) edits.delete(id)
+    for (const r of next.reviews) if (!edits.has(r.id)) edits.set(r.id, { title: r.song?.title ?? '', artist: r.song?.artist ?? '' })
+    board.value = next
+    boardLoaded.value = true
+    failed.board = ''
+  },
+  (e) => (failed.board = message(e)),
+)
 
 // Filled in by load() before a review shows.
 const edit = (r: Review) => edits.get(r.id)!
@@ -546,13 +550,13 @@ async function accept(r: Review) {
     await api(client.POST('/api/admin/song-requests/reviews/{id}/accept', { params: { path: { id: r.id } }, body: { title: title.trim(), artist: artist.trim() } }))
     toast.add(successToast(t('songs.accepted', { title: title.trim() })))
     // A song new to the list joined it.
-    void loadSongs().catch(() => {})
+    void loadSongs()
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
   drop(r.id)
   // Still busy until the queue is read again, so the same review is not sent twice.
-  await load().catch(() => {})
+  await load()
   busy.value = false
 }
 
@@ -564,12 +568,14 @@ async function skip(r: Review) {
 }
 
 // Only the latest read is kept, as with the queue: an older slow reply must not bring back an old 上次唱.
-let songReads = 0
-async function loadSongs() {
-  const read = ++songReads
-  const next = (await api(client.GET('/api/admin/song-list'))).songs
-  if (read === songReads) songs.value = next
-}
+const loadSongs = latestOnly(
+  () => api(client.GET('/api/admin/song-list')),
+  (next) => {
+    songs.value = next.songs
+    failed.songs = ''
+  },
+  (e) => (failed.songs = message(e)),
+)
 
 async function run(action: () => Promise<unknown>) {
   try {
@@ -577,7 +583,7 @@ async function run(action: () => Promise<unknown>) {
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
-  await load().catch(() => {})
+  await load()
 }
 
 const removeRequest = (id: string) => run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id } } })))
@@ -605,7 +611,7 @@ async function finish() {
     toast.add(successToast(upNext ? t('songs.finishedNext', { title: done, next: upNext }) : t('songs.finished', { title: done })))
   })
   busy.value = false
-  await loadSongs().catch(() => {})
+  await loadSongs()
 }
 
 // Only those on screen: one refused since has not been seen.
@@ -639,7 +645,7 @@ async function add(song: Song) {
   } finally {
     busy.value = false
   }
-  await load().catch(() => {})
+  await load()
 }
 
 /** Saves the queue in this order. */
@@ -698,16 +704,16 @@ function onDrop(e: DragEvent, target: string) {
 // A request from chat or another window changes the queue; a reconnect may have missed some.
 useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
-    void load().catch(() => {})
+    void load()
     // 上次唱 changes when a song is finished.
-    void loadSongs().catch(() => {})
+    void loadSongs()
     void refreshBooth()
   }
 })
 function retry() {
-  loadFailed.value = ''
-  load().catch((e: unknown) => (loadFailed.value = message(e)))
-  loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
+  failed.board = failed.songs = ''
+  void load()
+  void loadSongs()
 }
 retry()
 api(client.GET('/api/admin/song-rules'))

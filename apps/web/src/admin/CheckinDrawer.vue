@@ -6,7 +6,7 @@
     <template #now>
       <!-- Redemptions that kept failing, with retry and skip as in 設定 › 功能 › 打卡; nothing while there are none. -->
       <CheckinOutbox :state="undefined" @error="failed" />
-      <p v-if="today.state === 'failed'" role="alert">{{ t('checkin.page.loadFailed') }}</p>
+      <LoadFailed v-if="today.state === 'failed'" :message="t('checkin.page.loadFailed')" @retry="onRetry" />
       <p v-else-if="today.state === 'loading'">{{ t('app.loading') }}</p>
       <template v-else-if="today.state === 'ready'">
         <dl class="counts">
@@ -55,11 +55,12 @@ import type { Schemas } from './api'
 import AppDrawer from './AppDrawer.vue'
 import CheckinOutbox from './CheckinOutbox.vue'
 import { useHomeDrawer } from './homeDrawer'
+import LoadFailed from './LoadFailed.vue'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { simulateCheckin } from './simulate'
 import ViewerAvatar from './ViewerAvatar.vue'
 
-defineProps<{ title: string; today: { state: 'loading' | 'failed' } | { state: 'ready'; today: Schemas['CheckinToday'] } }>()
+defineProps<{ title: string; today: { state: 'loading' | 'failed' } | { state: 'ready'; today: Schemas['CheckinToday'] }; onRetry: () => unknown }>()
 const { t, locale } = useI18n()
 const { busy, run, notify, failed } = useHomeDrawer()
 const simCheckin = reactive({ userName: '', stamps: 3 as number | null })

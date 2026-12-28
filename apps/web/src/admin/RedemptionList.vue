@@ -11,7 +11,7 @@
   <ul v-else-if="layout === 'rows'" class="rows" :data-list="listId" v-on="on">
     <li v-for="r in shown" :key="r.id" class="row" :data-record="r.id" tabindex="-1">
       <span class="row-text">{{ t(r.user_input ? 'redemption.lineWithInput' : 'redemption.line', { name: r.user_name, reward: r.reward_title, input: r.user_input }) }}</span>
-      <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
+      <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy.has(r.twitch_id)" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
       <p v-if="r.settle_error" class="settle-error">
         <i class="pi pi-exclamation-triangle" aria-hidden="true" />{{ t('redemption.settleFailed', { reason: errorMessage(r.settle_error) }) }}
       </p>
@@ -52,7 +52,7 @@
           <td :data-label="t('redemption.cols.status')">
             <span class="status pill" :data-status="r.status"><i :class="ICONS[r.status]" aria-hidden="true" />{{ t(`redemption.status.${r.status}`) }}</span>
           </td>
-          <td class="acts"><RedemptionActions table :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" /></td>
+          <td class="acts"><RedemptionActions table :record="r" :own="own" :can-manage="canManage" :busy="busy.has(r.twitch_id)" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" /></td>
         </tr>
       </tbody>
     </table>
@@ -77,7 +77,7 @@
       </p>
       <div class="foot">
         <time :datetime="r.redeemed_at">{{ formatTime(r.redeemed_at) }}</time>
-        <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
+        <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy.has(r.twitch_id)" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
       </div>
     </li>
   </ul>
@@ -152,7 +152,8 @@ watch(
   { immediate: true },
 )
 const canManage = computed(() => !!twitchOverview.value?.scopes?.includes(SCOPES.redemptions))
-const busy = ref<string>()
+// Several can wait for Twitch at once.
+const busy = ref(new Set<string>())
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
 /** The page and drawer reload on the `redemption.changed` that follows. */
@@ -160,7 +161,7 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
   // Disabling the buttons while busy drops focus to <body>; it comes back once done.
   const hadFocus = !!document.activeElement?.closest(`[data-list="${listId}"]`)
   const at = shown.value.findIndex((x) => x.id === r.id)
-  busy.value = r.twitch_id
+  busy.value.add(r.twitch_id)
   try {
     await api(
       client.PUT('/api/admin/redemptions/{twitch_id}/status', {
@@ -173,7 +174,7 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
     toast.add(errorToast(message(e)))
   } finally {
     drop(r.id)
-    busy.value = undefined
+    busy.value.delete(r.twitch_id)
     if (hadFocus) {
       await nextTick()
       focusIn(r.id, at)

@@ -43,6 +43,7 @@
               aria-describedby="raid-message-hint"
               @commit="save"
             />
+            <LoadFailed v-else-if="settingsFailed" :message="settingsFailed" @retry="load" />
             <template #hint><span id="raid-message-hint">{{ t('raids.messageHint') }}</span></template>
           </FormRow>
           <p v-if="waiting" class="waiting">{{ t('raids.waiting', { name: waiting.channel }) }}</p>
@@ -115,6 +116,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import VarInput from './VarInput.vue'
 import FullPage from './FullPage.vue'
+import LoadFailed from './LoadFailed.vue'
 import NumberBox from './NumberBox.vue'
 import ShownList from './ShownList.vue'
 import { rollSeconds } from '../overlay/credits/roll'
@@ -142,6 +144,7 @@ const obsSources = useObsSources()
 const creditsInObs = computed(() => ['in', 'duplicate'].includes(obsPresence('/overlay/credits/', obsSources.value).kind))
 const busy = ref(false)
 const settings = ref<Schemas['RaidSettings']>()
+const settingsFailed = ref('')
 const live = ref<Schemas['LiveChannels']>()
 const liveFailed = ref('')
 const drawing = ref(false)
@@ -160,10 +163,16 @@ const emptyText = computed(() => {
   return live.value.excluded ? t('raids.allExcluded', { n: live.value.excluded }) : t('raids.noneLive')
 })
 
-const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+const reason = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+const report = (e: unknown) => toast.add(errorToast(reason(e)))
 
 async function load() {
-  settings.value = await api(client.GET('/api/admin/raids/settings'))
+  try {
+    settings.value = await api(client.GET('/api/admin/raids/settings'))
+    settingsFailed.value = ''
+  } catch (e) {
+    settingsFailed.value = reason(e)
+  }
 }
 
 /** The last save; each one waits for it, so they reach the Host in order. */
@@ -202,7 +211,7 @@ const readLive = latestOnly(
   },
   (e) => {
     live.value = undefined
-    liveFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+    liveFailed.value = reason(e)
   },
 )
 async function loadLive() {
@@ -249,6 +258,12 @@ async function start() {
   busy.value = true
   try {
     const target = channel.value.trim()
+    // Ticked, but the message was never read: read it now. A raid that says nothing in chat is not what was asked for.
+    if (canChat.value && announce.value && !settings.value) await load()
+    if (canChat.value && announce.value && !settings.value) {
+      toast.add(errorToast(settingsFailed.value))
+      return
+    }
     // An empty message says nothing in chat, so the raid starts without announcing.
     const announcing = canChat.value && announce.value && !!settings.value?.message.trim()
     // The Host posts the saved message, so the one on screen is saved first; a failed save starts no raid.
@@ -292,17 +307,7 @@ async function cancel() {
   }
 }
 
-async function grant() {
-  try {
-    // With whatever else the page lacks, so one sign-in covers it.
-    await requestScopes([SCOPES.raids, SCOPES.chatWrite, SCOPES.follows].filter((s) => !granted.value.has(s)), router)
-  } catch (e) {
-    report(e)
-  }
-}
-
-load().catch(report)
-void loadLive()
+void load()
 </script>
 
 <style scoped>

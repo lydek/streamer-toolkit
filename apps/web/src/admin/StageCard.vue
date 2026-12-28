@@ -40,7 +40,7 @@
       <h2 :id="headingId">{{ t(shown === 'live' ? 'home.blocks.stats' : 'home.blocks.summary') }}</h2>
       <slot name="actions" />
     </div>
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="reload" />
     <p v-else-if="notLive" class="muted">{{ t('stage.notLive') }}</p>
     <p v-else-if="!session" class="muted">{{ shown === 'live' ? t('stage.waiting') : t('stage.noStream') }}</p>
     <template v-else>
@@ -97,6 +97,7 @@ import ObsStatusLink from './ObsStatusLink.vue'
 import { errorToast, infoToast, successToast, warnToast } from './toasts'
 import { formatList, formatNumber } from '../format'
 import { MASKED } from './units'
+import LoadFailed from './LoadFailed.vue'
 
 /** `maskable`: the session's numbers can be masked one by one (`toggleNumber` with the number's ID); `masked`: which show
  * as 「––」 now. */
@@ -112,7 +113,7 @@ const toggleLabel = (key: string, value: number) =>
 // A stage may hold both 本場直播 and 本場摘要 (both `session`), so each block names its own heading.
 const headingId = useId()
 // The state object never changes for a block, so its refs are unpacked once for the template.
-const { shown, failed, notLive, session, when, line, stats, exporting, exportNotice, exportIt } =
+const { shown, failed, reload, notLive, session, when, line, stats, exporting, exportNotice, exportIt } =
   props.stage
 const extra = props.part === 'checklist' ? useExtraChecks(() => emit('rewardOpened'), () => props.stage.lastTitle.value) : undefined
 // The connections, then what this stream uses, then the overlays.

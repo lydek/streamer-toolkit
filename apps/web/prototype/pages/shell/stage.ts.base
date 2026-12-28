@@ -115,7 +115,7 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
   // 直播中 picked while Twitch says the stream is not live.
   const notLive = computed(() => shown.value === 'live' && source.live().stream?.state !== 'live')
 
-  return { shown, manual, backToAuto, failed, notLive, checks, session, lastTitle, when, line, stats, exporting, exportNotice, exportIt }
+  return { shown, manual, backToAuto, failed, reload: load, notLive, checks, session, lastTitle, when, line, stats, exporting, exportNotice, exportIt }
 }
 
 export type StageState = ReturnType<typeof useStage>

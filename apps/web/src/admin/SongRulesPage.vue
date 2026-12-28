@@ -2,7 +2,8 @@
   <!-- 點歌規則: who can request, how often, how titles are matched, and what the chat bot replies
        (docs/modules/songs.md). Each change is saved at once and applies to requests from then on. -->
   <FullPage :status="t('songRules.summary')">
-    <p v-if="!form" :role="loadFailed ? 'alert' : undefined">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
+    <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
+    <p v-else-if="!form">{{ t('app.loading') }}</p>
     <!-- The rules and the bot's replies are not set at once: one at a time. -->
     <Tabs v-else v-model:value="section" class="page-sections song-rules">
       <TabList>
@@ -185,6 +186,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import { hintText } from '../overlay/songs/hint'
 import FullPage from './FullPage.vue'
+import LoadFailed from './LoadFailed.vue'
 import { keepFocus, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
 import { errorToast } from './toasts'
@@ -213,7 +215,7 @@ const { t } = useI18n()
 const section = ref<string | number>('rules')
 const toast = useToast()
 const form = ref<Body>()
-const loadFailed = ref(false)
+const loadFailed = ref('')
 const categories = shallowRef<Category[]>([])
 const rewards = shallowRef<Schemas['ChannelReward'][]>([])
 const name = ref('')
@@ -313,19 +315,23 @@ function toggleCategory(c: Category) {
   return queue
 }
 
-load().catch((e: unknown) => {
-  loadFailed.value = true
-  toast.add(errorToast(message(e)))
-})
-api(client.GET('/api/admin/song-list')).then(
-  (list) => (categories.value = list.categories),
-  () => {},
-)
-// Without the scope to read them, only the saved IDs show.
-api(client.GET('/api/admin/rewards')).then(
-  (list) => (rewards.value = list),
-  () => {},
-)
+/** Everything the page shows; the rules it cannot do without. */
+function retry() {
+  api(client.GET('/api/admin/song-list')).then(
+    (list) => (categories.value = list.categories),
+    () => {},
+  )
+  // Without the scope to read them, only the saved IDs show.
+  api(client.GET('/api/admin/rewards')).then(
+    (list) => (rewards.value = list),
+    () => {},
+  )
+  return load().then(
+    () => (loadFailed.value = ''),
+    (e: unknown) => (loadFailed.value = message(e)),
+  )
+}
+void retry()
 </script>
 
 <style scoped>

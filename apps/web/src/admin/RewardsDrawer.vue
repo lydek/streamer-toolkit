@@ -4,7 +4,7 @@
     </template>
     <template #now>
       <!-- On is open for redemption. Only the toolkit's own rewards can be paused; the Twitch dashboard's are read-only. -->
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
       <p v-else-if="!rewards">{{ t('app.loading') }}</p>
       <p v-else-if="!rewards.length">{{ t('rewards.empty') }}</p>
       <ul v-else :key="resets" class="rewards">
@@ -16,7 +16,7 @@
           <ToggleSwitch
             v-if="r.manageable"
             :model-value="r.is_enabled && !r.is_paused"
-            :disabled="busy === r.id || !r.is_enabled"
+            :disabled="busy.has(r.id) || !r.is_enabled"
             :aria-label="t('rewards.openLabel', { name: r.title })"
             @update:model-value="(open: boolean) => pause(r, !open)"
           />
@@ -43,6 +43,7 @@ import { useDrawer } from './drawer'
 import { useHomeDrawer } from './homeDrawer'
 import { keepFocusWhile } from './page'
 import { latestOnly } from './latest'
+import LoadFailed from './LoadFailed.vue'
 
 defineProps<{ title: string }>()
 /** A reward was paused or opened (or that was refused). */
@@ -52,8 +53,8 @@ const { failed } = useHomeDrawer()
 const drawer = useDrawer()
 const rewards = shallowRef<Schemas['ChannelReward'][]>()
 const loadFailed = ref('')
-const busy = ref<string>()
-keepFocusWhile(() => busy.value)
+const busy = ref(new Set<string>())
+keepFocusWhile(() => [...busy.value].join())
 // A refused change redraws the switches from what Twitch saved.
 const resets = ref(0)
 
@@ -70,7 +71,7 @@ const load = latestOnly(
 watch(drawer.current, (id) => id === 'rewards' && void load(), { immediate: true })
 
 async function pause(r: Schemas['ChannelReward'], is_paused: boolean) {
-  busy.value = r.id
+  busy.value.add(r.id)
   try {
     await api(client.PATCH('/api/admin/rewards/{id}', { params: { path: { id: r.id } }, body: { is_paused } }))
   } catch (e) {
@@ -79,7 +80,7 @@ async function pause(r: Schemas['ChannelReward'], is_paused: boolean) {
   } finally {
     await load()
     emit('changed')
-    busy.value = undefined
+    busy.value.delete(r.id)
   }
 }
 </script>

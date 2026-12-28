@@ -134,7 +134,7 @@ it('does not start another while the running one cannot be ended, unless its tim
 it('ends the running poll, and says why the polls cannot be read', async () => {
   contest = undefined
   const { w, button } = await open()
-  expect(w.get('[role="alert"]').text()).toBe(errorMessage('polls.unavailable'))
+  expect(w.get('[role="alert"] span').text()).toBe(errorMessage('polls.unavailable'))
   expect(w.text()).not.toContain(t('polls.none.poll'))
 
   live.hear!({ type: 'twitch.contest', payload: poll('p1', 'active') })
@@ -186,7 +186,7 @@ it('says why Twitch cannot be asked even when the Host had kept a poll, until a 
   answer(refused('polls.unavailable'))
   await flushPromises()
   expect(w.text()).toContain('題目 old')
-  expect(w.get('[role="alert"]').text()).toBe(errorMessage('polls.unavailable'))
+  expect(w.get('[role="alert"] span').text()).toBe(errorMessage('polls.unavailable'))
   // After a reconnect.
   snapshot(poll('new', 'active'))
   await flushPromises()

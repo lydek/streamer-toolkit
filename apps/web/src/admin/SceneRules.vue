@@ -193,7 +193,19 @@ const { t } = useI18n()
 const draft = ref<Rule[]>([])
 const editing = ref<number | null>(null)
 const nameInputs = useRowRefs()
-watch(() => props.rules, (rules) => (draft.value = structuredClone(rules)), { immediate: true })
+let pendingSaves = 0
+/** The last list the Host took that the page has not read again yet. */
+let taken: Rule[] | null = null
+watch(
+  () => props.rules,
+  (rules) => {
+    // Read before the changes still being saved: showing it would drop them. The page reads again after the last one.
+    if (pendingSaves) return
+    taken = null
+    draft.value = structuredClone(rules)
+  },
+  { immediate: true },
+)
 const busy = ref(false)
 // The saved rule comes back with its ID, which re-keys its row: the name box is focused again then.
 let focusNew = false
@@ -207,7 +219,6 @@ watch(() => props.rules, () => {
   })
 })
 let saveQueue: Promise<unknown> = Promise.resolve()
-let pendingSaves = 0
 
 async function toggleEdit(i: number) {
   editing.value = editing.value === i ? null : i
@@ -256,13 +267,17 @@ function save() {
   saveQueue = saveQueue.then(async () => {
     try {
       await api(client.PUT('/api/admin/music/scene-rules', { body: snapshot }))
-      if (pendingSaves === 1) emit('saved')
+      taken = snapshot
     } catch (e) {
-      if (pendingSaves === 1) draft.value = structuredClone(props.rules)
+      // Back to what is saved, which may be an earlier change of this same queue.
+      if (pendingSaves === 1) draft.value = structuredClone(taken ?? props.rules)
       emit('error', e)
     } finally {
       pendingSaves--
-      if (pendingSaves === 0) busy.value = false
+      if (pendingSaves === 0) {
+        busy.value = false
+        if (taken) emit('saved')
+      }
     }
   })
   beforeSwitch(saveQueue)

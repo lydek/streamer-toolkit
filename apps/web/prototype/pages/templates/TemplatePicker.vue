@@ -10,7 +10,7 @@
       <Button :label="t('tpl.new')" icon="pi pi-plus" severity="secondary" @click="openNew" />
       <Button :label="t('tpl.import')" icon="pi pi-upload" severity="secondary" @click="openImport" />
     </div>
-    <p v-if="loadFailed" role="alert">{{ t('preview.loadFailed') }}</p>
+    <LoadFailed v-if="loadFailed" :message="t('preview.loadFailed')" @retry="refresh" />
     <p v-if="templateError" role="alert">{{ errorMessage(templateError) }}</p>
     <div class="picker" :class="overlay">
       <!-- One template per row; the one preview shows the template in use, or the one asked for with the eye. -->
@@ -148,6 +148,7 @@ import { errorToast, successToast } from '../../../src/admin/toasts'
 import { latestOnly } from '../../../src/admin/latest'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { OVERLAY_READS } from '../../../src/admin/overlayReads'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import TemplateCanvas from '../template-editor/TemplateCanvas.vue'
 import { add, blank, copyOf, duplicate, keysOf, library, lookOf, nameOfTemplate, newKey, remove, urlToast } from '../template-editor/store'
 

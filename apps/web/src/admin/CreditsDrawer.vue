@@ -5,7 +5,7 @@
     </template>
     <template #now>
       <p v-if="credits.state === 'loading'">{{ t('app.loading') }}</p>
-      <p v-else-if="credits.state === 'failed'" role="alert">{{ t('credits.loadFailed') }}</p>
+      <LoadFailed v-else-if="credits.state === 'failed'" :message="t('credits.loadFailed')" @retry="onRetry" />
       <p v-else-if="!list">{{ t('credits.noStream') }}</p>
       <template v-else>
         <p>{{ t(list.endedAt ? 'credits.totalLast' : 'credits.total', { n: list.total }) }}</p>
@@ -31,12 +31,14 @@ import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
 import { useHomeDrawer } from './homeDrawer'
+import LoadFailed from './LoadFailed.vue'
 import ObsStatusLink from './ObsStatusLink.vue'
 
 const props = defineProps<{
   title: string
   /** `credits: null` before the first stream. */
   credits: { state: 'loading' | 'failed' } | { state: 'ready'; credits: Schemas['Credits'] | null }
+  onRetry: () => unknown
 }>()
 const { t } = useI18n()
 const { busy, run, notify } = useHomeDrawer()
