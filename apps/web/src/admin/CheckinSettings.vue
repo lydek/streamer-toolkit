@@ -1,5 +1,6 @@
 <template>
-  <p v-if="!loaded">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
+  <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
+  <p v-else-if="!loaded">{{ t('app.loading') }}</p>
   <FormPanel v-else class="rules-panel">
     <FormRow :label="t('settings.checkin.command')" input-id="checkin-command">
       <div class="command">
@@ -88,15 +89,16 @@ import { ApiError, type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
+import LoadFailed from './LoadFailed.vue'
 import limits from '../api/limits.json'
 
 // Applied at once like the other settings; PUT takes all four values, so saves run one at a time from the last
 // saved settings and two fields committed in a row never undo each other.
 const { t } = useI18n()
-const emit = defineEmits<{ error: [unknown] }>()
 
 const loaded = ref(false)
-const loadFailed = ref(false)
+const loadFailed = ref('')
+const reason = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 let saved: Schemas['CheckinSettingsBody'] = {
   command: '',
   allowed: 'everyone',
@@ -175,7 +177,7 @@ const zones = computed(() => {
   return zoneSaved.value && !list.includes(zoneSaved.value) ? [zoneSaved.value, ...list] : list
 })
 
-onMounted(async () => {
+async function load() {
   try {
     saved = await api(client.GET('/api/admin/checkin/settings'))
     commandSaved.value = saved.command
@@ -185,17 +187,18 @@ onMounted(async () => {
     slotsSaved.value = String(saved.card_slots)
     rewardSaved.value = saved.reward_id ?? NONE
     loaded.value = true
+    loadFailed.value = ''
   } catch (e) {
-    loadFailed.value = true
-    emit('error', e)
+    loadFailed.value = reason(e)
     return
   }
   try {
     rewards.value = await api(client.GET('/api/admin/checkin/rewards'))
   } catch (e) {
-    rewardError.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+    rewardError.value = reason(e)
   }
-})
+}
+onMounted(load)
 </script>
 
 <style scoped>

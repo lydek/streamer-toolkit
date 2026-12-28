@@ -4,7 +4,7 @@
       <ObsStatusLink overlay="/overlay/sound/" />
     </template>
     <template #now>
-      <p v-if="sounds.state === 'failed'" role="alert">{{ t('sound.loadFailed') }}</p>
+      <LoadFailed v-if="sounds.state === 'failed'" :message="t('sound.loadFailed')" @retry="onRetry" />
       <p v-else-if="sounds.state === 'loading'">{{ t('app.loading') }}</p>
       <template v-else-if="sounds.state === 'ready'">
         <p v-if="!sounds.items.length">{{ t('sound.empty') }}</p>
@@ -28,10 +28,11 @@ import DrawerMore from './DrawerMore.vue'
 import type { Schemas } from './api'
 import AppDrawer from './AppDrawer.vue'
 import { useHomeDrawer } from './homeDrawer'
+import LoadFailed from './LoadFailed.vue'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { testSound } from './simulate'
 
-defineProps<{ title: string; sounds: { state: 'loading' | 'failed' } | { state: 'ready'; items: Schemas['Sound'][] } }>()
+defineProps<{ title: string; sounds: { state: 'loading' | 'failed' } | { state: 'ready'; items: Schemas['Sound'][] }; onRetry: () => unknown }>()
 const { t } = useI18n()
 const { notify, failed } = useHomeDrawer()
 const play = (id: string) => testSound(id).then(() => notify(t('sound.playedInObs'), false), failed)

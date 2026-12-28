@@ -1,5 +1,6 @@
 <template>
-  <p v-if="!library">{{ t(failed ? 'sound.loadFailed' : 'app.loading') }}</p>
+  <LoadFailed v-if="failed" :message="t('sound.loadFailed')" @retry="load" />
+  <p v-else-if="!library">{{ t('app.loading') }}</p>
   <div v-else-if="layout === 'table'" class="slot-list" :class="{ volumes, extra: extraLabel }">
     <div v-if="volumes" class="slot-head" aria-hidden="true">
       <span>{{ t('sound.head.event') }}</span>
@@ -112,6 +113,7 @@ import chimeUrl from '../overlay/alerts/chime.wav'
 import { type Schemas, api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
 import FormRow from './FormRow.vue'
+import LoadFailed from './LoadFailed.vue'
 import { previewUrl, stopPreview, togglePreview, toggleTimelinePreview } from './preview'
 import { isCombo, previewTimeline, soundLabel } from './combo'
 
@@ -237,9 +239,10 @@ async function stop() {
   }
 }
 
-onMounted(async () => {
+async function load() {
   try {
     library.value = await api(client.GET('/api/admin/sounds'))
+    failed.value = false
   } catch {
     failed.value = true
     return
@@ -255,7 +258,8 @@ onMounted(async () => {
   if (props.volumes && scope.active) {
     soundVolumes.value = scope.run(() => new Map(library.value!.sounds.map((s) => [s.id, soundSetting(s)])))!
   }
-})
+}
+onMounted(load)
 </script>
 
 <style scoped>

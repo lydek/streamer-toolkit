@@ -241,6 +241,18 @@ describe('觀眾詳細', () => {
     expect(dialog.findAll('form')).toHaveLength(0)
   })
 
+  it('shows the next viewer’s own test mark while the save of the one before is on its way', async () => {
+    vi.spyOn(client, 'PUT').mockImplementation((() => new Promise(() => {})) as never)
+    const w = await open()
+    const mark = () => w.get<HTMLInputElement>('.viewer-dialog input[type=checkbox]')
+    await mark().setValue(true)
+    expect(mark().element.checked).toBe(true)
+    shown = details({ twitch_user_id: '2', test: false })
+    await w.find('tbody button').trigger('click')
+    await flushPromises()
+    expect(mark().element.checked).toBe(false)
+  })
+
   it('marks a test account, and deletes only once confirmed', async () => {
     const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
     const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)

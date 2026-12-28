@@ -50,5 +50,17 @@ describe('頻道點數獎勵抽屜', () => {
     expect(patch).toHaveBeenCalledWith('/api/admin/rewards/{id}', { params: { path: { id: 'open' } }, body: { is_paused: true } })
     // Home reads its reward tile again.
     expect(w.emitted('changed')).toHaveLength(1)
+
+    // Two on their way: each stays off until its own answer.
+    const answers: (() => void)[] = []
+    patch.mockImplementation((() =>
+      new Promise((r) => answers.push(() => r({ data: {}, response: new Response(null, { status: 200 }) })))) as never)
+    const off = () => ['喝水提醒', '點歌'].map((name) => (open(name).element as HTMLInputElement).disabled)
+    await open('喝水提醒').trigger('change')
+    await open('點歌').trigger('change')
+    expect(off()).toEqual([true, true])
+    answers[1]()
+    await flushPromises()
+    expect(off()).toEqual([true, false])
   })
 })

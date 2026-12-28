@@ -68,6 +68,28 @@ it('keeps the message typed while the number of days is saving', async () => {
   expect((w.get('.message').element as HTMLInputElement).value).toBe('走囉')
 })
 
+it('reads the message again before a raid that says it, and starts none while it cannot be read', async () => {
+  let broken = true
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) => {
+    if (path === '/api/admin/raids/settings') return broken ? refused('twitch.sign_in_required', 409) : ok({ message: '揪團去 {頻道}！', exclude_days: 7 })
+    return ok(path === '/api/admin/raids/live' ? live : [])
+  }) as never)
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => ok({})) as never)
+  const w = await open(ALL)
+  expect(w.get('.load-failed span').text()).toBe(errorMessage('twitch.sign_in_required'))
+  await w.get('#raid-channel').setValue('nightowl_tw')
+  await button(w, t('raids.start')).trigger('click')
+  await flushPromises()
+  expect(post).not.toHaveBeenCalled()
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: errorMessage('twitch.sign_in_required') }))
+
+  broken = false
+  await button(w, t('raids.start')).trigger('click')
+  await flushPromises()
+  expect(w.find('.load-failed').exists()).toBe(false)
+  expect(post).toHaveBeenCalledWith('/api/admin/raids', { body: { channel: 'nightowl_tw', announce: true } })
+})
+
 it('puts the days back when their box is cleared', async () => {
   const w = await open(ALL)
   const days = () => w.get<HTMLInputElement>('#raid-exclude')

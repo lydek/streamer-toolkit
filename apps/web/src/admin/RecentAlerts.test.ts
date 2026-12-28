@@ -52,6 +52,38 @@ const rows = (wrapper: ReturnType<typeof page>) => wrapper.findAll('tbody tr').m
 afterEach(() => vi.clearAllMocks())
 
 describe('RecentAlerts', () => {
+  it('keeps 重播 off for each alert until its own replay is answered', async () => {
+    client.GET.mockResolvedValue({ data: [row('a1', 'Kai', 'played'), row('a2', 'Mio', 'played')], response: new Response(null, { status: 200 }) })
+    const answers: (() => void)[] = []
+    client.POST.mockImplementation(() => new Promise((r) => answers.push(() => r({ response: new Response(null, { status: 204 }) }))))
+    const wrapper = page()
+    await flushPromises()
+    const buttons = () => wrapper.findAll('tbody button')
+    const off = () => buttons().map((b) => b.attributes('disabled') !== undefined)
+    await buttons()[0].trigger('click')
+    await buttons()[1].trigger('click')
+    expect(off()).toEqual([true, true])
+    answers[1]()
+    await flushPromises()
+    expect(off()).toEqual([true, false])
+  })
+
+  it('gives the focus back to the 重播 pressed once its replay is answered', async () => {
+    client.GET.mockResolvedValue({ data: [row('a1', 'Kai', 'played'), row('a2', 'Mio', 'played')], response: new Response(null, { status: 200 }) })
+    client.POST.mockResolvedValue({ response: new Response(null, { status: 204 }) })
+    const wrapper = mount(RecentAlerts, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+    await flushPromises()
+    const button = wrapper.findAll<HTMLButtonElement>('tbody button')[1]
+    button.element.focus()
+    await button.trigger('click')
+    // What a browser does with a focused button that is turned off.
+    button.element.blur()
+    await flushPromises()
+    expect(button.element.disabled).toBe(false)
+    expect(document.activeElement).toBe(button.element)
+    wrapper.unmount()
+  })
+
   it('keeps an alert and its result pushed while the first read is under way', async () => {
     const answers = heldReads()
     const wrapper = page()

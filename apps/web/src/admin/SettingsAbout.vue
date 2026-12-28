@@ -29,9 +29,10 @@
         </span>
       </FormRow>
       <FormRow :label="t('settings.licenseLabel')">{{ t('settings.license') }}</FormRow>
-      <details class="more" @toggle="loadLicenses">
+      <details class="more" @toggle="(e) => (e.target as HTMLDetailsElement).open && loadLicenses()">
         <summary><i class="pi pi-chevron-right" aria-hidden="true"></i>{{ t('settings.thirdParty') }}</summary>
-        <p v-if="licenses === undefined">{{ licensesFailed ? t('home.loadFailed') : t('app.loading') }}</p>
+        <LoadFailed v-if="licensesFailed" :message="t('home.loadFailed')" @retry="loadLicenses" />
+        <p v-else-if="licenses === undefined">{{ t('app.loading') }}</p>
         <!-- Plain text: interpolation escapes it. Focusable so the keyboard can scroll it. -->
         <pre v-else class="licenses" tabindex="0" :aria-label="t('settings.thirdParty')">{{ licenses }}</pre>
       </details>
@@ -50,6 +51,7 @@ import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
+import LoadFailed from './LoadFailed.vue'
 import { errorToast, infoToast } from './toasts'
 
 // Settings › about. `canCheck`: whether this build has anywhere to look for a new version (the update check's read).
@@ -91,13 +93,13 @@ async function download() {
 // builds have none and show the load failure.
 const licenses = ref<string>()
 const licensesFailed = ref(false)
-async function loadLicenses(e: Event) {
-  if (!(e.target as HTMLDetailsElement).open || licenses.value !== undefined) return
-  licensesFailed.value = false
+async function loadLicenses() {
+  if (licenses.value !== undefined) return
   try {
     const res = await fetch('/THIRD_PARTY_LICENSES.txt')
     if (!res.ok || !res.headers.get('content-type')?.startsWith('text/plain')) throw new Error(String(res.status))
     licenses.value = await res.text()
+    licensesFailed.value = false
   } catch {
     licensesFailed.value = true
   }

@@ -5,7 +5,7 @@
     <template #actions>
       <Button :label="t('singingBooth.openOwn')" icon="pi pi-external-link" severity="secondary" :disabled="!connected" @click="openWindow" />
     </template>
-    <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+    <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
     <p v-if="!connected" class="banner warn" role="status">
       <i class="pi pi-info-circle" aria-hidden="true"></i>
       <span>{{ t('singingBooth.offBody') }}</span>
@@ -14,11 +14,11 @@
     <section class="tbl-wrap" aria-labelledby="booth-queue">
       <ShownList more head-class="tbl-top" :items="upcoming" :label="t('singingBooth.search')" :text="(r) => `${r.title} ${r.artist ?? ''}`">
       <template #head>
-        <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span class="count">{{ upcoming.length }}</span></h3>
+        <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span v-if="loaded" class="count">{{ upcoming.length }}</span></h3>
       </template>
       <template #default="{ items }">
-      <div v-if="!upcoming.length" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('songs.emptyQueue') }}</b></div>
-      <ol v-else class="queue">
+      <div v-if="loaded && !upcoming.length" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('songs.emptyQueue') }}</b></div>
+      <ol v-else-if="upcoming.length" class="queue">
         <li v-for="{ r, i } in numbered(items)" :key="r.id" :data-request="r.id">
           <span class="n">
             <i v-if="i === 0 && board.singing" class="pi pi-microphone" role="img" :aria-label="t('songs.now')" :title="t('songs.now')"></i>
@@ -48,9 +48,11 @@ import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
 import FullPage from './FullPage.vue'
 import ShownList from './ShownList.vue'
+import { latestOnly } from './latest'
 import { useLiveEvents } from './liveState'
 import { useSingingBooth } from './singingBooth'
 import { errorToast, infoToast } from './toasts'
+import LoadFailed from './LoadFailed.vue'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -60,15 +62,20 @@ const upcoming = computed(() => [...(board.value.singing ? [board.value.singing]
 // The rows drawn may be a part of the queue: each one is numbered by its place in all of it.
 const numbered = (rows: Schemas['RequestView'][]) => rows.map((r) => ({ r, i: upcoming.value.indexOf(r) }))
 const loadFailed = ref('')
+/** Until the queue was read once, nothing says it is empty. */
+const loaded = ref(false)
 const busy = ref(false)
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
-let reads = 0
-async function load() {
-  const read = ++reads
-  const next = await api(client.GET('/api/admin/song-requests'))
-  if (read === reads) board.value = next
-}
+const load = latestOnly(
+  () => api(client.GET('/api/admin/song-requests')),
+  (next) => {
+    board.value = next
+    loaded.value = true
+    loadFailed.value = ''
+  },
+  (e) => (loadFailed.value = message(e)),
+)
 
 async function prepare({ id, title }: Schemas['RequestView']) {
   toast.add(infoToast(t(states.value.get(id) === 'failed' ? 'singingBooth.preparingAgain' : 'singingBooth.preparingOne', { title })))
@@ -95,11 +102,11 @@ async function openWindow() {
 
 useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
-    void load().catch(() => {})
+    void load()
     void refresh()
   }
 })
-load().catch((e: unknown) => (loadFailed.value = message(e)))
+void load()
 </script>
 
 <style scoped>

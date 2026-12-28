@@ -147,7 +147,7 @@ for (const code of ['backup.invalid', 'backup.newer_version']) {
       buffer: Buffer.from('not a backup'),
     })
     const [area, reason] = code.split('.')
-    await expect(page.getByRole('alert')).toHaveText(zh.errors[area][reason])
+    await expect(page.getByRole('alert').filter({ hasText: zh.errors[area][reason] })).toHaveText(zh.errors[area][reason])
     await expect(page.getByRole('button', { name: zh.backup.restore })).toHaveCount(0)
   })
 }

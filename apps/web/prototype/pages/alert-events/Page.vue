@@ -1,7 +1,7 @@
 <template>
   <!-- 每種事件: each alert kind's sound, with a test that plays the kind with the current template and sound. -->
   <FullPage tile="alerts" overlay="alerts">
-    <p v-if="secondsFailed" role="alert">{{ secondsFailed }}</p>
+    <LoadFailed v-if="secondsFailed" :message="secondsFailed" @retry="loadSeconds" />
     <SoundSlots
       built-in
       volumes
@@ -43,6 +43,7 @@ import { ALERT_KINDS, type AlertKind } from '../../../src/overlay/alerts/alerts'
 import AlertSeconds from '../../../src/admin/AlertSeconds.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import FullPage from '../../../src/admin/FullPage.vue'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { ALERT_AMOUNTS, simulateAlert } from '../../../src/admin/simulate'
 import SoundSlots from '../../../src/admin/SoundSlots.vue'
@@ -57,10 +58,15 @@ const testing = ref(false)
 const kindOf = (slot: string) => slot.slice('alert.'.length) as AlertKind
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 
-api(client.GET('/api/admin/alerts/seconds')).then(
-  (s) => (seconds.value = s),
-  (e) => (secondsFailed.value = message(e)),
-)
+async function loadSeconds() {
+  try {
+    seconds.value = await api(client.GET('/api/admin/alerts/seconds'))
+    secondsFailed.value = ''
+  } catch (e) {
+    secondsFailed.value = message(e)
+  }
+}
+void loadSeconds()
 
 /** A simulated alert of `kind`: it goes through the presentation queue and is never recorded.
  * shortcut: the three kinds the Host does not know yet (hypetrain, shared, charity) only say they played; drop the branch when it does. */

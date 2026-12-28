@@ -479,6 +479,77 @@ describe('MusicPage scene rules', () => {
     )
   })
 
+  it('keeps a saved change when the list could not be read again before the next save fails', async () => {
+    library.scene_rules = [rule()]
+    const wrapper = await page()
+    await edit(wrapper)
+    const get = vi.mocked(client.GET)
+    const reads = get.getMockImplementation()!
+    get.mockImplementation((() => fail('internal', 500)) as never)
+    await wrapper.get('#rule-leave-0').setValue(false)
+    await flushPromises()
+    put.mockImplementationOnce(() => fail('settings.save_failed', 500))
+    await wrapper.get('#rule-volume-0').setValue(35)
+    await wrapper.get('#rule-volume-0').trigger('change')
+    await flushPromises()
+    get.mockImplementation(reads)
+    await wrapper.get('#rule-volume-0').setValue(70)
+    await wrapper.get('#rule-volume-0').trigger('change')
+    await flushPromises()
+    expect(put).toHaveBeenLastCalledWith('/api/admin/music/scene-rules', { body: [rule({ stop_on_leave: false, volume: 70 })] })
+  })
+
+  it('keeps a change being saved when a read from before it arrives', async () => {
+    library.scene_rules = [rule()]
+    const wrapper = await page()
+    await edit(wrapper)
+    const get = vi.mocked(client.GET)
+    const reads = get.getMockImplementation()!
+    const before = structuredClone(library)
+    let arrive!: () => void
+    get.mockImplementationOnce((() => new Promise((resolve) => (arrive = () => resolve({ data: before, response: new Response(null, { status: 200 }) })))) as never)
+    await wrapper.get('#rule-leave-0').setValue(false)
+    await flushPromises()
+    get.mockImplementation(reads)
+    let answer!: () => void
+    put.mockImplementationOnce(() => new Promise((resolve) => (answer = () => resolve({ response: new Response(null, { status: 204 }) }))))
+    await wrapper.get('#rule-volume-0').setValue(35)
+    await wrapper.get('#rule-volume-0').trigger('change')
+    await flushPromises()
+    arrive()
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('#rule-volume-0').element.value).toBe('35')
+    expect(wrapper.get<HTMLInputElement>('#rule-leave-0').element.checked).toBe(false)
+    answer()
+    await flushPromises()
+  })
+
+  it('goes back to the last change that was saved when the one after it fails', async () => {
+    library.scene_rules = [rule()]
+    const wrapper = await page()
+    await edit(wrapper)
+    let answer!: () => void
+    put.mockImplementationOnce((_: string, init: { body: Schemas['MusicLibrary']['scene_rules'] }) => {
+      library.scene_rules = structuredClone(init.body)
+      return new Promise((resolve) => (answer = () => resolve({ response: new Response(null, { status: 204 }) })))
+    })
+    put.mockImplementationOnce(() => fail('settings.save_failed', 500))
+    await wrapper.get('#rule-leave-0').setValue(false)
+    await flushPromises()
+    const volume = wrapper.get<HTMLInputElement>('#rule-volume-0')
+    await volume.setValue(35)
+    await volume.trigger('change')
+    answer()
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('#rule-leave-0').element.checked).toBe(false)
+    expect(wrapper.get<HTMLInputElement>('#rule-volume-0').element.value).toBe(String(rule().volume))
+    // The next change is sent with the saved one, not over it.
+    await wrapper.get('#rule-volume-0').setValue(60)
+    await wrapper.get('#rule-volume-0').trigger('change')
+    await flushPromises()
+    expect(put).toHaveBeenLastCalledWith('/api/admin/music/scene-rules', { body: [rule({ stop_on_leave: false, volume: 60 })] })
+  })
+
   it('shows a rule whose playlist is gone, which cannot be enabled', async () => {
     library.scene_rules = [rule({ playlist: null, enabled: false })]
     const wrapper = await page()

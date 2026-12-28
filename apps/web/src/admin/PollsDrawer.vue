@@ -3,7 +3,7 @@
     <template #actions>
     </template>
     <template #now>
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="reload" />
       <p v-else-if="!contest">{{ t('app.loading') }}</p>
       <!-- Questions are Twitch text: text interpolation only. -->
       <div v-if="poll" class="row">
@@ -13,7 +13,7 @@
         <Button v-if="active" :label="t('polls.end')" data-end size="small" severity="secondary" :disabled="busy" @click="end" />
       </div>
       <p v-else-if="contest" class="muted">{{ t('polls.none.poll') }}</p>
-      <p v-if="templatesFailed" role="alert">{{ templatesFailed }}</p>
+      <LoadFailed v-if="templatesFailed" :message="templatesFailed" @retry="reloadTemplates" />
       <template v-if="templates.length">
         <h3>{{ t('polls.saved') }}</h3>
         <!-- The first few: the full page has them all. -->
@@ -67,12 +67,13 @@ import { keepFocus, keepFocusWhile, secondPress } from './page'
 import { ReplaceFailed, startPoll } from './startPoll'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import { vFilled } from './validity'
+import LoadFailed from './LoadFailed.vue'
 
 defineProps<{ title: string }>()
 const { t } = useI18n()
 const { busy, run, notify } = useHomeDrawer()
 keepFocusWhile(() => busy.value)
-const { contest, failed: loadFailed, set: show } = useContest()
+const { contest, failed: loadFailed, set: show, reload } = useContest()
 const poll = computed(() => contest.value?.poll)
 const active = computed(() => poll.value?.status === 'active')
 const startLabel = computed(() => t(active.value ? 'polls.replace' : 'polls.start'))
@@ -84,7 +85,7 @@ const question = ref('')
 const choices = ref(['', ''])
 const SECONDS = 120
 
-const { failed: templatesFailed } = useReloadOnTwitchReady(
+const { failed: templatesFailed, reload: reloadTemplates } = useReloadOnTwitchReady(
   () => api(client.GET('/api/admin/polls/templates')),
   (list) => (templates.value = list),
 )

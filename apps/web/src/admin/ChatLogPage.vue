@@ -1,11 +1,11 @@
 <template>
   <FullPage tile="chat">
     <p v-if="twitchOverview?.chat_write_delayed" role="alert">{{ t('chat.writeDelayed') }}</p>
-    <p v-if="gapsFailed" role="alert">{{ t('chat.gapsFailed') }}</p>
+    <LoadFailed v-if="gapsFailed" :message="t('chat.gapsFailed')" @retry="refreshGaps" />
     <p v-if="periodKey === LIVE && historyFailed" role="alert">{{ t('chat.historyRetry') }}</p>
-    <p v-if="periodsFailed" role="alert">{{ periodsFailed }}</p>
+    <LoadFailed v-if="periodsFailed" :message="periodsFailed" @retry="refreshPeriods" />
     <p v-if="alertHistoryFailed" role="alert">{{ t('chat.alertHistoryRetry') }}</p>
-    <p v-if="pastFailed" role="alert">{{ pastFailed }}</p>
+    <LoadFailed v-if="pastFailed" :message="pastFailed" @retry="readPast" />
     <section class="chatpage">
       <div class="controls" :class="{ 'tools-open': toolsOpen }">
         <!-- A phone: search, period and filter wait behind this until asked for; a dot says one of them is in use. -->
@@ -163,6 +163,8 @@ import { SCOPES } from './twitch'
 import { useLiveEvents } from './liveState'
 import { formatList, formatNumber } from '../format'
 import ViewerAvatar from './ViewerAvatar.vue'
+import { latestOnly } from './latest'
+import LoadFailed from './LoadFailed.vue'
 import { WS_RETRY_MS } from '../overlay/socket'
 
 const LIVE = 'live'
@@ -282,10 +284,11 @@ const { past, loading, select, reconnect, update: updatePast } = usePastLog(
   (e) => (pastFailed.value = e === undefined ? '' : e instanceof ApiError ? errorMessage(e.code) : String(e)),
 )
 // Another period, or the one shown ending, reads it from scratch; a reconnect keeps it shown (`reconnect`).
-watch([periodKey, () => selected.value?.to], () => {
+watch([periodKey, () => selected.value?.to], readPast)
+function readPast() {
   pastFailed.value = ''
   select(selected.value, snapshot.value)
-})
+}
 
 const entries = computed(() =>
   periodKey.value === LIVE
@@ -309,14 +312,14 @@ const shown = computed(() =>
 const gaps = shallowRef<Schemas['ChatGap'][]>([])
 const gapsFailed = ref(false)
 let gapTimer: ReturnType<typeof setTimeout> | undefined
-async function refreshGaps() {
-  try {
-    gaps.value = await api(client.GET('/api/admin/chat/gaps'))
+const refreshGaps = latestOnly(
+  () => api(client.GET('/api/admin/chat/gaps')),
+  (now) => {
+    gaps.value = now
     gapsFailed.value = false
-  } catch {
-    gapsFailed.value = true
-  }
-}
+  },
+  () => (gapsFailed.value = true),
+)
 void refreshGaps()
 watch([snapshot, () => twitchOverview.value?.chat_missed_writes, () => twitchOverview.value?.chat_write_delayed], () => {
   gapTimer ??= setTimeout(() => {

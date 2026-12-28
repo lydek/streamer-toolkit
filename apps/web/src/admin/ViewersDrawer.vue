@@ -1,7 +1,7 @@
 <template>
   <AppDrawer id="viewers" :title="title" full-page="/viewers">
     <template #now>
-      <p v-if="viewers.state === 'failed'" role="alert">{{ t('viewers.newFailed') }}</p>
+      <LoadFailed v-if="viewers.state === 'failed'" :message="t('viewers.newFailed')" @retry="onRetry" />
       <p v-else-if="viewers.state === 'loading'">{{ t('app.loading') }}</p>
       <ShownList v-else-if="viewers.state === 'ready'" :items="viewers.items" :label="t('viewers.search')" :text="(v) => `${v.display_name} ${v.login}`">
         <template #head>
@@ -27,11 +27,12 @@ import { useI18n } from 'vue-i18n'
 import { formatClock } from '../format'
 import AppDrawer from './AppDrawer.vue'
 import type { useHomeData } from './homeData'
+import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 
 /** `viewers`: who was first seen today, the latest first. */
-defineProps<{ title: string; viewers: ReturnType<typeof useHomeData>['newViewers']['value'] }>()
+defineProps<{ title: string; viewers: ReturnType<typeof useHomeData>['newViewers']['value']; onRetry: () => unknown }>()
 const { t } = useI18n()
 </script>
 

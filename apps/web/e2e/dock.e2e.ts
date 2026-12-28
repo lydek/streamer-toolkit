@@ -78,6 +78,24 @@ test('docked by default, and the pages still fit; closing saves it, and opening 
   await expect.poll(() => puts.at(-1)).toEqual({ open: true, width: 340, side: 'right' })
 })
 
+test('the reward list stays open while it is read again after a failure', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await open(page)
+  let down = true
+  await page.route('**/api/admin/rewards', (r) =>
+    down ? r.fulfill({ status: 500, json: { code: 'internal' } }) : r.fulfill({ json: [{ id: 'r1', title: '喝水', cost: 100, manageable: true }] }),
+  )
+  await page.route('**/api/admin/sounds', (r) => r.fulfill({ json: { sounds: [], slots: {}, built_in_volumes: {} } }))
+  await page.route('**/api/admin/checkin/settings', (r) => r.fulfill({ json: { reward_id: null } }))
+  await panel(page).getByRole('button', { name: zh.dock.rewards.open }).click()
+  const list = panel(page).getByRole('group', { name: zh.dock.rewards.title })
+  down = false
+  // A real press: the notice, and the button with it, is gone before the press reaches the document.
+  await list.getByRole('button', { name: zh.loadFailed.retry }).click()
+  await expect(list.getByText('喝水')).toBeVisible()
+  await expect(list).toBeFocused()
+})
+
 test('a saved "closed" stays closed', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, { open: false, width: 340 })

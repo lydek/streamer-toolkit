@@ -126,7 +126,7 @@
           <span>{{ t('chatFilter.writeFailed', { n: record.failed_writes }) }}</span>
         </p>
         <section class="tbl-wrap" aria-labelledby="cf-recent">
-          <p v-if="recordFailed" role="alert" class="empty-cell">{{ recordFailed }}</p>
+          <LoadFailed v-if="recordFailed" class="empty-cell" :message="recordFailed" @retry="loadRecord" />
           <ShownList v-else-if="record?.items.length" v-slot="{ items: rows }" :items="record.items" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(row) => `${row.user_name} ${row.message}`">
           <table class="fixed-cols act-beside table">
             <thead>

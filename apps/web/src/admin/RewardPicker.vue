@@ -14,7 +14,7 @@
       @click="toggle"
     />
     <div v-if="open" :id="panelId" class="panel" role="group" :aria-label="t('dock.rewards.title')">
-      <p v-if="failed" role="alert">{{ t('dock.rewards.loadFailed') }}</p>
+      <LoadFailed v-if="failed" :message="t('dock.rewards.loadFailed')" @retry="load" />
       <p v-else-if="!rewards">{{ t('app.loading') }}</p>
       <p v-else-if="!rewards.length">{{ t('dock.rewards.empty') }}</p>
       <template v-else>
@@ -59,6 +59,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { simulateCheckin, testSound } from './simulate'
+import LoadFailed from './LoadFailed.vue'
 import limits from '../api/limits.json'
 
 const { t } = useI18n()
@@ -80,8 +81,11 @@ let opened = 0
 async function toggle() {
   open.value = !open.value
   if (!open.value) return
-  const mine = ++opened
   failed.value = false
+  await load()
+}
+async function load() {
+  const mine = ++opened
   try {
     const [list, library, modules, checkin] = await Promise.all([
       api(client.GET('/api/admin/rewards')),
@@ -94,6 +98,7 @@ async function toggle() {
     slots.value = library.slots
     const checkinOn = modules.some((m) => m.id === 'checkin' && m.enabled)
     checkinReward.value = checkinOn ? (checkin?.reward_id ?? null) : null
+    failed.value = false
   } catch {
     if (mine === opened) failed.value = true
   }
@@ -108,7 +113,8 @@ function close() {
   button.value?.$el.focus()
 }
 const outside = (e: Event) => {
-  if (!root.value?.contains(e.target as Node)) open.value = false
+  // Not `contains`: the control pressed may be gone by now (a retry that took its own button away).
+  if (!root.value || !e.composedPath().includes(root.value)) open.value = false
 }
 document.addEventListener('click', outside)
 onScopeDispose(() => document.removeEventListener('click', outside))

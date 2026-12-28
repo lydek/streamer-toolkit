@@ -128,10 +128,10 @@
       <ul class="categories">
         <li v-for="c in shownCategories" :key="c.id" :data-category="c.id">
           <InputText
-            :model-value="c.name"
+            :model-value="categoryNames.of(c.id, c.name)"
             :maxlength="limits.songs.categoryMax"
             :aria-label="t('songList.categoryName', { name: c.name })"
-            @change="renameCategory(c, $event.target as HTMLInputElement)"
+            @change="renameCategory(c, ($event.target as HTMLInputElement).value)"
           />
           <span class="muted">{{ t('songList.count', { n: c.songs }) }}</span>
           <Button icon="pi pi-trash" text data-delete-category :aria-label="t('songList.deleteCategory', { name: c.name })" :disabled="deleting.has(c.id)" @click="askDeleteCategory($event, c)" />
@@ -222,6 +222,7 @@ import { EMPTY } from './units'
 import { formatList } from '../format'
 import limits from '../api/limits.json'
 import { latestOnly } from './latest'
+import { useSwitchValues } from './switchValues'
 
 type Song = Schemas['SongView']
 type Category = Schemas['CategoryView']
@@ -440,9 +441,9 @@ async function run(action: () => Promise<unknown>) {
 const saveCategory = (c: Category, name: string, requestable: boolean) =>
   run(() => api(client.PUT('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } }, body: { name, requestable } })))
 // A blank name is never saved: the box goes back to the name it had, as a name left empty in the other lists is refused.
-function renameCategory(c: Category, input: HTMLInputElement) {
-  if (!input.value.trim()) input.value = c.name
-  else if (input.value !== c.name) return saveCategory(c, input.value, c.requestable)
+const categoryNames = useSwitchValues<string>()
+function renameCategory(c: Category, name: string) {
+  if (name !== c.name) return categoryNames.click(c.id, name, async () => name.trim() && saveCategory(c, name, c.requestable))
 }
 
 // Asked again while it is on its way, it would fail as already gone.

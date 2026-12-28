@@ -198,10 +198,7 @@ async function loadAnimation() {
     animationFailed.value = reason(e)
   }
 }
-function retryForm() {
-  if (formFailed.value) void loadForm()
-  if (animationFailed.value) void loadAnimation()
-}
+const retryForm = () => Promise.all([formFailed.value && loadForm(), animationFailed.value && loadAnimation()])
 
 /** Saves the animation; the overlay applies it at once. A refused save puts the saved one back. */
 async function saveAnimation(next: Schemas['MicAnimation']) {

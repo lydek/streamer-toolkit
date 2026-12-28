@@ -1,7 +1,8 @@
 <template>
   <!-- Settings › 資料與備份: how long activity records are kept. Shortening it deletes older ones, so it asks first. -->
   <FormPanel :heading="t('retention.title')">
-    <p v-if="!saved" class="loading">{{ loadFailed ? t('home.loadFailed') : t('app.loading') }}</p>
+    <LoadFailed v-if="!saved && loadFailed" class="loading" :message="t('home.loadFailed')" @retry="load" />
+    <p v-else-if="!saved" class="loading">{{ t('app.loading') }}</p>
     <FormRow v-else :label="t('retention.records')" label-id="retention-label" top>
       <div class="options" role="radiogroup" aria-labelledby="retention-label" aria-describedby="retention-hint">
         <label class="option">
@@ -61,6 +62,7 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
+import LoadFailed from './LoadFailed.vue'
 import { backupError, saveBackup } from './backup'
 import { errorToast, successToast } from './toasts'
 import limits from '../api/limits.json'
@@ -93,6 +95,7 @@ async function load() {
   try {
     saved.value = await api(client.GET('/api/admin/records/retention'))
     show(saved.value)
+    loadFailed.value = false
   } catch {
     loadFailed.value = true
   }

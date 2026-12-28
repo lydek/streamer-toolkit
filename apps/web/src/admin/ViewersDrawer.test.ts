@@ -34,7 +34,7 @@ it('lists who was first seen today, reads again when it opens and every minute, 
     defineComponent({
       setup() {
         const data = (home.value = useHomeData(useDrawer(), () => {}))
-        return () => h(ViewersDrawer, { title: '觀眾', viewers: data.newViewers.value })
+        return () => h(ViewersDrawer, { title: '觀眾', viewers: data.newViewers.value, onRetry: data.loadNewViewers })
       },
     }),
     { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body },
@@ -56,5 +56,9 @@ it('lists who was first seen today, reads again when it opens and every minute, 
   get.mockImplementation((() => Promise.resolve({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })) as never)
   vi.advanceTimersByTime(60_000)
   await flushPromises()
-  expect(document.querySelector('[role="alert"]')?.textContent).toBe(t('viewers.newFailed'))
+  expect(document.querySelector('[role="alert"] > span')?.textContent).toBe(t('viewers.newFailed'))
+  get.mockImplementation((() => page([viewer('3')])) as never)
+  document.querySelector<HTMLElement>('.load-failed button')!.click()
+  await flushPromises()
+  expect(rows()).toHaveLength(1)
 })

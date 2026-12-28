@@ -1,6 +1,7 @@
 <template>
   <!-- 桌面置頂聊天室: the chat in its own always-on-top window (the desktop app opens it). -->
   <FullPage>
+    <LoadFailed v-if="lookFailed" class="load-failed" :message="lookFailed" @retry="loadLook" />
     <div class="split">
       <FormPanel aria-labelledby="cw-title">
         <template #head>
@@ -96,6 +97,7 @@ import HotkeyDialog from './HotkeyDialog.vue'
 import { unlockKeys, usedKeys, useHotkeyTargets, useHotkeys } from './hotkeys'
 import KeyCombo from './KeyCombo.vue'
 import { keyNames } from './keyNames'
+import LoadFailed from './LoadFailed.vue'
 import { errorToast, successToast } from './toasts'
 import { firstChar } from './viewerAvatar'
 import limits from '../api/limits.json'
@@ -114,6 +116,7 @@ const look = ref<Schemas['ChatWindowLook']>({
   clickThrough: false,
 })
 const loaded = ref(false)
+const lookFailed = ref('')
 const hotkeyTaken = ref(false)
 const { view: hotkeys, saving, load: loadHotkeys, save: saveHotkeys } = useHotkeys()
 // The other shortcuts' names, for a combination already in use.
@@ -154,15 +157,21 @@ const sample = computed(() => {
   ]
 })
 
-const failed = (e: unknown) => toast.add(errorToast(errorMessage(e instanceof ApiError ? e.code : String(e))))
+const reason = (e: unknown) => errorMessage(e instanceof ApiError ? e.code : String(e))
+const failed = (e: unknown) => toast.add(errorToast(reason(e)))
 
-api(client.GET('/api/admin/chat-window'))
-  .then((initial) => {
+async function loadLook() {
+  try {
+    const initial = await api(client.GET('/api/admin/chat-window'))
     look.value = copy(initial)
     saved = copy(initial)
     loaded.value = true
-  })
-  .catch(failed)
+    lookFailed.value = ''
+  } catch (e) {
+    lookFailed.value = reason(e)
+  }
+}
+void loadLook()
 void checkHotkey()
 void loadHotkeys().catch(failed)
 
@@ -223,6 +232,10 @@ async function openWindow() {
 </script>
 
 <style scoped>
+.load-failed {
+  margin-bottom: 1rem;
+}
+
 .split {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

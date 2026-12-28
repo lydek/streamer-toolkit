@@ -181,8 +181,26 @@ describe('deleting a category', () => {
     const { name } = library.categories[0] as { name: string }
     await box.setValue('  ')
     await box.trigger('change')
+    await flushPromises()
     expect(box.element.value).toBe(name)
     expect(put).not.toHaveBeenCalled()
+
+    // Still there once the rows are drawn again, as when another category gets a new name.
+    await w.get('.categories [data-category="c2"] input').setValue('日文')
+    await flushPromises()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(box.element.value).toBe(name)
+  })
+
+  it('shows the stored name again when the Host refuses a new one', async () => {
+    const put = vi.spyOn(client, 'PUT').mockImplementation((() => fail('songs.duplicate')) as never)
+    const { w } = await categories()
+    const box = w.get<HTMLInputElement>('.categories [data-category="c1"] input')
+    const { name } = library.categories[0] as { name: string }
+    await box.setValue('待練勿點')
+    await flushPromises()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(box.element.value).toBe(name)
   })
 })
 

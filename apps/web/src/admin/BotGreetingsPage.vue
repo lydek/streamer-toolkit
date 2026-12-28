@@ -1,7 +1,7 @@
 <template>
   <!-- 聊天機器人 › 自動感謝與歡迎: one message per event, each switched on its own; saved as it changes. -->
   <FullPage>
-    <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+    <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
     <FormPanel v-if="g" class="greetings">
       <!-- One bar for the card: it inserts into the field focused last. -->
       <BotVarBar class="bar" :field="lastField" :vars="GREETING_VARS" :usable="usable" />
@@ -94,6 +94,7 @@ import { changedSince } from './changedSince'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import LoadFailed from './LoadFailed.vue'
 import NumberBox from './NumberBox.vue'
 import { errorToast } from './toasts'
 import limits from '../api/limits.json'
@@ -124,8 +125,15 @@ const key = (row: Row) => (row === 'firstChat' ? 'first_chat' : row)
 const message = (row: Exclude<Row, 'bits'>) => g.value![key(row) as Exclude<keyof Greetings, 'bits'>]
 const switchOf = (row: Row) => g.value![key(row)]
 
+const reason = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+
 async function load() {
-  g.value = await api(client.GET('/api/admin/bot/greetings'))
+  try {
+    g.value = await api(client.GET('/api/admin/bot/greetings'))
+    loadFailed.value = ''
+  } catch (e) {
+    loadFailed.value = reason(e)
+  }
 }
 
 /** The last save; each one waits for it, so they reach the Host in order. */
@@ -150,13 +158,13 @@ async function saveNow() {
     const saved = await api(client.PUT('/api/admin/bot/greetings', { body: g.value }))
     if (same()) g.value = saved
   } catch (e) {
-    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+    toast.add(errorToast(reason(e)))
     const now = await api(client.GET('/api/admin/bot/greetings')).catch(() => undefined)
     if (now) g.value = { ...now, ...changedSince(JSON.parse(sent) as Greetings, g.value) }
   }
 }
 
-load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+void load()
 </script>
 
 <style scoped>

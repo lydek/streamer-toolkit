@@ -104,7 +104,7 @@ it('greys the buttons while VTuber Plus is not connected, and lists only the fir
 it('says why the interactions cannot be read', async () => {
   vi.mocked(client.GET).mockImplementation((() => Promise.resolve({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })) as never)
   const { w } = await open()
-  expect(w.get('[role="alert"]').text()).toBe(errorMessage('internal'))
+  expect(w.get('[role="alert"] span').text()).toBe(errorMessage('internal'))
 })
 
 it('moves the focus to why the buttons are greyed when VTuber Plus goes away', async () => {

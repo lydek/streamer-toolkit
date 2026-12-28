@@ -156,6 +156,119 @@ it('shows one table with check-in note, gone rewards, and unified OBS testing', 
   expect([volume().element.value, said()]).toEqual(['40', '40%'])
 })
 
+it('shows the stored file, position and volume again when saving another is refused', async () => {
+  const wrapper = await mountPage()
+  put.mockImplementation(() => Promise.resolve({ error: { code: 'media.not_found' }, response: new Response(null, { status: 404 }) }))
+  const row = () => wrapper.get('[data-reward="r2"]')
+  const menu = (label: string) => row().get(`[role="combobox"][aria-label="${label}"]`)
+  for (const [label, other] of [
+    [t('rewardPlayback.mediaFor', { reward: '丟枕頭' }), '貓咪'],
+    [t('screenTools.rules.positionFor', { reward: '丟枕頭' }), t('screenTools.rules.positions.center')],
+  ]) {
+    const stored = menu(label).text()
+    expect(stored).not.toBe(other)
+    put.mockClear()
+    await menu(label).trigger('click')
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === other)!
+    option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    option.click()
+    await flushPromises()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(menu(label).text()).toBe(stored)
+  }
+  const follows = row().get<HTMLInputElement>('input[type="checkbox"]')
+  await follows.setValue(false)
+  await flushPromises()
+  expect(follows.element.checked).toBe(true)
+})
+
+it('shows the stored sounds again when saving others is refused', async () => {
+  const wrapper = await mountPage()
+  put.mockImplementation(() => Promise.resolve({ error: { code: 'sound.not_found' }, response: new Response(null, { status: 404 }) }))
+  const menu = () => wrapper.get('[data-reward="r1"] .p-multiselect')
+  const stored = menu().text()
+  expect(stored).toContain(t('sound.silent'))
+  await menu().trigger('click')
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent.includes('叮咚'))!
+  option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  option.click()
+  await wrapper.vm.$nextTick()
+  // The pick shows while it is being saved.
+  expect(menu().text()).toContain('叮咚')
+  await flushPromises()
+  expect(put).toHaveBeenCalledTimes(1)
+  expect(menu().text()).toBe(stored)
+  expect(option.getAttribute('aria-selected')).toBe('false')
+})
+
+it('builds the next save on what the last one stored, also when the rules cannot be read again', async () => {
+  const wrapper = await mountPage()
+  const get = vi.mocked(client.GET).getMockImplementation()!
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    path === '/api/admin/screen-tools/media-rules'
+      ? Promise.resolve({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) })
+      : (get as (p: string) => unknown)(path)) as never)
+  const row = () => wrapper.get('[data-reward="r2"]')
+  await row().get('input[type="checkbox"]').setValue(false)
+  await flushPromises()
+  expect(row().get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(false)
+  const vm = wrapper.vm as unknown as { saveRule: (reward: string, patch: object) => Promise<unknown>; setMedia: (reward: string, id: string | null) => Promise<unknown> }
+  await vm.saveRule('r2', { position: 'center' })
+  expect(put.mock.lastCall![1].body).toEqual({ media_id: 'v1', position: 'center', volume: 100 })
+
+  // A rule taken away is gone, and a new one is there.
+  await vm.setMedia('r2', null)
+  await flushPromises()
+  expect(row().find('input[type="checkbox"]').exists()).toBe(false)
+  await vm.setMedia('r1', 'v1')
+  await flushPromises()
+  expect(wrapper.find('[data-reward="r1"] input[type="checkbox"]').exists()).toBe(true)
+})
+
+it('shows the stored 自動處理兌換 again after two quick clicks are refused', async () => {
+  const wrapper = await mountPage()
+  const refuse: (() => void)[] = []
+  put.mockImplementation(() => new Promise((r) => refuse.push(() => r({ error: { code: 'internal' }, response: new Response(null, { status: 500 }) }))))
+  const box = wrapper.get<HTMLInputElement>('#auto-settle')
+  expect(box.element.checked).toBe(true)
+  await box.setValue(false)
+  await box.setValue(true)
+  // One save at a time.
+  expect(refuse).toHaveLength(1)
+  refuse[0]()
+  await flushPromises()
+  refuse[1]()
+  await flushPromises()
+  expect(put.mock.calls.map(([, init]) => init.body)).toEqual([false, true])
+  expect(box.element.checked).toBe(true)
+
+  // Off is stored, then the click back on is refused: off stays.
+  put.mockImplementationOnce(() => ok())
+  await box.setValue(false)
+  await flushPromises()
+  await box.setValue(true)
+  await flushPromises()
+  refuse[2]()
+  await flushPromises()
+  expect(box.element.checked).toBe(false)
+})
+
+it('sends the sounds picked for a reward one after another, so the last pick is what stays', async () => {
+  const wrapper = await mountPage()
+  const answers: (() => void)[] = []
+  put.mockImplementation(() => new Promise((r) => answers.push(() => r({ response: new Response(null, { status: 204 }) }))))
+  const vm = wrapper.vm as unknown as { setSounds: (reward: string, ids: string[]) => Promise<unknown> }
+  const both = Promise.all([vm.setSounds('r2', ['s1']), vm.setSounds('r2', [])])
+  await flushPromises()
+  expect(answers).toHaveLength(1)
+  answers[0]()
+  await flushPromises()
+  answers[1]()
+  await both
+  expect(put.mock.calls.map(([, init]) => init.body)).toEqual([{ sound: 's1' }, { sound: null }])
+  expect(wrapper.get('[data-reward="r2"] .p-multiselect').text()).toContain(t('sound.silent'))
+})
+
 it('serializes back-to-back media rule updates and still exposes legacy rules on the check-in reward', async () => {
   slots = { 'reward.r-checkin': 's1' }
   const wrapper = await mountPage()

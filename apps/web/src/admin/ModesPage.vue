@@ -8,7 +8,7 @@
         <span>{{ t('modes.obsDown') }}</span>
         <RouterLink to="/settings/connections#obs" class="p-button p-button-sm p-button-secondary">{{ t('modes.connect') }}</RouterLink>
       </p>
-      <p v-if="failed" role="alert" class="page-error">{{ failed }}</p>
+      <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <div class="head">
         <h3 id="modes-heading" class="sr-only">{{ t('pages.modes.name') }}</h3>
         <!-- A disabled button gets no pointer events, so the reason is on its wrapper. -->
@@ -60,6 +60,7 @@ import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, client } from './api'
 import FullPage from './FullPage.vue'
+import LoadFailed from './LoadFailed.vue'
 import ModeDialog from './ModeDialog.vue'
 import { MAX_MODES, missingIn, type Mode, type Playlist, summaryOf } from './modes'
 import { obsConnected } from './status'

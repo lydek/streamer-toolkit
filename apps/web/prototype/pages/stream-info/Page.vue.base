@@ -1,7 +1,7 @@
 <template>
   <!-- 直播資訊: the title, category, tags and language viewers see on Twitch, read from it and written back. -->
   <FullPage>
-    <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+    <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="reload" />
     <!-- What is on Twitch now and the templates per mode are not set at once: one at a time, the tab naming each. -->
     <Tabs v-model:value="section" class="page-sections">
       <TabList>
@@ -100,6 +100,7 @@ import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import LoadFailed from './LoadFailed.vue'
 import { servicesDown } from './status'
 import { keepFocus, nextRow, secondPress } from './page'
 import { errorToast, successToast } from './toasts'
@@ -210,7 +211,7 @@ async function save() {
   await keepFocus(() => updateButton.value?.$el)
 }
 
-const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
+const { failed: loadFailed, invalidate: infoWritten, reload } = useReloadOnTwitchReady(
   () => api(client.GET('/api/admin/stream-info')),
   (info) => {
     // A reread never replaces what has been typed but not saved.

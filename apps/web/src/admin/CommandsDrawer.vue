@@ -4,7 +4,7 @@
     </template>
     <template #now>
       <!-- The timers and the automatic greetings, each switched on or off as on their pages. -->
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
       <template v-else>
         <h3>{{ t('pages.timers.name') }}</h3>
         <p v-if="!timers">{{ t('app.loading') }}</p>
@@ -50,6 +50,7 @@ import { useDrawer } from './drawer'
 import { useHomeDrawer } from './homeDrawer'
 import { keepFocusWhile } from './page'
 import { latestOnly } from './latest'
+import LoadFailed from './LoadFailed.vue'
 
 type Timer = Schemas['BotTimerView']
 type Greetings = Schemas['BotGreetings']

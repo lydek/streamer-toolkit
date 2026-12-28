@@ -193,6 +193,7 @@
               {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>{{ t('app.listSeparator') }}<code>!replay</code>
             </p>
           </FormPanel>
+          <LoadFailed v-else-if="settingsFailed" :message="settingsFailed" @retry="loadSettings" />
         </TabPanel>
         </TabPanels>
       </Tabs>
@@ -421,6 +422,7 @@ function command(name: Command) {
 // The settings as saved. PUT takes them all, so each save sends the other one as it is now; leaving the page waits
 // for a save still running and stays when it fails.
 const loaded = ref(false)
+const settingsFailed = ref('')
 const savedBuffer = ref(0)
 const savedSkipLabeled = ref(true)
 const save = (patch: Partial<Schemas['ClipSettings']>) =>
@@ -450,8 +452,9 @@ async function loadSettings() {
     savedBuffer.value = s.bufferSecs
     savedSkipLabeled.value = s.skipLabeled
     loaded.value = true
+    settingsFailed.value = ''
   } catch (e) {
-    toast.add(errorToast(message(e)))
+    settingsFailed.value = message(e)
   }
 }
 

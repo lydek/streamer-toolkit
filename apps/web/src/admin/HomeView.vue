@@ -56,7 +56,8 @@
 
       <section id="tiles" ref="tilesEl" tabindex="-1" :aria-label="t('home.tiles')">
         <!-- The tiles wait for the update notice too, so its arrival moves nothing. -->
-        <p v-if="!modules || !updateRead">{{ loadFailed ? t('home.loadFailed') : t('app.loading') }}</p>
+        <LoadFailed v-if="!modules && loadFailed" :message="t('home.loadFailed')" @retry="run(async () => {})" />
+        <p v-else-if="!modules || !updateRead">{{ t('app.loading') }}</p>
         <!-- One per stage: a save still running for another stage cannot move focus or announce here. -->
         <ArrangeTiles
           v-else-if="arranging"
@@ -127,7 +128,7 @@
                 <RouterLink v-if="waiting" to="/redemptions" :aria-label="masking ? t('app.labelled', { label: t('home.unfulfilledAll'), value: moduleName('fulfill') }) : undefined">{{ masking ? t('home.unfulfilledAll') : t('home.unfulfilledCount', { n: waiting }) }}</RouterLink>
                 <BlockClose :name="moduleName('fulfill')" expand-id="fulfill" @close="closeBlock('fulfill')" />
               </div>
-              <p v-if="unfulfilled.state === 'failed'" role="alert">{{ t('redemption.loadFailed') }}</p>
+              <LoadFailed v-if="unfulfilled.state === 'failed'" :message="t('redemption.loadFailed')" @retry="loadUnfulfilled" />
               <p v-else-if="unfulfilled.state === 'loading'">{{ t('app.loading') }}</p>
               <RedemptionList v-else-if="unfulfilled.state === 'ready' && !maskedNumber('fulfill')" :records="unfulfilled.items" :empty="t('home.noUnfulfilled')" layout="rows" />
             </section>
@@ -136,7 +137,7 @@
                 <h2 id="feed-heading">{{ moduleName('feed') }}</h2>
                 <BlockClose :name="moduleName('feed')" expand-id="feed" @close="closeBlock('feed')" />
               </div>
-              <p v-if="feed.state === 'failed'" role="alert">{{ t('feed.loadFailed') }}</p>
+              <LoadFailed v-if="feed.state === 'failed'" :message="t('feed.loadFailed')" @retry="loadFeed" />
               <p v-else-if="feed.state === 'loading'">{{ t('app.loading') }}</p>
               <template v-else-if="feed.state === 'ready'">
                 <p v-if="!feed.items.length">{{ t('feed.empty') }}</p>
@@ -217,15 +218,15 @@
     <ConnectionsDrawer v-if="seen.has('connections')" :overview="overview" :live="live" />
     <ChatDrawer v-if="seen.has('chat')" v-model:log="chatLog" :title="moduleName('chat')" :broadcaster-id="broadcasterId" :disconnected="live.status === 'failed'" />
     <AlertsDrawer v-if="seen.has('alerts')" :title="moduleName('alerts')" />
-    <RedemptionDrawer v-if="seen.has('redemption')" :title="moduleName('redemption')" :recent="recent" />
-    <CheckinDrawer v-if="seen.has('checkin')" :title="moduleName('checkin')" :today="checkinToday" />
+    <RedemptionDrawer v-if="seen.has('redemption')" :title="moduleName('redemption')" :recent="recent" @retry="loadRecent" />
+    <CheckinDrawer v-if="seen.has('checkin')" :title="moduleName('checkin')" :today="checkinToday" @retry="loadCheckinToday" />
     <!-- 呈現佇列 opens a drawer like the other tiles: one queue per overlay, each with its own skip and clear. -->
     <AppDrawer id="queue" :title="moduleName('queue')">
       <template #now>
         <QueueArea v-for="queueStage in QUEUE_STAGES" :key="queueStage" :stage="queueStage" :status="queueOf(queueStage)" />
       </template>
     </AppDrawer>
-    <SoundDrawer v-if="seen.has('sound')" :title="moduleName('sound')" :sounds="sounds" />
+    <SoundDrawer v-if="seen.has('sound')" :title="moduleName('sound')" :sounds="sounds" @retry="loadSounds" />
     <SceneDrawer v-if="seen.has('scene')" :title="moduleName('scene')" :live="live" />
     <MixerDrawer v-if="seen.has('mixer')" :title="moduleName('mixer')" :live="live" />
     <CounterDrawer v-if="seen.has('counter')" :title="moduleName('counter')" :counters="live.counters" />
@@ -242,7 +243,7 @@
     <CommandsDrawer v-if="seen.has('commands')" :title="moduleName('commands')" @changed="loadTimers" />
     <SongsDrawer v-if="seen.has('songs')" :title="moduleName('songs')" :changed="songsChanged" />
     <ShoutoutDrawer v-if="seen.has('shoutouts')" :title="moduleName('shoutouts')" :live="live" />
-    <ViewersDrawer v-if="seen.has('viewers')" :title="moduleName('viewers')" :viewers="newViewers" />
+    <ViewersDrawer v-if="seen.has('viewers')" :title="moduleName('viewers')" :viewers="newViewers" @retry="loadNewViewers" />
     <AppDrawer id="chat-filter" :title="moduleName('chat-filter')" full-page="/chat-filter">
       <template #now>
         <p>{{ t('chatFilter.tile') }}</p>
@@ -312,6 +313,7 @@ import UpdateNotice from './UpdateNotice.vue'
 import ProfileDone from './ProfileDone.vue'
 import { profileWrite, switchProfile, useProfiles } from './profiles'
 import { MASKED } from './units'
+import LoadFailed from './LoadFailed.vue'
 import { WS_RETRY_MS } from '../overlay/socket'
 
 // A drawer mounts when it first opens (`seen`) and stays mounted from then on, keeping its state. Its code loads once

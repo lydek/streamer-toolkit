@@ -495,7 +495,7 @@
     "applied": "使用中",
     "replay": "重播預覽動畫",
     "show": "預覽「{name}」",
-    "loadFailed": "無法取得目前使用的樣板，重新選一次會再試。",
+    "loadFailed": "無法取得目前使用的樣板。",
     "templates": {
       "default": "預設",
       "compact": "精簡單行",

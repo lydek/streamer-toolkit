@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import Select from 'openvue/select'
 import { shareModules } from './features'
@@ -90,6 +90,80 @@ async function open() {
 }
 
 const button = (w: Awaited<ReturnType<typeof open>>, label: string) => w.findAll('button').find((b) => b.text() === label || b.attributes('aria-label') === label)!
+
+it('takes the load error away once the live connection brought the board and the song list again', async () => {
+  const answer = vi.mocked(client.GET).getMockImplementation()!
+  vi.mocked(client.GET).mockImplementation(((path: string) => (path === '/api/admin/song-list' ? fail('songs.storage_failed') : (answer as (path: string) => unknown)(path))) as never)
+  const w = await open()
+  expect(w.get('[role="alert"]').text()).toContain(errorMessage('songs.storage_failed'))
+  const changed = async () => {
+    FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'songs.changed', id: 'e', version: 1, seq: 2, occurredAt: '', source: 'system', payload: {} }) })
+    await flushPromises()
+  }
+  await changed()
+  expect(w.find('[role="alert"]').exists()).toBe(true)
+  vi.mocked(client.GET).mockImplementation(answer)
+  await changed()
+  expect(w.find('[role="alert"]').exists()).toBe(false)
+})
+
+it('goes by the newest read of the song list, whatever an older one says after it', async () => {
+  const answer = vi.mocked(client.GET).getMockImplementation() as unknown as (path: string) => Promise<unknown>
+  const answers: ((good: boolean) => Promise<void>)[] = []
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    path === '/api/admin/song-list'
+      ? new Promise((r) => {
+          answers.push(async (good) => {
+            r(await (good ? answer(path) : fail('songs.storage_failed')))
+            await flushPromises()
+          })
+        })
+      : answer(path)) as never)
+  const w = await open()
+  const changed = async () => {
+    FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'songs.changed', id: 'e', version: 1, seq: 2, occurredAt: '', source: 'system', payload: {} }) })
+    await flushPromises()
+  }
+  // The first read fails after a newer one brought the list: nothing is wrong on screen.
+  await changed()
+  await answers[1](true)
+  await answers[0](false)
+  expect(w.find('[role="alert"]').exists()).toBe(false)
+  w.unmount()
+
+  // The first read failed; of the next two the newer fails too, so the older one's good answer is not shown.
+  answers.length = 0
+  const again = await open()
+  await answers[0](false)
+  await changed()
+  await changed()
+  await answers[2](false)
+  await answers[1](true)
+  expect(again.find('[role="alert"]').exists()).toBe(true)
+})
+
+it.each([
+  ['the board', '/api/admin/song-requests'],
+  ['the song list', '/api/admin/song-list'],
+])('says that %s could not be read when the live connection asks again before the first answer', async (_, wanted) => {
+  const answer = vi.mocked(client.GET).getMockImplementation() as unknown as (path: string) => Promise<unknown>
+  const refuse: (() => void)[] = []
+  vi.mocked(client.GET).mockImplementation(((path: string) => (path === wanted ? new Promise((r) => refuse.push(() => r(fail('songs.storage_failed')))) : answer(path))) as never)
+  const w = await open()
+  FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'songs.changed', id: 'e', version: 1, seq: 2, occurredAt: '', source: 'system', payload: {} }) })
+  await flushPromises()
+  expect(refuse).toHaveLength(2)
+  refuse.forEach((r) => r())
+  await flushPromises()
+  expect(w.get('[role="alert"]').text()).toContain(errorMessage('songs.storage_failed'))
+
+  // 重試 reads both again.
+  vi.mocked(client.GET).mockImplementation(answer as never)
+  await w.get('[role="alert"] button').trigger('click')
+  await flushPromises()
+  expect(w.find('[role="alert"]').exists()).toBe(false)
+  expect(w.get('[data-singing]').text()).toContain('晴天')
+})
 
 it('shows the song being sung, the queue in order and what was sung', async () => {
   const w = await open()

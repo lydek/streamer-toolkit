@@ -6,7 +6,7 @@
       <component :is="compact ? 'h3' : 'h2'" :id="headingId">{{ t('alerts.recent.title') }}</component>
       <span v-if="!compact" class="muted hint">{{ t('alerts.recent.replayHint') }}</span>
     </div>
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="load" />
     <p v-else-if="recent && !shown.length" class="muted">{{ t('alerts.recent.empty') }}</p>
     <!-- A table in a card, as the prototype; one outcome per alert, as the Host records it. -->
     <div v-else-if="recent" class="tbl-wrap">
@@ -33,7 +33,7 @@
               </span>
             </td>
             <td class="end">
-              <Button :label="t('alerts.recent.replay')" icon="pi pi-replay" text size="small" :disabled="busy === r.id" @click="replay(r.id)" />
+              <Button :label="t('alerts.recent.replay')" icon="pi pi-replay" text size="small" :disabled="busy.has(r.id)" @click="replay(r.id)" />
             </td>
           </tr>
         </tbody>
@@ -54,7 +54,9 @@ import { alertTitle } from '../overlay/alerts/alerts'
 import { ApiError, type Schemas, api, client } from './api'
 import { errorToast, infoToast } from './toasts'
 import { useLiveEvents } from './liveState'
+import { keepFocusWhile } from './page'
 import { useSteadyRows } from './steadyRows'
+import LoadFailed from './LoadFailed.vue'
 import { formatClock } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
 
@@ -73,7 +75,9 @@ const recent = shallowRef<Schemas['RecentAlertBody'][]>()
 // New alerts wait while the list is in use, so 重播 never plays another one.
 const { rows: shown, on } = useSteadyRows(() => (props.compact ? recent.value?.slice(0, COMPACT_ROWS) : recent.value) ?? [], (r) => r.id)
 const failed = ref('')
-const busy = ref<string>()
+// Every alert whose replay is on its way: a click on another row must not end the wait of the first.
+const busy = ref(new Set<string>())
+keepFocusWhile(() => [...busy.value].join())
 
 type Rows = Schemas['RecentAlertBody'][]
 // While the latest read is under way, what is pushed: its answer may be older, so these are applied to it again.
@@ -134,7 +138,7 @@ const say = (text: string, error: boolean) =>
   props.notify ? props.notify(text, error) : toast.add(error ? errorToast(text) : infoToast(text))
 
 async function replay(id: string) {
-  busy.value = id
+  busy.value.add(id)
   try {
     await api(client.POST('/api/admin/alerts/recent/{id}/replay', { params: { path: { id } } }))
     say(t('alerts.recent.replayed'), false)
@@ -142,7 +146,7 @@ async function replay(id: string) {
   } catch (e) {
     say(e instanceof ApiError ? errorMessage(e.code) : String(e), true)
   } finally {
-    busy.value = undefined
+    busy.value.delete(id)
   }
 }
 </script>

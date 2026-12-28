@@ -17,6 +17,7 @@ const calls = vi.hoisted(() => ({
   log: vi.fn(),
   periods: [] as unknown[],
   bots: [] as string[],
+  gaps: [] as (() => Promise<unknown>)[],
   listener: undefined as ((msg: Incoming) => void) | undefined,
   connection: undefined as { value: { status: string; lastSeq: number } } | undefined,
 }))
@@ -36,6 +37,7 @@ vi.mock('./api', async (original) => ({
       if (path === '/api/admin/chat/log') return calls.log(init?.params?.query)
       if (path === '/api/admin/chat/periods') return Promise.resolve(calls.periods)
       if (path === '/api/admin/chat/bots') return Promise.resolve(calls.bots)
+      if (path === '/api/admin/chat/gaps') return calls.gaps.shift()?.() ?? Promise.resolve([])
       return Promise.resolve([])
     },
   },
@@ -80,6 +82,7 @@ beforeEach(() => {
   calls.log.mockReset()
   calls.periods = [PERIOD]
   calls.bots = []
+  calls.gaps = []
   feed.alertFeed.value = []
   feed.alertHistoryFailed.value = false
 })
@@ -117,6 +120,23 @@ const live = (n: number): Extract<Incoming, { type: 'chat.message' }> => ({
 })
 
 describe('ChatLogPage', () => {
+  it('reads what is missing again when asked, and an older failure changes nothing after', async () => {
+    let failLate!: () => void
+    calls.gaps = [() => Promise.reject(new Error('down')), () => new Promise((_, reject) => (failLate = () => reject(new Error('down'))))]
+    const wrapper = await setup()
+    const notice = () => wrapper.findAll('.load-failed').find((n) => n.text().includes(i18n.global.t('chat.gapsFailed')))
+    const retry = notice()!.get('button')
+    await retry.trigger('click')
+    vi.useFakeTimers()
+    calls.listener!(snapshot())
+    await vi.advanceTimersByTimeAsync(1000)
+    vi.useRealTimers()
+    expect(notice()).toBeUndefined()
+    failLate()
+    await flushPromises()
+    expect(notice()).toBeUndefined()
+  })
+
   it('hides bot messages until 隱藏機器人 is unticked', async () => {
     calls.bots = ['fan']
     const wrapper = await openPeriod()

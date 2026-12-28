@@ -63,7 +63,7 @@
       </div>
       <div class="sheet-actions buttons">
         <Button :label="t('viewers.delete')" severity="danger" text :disabled="busy" @click="askRemove" />
-        <label class="test"><Checkbox :model-value="viewer.test" binary :disabled="busy" @update:model-value="markTest" />{{ t('viewers.roles.test') }}</label>
+        <label class="test"><Checkbox :model-value="switches.of(viewer.twitch_user_id, viewer.test)" binary :disabled="busy" @update:model-value="markTest" />{{ t('viewers.roles.test') }}</label>
         <Button :label="t('viewers.close')" severity="secondary" @click="dialog?.close()" />
       </div>
       <!-- Inside the dialog, so it opens over it. -->
@@ -89,7 +89,7 @@ import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import ViewerAvatar from './ViewerAvatar.vue'
 import ViewerHistory from './ViewerHistory.vue'
 import limits from '../api/limits.json'
-import { keepFocusWhile } from './page'
+import { useSwitchValues } from './switchValues'
 
 /** `changed`: something the viewer list shows may differ now; `removed`: the viewer left the list. */
 const emit = defineEmits<{ changed: []; removed: [] }>()
@@ -233,10 +233,11 @@ async function member(groupId: string, on: boolean) {
   addGroup.value?.$el.focus()
 }
 
+const switches = useSwitchValues()
 const markTest = (test: boolean) =>
-  change(async (v) => {
+  switches.click(viewer.value!.twitch_user_id, test, () => change(async (v) => {
     await api(client.PUT('/api/admin/viewers/{twitch_user_id}/test', { params: { path: { twitch_user_id: v.twitch_user_id } }, body: { test } }))
-  })
+  }))
 
 function askRemove() {
   const v = viewer.value!

@@ -1,6 +1,6 @@
 <template>
   <FullPage tile="checkin" overlay="checkin" :status="t('cardStyle.summary')">
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="load" />
     <p v-else-if="!form">{{ t('app.loading') }}</p>
     <form v-else class="split" @submit.prevent="save">
       <FormPanel class="style-panel">
@@ -165,6 +165,7 @@ import FilePick from './FilePick.vue'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import LoadFailed from './LoadFailed.vue'
 import { keepFocus } from './page'
 import { errorToast, successToast } from './toasts'
 import VarInput from './VarInput.vue'
@@ -217,6 +218,7 @@ async function load() {
     packs.value = installed
     saved.value = JSON.stringify(style)
     form.value = style
+    failed.value = ''
   } catch (e) {
     failed.value = message(e)
   }

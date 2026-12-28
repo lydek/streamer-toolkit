@@ -25,7 +25,7 @@
             />
             <span class="choice">
               <Checkbox
-                :model-value="status?.shuffle ?? false"
+                :model-value="switches.of('shuffle', status?.shuffle ?? false)"
                 input-id="player-shuffle"
                 binary
                 :disabled="!status"
@@ -128,6 +128,7 @@ import { type Schemas, api, client } from './api'
 import { formatLength } from '../clock'
 import { playerLine } from './music'
 import { EMPTY } from './units'
+import { useSwitchValues } from './switchValues'
 
 const props = defineProps<{
   /** The latest `bgm.player` event; `undefined` until the live connection has it. */
@@ -195,12 +196,16 @@ function drag(e: Event) {
   seekDraft.value = Number((e.target as HTMLInputElement).value)
 }
 
+const switches = useSwitchValues()
+
 async function saveOptions(volume: number, shuffle: boolean) {
   try {
     await api(client.PUT('/api/admin/music/player/options', { body: { volume, shuffle } }))
   } catch (e) {
     volumeDraft.value = undefined
     emit('error', e)
+    // The box shows what the player has again.
+    await switches.click('shuffle', shuffle, async () => {})
   }
 }
 </script>
