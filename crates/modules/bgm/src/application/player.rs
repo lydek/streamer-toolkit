@@ -61,7 +61,8 @@ pub struct PlayerStatus {
     pub volume: u8,
     /// `None` once the player is used by hand, and while stopped.
     pub rule: Option<PlayingRule>,
-    /// The track's place in this run's play order, from 0; `None` while stopped.
+    /// The track's place in this run's play order, from 0; `None` while stopped, and once it was taken out of the
+    /// playlist.
     pub track_index: Option<u32>,
     pub track_count: Option<u32>,
 }
@@ -94,6 +95,9 @@ struct Inner {
     /// Track IDs in this run's play order.
     order: Vec<String>,
     index: usize,
+    /// The track playing was taken out of the playlist: it plays to its end, and `index` is the place of the track
+    /// after it (the length of `order`: none is, so the playlist starts over).
+    removed: bool,
     track: Option<NowPlaying>,
     /// The position when the clock last stopped or started.
     offset_ms: u64,
@@ -133,6 +137,7 @@ impl Inner {
         self.track = None;
         self.order.clear();
         self.index = 0;
+        self.removed = false;
         self.offset_ms = 0;
         self.since = None;
         self.rule = None;
@@ -170,6 +175,7 @@ impl BgmPlayer {
                 playlist: None,
                 order: Vec::new(),
                 index: 0,
+                removed: false,
                 track: None,
                 offset_ms: 0,
                 since: None,
@@ -241,7 +247,7 @@ impl BgmPlayer {
                 id: r.id.clone(),
                 name: r.name.clone(),
             }),
-            track_index: playing.then_some(inner.index as u32),
+            track_index: (playing && !inner.removed).then_some(inner.index as u32),
             track_count: playing.then_some(inner.order.len() as u32),
         }
     }
@@ -284,7 +290,8 @@ impl BgmPlayer {
                         inner.since = None;
                         inner.sync(now);
                     } else {
-                        let back = inner.index.checked_sub(1).unwrap_or(inner.order.len() - 1);
+                        let back = (inner.index.checked_sub(1))
+                            .unwrap_or(inner.order.len().saturating_sub(1));
                         self.start_at(&mut inner, back, false, now);
                     }
                 }
@@ -437,6 +444,7 @@ impl BgmPlayer {
         match playing.filter(|id| order.contains(id)) {
             Some(id) => {
                 inner.index = order_around(&mut order, &id, bgm.shuffle);
+                inner.removed = false;
                 inner.order = order;
                 inner.playlist = Some(playlist);
                 inner.state = PlayState::Playing;
@@ -460,6 +468,7 @@ impl BgmPlayer {
             };
             if let Some(track) = self.playable(&bgm, &inner.order[i]) {
                 inner.index = i;
+                inner.removed = false;
                 inner.track = Some(track);
                 inner.offset_ms = 0;
                 inner.since = None;
@@ -484,7 +493,7 @@ impl BgmPlayer {
 
     /// The next track; after the last one the playlist starts over in a fresh order, picking up edits.
     fn advance(&self, inner: &mut Inner, now: Instant) {
-        let next = inner.index + 1;
+        let next = inner.index + usize::from(!inner.removed);
         if next < inner.order.len() {
             self.start_at(inner, next, true, now);
             return;
@@ -568,11 +577,76 @@ impl BgmPlayer {
             && let Some(track) = inner.track.clone()
             && let Some(mut order) = inner.playlist.as_deref().and_then(|p| play_order(&bgm, p))
         {
-            inner.index = order_around(&mut order, &track.id, shuffle);
+            // A track taken out stays out: the one that follows it keeps doing so.
+            let around = match inner.removed {
+                true => inner.order.get(inner.index).cloned(),
+                false => Some(track.id),
+            };
+            inner.index = match around {
+                Some(id) => order_around(&mut order, &id, shuffle),
+                None => order.len(),
+            };
             inner.order = order;
         }
         self.publish(&inner);
         Ok(())
+    }
+
+    /// Saves an edit of the playlists and takes the songs of the one running into the run at once. The track playing
+    /// goes on; taken out of the list, it plays to its end and the one that came after its old place follows.
+    /// Shuffled, the run keeps its order and new songs join its end.
+    pub fn edit_playlists(
+        &self,
+        edit: impl FnOnce(&BgmService) -> Result<(), BgmError>,
+    ) -> Result<(), BgmError> {
+        // Held over the save: a track ending meanwhile must not start one that was just taken out.
+        let mut inner = self.lock();
+        edit(&self.service)?;
+        self.take_edit(&mut inner);
+        Ok(())
+    }
+
+    fn take_edit(&self, inner: &mut Inner) {
+        let (Some(playlist), Some(current)) = (
+            inner.playlist.clone(),
+            inner.track.as_ref().map(|t| t.id.clone()),
+        ) else {
+            return;
+        };
+        let bgm = settings::load(self.service.data_dir()).bgm;
+        let Some(mut order) = play_order(&bgm, &playlist) else {
+            return;
+        };
+        // With no track left after the one taken out: a new round, but a shuffled one first plays what was added.
+        let mut then = order.len();
+        if bgm.shuffle {
+            let mut old = inner.order.clone();
+            // Taken out and put back while it plays: at its old place, or the songs after it would be passed over.
+            if inner.removed {
+                old.insert(inner.index, current.clone());
+            }
+            let added = order.iter().filter(|id| !old.contains(id));
+            then -= added.clone().count();
+            order = (old.iter().filter(|id| order.contains(id)))
+                .chain(added)
+                .cloned()
+                .collect();
+        }
+        match order.iter().position(|id| *id == current) {
+            Some(i) => {
+                inner.index = i;
+                inner.removed = false;
+            }
+            None => {
+                let after = inner.index + usize::from(!inner.removed);
+                inner.index = (inner.order.iter().skip(after))
+                    .find_map(|id| order.iter().position(|o| o == id))
+                    .unwrap_or(then);
+                inner.removed = true;
+            }
+        }
+        inner.order = order;
+        self.publish(inner);
     }
 }
 

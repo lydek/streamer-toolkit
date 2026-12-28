@@ -102,6 +102,7 @@
           :key="track.id"
           :track="track"
           :playlists="library.playlists"
+          :save-playlists="(ids) => save.playlists(track.id, ids)"
           @changed="load"
           @deleted="deleted"
           @error="report"
@@ -154,6 +155,9 @@
             v-for="p in items"
             :key="p.id"
             :playlist="p"
+            :tracks="library.tracks"
+            :fresh="p.id === fresh"
+            :save-songs="(edit) => save.songs(p.id, edit)"
             @changed="load"
             @deleted="playlistDeleted"
             @error="report"
@@ -188,6 +192,7 @@ import { addOverlay, obsProblems, overlayRows, useObsSources } from '../../../sr
 import { latestOnly } from '../../../src/admin/latest'
 import { keepFocus } from '../../../src/admin/page'
 import PlaylistRow from '../../../src/admin/PlaylistRow.vue'
+import { playlistSaver } from '../../../src/admin/playlistSongs'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import ShownList from '../../../src/admin/ShownList.vue'
 import SceneRules from './SceneRules.vue'
@@ -207,6 +212,8 @@ const importErrors = ref<string[]>([])
 const busy = ref(false)
 const newName = ref('')
 const creating = ref(false)
+// The playlist just made: its row opens at once, and goes on to picking its songs.
+const fresh = ref<string>()
 const addingPlaylist = ref(false)
 const addPlaylistBtn = ref<{ $el: HTMLElement }>()
 const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
@@ -307,9 +314,7 @@ const load = latestOnly(
   (now) => {
     library.value = now
     failed.value = ''
-  },
-  (e) => (failed.value = e instanceof ApiError ? errorMessage(e.code) : t('music.loadFailed')),
-)
+const save = playlistSaver(library, load, report)
 
 /** Loads the library, then measures the tracks without a length and shows them once saved. */
 async function refresh() {
@@ -347,9 +352,13 @@ async function create() {
     const made = await api(client.POST('/api/admin/music/playlists', { body: { name: newName.value } }))
     newName.value = ''
     await closeAddPlaylist()
+    fresh.value = made?.id
     await load()
     playlistList.value?.reveal((p) => p.id === made?.id)
-    void revealFocus(() => document.querySelector<HTMLElement>(`[aria-controls="playlist-detail-${made?.id}"]`))
+    // Drawn by now; drawn again after a search or a page turn, it is a row like any other.
+    await nextTick()
+    await nextTick()
+    fresh.value = undefined
   } catch (e) {
     report(e)
   } finally {

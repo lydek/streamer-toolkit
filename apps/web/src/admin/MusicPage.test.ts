@@ -16,6 +16,10 @@ const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
 vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
+// jsdom has no dialogs; a playlist just made opens its song picker.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true
+}
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 const fail = (code: string, status: number) => Promise.resolve({ error: { code }, response: new Response(null, { status }) })
 
@@ -182,8 +186,8 @@ describe('MusicPage', () => {
         }),
     )
     const wrapper = await page('playlists')
-    await wrapper.get('tbody.playlist .row-actions button').trigger('click')
-    const input = wrapper.get('#playlist-name-p1')
+    await wrapper.get('tbody.playlist .opener').trigger('click')
+    const input = wrapper.get('tbody.playlist .name-input')
     await input.setValue('Renamed')
     await input.trigger('blur')
     await flushPromises()

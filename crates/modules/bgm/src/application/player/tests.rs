@@ -554,3 +554,108 @@ async fn a_play_command_waits_until_the_test_is_sent() {
     play.unwrap().join().unwrap();
     assert!(played.load(Ordering::SeqCst));
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_edit_of_the_playlist_takes_effect_at_once_and_a_removed_track_finishes() {
+    let rig = Rig::new(&[Some(1000); 4], true);
+    let [a, b, c, d] = [0, 1, 2, 3].map(|i| rig.tracks[i].clone());
+    let edit = |tracks: &[&String]| {
+        let tracks = tracks.iter().map(|t| (*t).clone()).collect();
+        rig.player
+            .edit_playlists(|s| s.set_tracks(&rig.playlist, tracks))
+            .unwrap();
+    };
+    rig.play().unwrap();
+    rig.player.command(Command::Next).unwrap();
+
+    edit(&[&d, &c, &b, &a]);
+    assert_eq!(rig.playing(), Some(b.clone()));
+    assert_eq!(rig.last().track_index, Some(2));
+
+    // Taken out with the one after it: it goes on, then the next one still there.
+    edit(&[&d, &b, &c, &a]);
+    edit(&[&d, &a]);
+    assert_eq!(rig.playing(), Some(b.clone()));
+    assert_eq!(
+        (rig.last().track_index, rig.last().track_count),
+        (None, Some(2))
+    );
+    sleep(ms(1001)).await;
+    assert_eq!(rig.playing(), Some(a.clone()));
+    assert_eq!(rig.last().track_index, Some(1));
+
+    // The last one taken out: the playlist starts over after it.
+    edit(&[&d, &c]);
+    rig.player.command(Command::Next).unwrap();
+    assert_eq!(rig.playing(), Some(d.clone()));
+
+    // Everything taken out: it finishes and the music stops.
+    edit(&[]);
+    assert_eq!(rig.playing(), Some(d));
+    sleep(ms(1001)).await;
+    assert_eq!(rig.last().state, PlayState::Stopped);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shuffled_run_keeps_its_order_through_an_edit() {
+    let rig = Rig::new(&[Some(1000); 4], true);
+    rig.player.set_options(50, true).unwrap();
+    rig.play().unwrap();
+    let first = rig.playing().unwrap();
+    let order = rig.player.lock().order.clone();
+    let mut tracks = rig.tracks.clone();
+    tracks.retain(|t| *t != order[1]);
+    let edit = |tracks| {
+        rig.player
+            .edit_playlists(|s| s.set_tracks(&rig.playlist, tracks))
+    };
+    edit(tracks).unwrap();
+    assert_eq!(rig.playing(), Some(first));
+    assert_eq!(
+        rig.player.lock().order,
+        [&order[0], &order[2], &order[3]].map(Clone::clone)
+    );
+
+    // The last of the round taken out while a track is added: the round still plays the added one.
+    rig.player.command(Command::Previous).unwrap();
+    assert_eq!(rig.playing(), Some(order[3].clone()));
+    edit(vec![order[0].clone(), order[1].clone(), order[2].clone()]).unwrap();
+    sleep(ms(1001)).await;
+    assert_eq!(rig.playing(), Some(order[1].clone()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_track_taken_out_and_put_back_while_it_plays_keeps_its_place_in_a_shuffled_run() {
+    let rig = Rig::new(&[Some(1000); 4], true);
+    rig.player.set_options(50, true).unwrap();
+    rig.play().unwrap();
+    rig.player.command(Command::Next).unwrap();
+    let order = rig.player.lock().order.clone();
+    let edit = |tracks| {
+        rig.player
+            .edit_playlists(|s| s.set_tracks(&rig.playlist, tracks))
+            .unwrap();
+    };
+    let mut without = rig.tracks.clone();
+    without.retain(|t| *t != order[1]);
+    edit(without);
+    edit(rig.tracks.clone());
+    assert_eq!(rig.player.lock().order, order);
+    assert_eq!(rig.last().track_index, Some(1));
+    sleep(ms(1001)).await;
+    assert_eq!(rig.playing(), Some(order[2].clone()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_track_deleted_from_the_library_leaves_the_run() {
+    let rig = Rig::new(&[Some(1000); 3], true);
+    rig.play().unwrap();
+    let delete = |i: usize| {
+        rig.player
+            .edit_playlists(|s| s.delete(&rig.tracks[i]))
+            .unwrap();
+        (rig.last().track_index, rig.last().track_count)
+    };
+    assert_eq!(delete(1), (Some(0), Some(2)));
+    assert_eq!(delete(0), (None, Some(1)));
+}

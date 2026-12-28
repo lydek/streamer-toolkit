@@ -196,6 +196,7 @@ pub fn start(
         http::set_duration,
         http::delete_track,
         http::set_playlists,
+        http::set_playlist_tracks,
         http::create_playlist,
         http::rename_playlist,
         http::delete_playlist,

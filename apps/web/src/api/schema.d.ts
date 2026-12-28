@@ -2018,6 +2018,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/music/playlists/{id}/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces a playlist's songs: added, removed and reordered in one save. A run of the playlist takes it up at once. */
+        put: operations["set_playlist_tracks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/music/scene-rules": {
         parameters: {
             query?: never;
@@ -7822,6 +7839,10 @@ export interface components {
         PlaylistName: {
             /** @description 1–100 characters after trimming. */
             name: string;
+        };
+        PlaylistTracks: {
+            /** @description The playlist's songs in play order, none twice. */
+            tracks: string[];
         };
         /** @description A choice and its votes so far (channel points votes included). `title` is raw Twitch text. */
         PollChoiceView: {
@@ -15343,6 +15364,56 @@ export interface operations {
                 content?: never;
             };
             /** @description `music.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `music.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_playlist_tracks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistTracks"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `music.invalid`: a track more than once */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `music.not_found`: no such playlist or track */
             404: {
                 headers: {
                     [name: string]: unknown;

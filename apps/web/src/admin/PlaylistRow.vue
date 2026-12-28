@@ -1,8 +1,24 @@
 <template>
   <tbody class="playlist">
     <tr>
-      <th scope="row" :data-label="t('music.playlists')">
-        <b>{{ name.value.value }}</b>
+      <th scope="row" :class="{ open }" :data-label="t('music.playlists')">
+        <!-- Opened, the name turns into its box: the arrow stays the same button, so it keeps the focus. -->
+        <span class="name-cell">
+          <button type="button" class="opener" :aria-expanded="open" :aria-controls="`playlist-detail-${playlist.id}`" :aria-label="t('music.songsOf', { name: name.value.value })" @click="open = !open">
+            <i class="pi" :class="open ? 'pi-chevron-down' : 'pi-chevron-right'" aria-hidden="true"></i>
+            <b v-if="!open">{{ name.value.value }}</b>
+          </button>
+          <InputText
+            v-if="open"
+            v-model="name.value.value"
+            class="name-input"
+            autocomplete="off"
+            :maxlength="limits.names.labelMax"
+            :aria-label="t('music.playlistName')"
+            @keydown.enter="name.commit()"
+            @blur="name.commit()"
+          />
+        </span>
       </th>
       <td :data-label="t('music.songsCol')" class="count">{{ t('music.count', { n: playlist.tracks.length }) }}</td>
       <td :data-label="t('music.usedInCol')">
@@ -13,15 +29,6 @@
       </td>
       <td class="end">
         <span class="row-actions">
-          <Button
-            icon="pi pi-pencil"
-            text
-            size="small"
-            :aria-label="t('music.rules.editFor', { name: name.value.value })"
-            :aria-expanded="editing"
-            :aria-controls="`playlist-detail-${playlist.id}`"
-            @click="toggleEdit"
-          />
           <Button
             ref="deleteButton"
             :aria-label="t('music.deleteFor', { name: name.value.value })"
@@ -35,21 +42,9 @@
       </td>
     </tr>
 
-    <tr v-show="editing || confirming" :id="`playlist-detail-${playlist.id}`" class="detail-row">
+    <tr v-show="open || confirming" :id="`playlist-detail-${playlist.id}`" class="detail-row">
       <td colspan="4">
         <div class="detail">
-          <div v-if="editing" class="field">
-            <label :for="`playlist-name-${playlist.id}`">{{ t('music.playlistName') }}</label>
-            <InputText
-              :id="`playlist-name-${playlist.id}`"
-              ref="nameInput"
-              v-model="name.value.value"
-              autocomplete="off"
-              :maxlength="limits.names.labelMax"
-              @keydown.enter="name.commit()"
-              @blur="name.commit()"
-            />
-          </div>
           <div v-if="confirming" class="confirm" role="group" :aria-label="t('music.delete')" @keydown.esc.prevent.stop="cancel">
             <p>{{ t('music.deletePlaylistNote') }}</p>
             <template v-if="playlist.used_by.length">
@@ -63,6 +58,7 @@
               <Button ref="cancelButton" :label="t('music.cancel')" text @click="cancel" />
             </div>
           </div>
+          <PlaylistSongs v-if="open" :playlist="playlist" :tracks="tracks" :fresh="fresh" :save="saveSongs" />
         </div>
       </td>
     </tr>
@@ -73,16 +69,22 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Tag from 'openvue/tag'
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import limits from '../api/limits.json'
+import PlaylistSongs from './PlaylistSongs.vue'
 
 // Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
 // while its save is on the way.
 const props = defineProps<{
   playlist: Schemas['MusicPlaylist']
+  /** The whole library, for the playlist's songs and those to add. */
+  tracks: Schemas['Track'][]
+  /** Just made: opens at once, ready for its first songs. */
+  fresh?: boolean
+  saveSongs: (edit: (ids: string[]) => string[]) => Promise<boolean>
   onChanged: () => unknown
   onDeleted: (playlist: Schemas['MusicPlaylist']) => unknown
   onError: (e: unknown) => unknown
@@ -98,15 +100,7 @@ const name = useDrawerSetting(nameSaved, async (v) => {
   void props.onChanged()
 })
 
-const editing = ref(false)
-const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
-async function toggleEdit() {
-  editing.value = !editing.value
-  if (editing.value) {
-    await nextTick()
-    nameInput.value?.$el.focus()
-  }
-}
+const open = ref(props.fresh)
 const confirming = ref(false)
 const busy = ref(false)
 const deleteButton = ref<{ $el: HTMLElement }>()
@@ -135,6 +129,52 @@ async function remove() {
 </script>
 
 <style scoped>
+/* A set share, so the columns stay put while the name turns into its box. */
+th {
+  width: 50%;
+}
+
+.name-cell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* The arrow and the name are one button, its text where a plain name would be. */
+.opener {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.opener:hover b {
+  text-decoration: underline;
+}
+
+.opener .pi {
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+}
+
+.name-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: 20rem;
+}
+
 .count {
   color: var(--p-text-muted-color);
   font-variant-numeric: tabular-nums;
@@ -171,13 +211,6 @@ async function remove() {
   padding: 0.5rem 0;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  max-width: 20rem;
-}
-
 .buttons {
   display: flex;
   flex-wrap: wrap;
@@ -189,10 +222,14 @@ async function remove() {
   margin: 0 0 0.5rem;
 }
 
-/* Narrow: the name is a labelled cell beside the count. */
+/* Narrow: the name is a labelled cell beside the count; opened, its box takes the line. */
 @container view (max-width: 45rem) {
-  .table.table.table tbody tr > th {
+  .table.table.table tbody tr > th:not(.open) {
     grid-column: auto;
+  }
+
+  th {
+    width: auto;
   }
 
   th::before {

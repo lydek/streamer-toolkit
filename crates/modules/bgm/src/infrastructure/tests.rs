@@ -316,6 +316,45 @@ async fn tracks_go_into_playlists_and_leave_them_when_deleted() {
 }
 
 #[tokio::test]
+async fn a_playlist_takes_its_songs_as_one_ordered_list() {
+    let tmp = tempfile::tempdir().unwrap();
+    let service = Arc::new(BgmService::new(tmp.path().to_path_buf()));
+    let a = service.import("a.wav", WAV).unwrap().id;
+    let b = service.import("b.wav", WAV).unwrap().id;
+    let list = service.create_playlist("Chat").unwrap().id;
+    let app = app(tmp.path());
+    let put = |id: &str, tracks: Value| {
+        let uri = format!("/api/admin/music/playlists/{id}/tracks");
+        with_json("PUT", &uri, json!({ "tracks": tracks }))
+    };
+    let saved = || service.library().playlists[0].tracks.clone();
+
+    let (status, _) = send(&app, put(&list, json!([b, a]))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(saved(), [b.clone(), a.clone()]);
+
+    for (id, tracks, status, code) in [
+        (list.as_str(), json!([a, a]), 400, "music.invalid"),
+        (list.as_str(), json!([a, "nope"]), 404, "music.not_found"),
+        (list.as_str(), json!("a"), 400, "music.invalid"),
+        ("nope", json!([a]), 404, "music.not_found"),
+    ] {
+        let (got, res) = send(&app, put(id, tracks)).await;
+        assert_eq!(got.as_u16(), status);
+        assert_eq!(json(res).await["code"], code);
+    }
+    assert_eq!(
+        saved(),
+        [b.clone(), a.clone()],
+        "a refused edit saves nothing"
+    );
+
+    let (status, _) = send(&app, put(&list, json!([]))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert!(saved().is_empty());
+}
+
+#[tokio::test]
 async fn music_files_answer_byte_ranges() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_path_buf();
@@ -480,6 +519,20 @@ async fn the_player_is_controlled_over_the_api_and_reports_on_the_bus() {
             .0,
         StatusCode::NO_CONTENT
     );
+    // A track put into the playlist running joins the run at once.
+    let added = json(send(&app, upload("b.wav", WAV)).await.1).await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    send(
+        &app,
+        with_json(
+            "PUT",
+            &format!("/api/admin/music/{added}/playlists"),
+            json!({"playlists": [playlist]}),
+        ),
+    )
+    .await;
 
     let mut last = Value::Null;
     while let Ok(text) = events.try_recv() {
@@ -496,6 +549,7 @@ async fn the_player_is_controlled_over_the_api_and_reports_on_the_bus() {
     assert_eq!(p["playlist"], playlist.as_str());
     assert_eq!(p["track"]["url"], format!("/music/{id}").as_str());
     assert_eq!(p["track"]["durationMs"], 60_000);
+    assert_eq!(p["trackCount"], 2);
     assert_eq!(
         (p["onAir"].clone(), p["positionMs"].clone()),
         (json!(false), json!(0))
@@ -504,6 +558,13 @@ async fn the_player_is_controlled_over_the_api_and_reports_on_the_bus() {
         (p["volume"].clone(), p["shuffle"].clone()),
         (json!(30), json!(true))
     );
+
+    // Deleted from the library, it leaves the run at once too.
+    let gone = with_json("DELETE", &format!("/api/admin/music/{added}"), json!({}));
+    assert_eq!(send(&app, gone).await.0, StatusCode::NO_CONTENT);
+    let event: Value = serde_json::from_str(&events.try_recv().unwrap()).unwrap();
+    assert_eq!(event["type"], "bgm.player");
+    assert_eq!(event["payload"]["trackCount"], 1);
 }
 
 #[tokio::test]

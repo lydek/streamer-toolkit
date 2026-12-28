@@ -46,7 +46,7 @@
         :placeholder="t('music.noPlaylist')"
         :aria-label="t('music.playlists')"
         :disabled="playlists.length === 0"
-        @update:model-value="choose"
+        @update:model-value="savePlaylists"
       />
     </div>
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('music.delete')" @keydown.esc.prevent.stop="cancel">
@@ -82,6 +82,8 @@ import limits from '../api/limits.json'
 const props = defineProps<{
   track: Schemas['Track']
   playlists: Schemas['MusicPlaylist'][]
+  /** Puts the track in exactly these playlists. */
+  savePlaylists: (ids: string[]) => unknown
   onChanged: () => unknown
   onDeleted: (track: Schemas['Track']) => unknown
   onError: (e: unknown) => unknown
@@ -98,15 +100,6 @@ const title = useDrawerSetting(titleSaved, async (v) => {
 })
 
 const inPlaylists = computed(() => props.playlists.filter((p) => p.tracks.includes(props.track.id)).map((p) => p.id))
-async function choose(ids: string[]) {
-  try {
-    await api(client.PUT('/api/admin/music/{id}/playlists', { params: { path: { id: props.track.id } }, body: { playlists: ids } }))
-  } catch (e) {
-    props.onError(e)
-  }
-  // Either way the list shows what the Host has.
-  void props.onChanged()
-}
 
 // The read-only music route; the admin window is on the Host's origin. One preview plays at a time.
 const url = `/music/${props.track.id}`

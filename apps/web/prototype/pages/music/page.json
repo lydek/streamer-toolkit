@@ -5,6 +5,6 @@
     "MusicPlayer.vue": "apps/web/src/admin/MusicPlayer.vue",
     "SceneRules.vue": "apps/web/src/admin/SceneRules.vue",
     "MusicRow.vue": "apps/web/src/admin/MusicRow.vue",
-    "PlaylistRow.vue": "apps/web/src/admin/PlaylistRow.vue"
+    "PlaylistSongs.vue": "apps/web/src/admin/PlaylistSongs.vue"
   }
 }

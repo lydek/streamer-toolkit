@@ -12,7 +12,7 @@ use axum::{
     },
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, post, put},
+    routing::{delete, get, post, put},
 };
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -206,6 +206,12 @@ pub struct TrackPlaylists {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct PlaylistTracks {
+    /// The playlist's songs in play order, none twice.
+    pub tracks: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct PlaylistName {
     /// 1–100 characters after trimming.
     pub name: String,
@@ -260,12 +266,8 @@ pub fn routes(service: Arc<BgmService>, player: Arc<BgmPlayer>, bus: Arc<EventBu
                 .post(import_music)
                 .layer(DefaultBodyLimit::max(MAX_BYTES)),
         )
-        .route(
-            "/api/admin/music/{id}",
-            put(update_track).delete(delete_track),
-        )
+        .route("/api/admin/music/{id}", put(update_track))
         .route("/api/admin/music/{id}/duration", put(set_duration))
-        .route("/api/admin/music/{id}/playlists", put(set_playlists))
         .route("/api/admin/music/playlists", post(create_playlist))
         .route("/api/admin/music/scene-rules", put(set_scene_rules))
         .route(
@@ -275,6 +277,12 @@ pub fn routes(service: Arc<BgmService>, player: Arc<BgmPlayer>, bus: Arc<EventBu
         .with_state(service)
         .merge(
             Router::new()
+                .route("/api/admin/music/{id}", delete(delete_track))
+                .route("/api/admin/music/{id}/playlists", put(set_playlists))
+                .route(
+                    "/api/admin/music/playlists/{id}/tracks",
+                    put(set_playlist_tracks),
+                )
                 .route("/api/admin/music/player", post(control_player))
                 .route("/api/admin/music/player/options", put(set_player_options))
                 .with_state(player.clone()),
@@ -460,10 +468,10 @@ pub(crate) async fn set_duration(
     )
 )]
 pub(crate) async fn delete_track(
-    State(s): State<Arc<BgmService>>,
+    State(player): State<Arc<BgmPlayer>>,
     Path(id): Path<String>,
 ) -> Response {
-    match s.delete(&id) {
+    match player.edit_playlists(|s| s.delete(&id)) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => bgm_error(e),
     }
@@ -484,14 +492,14 @@ pub(crate) async fn delete_track(
     )
 )]
 pub(crate) async fn set_playlists(
-    State(s): State<Arc<BgmService>>,
+    State(player): State<Arc<BgmPlayer>>,
     Path(id): Path<String>,
     body: Result<Json<TrackPlaylists>, JsonRejection>,
 ) -> Response {
     let Ok(Json(b)) = body else {
         return error(StatusCode::BAD_REQUEST, "music.invalid");
     };
-    match s.set_playlists(&id, &b.playlists) {
+    match player.edit_playlists(|s| s.set_playlists(&id, &b.playlists)) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => bgm_error(e),
     }
@@ -546,6 +554,34 @@ pub(crate) async fn rename_playlist(
     };
     match s.rename_playlist(&id, &b.name) {
         Ok(p) => Json(playlist(&s.library(), p)).into_response(),
+        Err(e) => bgm_error(e),
+    }
+}
+
+/// Replaces a playlist's songs: added, removed and reordered in one save. A run of the playlist takes it up at once.
+#[utoipa::path(
+    put,
+    path = "/api/admin/music/playlists/{id}/tracks",
+    tag = "admin",
+    params(("id" = String, Path)),
+    request_body = PlaylistTracks,
+    responses(
+        (status = 204),
+        (status = 400, description = "`music.invalid`: a track more than once", body = ErrorBody),
+        (status = 404, description = "`music.not_found`: no such playlist or track", body = ErrorBody),
+        (status = 500, description = "`music.save_failed`", body = ErrorBody),
+    )
+)]
+pub(crate) async fn set_playlist_tracks(
+    State(player): State<Arc<BgmPlayer>>,
+    Path(id): Path<String>,
+    body: Result<Json<PlaylistTracks>, JsonRejection>,
+) -> Response {
+    let Ok(Json(b)) = body else {
+        return error(StatusCode::BAD_REQUEST, "music.invalid");
+    };
+    match player.edit_playlists(|s| s.set_tracks(&id, b.tracks)) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => bgm_error(e),
     }
 }
