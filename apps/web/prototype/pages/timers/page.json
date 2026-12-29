@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "route": "/timers",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/BotTimersPage.vue"
-  }
-}

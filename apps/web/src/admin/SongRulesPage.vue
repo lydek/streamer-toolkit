@@ -119,6 +119,17 @@
             <!-- One bar for the card: it inserts into the reply focused last. -->
             <BotVarBar class="bar" :field="`sr-reply-${lastReply}`" :vars="SONG_REPLY_VARS" :usable="REPLIES[lastReply]" />
             <FormRow v-for="(_, key) in REPLIES" :key="key" :label="t(`songRules.reply.${key}`)" :input-id="`sr-reply-${key}`">
+              <VarBlocks class="wide" :value="form.replies[key]" :known="knows(REPLIES[key], false)">
+                <InputText
+                  :id="`sr-reply-${key}`"
+                  v-model="form.replies[key]"
+                  :maxlength="limits.chat.messageMax"
+                  autocomplete="off"
+                  @focus="lastReply = key"
+                  @blur="save"
+                  @keydown.enter="save"
+                />
+              </VarBlocks>
             </FormRow>
             <template #foot>
               <p class="muted">{{ t('songRules.emptyReply') }}</p>
@@ -183,6 +194,8 @@ import { keepFocus, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
 import { errorToast } from './toasts'
 import ViewerInput from './ViewerInput.vue'
+import VarBlocks from './VarBlocks.vue'
+import { knows } from './varBlocks'
 import limits from '../api/limits.json'
 
 type Body = Schemas['SongRulesBody']

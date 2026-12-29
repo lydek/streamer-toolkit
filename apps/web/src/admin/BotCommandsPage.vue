@@ -17,6 +17,7 @@
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
         </template>
         <template #action>
+          <VarHelp id="page-var-help" />
           <Button ref="addButton" :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= limits.bot.commandsMax" @click="found?.reveal(), edit()" />
         </template>
         <template #default="{ items }">
@@ -138,14 +139,17 @@
             />
             <p v-if="clash" id="cmd-name-clash" class="failed clash" role="alert">
               {{ clash.text }}
-              <RouterLink v-if="clash.owner?.to" :to="clash.owner.to" @click="dialog?.close()">{{ t('bot.commands.editThere', { feature: clash.owner.name }) }}</RouterLink>
+              <!-- No link: leaving the page would drop the replies already typed. -->
+              <template v-if="clash.owner?.to">{{ t('bot.commands.editThere', { feature: clash.owner.name }) }}</template>
             </p>
           </div>
           <div class="field span2">
-            <label for="cmd-reply">{{ t('bot.commands.reply') }}</label>
-            <Textarea id="cmd-reply" v-model="form.reply" v-filled :maxlength="limits.chat.messageMax" rows="3" />
-            <BotVarBar field="cmd-reply" :vars="COMMAND_VARS" />
-            <BotReplyCheck :message="{ template: form.reply, viewer: t('bot.try.sampleViewer'), args: '' }" />
+            <div class="reply-head">
+              <label for="cmd-reply">{{ t('bot.commands.reply') }}</label>
+              <VarHelp id="cmd-var-help" />
+            </div>
+            <ReplyLines :key="opened" v-model="replies" v-model:removed="removedLine" :known="knows(COMMAND_VARS, true, counters)" :max="limits.chat.messageMax" @field="field = $event" />
+            <BotVarBar :field="field" :vars="COMMAND_VARS" in-dialog />
           </div>
           <div class="field span2">
             <span id="cmd-try" class="sr-only">{{ t('bot.try.run') }}</span>
@@ -206,6 +210,9 @@ import BotTryIt from './BotTryIt.vue'
 import BotVarBar from './BotVarBar.vue'
 import { COMMAND_VARS } from './botVars'
 import FullPage from './FullPage.vue'
+import VarHelp from './VarHelp.vue'
+import { knows } from './varBlocks'
+import { useCounterNames } from './counterNames'
 import { twitchOverview } from './status'
 import { errorToast } from './toasts'
 import { revealFocus } from './revealFocus'
@@ -222,6 +229,7 @@ const VIEWER_COOLDOWNS = [0, 30, 60, 300, 600, 3600]
 const ALLOWED: Schemas['Allowed'][] = ['everyone', 'subscriber', 'vip', 'moderator']
 
 const { t } = useI18n()
+const counters = useCounterNames()
 const found = useTemplateRef<{ reveal: (match?: (c: Command) => boolean) => void }>('found')
 const toast = useToast()
 // The commands made here (/commands) or the other features' (/commands-other). One instance serves both, so both read everything.
@@ -255,7 +263,7 @@ function reveal() {
 }
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)
-const blank: Body = { name: '', reply: '', allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
+const removedLine = ref<{ at: number; text: string }>()
 const form = reactive<Body>({ ...blank })
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
@@ -320,6 +328,7 @@ function edit(c?: Command) {
   deleting.value = false
   failed.value = ''
   opened.value++
+  removedLine.value = undefined
   dialog.value!.open()
 }
 
@@ -421,6 +430,17 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
 
 .w-there {
   width: 12rem;
+}
+
+/* The help button sits on the label's line without making it taller. */
+.reply-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reply-head :deep(.var-help-open) {
+  padding-block: 0;
 }
 
 .reply {
