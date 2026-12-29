@@ -41,11 +41,11 @@ export function snapshot() {
 
 const connections: Schemas['Connections'] = { twitch_signed_in: true, twitch_latency_ms: 120, eventsub_connected: true, eventsub_subscriptions: 9, obs_connected: false }
 const LOG: Schemas['LogLine'][] = [
-  { at: today('21:40:12'), level: 'WARN', code: 'obs.unreachable', message: '連不到 OBS，5 秒後重試' },
-  { at: today('21:05:33'), level: 'ERROR', code: 'outbox.dead_letter', message: '打卡事件重試 5 次失敗，移到無法處理' },
-  { at: today('20:58:01'), level: 'INFO', code: 'eventsub.connected', message: 'EventSub 已連線' },
+  { at: today('21:40:12'), level: 'WARN', target: 'integrations::obs', code: 'obs.unreachable', message: '連不到 OBS，5 秒後重試' },
+  { at: today('21:05:33'), level: 'ERROR', target: 'host::outbox', code: 'outbox.dead_letter', message: '打卡事件重試 5 次失敗，移到無法處理' },
+  { at: today('20:58:01'), level: 'INFO', target: 'integrations::twitch::eventsub', code: 'eventsub.connected', message: 'EventSub 已連線' },
 ]
-LOG.push(...grow<Schemas['LogLine']>([], Infinity, (i) => ({ at: before(i + 1, 2), level: pick(['WARN', 'ERROR', 'INFO'], i), code: pick(['obs.unreachable', 'outbox.dead_letter', 'eventsub.connected', 'twitch.rate_limited'], i), message: line(i) })))
+LOG.push(...grow<Schemas['LogLine']>([], Infinity, (i) => ({ at: before(i + 1, 2), level: pick(['WARN', 'ERROR', 'INFO'], i), target: 'host', code: pick(['obs.unreachable', 'outbox.dead_letter', 'eventsub.connected', 'twitch.rate_limited'], i), message: line(i) })))
 const RANK: Record<string, number> = { error: 0, warn: 1, info: 2 }
 let retention: Schemas['RecordRetention'] = { days: 30 }
 const EXPIRED = 12480

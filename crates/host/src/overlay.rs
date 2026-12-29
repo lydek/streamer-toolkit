@@ -244,7 +244,7 @@ impl OverlayConnections {
         }
     }
 
-    fn counts(&self) -> OverlayCounts {
+    pub(crate) fn counts(&self) -> OverlayCounts {
         OverlayCounts {
             chat: self.count(OverlayKind::Chat),
             alerts: self.count(OverlayKind::Alerts),

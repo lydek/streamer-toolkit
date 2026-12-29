@@ -407,6 +407,7 @@ fn open_logs(dir: &Path) -> Option<WorkerGuard> {
         .with(
             fmt::layer()
                 .json()
+                .with_line_number(true)
                 .with_writer(writer)
                 .with_filter(quiet_at_trace()),
         )

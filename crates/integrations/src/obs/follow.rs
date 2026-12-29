@@ -149,8 +149,8 @@ impl Obs {
         });
         if changed {
             match status.state {
-                ObsState::Error => tracing::warn!(reason = status.reason, "OBS connection error"),
-                state => tracing::info!(?state, reason = status.reason, "OBS connection"),
+                ObsState::Error => tracing::warn!(code = status.reason, "OBS connection error"),
+                state => tracing::info!(?state, code = status.reason, "OBS connection"),
             }
         }
     }
