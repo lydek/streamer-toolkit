@@ -2,6 +2,7 @@
 // TemplateCanvas.vue's sandboxed frame, never in the admin document, so the streamer's extra CSS cannot reach the app.
 // Every value that can be typed goes through `esc`.
 import { type Adv, FIELD, IMG, KINDS, type Layer, WORDS, type WordKind, fontCss } from './model'
+import { MOMENTS, WHOLE, effectOf, webFrames } from './effects'
 import { t } from './i18n'
 import { type Draft, type Sel, cardContent, chatEvents, words } from './store'
 
@@ -118,7 +119,7 @@ function body(st: Draft): string {
         ? `<span data-part="icon" style="display:inline-block;width:${cq(v.iconSize!)};height:${cq(v.iconSize!)};border-radius:20%;background:${IMG[v.iconImg]}"></span>`
         : `<i class="pi ${A_ICON[st.sample]}" data-part="icon" style="color:${v.iconColor};font-size:${cq(v.iconSize!)}"></i>`
     return (
-      `<div class="mv te-alert${v.layout === 'row' ? ' horiz' : ''}" data-part="card" data-kind="${st.sample}" data-anim="${v.anim}" style="${pctBox(st, p)};background:${rgba(v.cardBg!, v.cardAlpha!)};border-radius:${cq(v.radius!)};font-family:${fontCss(v.font)};text-shadow:${EFFECT[v.stroke!]}">` +
+      `<div class="mv te-alert${v.layout === 'row' ? ' horiz' : ''}" data-part="card" data-kind="${st.sample}" style="${pctBox(st, p)};background:${rgba(v.cardBg!, v.cardAlpha!)};border-radius:${cq(v.radius!)};font-family:${fontCss(v.font)};text-shadow:${EFFECT[v.stroke!]}">` +
       icon +
       `<div><div data-part="title" style="color:${v.titleColor};font-size:${cq(v.titleSize!)};font-weight:800">${wordsHtml('alerts', st.sample, name)}</div>` +
       (on('msgOn') && message ? `<div data-part="message" style="color:${v.msgColor};font-size:${cq(v.msgSize!)}">${message}</div>` : '') +
@@ -127,15 +128,14 @@ function body(st: Draft): string {
   }
 
   const rep = st.sample === 'rep'
-  const stamped = st.sample === 'full' ? 10 : 7
-  const cols = cardContent.cols
-  const rows = Math.ceil(10 / cols)
-  const stamp = Math.min(st.fill ? 124 : 60, (680 - (cols - 1) * 8) / cols, st.fill ? (264 - (rows - 1) * 8) / rows : 60)
-  const stamps = Array.from(
-    { length: 10 },
-    (_, i) =>
-      `<i style="${i < stamped ? `background:${v.stampImg ? `${IMG[v.stampImg]},` : ''}${v.stampColor};color:#1a1030` : `border:0.3cqw dashed ${v.titleColor}55`};border-radius:${v.stampShape === 'circle' ? '50%' : '18%'}${i === stamped - 1 && !rep ? ';box-shadow:0 0 0 0.5cqw #ffffffcc' : ''}">${i < stamped ? (v.stampImg ? '' : '★') : i + 1}</i>`,
-  ).join('')
+  const shape = `border-radius:${v.stampShape === 'circle' ? '50%' : '18%'}`
+  const done = `background:${v.stampImg ? `${IMG[v.stampImg]},` : ''}${v.stampColor};color:#1a1030;${shape}`
+  const mark = v.stampImg ? '' : '★'
+    if (i >= stamped) return `<i style="${empty}">${i + 1}</i>`
+    if (i < stamped - 1 || rep) return `<i style="${done}">${mark}</i>`
+    // The slot as it was, which frame.js shows until the stamp lands.
+    return `<i style="position:relative"><span class="te-cell" data-empty style="${empty}">${i + 1}</span><span class="te-cell" data-latest style="${done};box-shadow:0 0 0 0.5cqw #ffffffcc">${mark}</span></i>`
+  }).join('')
   return (
     `<div class="te-fill" data-anim="${v.anim}" style="display:flex;flex-direction:column;gap:${cq(14)};padding:${cq(28)};border-radius:${cq(v.radius!)};background:${v.bgImg ? `${IMG[v.bgImg]},` : ''}${rgba(v.cardBg!, v.cardAlpha!)};font-family:${fontCss(v.font)}">` +
     `<div style="display:flex;align-items:center;gap:${cq(12)}">${on('avatarOn') ? `<span class="avatar" data-part="avatar" style="background:#3a3f6b;width:${cq(v.avatarSize!)};height:${cq(v.avatarSize!)};font-size:${cq(v.avatarSize! * 0.46)}">魚</span>` : ''}` +
@@ -195,6 +195,26 @@ function roleCss(st: Draft) {
 export const MAX_CSS_BYTES = 64 * 1024
 export const tooBig = (css: string) => new Blob([css]).size > MAX_CSS_BYTES
 
+/** Every effect in use, in the order frame.js plays them, as Element.animate() takes them. */
+const effectList = (st: Draft) =>
+  MOMENTS.flatMap((moment) =>
+    Object.entries(st.effects).flatMap(([key, on]) => {
+      const fx = on[moment]
+      const e = fx && effectOf(fx.use)
+      if (!e) return []
+      const query = key === WHOLE ? '.te-all' : selQuery({ t: key[0] as Sel['t'], id: key.slice(2) })
+      return {
+        key,
+        moment,
+        query: moment === 'stamp' ? `${query} [data-latest]` : query,
+        // A new message moves in alone.
+        last: st.kind === 'chat',
+        frames: webFrames(e),
+        timing: { duration: fx.ms, delay: fx.delay, easing: e.ease, direction: moment === 'leave' ? 'reverse' : 'normal' },
+      }
+    }),
+  )
+
 /** What frame.js draws, as plain data for postMessage. */
 export function scene(st: Draft) {
   const k = KINDS[st.kind]
@@ -202,7 +222,8 @@ export function scene(st: Draft) {
   return {
     width: k.w,
     height: k.h,
-    html: body(st) + st.layers.map((l, i) => (l.visible ? layerHtml(st, l, i) : '')).join(''),
+    // One element around the template and its layers, so an effect on the whole moves them together.
+    html: `<div class="te-all">${body(st)}${st.layers.map((l, i) => (l.visible ? layerHtml(st, l, i) : '')).join('')}</div>`,
     css: [st.kind === 'chat' ? roleCss(st) : '', st.css && !tooBig(st.css) ? st.css : ''].filter(Boolean),
     parts: k.parts.map((p) => {
       const o = p.nudge ? (st.off[p.id] ?? { x: 0, y: 0 }) : undefined
@@ -214,6 +235,7 @@ export function scene(st: Draft) {
         hidden: !p.show && !!st.hide[p.id],
       }
     }),
+    effects: effectList(st),
     advanced: Object.entries(st.style).map(([key, a]) => ({ query: selQuery({ t: key[0] as Sel['t'], id: key.slice(2) }), decl: advDecl(st, a) })),
   }
 }

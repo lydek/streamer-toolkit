@@ -137,6 +137,8 @@ export function setOff(st: Draft, frame: Measured, id: string, to: Point) {
 
 /** The size variable the corner handle changes. */
 export function setSize(st: Draft, name: string, value: number) {
+  // Dragged on a part drawn with no width, which gives nothing to measure by.
+  if (!Number.isFinite(value)) return
   const d = KINDS[st.kind].parts.flatMap((p) => p.vars).find((v) => v.k === name)!
   st.vals[name] = Math.round(Math.min(d.max!, Math.max(d.min!, value)))
   change(st)
@@ -187,6 +189,7 @@ export function removeLayer(st: Draft, id: string) {
   st.layers = st.layers.filter((l) => l.id !== id)
   if (st.sel?.t === 'l' && st.sel.id === id) st.sel = null
   delete st.style[keyOf({ t: 'l', id })]
+  delete st.effects[keyOf({ t: 'l', id })]
   change(st)
 }
 

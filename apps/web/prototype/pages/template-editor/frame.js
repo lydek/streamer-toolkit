@@ -5,6 +5,8 @@
   const root = document.getElementById('f')
   let scene
   let nodes = []
+  // The effects running now.
+  let playing = []
   // The offset each nudged part is drawn with, which its reported box includes.
   let applied = {}
 
@@ -53,6 +55,7 @@
   }
 
   function draw() {
+    stop()
     root.innerHTML = scene.html
     applied = Object.fromEntries(scene.parts.filter((p) => p.nudge).map((p) => [p.id, p.off ?? { x: 0, y: 0 }]))
     for (const text of scene.css) root.append(Object.assign(document.createElement('style'), { textContent: `@scope { ${text} }` }))
@@ -67,6 +70,8 @@
     }
     // Same order as the app: template style, then layout.css (positions, advanced style), then custom.css.
     for (const { query, decl } of scene.advanced) root.querySelectorAll(query).forEach((el) => (el.style.cssText += `;${decl}`))
+    // An inline part (the name in a title) cannot be transformed.
+    for (const { query } of scene.effects) root.querySelectorAll(query).forEach((el) => getComputedStyle(el).display === 'inline' && (el.style.display = 'inline-block'))
     yieldInline([...root.querySelectorAll('style')].flatMap((s) => [...(s.sheet?.cssRules ?? [])]))
     if (scene.selected) {
       root.querySelectorAll(scene.selected).forEach((el) => el.classList.add('sel'))
@@ -81,6 +86,9 @@
   // Document order is paint order here (layers come last), so the last node under a point is the one on top.
   function report() {
     if (!scene) return
+    // Measured at rest: a part half way through an effect is not where the pointer should find it.
+    const at = playing.map((a) => a.currentTime)
+    playing.forEach((a) => a.cancel())
     const f = root.getBoundingClientRect()
     nodes = [...root.querySelectorAll('[data-layer], [data-part], .te-handle')]
     parent.postMessage(
@@ -106,16 +114,76 @@
       },
       '*',
     )
+    playing.forEach((a, i) => {
+      a.play()
+      a.currentTime = at[i]
+    })
   }
 
-  // Restarts the entrance animation; a redraw shows the end state.
-  let off
-  function replay() {
-    root.classList.remove('pv-on')
-    void root.offsetWidth
-    root.classList.add('pv-on')
-    clearTimeout(off)
-    off = setTimeout(() => root.classList.remove('pv-on'), 900)
+  let end
+  function stop() {
+    clearTimeout(end)
+    playing.forEach((a) => a.cancel())
+    playing = []
+  }
+
+  const HOLD_MS = 1200 // how long the parts rest between the entrance and the exit
+  const GONE_MS = 500 // how long the canvas stays empty after the exit
+  const FULL_MS = 200 // between the last stamp and the 集滿 one
+  const EMPTY_MS = 400 // how long the slot shows empty when only the stamp plays
+
+  /** Entrance, loops, the stamp, exit, then everything at rest again. In OBS the display time sets when it leaves. */
+  function replay({ all, only }) {
+    stop()
+    if (!scene || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // What is hidden, or not in this sample, takes no time either.
+    const shown = (el) => getComputedStyle(el).visibility !== 'hidden'
+    const list = scene.effects.filter(
+      (e) => (only ? e.key === only.key && e.moment === only.moment : all || e.moment !== 'leave') && [...root.querySelectorAll(e.query)].some(shown),
+    )
+    const of = (moment) => list.filter((e) => e.moment === moment)
+    const length = (e) => e.timing.delay + e.timing.duration
+    const latest = (effects) => Math.max(0, ...effects.map(length))
+    const entered = latest(of('enter'))
+    const start = (e, from, more) => {
+      const found = [...root.querySelectorAll(e.query)]
+      const timing = { ...e.timing, ...more, delay: from + e.timing.delay }
+      for (const el of e.last ? found.slice(-1) : found) playing.push(el.animate(e.frames, timing))
+      return timing.delay + timing.duration * (timing.iterations ?? 1)
+    }
+    let rested = entered
+    for (const e of of('enter')) start(e, 0, { fill: 'backwards' })
+    for (const e of of('loop')) {
+      const enter = of('enter').find((x) => x.key === e.key)
+      rested = Math.max(rested, start(e, enter ? length(enter) : 0, { iterations: Math.ceil(2400 / e.timing.duration) }))
+    }
+    for (const e of of('stamp')) {
+      const from = only ? EMPTY_MS : entered
+      // Not there until its moment, then down.
+      const land = (query, at) => {
+        for (const el of root.querySelectorAll(query)) {
+          playing.push(el.animate(e.frames, { ...e.timing, delay: at }), el.animate({ opacity: [0, 0] }, { duration: at }))
+          rested = Math.max(rested, at + e.timing.duration)
+        }
+      }
+      const lands = from + e.timing.delay
+      land(e.query, lands)
+      // Until then the slot is still empty, with its number.
+      for (const el of root.querySelectorAll('[data-empty]')) playing.push(el.animate({ opacity: [1, 0] }, { delay: lands, duration: 200, fill: 'backwards' }))
+      // The count goes up as the stamp is down.
+      const down = lands + e.timing.duration
+      for (const el of root.querySelectorAll('[data-before]')) playing.push(el.animate({ opacity: [1, 1] }, { duration: down }))
+      for (const el of root.querySelectorAll('[data-after]')) playing.push(el.animate({ opacity: [0, 0] }, { duration: down }))
+      // A full card says so once its last stamp is down.
+      const filled = down + FULL_MS
+      land('[data-full]', filled)
+      for (const el of root.querySelectorAll('[data-full-edge]')) playing.push(el.animate({ boxShadow: ['none', 'none'] }, { duration: filled }))
+    }
+    const leaving = of('leave')
+    if (!leaving.length) return
+    const from = only ? 0 : Math.max(rested, entered + HOLD_MS)
+    for (const e of leaving) start(e, from, { fill: 'forwards' })
+    end = setTimeout(stop, from + latest(leaving) + GONE_MS)
   }
 
   addEventListener('message', (e) => {
@@ -124,7 +192,7 @@
     if (m?.type === 'te:paint') {
       scene = m.scene
       draw()
-    } else if (m?.type === 'te:replay') replay()
+    } else if (m?.type === 'te:replay') replay(m)
     else if (m?.type === 'te:hover') {
       nodes.forEach((el, i) => el.classList.toggle('hover', i === m.index))
     }

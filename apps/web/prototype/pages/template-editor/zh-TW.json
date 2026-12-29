@@ -121,6 +121,12 @@
       "textOf": "{name}的文字",
       "edit": "修改",
       "editTextOf": "修改「{name}」的文字",
+      "play": "播放",
+      "playFx": "播放{name}",
+      "ms": "時間",
+      "delay": "延遲",
+      "seconds": "秒",
+      "fxTime": "{name}的{field}（秒）",
       "advanced": "進階樣式",
       "opacity": "不透明度",
       "resetStyle": "重設樣式",
@@ -276,11 +282,11 @@
         }
       }
     },
-    "anims": {
-      "slide": "滑入",
-      "fade": "淡入",
-      "pop": "彈出",
-      "none": "沒有動畫"
+    "moments": {
+      "enter": "進場動畫",
+      "loop": "循環動畫",
+      "stamp": "蓋章動畫",
+      "leave": "退場動畫"
     },
     "strokes": {
       "none": "無",
@@ -321,7 +327,6 @@
       "fontSize": "字級",
       "effect": "效果",
       "textEffect": "文字效果",
-      "entrance": "進場動畫",
       "layout": "排列",
       "image": "圖片",
       "builtinIcon": "內建圖示",

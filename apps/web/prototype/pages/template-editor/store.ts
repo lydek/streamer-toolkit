@@ -1,6 +1,7 @@
 // The streamer's template library and each template's draft, shared by the cards on the settings pages and the editor.
 // Memory only, like the rest of the prototype: a reload starts over.
 import { reactive } from 'vue'
+import type { Effects } from './effects'
 import { t } from './i18n'
 import { type Adv, BLANK, type Box, type Entry, KINDS, type Kind, type Layer, type Point, TEMPLATES, type Val, type Variant, type WordKind } from './model'
 
@@ -18,6 +19,7 @@ export interface Snap {
   fonts: string[]
   style: Record<string, Adv>
   variants: Record<string, Variant>
+  effects: Effects
   css: string
 }
 export interface Sel {
@@ -98,7 +100,7 @@ export function add(key: string, entry: Entry, after: string) {
 }
 
 export const snap = (s: Snap): Snap =>
-  clone({ vals: s.vals, pos: s.pos, off: s.off, hide: s.hide, layers: s.layers, lbase: s.lbase, files: s.files, fonts: s.fonts, style: s.style, variants: s.variants, css: s.css })
+  clone({ vals: s.vals, pos: s.pos, off: s.off, hide: s.hide, layers: s.layers, lbase: s.lbase, files: s.files, fonts: s.fonts, style: s.style, variants: s.variants, effects: s.effects, css: s.css })
 
 function build(key: string): Draft {
   const entry = library.entries[key]!
@@ -115,6 +117,7 @@ function build(key: string): Draft {
     fonts: entry.fonts ?? [],
     style: entry.style ?? {},
     variants: entry.variants ?? {},
+    effects: entry.effects ?? k.effects ?? {},
     css: entry.css ?? '',
   })
   return {
@@ -157,7 +160,7 @@ export function duplicate(from: string, name: string) {
   const key = newKey(kindOf(from))
   const s = library.drafts[from]
   const entry: Entry = s
-    ? { name, fresh: true, errors: s.errors, v: clone(s.vals), pos: clone(s.pos), off: clone(s.off), hide: clone(s.hide), layers: clone(s.layers), files: [...s.files], fonts: [...s.fonts], lbase: clone(s.lbase), style: clone(s.style), variants: clone(s.variants), css: s.css }
+    ? { name, fresh: true, errors: s.errors, v: clone(s.vals), pos: clone(s.pos), off: clone(s.off), hide: clone(s.hide), layers: clone(s.layers), files: [...s.files], fonts: [...s.fonts], lbase: clone(s.lbase), style: clone(s.style), variants: clone(s.variants), effects: clone(s.effects), css: s.css }
     : { ...clone(library.entries[from]!), name, builtin: false, fresh: true }
   add(key, entry, from)
   return key

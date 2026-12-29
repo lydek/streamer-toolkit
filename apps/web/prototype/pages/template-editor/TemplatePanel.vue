@@ -53,6 +53,16 @@
       </div>
     </FormRow>
 
+    <FormRow v-for="m in moments" :key="`${fxKey}-${m}`" :label="t(`templateEditor.moments.${m}`)" :label-id="`tpl-fx-${m}`">
+      <div class="xy">
+        <Select :model-value="fx[m]?.use ?? NONE" :options="fxChoices(m)" option-label="label" option-value="value" :aria-label="t(`templateEditor.moments.${m}`)" @update:model-value="(id: string) => pickFx(m, id)" />
+        <Button v-if="fx[m]" icon="pi pi-play" text severity="secondary" :aria-label="t('templateEditor.panel.playFx', { name: t(`templateEditor.moments.${m}`) })" :title="t('templateEditor.panel.play')" @click="playFx(m)" />
+      </div>
+      <div v-if="fx[m]" class="xy times">
+        <label v-for="[field, range] in FX_TIMES" :key="field"><small>{{ t(`templateEditor.panel.${field}`) }}</small><input class="p-inputtext" type="number" :min="range[0] / 1000" :max="range[1] / 1000" step="0.05" :value="fx[m]![field] / 1000" :aria-label="t('templateEditor.panel.fxTime', { name: t(`templateEditor.moments.${m}`), field: t(`templateEditor.panel.${field}`) })" @change="timeFx($event, m, field, range)" /><small>{{ t('templateEditor.panel.seconds') }}</small></label>
+      </div>
+    </FormRow>
+
     <!-- The wording is not part of the template: the row shows it and opens a dialog that saves at once. -->
     <template v-if="part?.words && st.kind !== 'checkin'">
       <template v-if="st.kind === 'chat'">
@@ -163,12 +173,13 @@ import { useI18n } from 'vue-i18n'
 import FormRow from '../../../src/admin/FormRow.vue'
 import { successToast } from '../../../src/admin/toasts'
 import { align, boxOf, change, inUse, offOf, resetPlace, select, setBox, setOff, upload } from './editor'
+import { DELAY, MS, type Moment, type Play, WHOLE, effectsFor, momentsOf, used } from './effects'
 import { FONT_OPTS, KINDS, type Layer, type Opt, STROKES, V, type Val, type Var, WORDS, type WordKind, pct, size } from './model'
 import { type Measured, CUSTOM_ROLES, MAX_CSS_BYTES, ROLES, keyOf, layerOf, nameOf, partOf, selQuery, tooBig } from './render'
 import { type Draft, chatEvents, words } from './store'
 
 const props = defineProps<{ state: Draft; frame: () => Measured | undefined }>()
-const emit = defineEmits<{ words: [WordKind, string]; help: []; replay: [] }>()
+const emit = defineEmits<{ words: [WordKind, string]; help: []; replay: [Play] }>()
 const toast = useToast()
 const { t } = useI18n()
 // The draft is shared, editable state: edit it through this, not through the prop.
@@ -227,7 +238,33 @@ function setVar(name: string, value: Val) {
   st.value.vals[name] = value
   if (name === 'layout') st.value.off = {} // offsets were set for the other layout and would push parts off
   change(st.value)
-  if (name === 'anim') emit('replay')
+}
+
+const fxKey = computed(() => (sel.value ? keyOf(sel.value) : WHOLE))
+const moments = computed(() => momentsOf(st.value.kind, fxKey.value))
+const fx = computed(() => st.value.effects[fxKey.value] ?? {})
+const fxChoices = (m: Moment) => [{ value: NONE, label: t('templateEditor.vars.none') }, ...effectsFor(m).map((e) => ({ value: e.id, label: e.name }))]
+const FX_TIMES: ['ms' | 'delay', [number, number]][] = [['ms', MS], ['delay', DELAY]]
+const playFx = (moment: Moment) => emit('replay', { only: { key: fxKey.value, moment } })
+function pickFx(m: Moment, id: string) {
+  const on = (st.value.effects[fxKey.value] ??= {})
+  if (id === NONE) {
+    delete on[m]
+    if (!Object.keys(on).length) delete st.value.effects[fxKey.value]
+  } else on[m] = used(id, on[m]?.delay)
+  change(st.value)
+  if (id !== NONE) playFx(m)
+}
+function timeFx(e: Event, m: Moment, field: 'ms' | 'delay', [min, max]: [number, number]) {
+  const input = e.target as HTMLInputElement
+  const now = fx.value[m]!
+  const value = Math.round(Number(input.value) * 1000)
+  if (input.value !== '' && Number.isFinite(value)) {
+    now[field] = Math.min(max, Math.max(min, value))
+    change(st.value)
+    playFx(m)
+  }
+  input.value = String(now[field] / 1000)
 }
 async function setLayer(name: string, value: Val) {
   const l = layer.value!
@@ -389,7 +426,17 @@ h2 {
   min-width: 0;
 }
 
+/* 時間 and 延遲 under the effect they belong to. */
+.times {
+  margin-top: 0.375rem;
+}
+
+.times input[type='number'] {
+  width: 3.75rem;
+}
+
 small {
+  white-space: nowrap;
   color: var(--p-text-muted-color);
   font-size: 0.75rem;
 }

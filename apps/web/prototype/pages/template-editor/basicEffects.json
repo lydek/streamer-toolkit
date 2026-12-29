@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "基本",
+  "effects": [
+    { "id": "fade", "name": "淡化", "for": ["enter", "leave"], "ms": 800, "ease": "ease-out", "frames": [{ "at": 0, "opacity": 0 }, { "at": 100 }] },
+    { "id": "slide", "name": "滑動", "for": ["enter", "leave"], "ms": 600, "ease": "ease-out", "frames": [{ "at": 0, "x": -40, "opacity": 0 }, { "at": 100 }] },
+    { "id": "pop", "name": "彈跳", "for": ["enter", "leave", "stamp"], "ms": 500, "ease": "ease-out", "frames": [{ "at": 0, "scale": 0.5, "opacity": 0 }, { "at": 60, "scale": 1.12 }, { "at": 80, "scale": 0.96 }, { "at": 100 }] },
+    { "id": "blur", "name": "模糊", "for": ["enter", "leave"], "ms": 700, "ease": "ease-out", "frames": [{ "at": 0, "blur": 12, "opacity": 0 }, { "at": 100 }] },
+    { "id": "stamp", "name": "蓋下", "for": ["enter", "stamp"], "ms": 450, "ease": "ease-in", "frames": [{ "at": 0, "scale": 2.4, "rotate": -18, "opacity": 0 }, { "at": 60, "scale": 0.88 }, { "at": 100 }] },
+    { "id": "breathe", "name": "呼吸", "for": ["loop"], "ms": 2400, "ease": "ease-in-out", "frames": [{ "at": 0 }, { "at": 50, "scale": 1.06, "brightness": 1.2 }, { "at": 100 }] },
+    { "id": "float", "name": "漂浮", "for": ["loop"], "ms": 3000, "ease": "ease-in-out", "frames": [{ "at": 0 }, { "at": 50, "y": -10 }, { "at": 100 }] },
+    { "id": "shake", "name": "搖晃", "for": ["loop", "stamp"], "ms": 800, "ease": "ease-in-out", "frames": [{ "at": 0 }, { "at": 25, "rotate": -5 }, { "at": 75, "rotate": 5 }, { "at": 100 }] }
+  ]
+}
