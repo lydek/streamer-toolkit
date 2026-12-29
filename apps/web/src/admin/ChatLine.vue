@@ -123,6 +123,7 @@ const ownBadge = computed(
 
 <style scoped>
 .more-roles {
+  margin-left: 0.25rem;
   color: var(--p-text-muted-color);
   font-size: 0.75rem;
   font-weight: 400;
@@ -148,7 +149,7 @@ const ownBadge = computed(
 }
 
 .custom-role {
-  margin-right: 0.375rem;
+  margin-left: 0.375rem;
   /* The chip's smaller text sits about 1.5px below the name's centre when both share a baseline. */
   vertical-align: 0.125em;
 }

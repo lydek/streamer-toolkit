@@ -115,9 +115,14 @@ it('saves hiding the badges, and the preview drops them', async () => {
   vi.spyOn(client, 'PUT').mockImplementation(put as never)
   const w = await open()
   expect(w.find('.win .bdg').exists()).toBe(true)
+  expect(w.get('.win .role').text()).toBe(t('chatWindow.sample.role'))
+  // The window draws no avatars, and words only for a redemption: neither does the preview.
+  expect(w.find('.win .av').exists()).toBe(false)
+  expect(w.find('.win .item i').exists()).toBe(false)
   await w.get('#cw-badges').setValue(false)
   expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: { opacity: 40, zoom: 120, show: { ...SHOWN, badges: false }, clickThrough: false } })
   expect(w.find('.win .bdg').exists()).toBe(false)
+  expect(w.find('.win .role').exists()).toBe(false)
 })
 
 it('saves click-through, and says when another program holds the unlock hotkey', async () => {
@@ -233,10 +238,8 @@ it('previews the default look while it follows a custom OBS template', async () 
   expect(w.get('.win').classes()).toContain('style-default')
 })
 
-it('keeps 開啟視窗 in the settings card, and draws the sample avatar and gift', async () => {
+it('keeps 開啟視窗 in the settings card', async () => {
   const w = await open()
   expect(w.get('section[aria-labelledby="cw-title"]').findAll('button').map((b) => b.text())).toContain(t('chatWindow.open'))
   expect(w.get('section[aria-labelledby="cw-preview"]').text()).toContain(t('chatWindow.preview'))
-  expect(w.get('.win .av').text()).toBe('新')
-  expect(w.find('.win .item .pi-gift').exists()).toBe(true)
 })

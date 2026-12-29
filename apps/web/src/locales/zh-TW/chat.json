@@ -498,6 +498,7 @@
     "sample": {
       "mod": "管理員",
       "vip": "VIP",
+      "role": "繪師",
       "fish": "小魚",
       "fishSays": "今天唱什麼？",
       "newcomer": "新朋友",

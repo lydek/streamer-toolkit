@@ -86,7 +86,8 @@
       "placeholder": "發言…",
       "send": "送出",
       "twitchDown": "Twitch 沒連上，不能發言。",
-      "empty": "還沒有訊息。"
+      "empty": "還沒有訊息。",
+      "simulated": "模擬"
     },
     "failed": "沒有成功：{code}"
   }

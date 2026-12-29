@@ -132,7 +132,7 @@
       <section class="card" aria-labelledby="chat-title">
         <h2 id="chat-title">{{ t('chat.title') }}</h2>
         <ul ref="chatList" class="chat" role="log" aria-labelledby="chat-title" @scroll="atEnd = isAtEnd()">
-          <li v-for="m in live.chat" :key="m.id"><b>{{ m.payload.userName }}</b> {{ m.payload.text }}</li>
+          <li v-for="m in live.chat" :key="m.id"><b>{{ m.payload.userName }}</b> <span v-if="m.source === 'simulation'" class="tag">{{ t('chat.simulated') }}</span> {{ m.payload.text }}</li>
         </ul>
         <p v-if="!live.chat.length" class="muted">{{ t('chat.empty') }}</p>
         <form class="say" @submit.prevent="sayInChat">

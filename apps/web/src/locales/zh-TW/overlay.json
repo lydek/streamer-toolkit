@@ -119,6 +119,7 @@
     "chatWindow": {
       "close": "關閉",
       "firstChat": "第一次聊天",
+      "simulated": "模擬",
       "redemption": "{name} 兌換了「{reward}」"
     },
     "status": {
