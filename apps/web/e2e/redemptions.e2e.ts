@@ -10,6 +10,8 @@ const HTML = '<img src=x onerror="window.__xss=1">'
 
 const record = (n: number, over: Partial<Schemas['RedemptionRecord']> = {}): Schemas['RedemptionRecord'] => ({
   id: `r${n}`,
+  twitch_id: `tw${n}`,
+  reward_id: 'reward-1',
   user_login: `viewer${n}`,
   user_name: `Viewer${n}`,
   reward_title: 'Hydrate',
@@ -18,17 +20,19 @@ const record = (n: number, over: Partial<Schemas['RedemptionRecord']> = {}): Sch
   status: 'unfulfilled',
   redeemed_at: '2026-11-16T10:00:00.000Z',
   updated_at: '2026-11-16T10:00:00.000Z',
+  played: null,
+  settle_error: null,
   ...over,
 })
 
 /** Answers the list endpoint with `page()` and records each request's query. */
-async function mockRecords(page: Page, answer: (query: URLSearchParams) => Schemas['RedemptionPage']) {
+async function mockRecords(page: Page, answer: (query: URLSearchParams) => Omit<Schemas['RedemptionPage'], 'failed_writes'>) {
   const queries: URLSearchParams[] = []
   await page.route('**/api/admin/redemptions*', (r) => {
     const query = new URL(r.request().url()).searchParams
     // The counts (one record for a total: the tabs' waiting one, the header's of every record) are not the list's reads.
     if (query.get('limit') !== '1') queries.push(query)
-    return r.fulfill({ json: answer(query) })
+    return r.fulfill({ json: { failed_writes: 0, ...answer(query) } })
   })
   return queries
 }

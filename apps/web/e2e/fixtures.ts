@@ -18,8 +18,8 @@ export function zhError(code: string, params: Record<string, string | number> = 
 
 /** What the mocked admin API answers; tests change it to change later answers. */
 export interface AdminState {
-  /** `eventsub_connected` defaults to whether Twitch is signed in, `irc_connected` to false. */
-  overview: Omit<Schemas['Overview'], 'eventsub_connected' | 'irc_connected'> & { eventsub_connected?: boolean; irc_connected?: boolean }
+  /** `eventsub_connected` defaults to whether Twitch is signed in, `irc_connected` to false, `scopes` to none. */
+  overview: Omit<Schemas['Overview'], 'eventsub_connected' | 'irc_connected' | 'scopes'> & Partial<Pick<Schemas['Overview'], 'eventsub_connected' | 'irc_connected' | 'scopes'>>
   modules: Schemas['ModuleState'][]
   template: Schemas['TemplateStatus']
   alertTemplate: Schemas['AlertTemplateChoice']
@@ -125,7 +125,7 @@ export async function mockAdmin(page: Page, state: Partial<AdminState> = {}): Pr
     r.request().method() === 'GET' ? r.fulfill({ json: pick() }) : r.fallback()
   await page.route(
     '**/api/admin/twitch',
-    get(() => ({ eventsub_connected: s.overview.status.state === 'signed_in', irc_connected: false, ...s.overview })),
+    get(() => ({ eventsub_connected: s.overview.status.state === 'signed_in', irc_connected: false, scopes: [], ...s.overview })),
   )
   await page.route('**/api/admin/modules', get(() => s.modules))
   await page.route('**/api/admin/templates/chat', (r) => {
@@ -171,7 +171,7 @@ export async function mockAdmin(page: Page, state: Partial<AdminState> = {}): Pr
     type: 'snapshot',
     version: 1,
     seq: 0,
-    payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] },
+    payload: { 'chat.message': [], 'chat.removed': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] },
   }
   // The Twitch status is pushed (`twitch.status`), taken from `s.overview` as each socket connects.
   const sockets: WebSocketRoute[] = []

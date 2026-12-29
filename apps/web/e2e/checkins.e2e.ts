@@ -16,6 +16,7 @@ const viewer = (n: number, over: Partial<Schemas['CheckinViewer']> = {}): Schema
   user_login: `viewer${n}`,
   user_name: `Viewer${n}`,
   total: 13,
+  available: 13,
   stamps: 3,
   card_slots: 10,
   last_check_in: '2026-11-15',
