@@ -1,9 +1,9 @@
-<!-- source: docs/design/pairing.md source-sha256: 1906ae07f2a1807a898f2e216d5be459cd88ec4e221d4c5325b5408caca6b717 -->
+<!-- source: docs/design/pairing.md source-sha256: 8eabd8d15c4529ce870556047a60a798f3b33bcffb340cc093d9d3c83b43b841 -->
 [繁體中文](../../design/pairing.md) | **English**
 
 # Pairing: phone console and OBS dock
 
-Status: design decided (2026-11-29), not implemented. The rules in force are in [architecture.md](../architecture.md) ("local API security"); the rule changes in section 10 need approval first.
+Status: design decided (2026-11-29). Stage 1 of section 11, the local console, is done; stage 2, opening it to the local network, is not. The rules in force are in [architecture.md](../architecture.md) ("local API security"); proposal B in section 10 needs approval before it applies.
 
 ## 1. Goal and scope
 
@@ -112,6 +112,7 @@ Rules:
 
 - "Settings › Console" lists devices: name, paired time, last used; each can be revoked, and there is "Revoke all".
 - Revocation takes effect immediately: the hash is deleted, the device's open WebSocket is closed, later requests get 401.
+- When a revocation cannot be written to the file (another program holds it, for example), it still takes effect at once for this run. The Host writes it again every minute, and until it is saved the settings page warns that the device may work again after a restart.
 - The device returns to the pairing screen.
 - Turning the console off only stops listening; pairings are kept.
 - Pairing management exists only in the main port's admin API (needs the admin token): `/api/admin/console/*`. The console port has no endpoint that adds, lists or revokes devices, so a device cannot pair another device.
@@ -124,7 +125,7 @@ Every request on the console port is checked in this order:
 2. **Origin**: state-changing requests and WebSockets must carry an Origin equal to the `http://` origin of one of those addresses. Missing or `null` is refused. Dev builds also accept the Vite origin.
 3. **Custom header**: state-changing requests must carry `X-Toolkit-Console: 1`. A form cannot send custom headers; a cross-origin fetch is preflighted first, and we have no CORS.
 4. **Session**: everything except the console's static files and `/pair` needs a valid cookie, else 401.
-5. **Allowlist**: allowed endpoints are listed as method and route pattern; anything else gets 403. A new endpoint is not on the list by default.
+5. **Allowlist**: allowed endpoints are listed as method and route pattern; any other path gets 404, and a listed path with a method that is not allowed gets 405. A new endpoint is not on the list by default.
 
 Also:
 
@@ -141,7 +142,7 @@ The first version holds only "things pressed during a stream":
 
 | Allowed | Not allowed |
 |---|---|
-| connection status, event feed, chat messages | any setting (including module switches, ports, the console itself) |
+| connection status, chat messages | any setting (including module switches, ports, the console itself) |
 | presentation queue: skip, emergency stop | Twitch sign-in, sign-out, Client ID |
 | sound and music playback control | OBS address and password |
 | counters, marathon, break screen | backup, restore, import, file upload |
@@ -165,7 +166,7 @@ Log successful pairing, revocation, a code voided for too many wrong attempts, a
 
 ## 10. Proposed changes to the `AGENTS.md` security rules
 
-Not applied; once approved, they change in the same PR as the implementation, and [architecture.md](../architecture.md) and [dev.md](../dev.md) are updated with them. All concern the `Security` item under Hard rules.
+Proposals A and C to F were applied with the local console. Proposal B is not applied; once approved, it changes in the same PR that opens the console to the local network, and [architecture.md](../architecture.md) and [dev.md](../dev.md) are updated with it. All concern the `Security` item under Hard rules.
 
 **Proposal A (bind address)**, replaces `bind HTTP/WebSocket to 127.0.0.1 only.`:
 
@@ -216,7 +217,7 @@ What to check:
 - After revocation HTTP returns 401 and the open WebSocket is closed.
 - A wrong Host, a wrong or missing Origin and a missing custom header are each refused.
 - A state-changing request from the main port's origin to the console is refused; a console cookie on the main port's admin API gets 401; the admin token on the console gets 401.
-- Enumerate every admin route: anything not allowlisted gets 403 or 404.
+- Enumerate every admin route: anything not allowlisted gets 404 or 405.
 - Backup files do not contain `paired-devices.json`; logs contain no pairing code or cookie.
 - On a real machine: the dock stays paired after restarting OBS and after restarting the toolkit.
 

@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-filter.md source-sha256: 83eba9ba54523a65967da03f014c2b64731344d572446cc1acfca4dae7600a01 -->
+<!-- source: docs/modules/chat-filter.md source-sha256: 7d6faca1b853ca85012f965376dc2d721e57404879f5f6a27b828fc36b2dbeca -->
 [繁體中文](../../modules/chat-filter.md) | **English**
 
 # Chat filter
@@ -29,6 +29,10 @@ Module ID `chat-filter`, off by default; turning it on asks for `moderator:manag
 - Anything starting with `http://`, `https://` or `www.`, or a bare `abc.com` with a common top-level domain (`.com`, `.net`, `.gg`, `.tv`, `.tw`, ...). `3.5` and `hi.how` are not links. Without `http://`, a domain that follows a colon or a slash counts too (`dc:discord.gg/abc`, `yt/abc.com`), but file names do not: the last part of a Windows path (`C:/…`, `C:\…`; the first part always counts), and a last part after a slash that ends in `.ai` (`art/logo.ai`), unless that part is followed by a slash or, apart from punctuation at its end, contains `:`, `?`, `#`, `=` or `..` (`C:/a/evil.com/`, `C:/a/evil.com?x=1`); a domain in the path of something that already is a link does not count separately. Without `http://`, a domain whose ending runs straight into a symbol such as `=`, `!`, `@`, `-` or `_` counts too (`abc.com=1`, `abc.com-1`, `abc.com@hi`; so does the part of an email address before the `@` when it looks like a domain); what follows that way is not its path, so a domain further on is still checked (`youtube.com=1/evil.com`).
 - The host actually visited decides: `https://youtube.com@evil.com`, `youtube.com.evil.com` and `notyoutube.com` are not covered by an allowed `youtube.com`. Neither is a host with characters no domain can have, or with consecutive dots, in front (`https://evil.com=.youtube.com`, `https://evil.com..youtube.com`).
 - An allowed address is kept as a domain (without `http://`, `www.` or a path) and covers its subdomains.
+
+### Editing the lists
+- Several entries can be pasted at once, saved in one write: blocked terms one per line, allowed addresses separated by spaces, line breaks or commas. Entries of a wrong form are left out and named, and ones already listed are not added again.
+- Several entries can be ticked and deleted together, also in one write: when it fails none is deleted and the ticks stay.
 
 ### Repeats
 - Compared after trimming and removing invisible characters, English case-insensitive.

@@ -18,8 +18,9 @@ pre-commit:
 # Keep this list in sync with ci.yml. The frontend must build first: the host embeds apps/web/dist.
 #
 # Each job except translations is skipped when every pushed file ({push_files}) matches its `exclude`;
-# CI skips whole jobs by the rules in scripts/ci-changes.mjs. These lists follow those rules where a glob list can
-# say it (no negation), so a push may run more here than in CI, never less.
+# CI skips whole jobs by the rules in scripts/ci-changes.mjs. These lists follow those rules only roughly: most
+# pushes run more here than in CI, but some run less (for example clippy and cargo-deny on a change to apps/web only),
+# so a green push can still fail in CI.
 # Exclude lists name only what a job provably ignores, so any other file
 # (lefthook.yml, .github/, package.json, pnpm-lock.yaml, scripts/) runs it:
 # - Docs never affect a check except translations; docs/decisions.md feeds the license allowlist.
