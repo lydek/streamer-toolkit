@@ -2,13 +2,15 @@
 // TemplateCanvas.vue's sandboxed frame, never in the admin document, so the streamer's extra CSS cannot reach the app.
 // Every value that can be typed goes through `esc`.
 import { type Adv, FIELD, IMG, KINDS, type Layer, WORDS, type WordKind, fontCss } from './model'
+import { cardNumbers, counted, designHtml, stampFit } from './cards'
 import { MOMENTS, WHOLE, effectOf, webFrames } from './effects'
 import { t } from './i18n'
 import { type Draft, type Sel, cardContent, chatEvents, words } from './store'
 
 export const esc = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 // The variables are stored as the app's card style stores them (cardStyle.ts), so they are not translated.
-const fill = (text: string) => text.replaceAll('#觀眾#', '小魚').replaceAll('#章數#', '7').replaceAll('#次數#', '47').replaceAll('#格數#', '10')
+const fill = (text: string, { slots, stamped, total }: ReturnType<typeof cardNumbers>, sample: string) =>
+  esc(text).replaceAll('#觀眾#', '小魚').replaceAll('#章數#', counted(stamped, sample)).replaceAll('#次數#', counted(total, sample)).replaceAll('#格數#', String(slots))
 const EFFECT: Record<string, string> = { none: 'none', stroke: '0 0 0.12em #000, 0 0 0.12em #000, 0 0 0.12em #000', shadow: '0 0.08em 0.25em #000c' }
 
 export const selQuery = (s: Sel) => (s.t === 'l' ? `[data-layer="${s.id}"]` : `[data-part="${s.id}"]`)
@@ -128,20 +130,32 @@ function body(st: Draft): string {
   }
 
   const rep = st.sample === 'rep'
+  const numbers = cardNumbers(st)
+  const { slots, stamped, full } = numbers
+  const title = fill(cardContent.title, numbers, st.sample)
+  const desc = fill(cardContent.sub, numbers, st.sample)
+  const background = `${v.bgImg ? `${IMG[v.bgImg]},` : ''}${rgba(v.cardBg!, v.cardAlpha!)}`
+  if (on('design')) return designHtml(st, { title, desc, background, stampImage: v.stampImg ? IMG[v.stampImg]! : '', font: fontCss(v.font) })
+  const cols = Math.min(cardContent.cols, slots)
+  // What stands above the stamps: the avatar, or two lines of title (.te-who keeps it to that) and the description.
+  const top = Math.max(on('avatarOn') ? v.avatarSize! : 0, 2 * 1.5 * v.titleSize! + (on('descOn') ? 23 : 0))
+  const { size, gap } = stampFit(slots, cols, { w: 680, h: Math.min(264, 330 - top), gap: 8, max: st.fill ? 124 : 60 })
   const shape = `border-radius:${v.stampShape === 'circle' ? '50%' : '18%'}`
+  const empty = `border:min(0.3cqw,calc(var(--size)*.1)) dashed ${v.titleColor}55;${shape}`
   const done = `background:${v.stampImg ? `${IMG[v.stampImg]},` : ''}${v.stampColor};color:#1a1030;${shape}`
   const mark = v.stampImg ? '' : '★'
+  const stamps = Array.from({ length: slots }, (_, i) => {
     if (i >= stamped) return `<i style="${empty}">${i + 1}</i>`
     if (i < stamped - 1 || rep) return `<i style="${done}">${mark}</i>`
     // The slot as it was, which frame.js shows until the stamp lands.
     return `<i style="position:relative"><span class="te-cell" data-empty style="${empty}">${i + 1}</span><span class="te-cell" data-latest style="${done};box-shadow:0 0 0 0.5cqw #ffffffcc">${mark}</span></i>`
   }).join('')
   return (
-    `<div class="te-fill" data-anim="${v.anim}" style="display:flex;flex-direction:column;gap:${cq(14)};padding:${cq(28)};border-radius:${cq(v.radius!)};background:${v.bgImg ? `${IMG[v.bgImg]},` : ''}${rgba(v.cardBg!, v.cardAlpha!)};font-family:${fontCss(v.font)}">` +
+    `<div class="te-fill" style="display:flex;flex-direction:column;gap:${cq(14)};padding:${cq(28)};border-radius:${cq(v.radius!)};background:${background};font-family:${fontCss(v.font)}">` +
     `<div style="display:flex;align-items:center;gap:${cq(12)}">${on('avatarOn') ? `<span class="avatar" data-part="avatar" style="background:#3a3f6b;width:${cq(v.avatarSize!)};height:${cq(v.avatarSize!)};font-size:${cq(v.avatarSize! * 0.46)}">魚</span>` : ''}` +
-    `<div style="display:grid;margin-right:auto"><b data-part="title" style="color:${v.titleColor};font-size:${cq(v.titleSize!)}">${esc(fill(cardContent.title))}</b>${on('descOn') ? `<small data-part="desc" style="color:${v.descColor};font-size:${cq(15)}">${esc(fill(cardContent.sub))}</small>` : ''}</div>` +
-    `<span data-part="plus" style="color:${rep ? '#94a3b8' : v.plusColor};font-size:${cq(rep ? 16 : 28)};font-weight:800">${rep ? esc(t('templateEditor.card.checkedIn')) : stamped === 10 ? esc(t('templateEditor.card.full')) : '+1'}</span></div>` +
-    `<div class="te-stamps" data-part="stamps" style="grid-template-columns:repeat(${cols},${cq(stamp)});gap:${cq(8)}">${stamps}</div></div>`
+    `<div class="te-who"><b data-part="title" style="color:${v.titleColor};font-size:${cq(v.titleSize!)}">${title}</b>${on('descOn') ? `<small data-part="desc" style="color:${v.descColor};font-size:${cq(15)}">${desc}</small>` : ''}</div>` +
+    `<span data-part="plus"${full ? ' data-full' : rep ? '' : ' data-after'} style="color:${rep ? '#94a3b8' : v.plusColor};font-size:${cq(rep ? 16 : 28)};font-weight:800;flex:none">${rep ? esc(t('templateEditor.card.checkedIn')) : full ? esc(t('templateEditor.card.full')) : '+1'}</span></div>` +
+    `<div class="te-stamps" data-part="stamps" style="--size:${cq(size)};grid-template-columns:repeat(${cols},var(--size));gap:${cq(gap)}">${stamps}</div></div>`
   )
 }
 

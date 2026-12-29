@@ -45,6 +45,8 @@ export interface Draft extends Snap {
   /** The check-in card outside the editor draws its stamps to fill the card, as the old prototype. */
   fill?: boolean
   sample: string
+  /** Which stamp a new check-in puts down in the editor's preview. */
+  stampAt?: number
   margin: number
   role: string
   roleOpen: boolean
@@ -58,17 +60,21 @@ export const library = reactive({
   order: Object.keys(TEMPLATES),
   drafts: {} as Record<string, Draft>,
   /** The default template of each overlay; scenes may name another with `?template=<id>`. */
-  defaults: { chat: 'chat:default', alerts: 'alerts:default', checkin: 'checkin:simple' } as Record<Kind, string>,
+  defaults: { chat: 'chat:default', alerts: 'alerts:default', checkin: 'checkin:clean' } as Record<Kind, string>,
 })
 
 /** The wording the streamer typed; a kind left out uses the built-in text. */
 export const words = reactive<Record<WordKind, Record<string, string>>>({ alerts: {}, chat: {} })
 /** Which events the OBS chat shows (the chat settings decide). */
 export const chatEvents = reactive<Record<string, boolean>>({ follow: false, sub: false, raid: false, redeem: false })
-/** 卡片內容 of the check-in card, which every card template shows. */
-export const cardContent = reactive({ title: t('templateEditor.card.title'), sub: t('templateEditor.card.sub'), cols: 5 })
+/** 卡片內容 of the check-in card, which every card template shows; `slots` is a check-in rule (打卡規則). */
+export const cardContent = reactive({ title: t('templateEditor.card.title'), sub: t('templateEditor.card.sub'), cols: 5, slots: 10 })
 
 export const kindOf = (key: string) => key.slice(0, key.indexOf(':')) as Kind
+/** The template the editor's address (`?t=`) names. */
+export const wantedKey = (t: unknown) => (typeof t === 'string' && Object.hasOwn(library.entries, t) ? t : 'chat:default')
+/** The page an address counts as in the navigation: the editor belongs to the page its template is picked on. */
+export const navPath = (route: { path: string; query: Record<string, unknown> }) => (route.path === '/template-editor' ? KINDS[kindOf(wantedKey(route.query.t))].from : route.path)
 export const keysOf = (kind: Kind) => library.order.filter((key) => kindOf(key) === kind)
 export const nameOfTemplate = (key: string) => library.drafts[key]?.name ?? library.entries[key]?.name ?? ''
 /** 「X的副本」, then 「X的副本 2」, 「X的副本 3」: a copy of a copy counts on from the same X. */

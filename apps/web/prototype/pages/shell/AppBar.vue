@@ -258,8 +258,7 @@ import { TOAST_MS, errorToast, successToast, warnToast } from '../../../src/admi
 import CommandPalette from '../../../src/admin/CommandPalette.vue'
 import NavCrumb from '../../../src/admin/NavCrumb.vue'
 import PendingCount from '../../../src/admin/PendingCount.vue'
-import { modes as stageModes } from './modes'
-import { profiles, useProfile } from './profiles'
+import { navPath } from '../template-editor/store'
 import StatusLight from '../../../src/admin/StatusLight.vue'
 import { DOCK_WIDE_QUERY, setChatToggle, setSheet, shownWidth, useDock } from '../../../src/admin/dock'
 import { useModules } from '../../../src/admin/features'
@@ -488,9 +487,10 @@ function openConnections(section: 'twitch' | 'obs', el: EventTarget | null) {
 // A group tab goes back to the page last seen in that group, and a category to the one last seen in it.
 const lastPage = reactive<Record<string, string>>({})
 const lastInCategory = reactive<Record<string, string>>({})
-const group = computed(() => groupOf(route.path))
+const at = computed(() => navPath(route))
+const group = computed(() => groupOf(at.value))
 watch(
-  () => route.path,
+  at,
   (path) => {
     const g = groupOf(path)
     if (g) lastPage[g.id] = path
@@ -565,12 +565,12 @@ const subItems = computed<{ key: string; label: string; icon?: string; pending: 
         icon: p.icon ?? p.soon?.icon ?? g.icon,
         pending: pending.countOf([p.path]),
         to: isGrey(p) ? undefined : p.path,
-        current: p.path === route.path ? 'page' : undefined,
+        current: p.path === at.value ? 'page' : undefined,
       }))
   return g.categories.flatMap((c) => {
     const pages = c.pages.filter((p) => !hidden.value.has(p.path))
     if (!pages.length) return []
-    const open = pages.some((p) => p.path === route.path)
+    const open = pages.some((p) => p.path === at.value)
     return [{
       key: c.id,
       label: t(`nav.categories.${c.id}`),
@@ -629,7 +629,7 @@ const revealSubTab = () => {
   revealCurrentTab(subTabsEl.value)
   subSide.check()
 }
-watch(() => route.path, () => void nextTick(revealSubTab), { flush: 'post' })
+watch(at, () => void nextTick(revealSubTab), { flush: 'post' })
 
 const bar = ref<HTMLElement>()
 const scrolled = ref(false)

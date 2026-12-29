@@ -28,22 +28,21 @@
             <span>{{ t('checkinRules.redeemed', { name: t('checkinRules.redeemer'), reward: preview.reward }) }}</span>
           </li>
         </ol>
-        <CardPreview :style="style" :slots="slotsShown" />
+        <CardPreview />
       </section>
     </div>
   </FullPage>
 </template>
 
 <script setup lang="ts">
-import { useToast } from 'openvue/usetoast'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import CardPreview from '../../../src/admin/CardPreview.vue'
 import CheckinSettings from '../../../src/admin/CheckinSettings.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import SoundSlots from '../../../src/admin/SoundSlots.vue'
 import limits from '../../../src/api/limits.json'
-import { cardStyleOf } from '../card-style/previewStyle'
+import CardPreview from '../card-style/CardPreview.vue'
+import { cardContent } from '../template-editor/store'
 
 const { t } = useI18n()
 
@@ -51,16 +50,13 @@ type Preview = { loaded: boolean; command: string; allowed: string; reward: stri
 const settings = useTemplateRef<{ preview: Preview }>('settings')
 const preview = computed(() => settings.value?.preview)
 // A slots count still being typed, or out of range, keeps the last one that makes a card.
-const slotsShown = ref(10)
 watch(
   () => preview.value?.slots,
   (n) => {
-    if (n !== undefined && Number.isInteger(n) && n >= 1 && n <= limits.checkin.cardSlotsMax) slotsShown.value = n
+    if (n !== undefined && Number.isInteger(n) && n >= 1 && n <= limits.checkin.cardSlotsMax) cardContent.slots = n
   },
   { immediate: true },
 )
-// The card as 卡片樣式 has it, which is what OBS draws.
-const style = computed(() => cardStyleOf(true))
 </script>
 
 <style scoped>

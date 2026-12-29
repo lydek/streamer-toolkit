@@ -2,6 +2,7 @@
   <section class="prev" :aria-label="t('templateEditor.stage.preview')">
     <div class="tools">
       <Select :model-value="state.sample" :options="options(k.samples)" option-label="label" option-value="value" :aria-label="t('templateEditor.stage.sample')" @update:model-value="pickSample" />
+      <label v-if="state.kind === 'checkin' && state.sample === 'new'" class="nth"><span>{{ t('templateEditor.stage.nth') }}</span><input class="p-inputtext" type="number" min="1" :max="cardContent.slots" :value="cardNumbers(state).stamped" :aria-label="t('templateEditor.stage.stampAt')" @change="pickStamp" /><span>{{ t('templateEditor.stage.stamp') }}</span></label>
       <Button :label="t('templateEditor.stage.replay')" icon="pi pi-replay" severity="secondary" @click="replay = { all: true }" />
       <span class="tools-end">
         <Button icon="pi pi-undo" text severity="secondary" :aria-label="t('templateEditor.stage.undo')" :title="t('templateEditor.stage.undoKey')" :disabled="!state.undo.length && !state.pending" @click="step(state, -1)" />
@@ -43,10 +44,11 @@ import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { boxOf, movable, offOf, resizable, sameSel, select, setBox, setOff, setSize, step } from './editor'
+import { cardNumbers } from './cards'
 import type { Play } from './effects'
 import { KINDS, type Opt, type WordKind } from './model'
 import { type Measured, type Node, layerOf, nameOf, partOf, selQuery } from './render'
-import type { Draft, Sel } from './store'
+import { type Draft, type Sel, cardContent } from './store'
 import TemplateCanvas from './TemplateCanvas.vue'
 
 const props = defineProps<{ state: Draft }>()
@@ -70,6 +72,17 @@ function pickSample(value: string) {
   replay.value = {}
 }
 
+/** The stamp the sample puts down, played at once. */
+function pickStamp(e: Event) {
+  const st = props.state
+  const input = e.target as HTMLInputElement
+  const value = Math.round(Number(input.value))
+  if (input.value !== '' && Number.isFinite(value)) {
+    st.stampAt = Math.min(cardContent.slots, Math.max(1, value))
+    replay.value = { only: { key: 'p:stamps', moment: 'stamp' } }
+  }
+  // Show the clamped value, also in the field just typed in.
+  input.value = String(cardNumbers(st).stamped)
 }
 
 const boxes = shallowRef<{ key: string; sel: Sel; style: Record<string, string> }[]>([])
@@ -231,6 +244,17 @@ function pickRef(e: Event) {
   align-items: center;
   gap: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
+}
+
+.nth {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.nth input {
+  width: 4.5rem;
 }
 
 .tools-end,

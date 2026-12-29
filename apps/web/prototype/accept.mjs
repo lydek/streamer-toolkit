@@ -92,8 +92,11 @@ async function open(origin) {
 }
 
 const overlayFrames = (page) => page.frames().filter((f) => /\/overlay\/[^/]+\//.test(f.url()))
+// The template editor's canvas, which 卡片樣式 and 打卡規則 show too: a srcdoc frame of its own (sandbox="allow-scripts", opaque origin).
+// By route, how many there are: on 卡片樣式 the template picked and the card with the content typed.
+const CANVASES = { '/template-editor': 1, '/card-style': 2, '/checkin-rules': 1 }
 const canvasFrames = (page) => page.frames().filter((f) => f.url() === 'about:srcdoc')
-const previewFrames = (page, route) => (route === '/template-editor' ? canvasFrames(page) : overlayFrames(page))
+const previewFrames = (page, route) => (route in CANVASES ? canvasFrames(page) : overlayFrames(page))
 
 // Every route the app and the pages register, so a new one is covered without a list here.
 async function allRoutes(t) {
@@ -177,7 +180,7 @@ try {
   build()
   let site = await serve()
   let t = await open(site.origin)
-  for (const route of ['/card-style', '/alerts', '/chat']) {
+  for (const route of ['/alerts', '/chat']) {
     await t.go(route)
     const frames = overlayFrames(t.page)
     const drawn = await Promise.all(frames.map((f) => f.evaluate(() => document.body.innerText.trim().length > 0).catch(() => false)))
@@ -198,6 +201,14 @@ try {
     if (!drew) blank.push(await looks.nth(i).getAttribute('src'))
   }
   check(framed.join() === themed.join() && !blank.length, `build: /overlay-look draws all ${themed.length} previews (framed: ${framed.join(', ')}; blank: ${blank.join(', ') || 'none'})`)
+  // The template editor's canvases: every one drawn, and sandboxed with scripts only.
+  for (const [route, expected] of Object.entries(CANVASES)) {
+    await t.go(route)
+    const sandboxes = await t.page.locator('iframe.template-canvas').evaluateAll((all) => all.map((f) => f.getAttribute('sandbox')))
+    const painted = await Promise.all(canvasFrames(t.page).map((f) => f.evaluate(() => document.body.innerText.trim().length > 0).catch(() => false)))
+    const right = (list, ok) => list.length === expected && list.every(ok)
+    check(right(sandboxes, (s) => s === 'allow-scripts') && right(painted, Boolean), `build: ${route} has ${expected} canvas(es), each sandboxed (${sandboxes.join(', ')}) and drawn (${painted.filter(Boolean).length}/${painted.length})`)
+  }
   await flow(t, 'build', site.origin)
   await noneOut(t, 'build')
   // A link or window.open is a navigation, which CSP does not restrict: recorded, not a failure.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { copyName, copyOf, duplicate } from './store'
+import { copyName, copyOf, duplicate, navPath } from './store'
 
 it.each([
   ['預設', [], '預設的副本'],
@@ -23,4 +23,12 @@ it('counts the templates already in the library', () => {
   expect(first).toBe('預設的副本')
   expect(copyOf('chat', first)).toBe('預設的副本 2')
   expect(copyOf('alerts', '預設')).toBe('預設的副本')
+})
+
+it('counts the editor as part of the page its template is picked on', () => {
+  const at = (path: string, t?: string) => navPath({ path, query: { t } })
+  expect(at('/template-editor', 'checkin:cafe')).toBe('/card-style')
+  expect(at('/template-editor', 'alerts:default')).toBe('/alerts')
+  for (const none of ['gone', 'constructor', '__proto__']) expect(at('/template-editor', none)).toBe('/chat')
+  expect(at('/songs', 'checkin:cafe')).toBe('/songs')
 })
