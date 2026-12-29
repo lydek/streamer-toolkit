@@ -97,7 +97,7 @@
           />
         </FormRow>
         <FormRow :label="t(kind === 'poll' ? 'polls.options' : 'polls.outcomes')" label-id="polls-options" top>
-          <div class="options" role="group" aria-labelledby="polls-options">
+          <div ref="options" class="options" role="group" aria-labelledby="polls-options">
             <span v-for="(_, i) in choices" :key="i" class="option">
               <InputText
                 v-model="choices[i]" v-filled="enoughChoices ? false : undefined"
@@ -110,7 +110,7 @@
                 icon="pi pi-times"
                 text
                 :aria-label="t('polls.removeOption', { n: i + 1 })"
-                @click="choices.splice(i, 1)"
+                @click="secondPress($event) || removeChoice(i)"
               />
             </span>
             <Button
@@ -175,7 +175,7 @@ import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import LoadFailed from './LoadFailed.vue'
@@ -268,6 +268,12 @@ const predictionState = computed(() => {
   }
   return t(`polls.predictionStatus.${p.status}`)
 })
+const optionList = useTemplateRef<HTMLElement>('options')
+function removeChoice(i: number) {
+  choices.value.splice(i, 1)
+  // To a box, not the button in the same place: that one takes the next option.
+  void nextTick(() => optionList.value?.querySelectorAll('input')[Math.min(i, choices.value.length - 1)]?.focus())
+}
 const enoughChoices = computed(() => choices.value.filter((c) => c.trim()).length >= minChoices.value)
 
 const { failed: templatesFailed, invalidate: templatesWritten, reload: reloadTemplates } = useReloadOnTwitchReady(

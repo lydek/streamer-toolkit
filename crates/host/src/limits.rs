@@ -129,6 +129,7 @@ pub fn limits() -> Value {
             "textMax": ::overlays::BREAK_TEXT_MAX,
             "minutesMax": ::overlays::BREAK_MINUTES_MAX,
         },
+        "warnings": { "micSecondsMax": ::overlays::WARNING_MIC_SECONDS_MAX },
         "appearance": {
             "textSizeMin": ::overlays::TEXT_SIZE.start(),
             "textSizeMax": ::overlays::TEXT_SIZE.end(),

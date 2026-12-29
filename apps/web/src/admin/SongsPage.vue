@@ -192,7 +192,7 @@
                 draggable="true"
                 @dragstart="onDragstart($event, r.id)"
                 @dragover="onDragover($event, r.id)"
-                @dragleave="over = null"
+                @dragleave="dragLeft($event) && (over = null)"
                 @drop="onDrop($event, r.id)"
                 @dragend="dragged = over = null"
               >
@@ -336,7 +336,7 @@ import BoothChip from './BoothChip.vue'
 import BoothStatus from './BoothStatus.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 import FullPage from './FullPage.vue'
-import { keepFocus, keepFocusWhile, nextRow, secondPress } from './page'
+import { dragLeft, keepFocus, keepFocusWhile, nextRow, secondPress } from './page'
 import ShownList from './ShownList.vue'
 import SongElapsed from './SongElapsed.vue'
 import { keyShift, preparable, useSingingBooth } from './singingBooth'

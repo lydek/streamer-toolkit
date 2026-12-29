@@ -9,6 +9,7 @@
           id="checkin-command"
           v-model="command.value.value"
           autocomplete="off"
+          :maxlength="limits.chat.commandNameMax + 1"
           @keydown.enter="commitCommand"
           @blur="commitCommand"
         />

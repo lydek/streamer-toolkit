@@ -21,3 +21,25 @@ export function latestOnly<T>(read: () => Promise<T>, apply: (value: T) => unkno
   }
   return () => (newest = run(++asked))
 }
+
+/**
+ * Runs `job` now, or once more after the run under way however often it is asked meanwhile. For a control that reports
+ * every move (a color picker): one request at a time, and the last value still goes out.
+ */
+export function oneAtATime(job: () => Promise<unknown>) {
+  let running = false
+  let again = false
+  return async () => {
+    again = true
+    if (running) return
+    running = true
+    try {
+      while (again) {
+        again = false
+        await job()
+      }
+    } finally {
+      running = false
+    }
+  }
+}

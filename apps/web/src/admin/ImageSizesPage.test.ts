@@ -227,3 +227,24 @@ it('opens the kind asked for in the address, and the badge without one or with a
     wrapper.unmount()
   }
 })
+
+it('makes the pictures again while a color is being picked, one request at a time, ending with the last color', async () => {
+  const wrapper = await page()
+  await pick(wrapper, new File(['png'], 'logo.png', { type: 'image/png' }))
+  await wrapper.findAll('[aria-labelledby="is-bg"] button').find((b) => b.text() === t('imageSizes.bgs.color'))!.trigger('click')
+  await flushPromises()
+  const asked = () => vi.mocked(client.POST).mock.calls.map((c) => (c[1] as { params: { query: { bg?: string } } }).params.query.bg)
+  vi.mocked(client.POST).mockClear()
+  let answer: (a: unknown) => void = () => {}
+  vi.mocked(client.POST).mockImplementationOnce(() => new Promise((r) => (answer = r)) as never)
+  const color = wrapper.get<HTMLInputElement>('input[type="color"]')
+  // The picker is open: only `input` comes.
+  for (const c of ['#ff0000', '#00ff00', '#0000ff']) {
+    color.element.value = c
+    await color.trigger('input')
+  }
+  expect(asked()).toEqual(['ff0000'])
+  answer({ data: { images: [image(36)] }, response: new Response(null, { status: 200 }) })
+  await flushPromises()
+  expect(asked()).toEqual(['ff0000', '0000ff'])
+})

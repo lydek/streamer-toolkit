@@ -61,6 +61,17 @@ describe('api', () => {
     expect(invoke).toHaveBeenCalledTimes(2)
   })
 
+  it('names a Host that never answered by a code, not in the browser\'s words', async () => {
+    invoke.mockResolvedValue('secret')
+    const { ApiError, api, client } = await load()
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new DOMException('aborted', 'AbortError'))
+    const failure = () => api(client.POST('/api/admin/twitch/logout')).catch((e: unknown) => e)
+
+    expect(await failure()).toEqual(new ApiError('host.unreachable'))
+    // A cancelled call stays one.
+    expect(await failure()).toMatchObject({ name: 'AbortError' })
+  })
+
   it('throws the Host error code, or http.<status> without one', async () => {
     invoke.mockResolvedValue('secret')
     const { ApiError, api, client } = await load(

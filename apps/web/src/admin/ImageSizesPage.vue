@@ -89,7 +89,7 @@
             type="color"
             class="bg-color"
             :aria-label="t('imageSizes.bgColor')"
-            @change="run"
+            @input="runWhilePicking"
           />
         </div>
       </FormRow>
@@ -154,6 +154,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import ImageCropper from './ImageCropper.vue'
+import { oneAtATime } from './latest'
 import NumberBox from './NumberBox.vue'
 import {
   type Crop,
@@ -247,6 +248,9 @@ async function run() {
     if (mine === request) busy.value = false
   }
 }
+
+// The color box tells every move in its picker (`change` comes only once that closes).
+const runWhilePicking = oneAtATime(run)
 
 function choose(f: File | undefined) {
   if (!f) return

@@ -119,6 +119,20 @@ it('starts a poll from the form once it has a question and two choices, up to fi
   expect(button(w, t('polls.replace'))).toBeDefined()
 })
 
+it('takes one choice away for a press, and goes on to the box in its place', async () => {
+  const w = await open()
+  await w.findAll('button').find((b) => b.text() === t('polls.addOption', { max: limits.polls.choicesMax }))!.trigger('click')
+  const boxes = () => w.findAll<HTMLInputElement>('.options input')
+  for (const [i, text] of ['甲', '乙', '丙'].entries()) await boxes()[i]!.setValue(text)
+  const first = () => w.get(`button[aria-label="${t('polls.removeOption', { n: 1 })}"]`)
+  await first().trigger('click', { detail: 2 })
+  expect(boxes()).toHaveLength(3)
+  await first().trigger('click', { detail: 1 })
+  await flushPromises()
+  expect(boxes().map((b) => b.element.value)).toEqual(['乙', '丙'])
+  expect(document.activeElement).toBe(boxes()[0]!.element)
+})
+
 it('ends the running poll before starting a saved one, and says both when the new one then does not start', async () => {
   const w = await open()
   const post = vi

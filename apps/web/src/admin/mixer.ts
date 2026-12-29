@@ -1,4 +1,4 @@
-import { type EffectScope, computed, effectScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { type EffectScope, computed, effectScope, onScopeDispose, readonly, ref, shallowRef, watch, type Ref } from 'vue'
 import limits from '../api/limits.json'
 import { type Schemas, api, client } from './api'
 import { useLiveEvents } from './liveState'
@@ -18,10 +18,10 @@ export const FOLLOW_PREVIEW = '\u0000preview'
 export const FOLLOW_LIVE = '\u0000live'
 
 /** The mixer's pick, kept while the admin window is open: a picked scene sticks until 「跟著直播中」 is picked again. */
-const pick = ref(FOLLOW_LIVE)
-export const mixPick = computed(() => pick.value)
+const picked = ref(FOLLOW_LIVE)
+export const mixPick = computed(() => picked.value)
 export const setMixPick = (next: string) => {
-  pick.value = next
+  picked.value = next
 }
 
 /** The scene shown for `pick`: the live one, unless the picked scene (or the preview, in studio mode) exists. */
@@ -141,7 +141,7 @@ export function useMic() {
     .catch(() => {
       micLoading = undefined
     })
-  return mic
+  return readonly(mic)
 }
 
 /** Saves the mic choice; shown at once, put back if saving fails (the error is thrown on). */

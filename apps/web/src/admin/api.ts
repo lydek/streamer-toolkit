@@ -38,7 +38,14 @@ client.use({
 
 /** Unwraps a client call: resolves to the response data, or throws ApiError with the Host's error code. */
 export async function api<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
-  const { data, error, response } = await call
+  let answer
+  try {
+    answer = await call
+  } catch (e) {
+    // `fetch` rejects with a TypeError, worded by the browser in English, when the Host never answered.
+    throw e instanceof TypeError ? new ApiError('host.unreachable') : e
+  }
+  const { data, error, response } = answer
   if (!response.ok) {
     const { code, ...params } = (error ?? {}) as { code?: unknown }
     throw new ApiError(typeof code === 'string' ? code : `http.${response.status}`, params)

@@ -9,7 +9,7 @@
         </label>
         <label>
           <span>{{ t('bot.try.args') }}</span>
-          <InputText v-model="args" data-try="args" :maxlength="100" @keydown.enter.prevent="run" />
+          <InputText v-model="args" data-try="args" :maxlength="limits.chat.messageMax" @keydown.enter.prevent="run" />
         </label>
       </template>
       <Button type="button" data-try="run" icon="pi pi-play" :label="t('bot.try.run')" severity="secondary" :disabled="!template.trim()" @click="run" />

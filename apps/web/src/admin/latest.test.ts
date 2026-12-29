@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { latestOnly } from './latest'
+import { latestOnly, oneAtATime } from './latest'
 
 it('applies only the answer to the latest read, whatever order they come back in', async () => {
   const answers: { resolve: (v: string) => void; reject: (e: unknown) => void }[] = []
@@ -44,4 +44,32 @@ it("leaves the newest read's failure to the newest", async () => {
   answers[1].reject(new Error('boom'))
   await expect(first).resolves.toBeUndefined()
   await expect(second).rejects.toThrow('boom')
+})
+
+it('runs a job one at a time, and once more for all that was asked meanwhile', async () => {
+  let value = 0
+  const ran: number[] = []
+  const ends: (() => void)[] = []
+  const ask = oneAtATime(() => {
+    ran.push(value)
+    return new Promise<void>((r) => ends.push(r))
+  })
+  for (value of [1, 2, 3]) void ask()
+  expect(ran).toEqual([1])
+  ends[0]!()
+  await vi.waitFor(() => expect(ran).toEqual([1, 3]))
+  ends[1]!()
+  await new Promise((r) => setTimeout(r))
+  expect(ran).toEqual([1, 3])
+  value = 4
+  void ask()
+  expect(ran).toEqual([1, 3, 4])
+})
+
+it('goes on after a job that failed', async () => {
+  const job = vi.fn().mockRejectedValueOnce(new Error('no')).mockResolvedValue(undefined)
+  const ask = oneAtATime(job)
+  await expect(ask()).rejects.toThrow('no')
+  await ask()
+  expect(job).toHaveBeenCalledTimes(2)
 })

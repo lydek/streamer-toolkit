@@ -20,7 +20,7 @@
         draggable="true"
         @dragstart="onDragstart($event, tile.id)"
         @dragover="onDragover($event, tile.id)"
-        @dragleave="over = null"
+        @dragleave="dragLeft($event) && (over = null)"
         @drop.prevent="onDrop(tile.id)"
         @dragend="dragged = over = null"
       >
@@ -53,7 +53,7 @@
             text
             size="small"
             :aria-label="t('arrange.for', { action: t('arrange.remove'), name: name(tile.id) })"
-            @click="remove(tile.id)"
+            @click="secondPress($event) || remove(tile.id)"
           />
         </div>
       </li>
@@ -71,7 +71,7 @@
             icon="pi pi-plus"
             severity="secondary"
             size="small"
-            @click="add(tile.id)"
+            @click="secondPress($event) || add(tile.id)"
           />
         </li>
       </ul>
@@ -84,6 +84,7 @@ import Button from 'openvue/button'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
+import { dragLeft, secondPress } from './page'
 import { type Line, TILES, type Tile, arrangedTiles, availableTiles, dropTile, moveTile, tilePosition } from './tiles'
 import TileFace from './TileFace.vue'
 

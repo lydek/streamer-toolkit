@@ -17,7 +17,7 @@
       </span>
     </div>
 
-    <ol class="steps">
+    <ol ref="list" class="steps">
       <li v-for="(step, i) in steps" :key="step.key" class="step">
         <span class="no">{{ i + 1 }}</span>
         <template v-if="step.type === 'sound'">
@@ -54,7 +54,7 @@
         <span class="move">
           <Button icon="pi pi-arrow-up" severity="secondary" text rounded :disabled="i === 0" :aria-label="t('sound.combo.up', { n: i + 1 })" @click="move(i, -1)" />
           <Button icon="pi pi-arrow-down" severity="secondary" text rounded :disabled="i === steps.length - 1" :aria-label="t('sound.combo.down', { n: i + 1 })" @click="move(i, 1)" />
-          <Button icon="pi pi-trash" severity="secondary" text rounded :aria-label="t('sound.combo.remove', { n: i + 1 })" @click="steps.splice(i, 1)" />
+          <Button icon="pi pi-trash" severity="secondary" text rounded :aria-label="t('sound.combo.remove', { n: i + 1 })" @click="secondPress($event) || removeStep(i)" />
         </span>
       </li>
     </ol>
@@ -85,11 +85,12 @@ import Button from 'openvue/button'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
-import { computed, onBeforeUnmount, ref, useId } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
 import { type Combo, type Entry, type Step, expand, previewKey, previewTimeline, problem } from './combo'
+import { keepFocus, secondPress } from './page'
 import { previewUrl, stopPreview, toggleTimelinePreview } from './preview'
 import limits from '../api/limits.json'
 
@@ -127,6 +128,12 @@ const shown = computed(() => (problemKey.value ? t(`sound.combo.error.${problemK
 
 const addSound = () => steps.value.push({ type: 'sound', sound_id: props.files[0]?.id ?? '', volume: 100, repeat: 1, gap_ms: 100, key: ++keys })
 const addWait = () => steps.value.push({ type: 'wait', ms: 500, key: ++keys })
+const list = useTemplateRef<HTMLElement>('list')
+function removeStep(i: number) {
+  steps.value.splice(i, 1)
+  // The button went with its row: on to the first control of the row in its place.
+  void keepFocus(() => list.value?.querySelectorAll('li')[Math.min(i, steps.value.length - 1)]?.querySelector<HTMLElement>('[role="combobox"], input'))
+}
 function move(i: number, by: -1 | 1) {
   const [step] = steps.value.splice(i, 1)
   steps.value.splice(i + by, 0, step)

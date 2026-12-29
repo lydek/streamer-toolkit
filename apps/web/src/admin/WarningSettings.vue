@@ -12,7 +12,7 @@
           <InputNumber
             v-model="seconds.value.value"
             :min="1"
-            :max="3600"
+            :max="limits.warnings.micSecondsMax"
             :max-fraction-digits="0"
             :allow-empty="false"
             :use-grouping="false"
@@ -56,6 +56,7 @@ import Select from 'openvue/select'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import limits from '../api/limits.json'
 import { type Schemas, api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'

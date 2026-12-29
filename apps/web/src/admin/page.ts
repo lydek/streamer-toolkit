@@ -129,3 +129,6 @@ function again(control: HTMLElement, around: { el: HTMLElement; alone: boolean }
   const selector = control.id ? `#${CSS.escape(control.id)}` : left?.alone ? byName(control) : null
   return (selector && left?.el.querySelector<HTMLElement>(selector)) || null
 }
+
+/** Whether a drag left the element that listens: a `dragleave` also comes from each child the pointer moves off. */
+export const dragLeft = (e: DragEvent) => !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)

@@ -16,7 +16,7 @@
           :class="{ moved: row.id === moved, dragging: row.id === dragged, [`drop-${dropSide}`]: row.id === over }"
           @dragstart="onDragstart($event, row.id)"
           @dragover="onDragover($event, row.id)"
-          @dragleave="over = null"
+          @dragleave="dragLeft($event) && (over = null)"
           @drop="onDrop($event, row.id)"
           @dragend="dragged = over = null"
         >
@@ -64,6 +64,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas } from './api'
+import { dragLeft } from './page'
 import { saveTabBar, useTabBar } from './tabbar'
 import { errorToast } from './toasts'
 
