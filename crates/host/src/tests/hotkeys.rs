@@ -54,7 +54,7 @@ fn scene(id: &str, combo: &str, name: &str) -> Value {
 
 #[tokio::test]
 async fn bindings_are_kept_and_the_master_switch_releases_them_all() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     // A settings.json from before shortcuts existed: the switch is on, the list empty.
     std::fs::write(tmp.path().join("settings.json"), r#"{"port":47800}"#).unwrap();
     let (app, hotkeys, told) = host_on(tmp.path());
@@ -87,7 +87,7 @@ async fn bindings_are_kept_and_the_master_switch_releases_them_all() {
 
 #[tokio::test]
 async fn a_scene_shortcut_runs_only_with_its_feature_on_and_says_why_it_failed() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, hotkeys, _) = host_on(tmp.path());
     let (_, saved) = put(&app, true, json!([scene("", "F13", "Live")])).await;
     let id = saved["bindings"][0]["id"].as_str().unwrap().to_owned();
@@ -126,7 +126,7 @@ async fn a_scene_shortcut_runs_only_with_its_feature_on_and_says_why_it_failed()
 
 #[tokio::test]
 async fn a_list_with_a_bad_repeated_or_reserved_combination_is_refused_whole() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, ..) = host_on(tmp.path());
     for (bindings, status, code) in [
         (
@@ -162,7 +162,7 @@ async fn a_list_with_a_bad_repeated_or_reserved_combination_is_refused_whole() {
 
 #[tokio::test]
 async fn the_unlock_keys_can_be_changed_and_stay_apart_from_the_shortcuts() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, hotkeys, told) = host_on(tmp.path());
     assert_eq!(read(&app).await["unlock"]["combo"], "Ctrl+Shift+KeyL");
     assert_eq!(hotkeys.unlock_combo(), "Ctrl+Shift+KeyL");
@@ -205,7 +205,7 @@ async fn the_unlock_keys_can_be_changed_and_stay_apart_from_the_shortcuts() {
 
 #[tokio::test]
 async fn what_a_save_leaves_out_is_unchanged() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, _, _) = host_on(tmp.path());
     put(&app, false, json!([scene("", "F13", "Live")])).await;
     let before = read(&app).await;
@@ -241,7 +241,7 @@ async fn the_shortcuts_need_the_admin_token() {
 
 #[tokio::test]
 async fn an_action_does_what_its_page_does_and_says_why_a_deleted_target_failed() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let modules = toolkit_core::modules::Modules::load(tmp.path().to_path_buf());
     for module in toolkit_core::modules::ALL {
         modules.set_enabled(module, true).unwrap();
@@ -315,7 +315,7 @@ async fn an_action_does_what_its_page_does_and_says_why_a_deleted_target_failed(
 
 #[tokio::test]
 async fn windows_own_keys_are_refused() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, hotkeys, _) = host_on(tmp.path());
     for combo in ["Alt+F4", "Ctrl+Alt+Delete"] {
         let (status, error) = put(&app, true, json!([scene("", combo, "Live")])).await;
@@ -327,7 +327,7 @@ async fn windows_own_keys_are_refused() {
 
 #[tokio::test]
 async fn the_keys_of_a_switched_off_feature_are_not_registered() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, hotkeys, told) = host_on(tmp.path());
     let bound = json!([scene("", "Ctrl+Alt+Digit1", "Live")]);
     assert_eq!(put(&app, true, bound).await.0, StatusCode::OK);

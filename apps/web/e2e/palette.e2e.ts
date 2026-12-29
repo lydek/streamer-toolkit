@@ -17,6 +17,8 @@ async function goTo(page: Page, name: string) {
 test('Ctrl+K opens a page by part of its name; closed without one, the focus goes back', async ({ page }) => {
   await mockAdmin(page)
   await page.goto('/admin/commands')
+  // A page takes the focus when it opens: the search opens after that.
+  await expect(page.getByRole('heading', { level: 1, name: zh.pages.commands.name })).toBeVisible()
   await magnifier(page).click()
   await expect(box(page)).toBeFocused()
   // One Esc, though the field holds text.

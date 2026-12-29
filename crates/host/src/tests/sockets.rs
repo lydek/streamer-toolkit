@@ -39,7 +39,9 @@ pub(super) async fn connect(port: u16, path: &str) -> Socket {
     let headers = req.headers_mut();
     headers.insert(header::HOST, "127.0.0.1:47810".parse().unwrap());
     headers.insert(header::ORIGIN, "http://localhost:5173".parse().unwrap());
-    tokio_tungstenite::connect_async(req).await.unwrap().0
+    let (socket, res) = tokio_tungstenite::connect_async(req).await.unwrap();
+    assert_eq!(guard::cors_header(res.headers()), None, "{path}");
+    socket
 }
 
 /// The next frame, or `None` once the socket is closed.

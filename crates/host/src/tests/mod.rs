@@ -48,6 +48,35 @@ fn the_fake_twitch_must_be_on_this_machine() {
 }
 
 #[tokio::test]
+async fn a_taken_port_is_told_apart_and_port_0_gets_a_free_one_the_host_answers_on() {
+    let other = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let taken = other.local_addr().unwrap().port();
+    let on = |port| HostConfig {
+        port,
+        ..test_config()
+    };
+    assert!(matches!(bind(on(taken)).await, Err(HostError::PortInUse(p)) if p == taken));
+
+    let bound = bind(on(0)).await.unwrap();
+    let port = bound.port();
+    assert!(port != 0 && port != taken);
+    let ask = async |host: String| {
+        let req = get_req("/api/health", &host).body(Body::empty()).unwrap();
+        status_on(&bound.router, req).await
+    };
+    assert_eq!(ask(format!("127.0.0.1:{port}")).await, StatusCode::OK);
+    assert_eq!(ask("127.0.0.1:0".into()).await, StatusCode::FORBIDDEN);
+}
+
+#[test]
+fn a_port_windows_keeps_for_itself_counts_as_taken() {
+    use std::io::ErrorKind;
+    assert!(port_taken(ErrorKind::AddrInUse));
+    assert!(port_taken(ErrorKind::PermissionDenied));
+    assert!(!port_taken(ErrorKind::AddrNotAvailable));
+}
+
+#[tokio::test]
 async fn closing_waits_for_the_results_of_redemptions_but_not_forever() {
     use std::time::{Duration, Instant};
     let (_app, work, _) = router_with_handles(test_config()).unwrap();
@@ -113,7 +142,7 @@ const DB_FOLDER_PREFIX: &str = "st-host-db-";
 /// A folder for a database file. The Host's tasks keep the file open until the test's runtime is gone, after the
 /// folder is dropped, and Windows cannot delete an open file; so the first call in each process also removes such
 /// folders left more than an hour ago.
-fn db_tempdir() -> tempfile::TempDir {
+pub(crate) fn db_tempdir() -> tempfile::TempDir {
     static SWEEP: std::sync::Once = std::sync::Once::new();
     SWEEP.call_once(|| {
         let Some(hour_ago) =

@@ -241,6 +241,18 @@ fn start_port(is_dev: bool, first_run: bool, saved: impl FnOnce() -> u16) -> u16
     }
 }
 
+/// Binds `port`, or on a first run any free one when it is taken; later a taken port is the caller's to ask about.
+async fn bind_first<T>(
+    port: u16,
+    first_run: bool,
+    bind: impl AsyncFn(u16) -> Result<T, HostError>,
+) -> Result<T, HostError> {
+    match bind(port).await {
+        Err(HostError::PortInUse(_)) if first_run => bind(0).await,
+        other => other,
+    }
+}
+
 /// Crates that print whole OBS responses (browser source URLs with overlay tokens) or socket frames at trace.
 const QUIET_AT_TRACE: [&str; 5] = [
     "obws",
@@ -425,6 +437,9 @@ fn set_up(
     // A folder without settings has no OBS URL yet, so a taken default port can be swapped for a free one.
     let first_run = !settings::path(data_dir).exists();
     let port = start_port(cfg!(dev), first_run, || settings::load(data_dir).port);
+    let bound = tauri::async_runtime::block_on(bind_first(port, first_run, async |port| {
+        host::bind(host_config(&handle, port)).await
+    }));
     match bound {
         Ok(bound) => {
             if bound.port() != port || first_run {
@@ -1131,6 +1146,26 @@ mod tests {
             });
         }
         (quiet.load(Ordering::SeqCst), other.load(Ordering::SeqCst))
+    }
+
+    #[test]
+    fn only_a_first_run_swaps_a_taken_port_for_a_free_one() {
+        use host::HostError;
+        // 47810 is taken; 0 gets a free one.
+        let bind = async |port: u16| match port {
+            47810 => Err(HostError::PortInUse(port)),
+            0 => Ok(50000),
+            port => Ok(port),
+        };
+        let run = |port, first_run| {
+            tauri::async_runtime::block_on(super::bind_first(port, first_run, bind))
+        };
+        assert_eq!(run(47810, true).unwrap(), 50000);
+        assert!(matches!(
+            run(47810, false),
+            Err(HostError::PortInUse(47810))
+        ));
+        assert_eq!(run(47811, true).unwrap(), 47811);
     }
 
     #[test]
