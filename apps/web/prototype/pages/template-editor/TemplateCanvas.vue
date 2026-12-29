@@ -6,6 +6,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { CARD_CSS } from './cards'
 import type { Play } from './effects'
 import frameUrl from './frame.js?url&no-inline'
 import { iconRules } from './iconRules'
@@ -41,9 +42,15 @@ body{color:#e2e8f0;font:400 1rem/1.5 system-ui,'Microsoft JhengHei',sans-serif}
 .te-fill.role-focus>:not(.hit){opacity:.3}
 .te-alert{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6cqw;text-align:center}
 .te-alert.horiz{flex-direction:row;gap:1.5cqw}
+.te-who{display:grid;min-width:0;margin-right:auto;line-height:1.5}
 .te-stamps{display:grid;justify-content:center}
+.te-stamps i{box-sizing:border-box;display:grid;place-items:center;aspect-ratio:1;font-style:normal;font-size:min(2.2cqw,calc(var(--size)*.4))}
 .te-cell{position:absolute;inset:0;box-sizing:border-box;display:grid;place-items:center}
+[data-empty],[data-before]{opacity:0}
+.te-count{display:inline-grid;justify-items:end}
+.te-count>span{grid-area:1/1}
 .avatar{display:grid;place-items:center;border-radius:50%;flex:none;color:#fff}
+${CARD_CSS}
 ${iconRules()}
 </style></head><body><div id="f"></div><script src="${new URL(frameUrl, document.baseURI).href}"><\/script></body></html>`
 

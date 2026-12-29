@@ -198,6 +198,9 @@
     "stage": {
       "preview": "預覽",
       "sample": "範例資料",
+      "nth": "第",
+      "stamp": "章",
+      "stampAt": "蓋第幾個章",
       "replay": "重播",
       "undo": "復原",
       "undoKey": "復原（Ctrl+Z）",
@@ -364,7 +367,7 @@
       "message": "留言",
       "desc": "說明",
       "stamps": "印章",
-      "plus": "+1 標記"
+      "plus": "打卡狀態"
     },
     "builtin": {
       "default": "預設",
@@ -372,8 +375,10 @@
       "bubble": "泡泡",
       "banner": "橫幅",
       "text": "純文字",
-      "simple": "簡約",
-      "journal": "手帳"
+      "clean": "俐落",
+      "cafe": "咖啡店集點卡",
+      "sticker": "貼紙",
+      "bar": "細條"
     },
     "roles": {
       "broadcaster": "實況主",

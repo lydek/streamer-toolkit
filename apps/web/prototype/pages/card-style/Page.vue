@@ -34,8 +34,7 @@
             <Button :label="t('cardStyle.test')" icon="pi pi-play" severity="secondary" @click="toast.add(infoToast(t('cardStyle.tested')))" />
           </div>
         </div>
-        <!-- The app's own preview: the check-in overlay in a sandbox, in the default template's colors. -->
-        <CardPreview class="preview" :style="style" :slots="slots" />
+        <CardPreview class="preview" />
       </div>
     </section>
   </FullPage>
@@ -50,7 +49,6 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
-import CardPreview from '../../../src/admin/CardPreview.vue'
 import { api, client } from '../../../src/admin/api'
 import TemplatePicker from '../templates/TemplatePicker.vue'
 import { infoToast, successToast } from '../../../src/admin/toasts'
@@ -58,7 +56,7 @@ import limits from '../../../src/api/limits.json'
 import { cardContent } from '../template-editor/store'
 import VarInput from '../../../src/admin/VarInput.vue'
 import { perRowChoices } from '../../../src/admin/perRow'
-import { cardStyleOf } from './previewStyle'
+import CardPreview from './CardPreview.vue'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -70,17 +68,14 @@ const REPEAT = computed(() => [
 const repeat = ref('show')
 
 // The card's slots are a check-in rule; the preview and the per-row choices follow them.
-const slots = ref(10)
 api(client.GET('/api/admin/checkin/settings'))
-  .then((s) => (slots.value = s.card_slots))
+  .then((s) => (cardContent.slots = s.card_slots))
   .catch(() => {})
 // As it was on opening: another choice does not take it off the list.
 const savedCols = cardContent.cols
 const rowOptions = computed(() =>
-  perRowChoices(slots.value, limits.checkin.cardPerRowMax, savedCols).map((n) => ({ value: n, label: t('cardStyle.perRowOption', { n, rows: Math.ceil(slots.value / n) }) })),
+  perRowChoices(cardContent.slots, limits.checkin.cardPerRowMax, savedCols).map((n) => ({ value: n, label: t('cardStyle.perRowOption', { n, rows: Math.ceil(cardContent.slots / n) }) })),
 )
-// The default template's colors and entrance, with the content typed here.
-const style = computed(() => cardStyleOf(repeat.value === 'show'))
 </script>
 
 <style scoped>

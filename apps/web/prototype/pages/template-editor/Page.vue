@@ -211,7 +211,7 @@ import { layerName, tooBig } from './render'
 import TemplatePanel from './TemplatePanel.vue'
 import TemplateStage from './TemplateStage.vue'
 import VarInput from '../../../src/admin/VarInput.vue'
-import { copyOf, draftOf, duplicate, keysOf, library, nameOfTemplate, urlToast, words } from './store'
+import { copyOf, draftOf, duplicate, keysOf, library, nameOfTemplate, urlToast, wantedKey, words } from './store'
 import { secondPress } from '../../../src/admin/page'
 
 const route = useRoute()
@@ -225,7 +225,7 @@ const MAX_ZIP_FILES = 200
 const MAX_UNPACKED_BYTES = 20 * MB
 
 // `?t=<kind>:<id>`; a reload (or an unknown one) opens the default chat template.
-const wanted = () => (typeof route.query.t === 'string' && library.entries[route.query.t] ? route.query.t : 'chat:default')
+const wanted = () => wantedKey(route.query.t)
 const key = ref(wanted())
 watch(() => route.query.t, () => route.path === '/template-editor' && (key.value = wanted()))
 const st = computed(() => draftOf(key.value))
