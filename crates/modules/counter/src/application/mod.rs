@@ -511,7 +511,7 @@ impl<R: CounterRepository> CounterService<R> {
         Ok(found)
     }
 
-    /// Applies `change` to the marathon clock (loaded first if need be), saves it and announces it. Nothing is kept
+    /// Applies `change` to the marathon clock (loaded first if need be), saves what changed and announces it. Nothing is kept
     /// in memory when saving fails.
     async fn change_marathon(
         &self,
@@ -528,14 +528,18 @@ impl<R: CounterRepository> CounterService<R> {
             ),
         };
         let before = clock.clone();
-        change(&mut clock, Timestamp::now());
-        if let Err(e) = self.repo.save_marathon(&clock.marathon).await {
+        let now = Timestamp::now();
+        change(&mut clock, now);
+        if clock.marathon != before.marathon
+            && let Err(e) = self.repo.save_marathon(&clock.marathon).await
+        {
             *guard = Some(before);
             return Err(e);
         }
+        let (marathon, running) = clock.look(now);
         let status = MarathonStatus {
-            marathon: clock.marathon.clone(),
-            running: clock.running(),
+            marathon,
+            running,
             live: clock.seen == domain::marathon::Seen::Live,
         };
         *guard = Some(clock);
@@ -545,7 +549,7 @@ impl<R: CounterRepository> CounterService<R> {
 
     /// The marathon timer now.
     pub async fn marathon(&self) -> Result<MarathonStatus, RepositoryError> {
-        self.change_marathon(|clock, now| clock.settle(now)).await
+        self.change_marathon(|_, _| {}).await
     }
 
     pub async fn set_marathon_options(
@@ -556,10 +560,7 @@ impl<R: CounterRepository> CounterService<R> {
             return Err(CounterError::Invalid);
         }
         Ok(self
-            .change_marathon(|clock, now| {
-                clock.settle(now);
-                clock.marathon.set_options(options);
-            })
+            .change_marathon(|clock, now| clock.set_options(options, now))
             .await?)
     }
 

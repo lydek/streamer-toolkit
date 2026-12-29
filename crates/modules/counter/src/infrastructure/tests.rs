@@ -731,6 +731,13 @@ async fn subs_gifts_and_bits_add_marathon_time_once_each_and_simulations_never()
 #[tokio::test]
 async fn the_marathon_is_kept_across_a_restart_and_a_manual_pause_survives_a_stream_start() {
     let r = rig().await;
+    marathon(&r).await;
+    let kept = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM counter_marathon");
+    assert_eq!(
+        kept.fetch_one(&r.pool).await.unwrap(),
+        0,
+        "a read saves nothing"
+    );
     call(
         &r.app,
         "POST",
