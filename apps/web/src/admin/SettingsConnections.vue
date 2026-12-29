@@ -191,7 +191,6 @@
 </template>
 
 <script setup lang="ts">
-import { invoke } from '@tauri-apps/api/core'
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Tag from 'openvue/tag'
@@ -202,6 +201,7 @@ import { isPort } from '../ports'
 import { formatList } from '../format'
 import { ApiError, type Schemas, api, client } from './api'
 import { onDrawerSubmit, useDrawerSetting } from './drawer'
+import { useFilePicker } from './filePicker'
 import { SCOPE_ROWS, isOn } from './features'
 import FormRow from './FormRow.vue'
 import { twitchOverview } from './status'
@@ -377,10 +377,9 @@ watch(
 const vtuberPlusFolder = useDrawerSetting(vtuberPlusFolderSaved, async (installDir) => {
   await api(client.PUT('/api/admin/vtuber-plus/install-dir', { body: { install_dir: installDir } }))
 })
-// Tauri's IPC is injected into the desktop app's windows only (not a browser or the E2E harness).
-const canPickFolder = '__TAURI_INTERNALS__' in window
+const { canPick: canPickFolder, pick } = useFilePicker('pick_vtuber_plus_folder')
 async function pickFolder() {
-  const dir = await invoke<string | null>('pick_vtuber_plus_folder').catch(() => null)
+  const dir = await pick()
   if (!dir) return
   vtuberPlusFolder.value.value = dir
   await vtuberPlusFolder.commit()

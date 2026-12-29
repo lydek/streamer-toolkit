@@ -14,6 +14,7 @@ pub const APP_NAME: &str = "Streamer Toolkit";
 pub const TRAY_OPEN: &str = "開啟 Streamer Toolkit";
 pub const TRAY_QUIT: &str = "結束";
 pub const CHAT_WINDOW: &str = "桌面置頂聊天室";
+pub const IMAGE_FILES: &str = "圖片";
 
 /// The system's error as a sentence; the number stays for the ones with no words of their own, since a folder that
 /// cannot be used may have no log to look in.

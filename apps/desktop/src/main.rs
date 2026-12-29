@@ -31,7 +31,7 @@ use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_opener::OpenerExt;
 use tracing_appender::{non_blocking::WorkerGuard, rolling};
@@ -133,7 +133,7 @@ fn main() {
             show_main_window(app)
         }))
         .plugin(tauri_plugin_opener::init())
-        // Used from Rust only, behind pick_vtuber_plus_folder; no window is granted the plugin's own commands.
+        // Used from Rust only, behind pick_vtuber_plus_folder and pick_image_file; no window is granted the plugin's own commands.
         .plugin(tauri_plugin_dialog::init())
         // Registered from Rust only (hotkeys.rs, and the chat window's unlock key); no window is granted its
         // commands.
@@ -172,7 +172,8 @@ fn main() {
             chat_window::open_chat_window,
             chat_window::chat_window_hotkey_taken,
             hotkeys::capture_hotkeys,
-            pick_vtuber_plus_folder
+            pick_vtuber_plus_folder,
+            pick_image_file
         ])
         .build(context)
         .unwrap_or_else(|e| {
@@ -656,15 +657,40 @@ async fn retry_with_port(app: AppHandle, port: u16) -> Result<(), &'static str> 
 /// (`None` when cancelled). It takes nothing from the page; the Host checks the folder when it is saved.
 #[tauri::command]
 async fn pick_vtuber_plus_folder(app: AppHandle) -> Option<String> {
+    pick(&app, |dialog| dialog.blocking_pick_folder()).await
+}
+
+/// 換檔案 of an image source in 場景: Windows' file window over the admin window, and the path of the image picked
+/// (`None` when cancelled). It takes nothing from the page and does not read the file; OBS does.
+#[tauri::command]
+async fn pick_image_file(app: AppHandle) -> Option<String> {
+    pick(&app, |dialog| {
+        dialog
+            .add_filter(text::IMAGE_FILES, &OBS_IMAGE_EXTENSIONS)
+            .blocking_pick_file()
+    })
+    .await
+}
+
+/// What OBS's own image source lists in its file window.
+const OBS_IMAGE_EXTENSIONS: [&str; 9] = [
+    "bmp", "tga", "png", "jpeg", "jpg", "jxr", "gif", "psd", "webp",
+];
+
+/// The path picked in a dialog over the admin window. The dialog blocks until it closes, so `open` runs on a blocking
+/// thread, not the async one.
+async fn pick(
+    app: &AppHandle,
+    open: fn(FileDialogBuilder<tauri::Wry>) -> Option<FilePath>,
+) -> Option<String> {
     let mut dialog = app.dialog().file();
     if let Some(admin) = app.get_webview_window(ADMIN) {
         dialog = dialog.set_parent(&admin);
     }
-    // The picker blocks until it closes, so it waits on a blocking thread, not the async one.
-    let folder = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_folder())
+    let picked = tauri::async_runtime::spawn_blocking(move || open(dialog))
         .await
         .ok()??;
-    folder.into_path().ok().map(|p| p.display().to_string())
+    picked.into_path().ok().map(|p| p.display().to_string())
 }
 
 /// The admin window fetches the token once and keeps it in memory (never localStorage).
@@ -927,6 +953,7 @@ const ADMIN_REMOTE_PERMISSIONS: &[&str] = &[
     "allow-chat-window-hotkey-taken",
     "allow-capture-hotkeys",
     "allow-pick-vtuber-plus-folder",
+    "allow-pick-image-file",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
 ];
