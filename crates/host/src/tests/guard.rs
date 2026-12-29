@@ -222,7 +222,7 @@ async fn admin_gets_csp_and_spa_fallback() {
 async fn overlay_gets_overlay_csp_and_assets_get_cors() {
     let app = app();
     let connect = "connect-src 'self' ws://127.0.0.1:47810 ws://localhost:47810";
-    let overlay_csp = format!("{OVERLAY_CSP}; {connect}; frame-src 'none'");
+    let overlay_csp = format!("{OVERLAY_CSP}; {connect}; frame-src 'none'; frame-ancestors 'self'");
     for directive in [
         "default-src 'none'",
         "script-src 'self'",
@@ -288,7 +288,10 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(
         res.headers()[header::CONTENT_SECURITY_POLICY],
-        format!("{OVERLAY_CSP}; {connect}; frame-src https://clips.twitch.tv").as_str()
+        format!(
+            "{OVERLAY_CSP}; {connect}; frame-src https://clips.twitch.tv; frame-ancestors 'none'"
+        )
+        .as_str()
     );
 
     // 桌面置頂聊天室 drags and closes its window over Tauri IPC; no other overlay may.

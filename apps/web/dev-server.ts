@@ -37,10 +37,10 @@ export const adminCsp = (host = '') =>
 /** The overlay CSP for the page at `url` served as `host`, as the Host builds it (with only this host's WebSocket). */
 export const overlayCsp = (url = '', host = '') => {
   const connect = `connect-src 'self'${plainHost(host) ? ` ws://${host}` : ''}`
-  if (url.startsWith('/overlay/clip/')) return `${OVERLAY_CSP}; ${connect}; frame-src https://clips.twitch.tv`
+  if (url.startsWith('/overlay/clip/')) return `${OVERLAY_CSP}; ${connect}; frame-src https://clips.twitch.tv; frame-ancestors 'none'`
   if (url.startsWith('/overlay/chat-window/'))
     return `${OVERLAY_CSP}; ${connect} ipc: http://ipc.localhost; frame-src 'none'; frame-ancestors 'none'`
-  return `${OVERLAY_CSP}; ${connect}; frame-src 'none'`
+  return `${OVERLAY_CSP}; ${connect}; frame-src 'none'; frame-ancestors 'self'`
 }
 
 /** The CSP the Host sends for the page at `url`, so violations show up while developing. */

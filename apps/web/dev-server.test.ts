@@ -67,15 +67,15 @@ it('picks the CSP the Host sends for each page', () => {
   expect(devCsp('/admin/', 'localhost:5173')).toBe(admin)
   expect(devCsp('/port/', 'localhost:5173')).toBe(admin)
   const connect = "connect-src 'self' ws://localhost:5173"
-  expect(devCsp('/overlay/chat/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src 'none'`)
-  expect(devCsp('/overlay/credits/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src 'none'`)
-  expect(devCsp('/overlay/clip/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src https://clips.twitch.tv`)
+  expect(devCsp('/overlay/chat/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src 'none'; frame-ancestors 'self'`)
+  expect(devCsp('/overlay/credits/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src 'none'; frame-ancestors 'self'`)
+  expect(devCsp('/overlay/clip/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src https://clips.twitch.tv; frame-ancestors 'none'`)
   expect(devCsp('/overlay/chat-window/', 'localhost:5173')).toBe(
     `${OVERLAY_CSP}; ${connect} ipc: http://ipc.localhost; frame-src 'none'; frame-ancestors 'none'`,
   )
   // Nothing from a Host header gets into the policy except a plain host name and port.
   expect(devCsp('/admin/', "x; script-src 'unsafe-inline'")).toBe(`${ADMIN_CSP}; frame-src 'none'`)
-  expect(devCsp('/overlay/chat/', "x; script-src 'unsafe-inline'")).toBe(`${OVERLAY_CSP}; connect-src 'self'; frame-src 'none'`)
+  expect(devCsp('/overlay/chat/', "x; script-src 'unsafe-inline'")).toBe(`${OVERLAY_CSP}; connect-src 'self'; frame-src 'none'; frame-ancestors 'self'`)
   expect(devCsp('/admin/')).toBe(`${ADMIN_CSP}; frame-src 'none'`)
 })
 

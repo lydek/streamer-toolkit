@@ -135,10 +135,13 @@ impl PageCsp {
         let connect = format!("connect-src 'self' {}", ws.join(" "));
         Self {
             admin: value(format!("{ADMIN_CSP}; frame-src {}", frames.join(" "))),
-            overlay: value(format!("{OVERLAY_CSP}; {connect}; frame-src 'none'")),
+            // Framed only by the admin window's previews, which this same Host serves.
+            overlay: value(format!(
+                "{OVERLAY_CSP}; {connect}; frame-src 'none'; frame-ancestors 'self'"
+            )),
             // The clip overlay may frame Twitch's official clip embed and nothing else.
             clip: value(format!(
-                "{OVERLAY_CSP}; {connect}; frame-src https://clips.twitch.tv"
+                "{OVERLAY_CSP}; {connect}; frame-src https://clips.twitch.tv; frame-ancestors 'none'"
             )),
             // 桌面置頂聊天室 drags and closes its own window over Tauri IPC, and is never framed.
             chat_window: value(format!(
