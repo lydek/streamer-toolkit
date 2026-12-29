@@ -214,6 +214,17 @@ describe('觀眾詳細', () => {
     ])
   })
 
+  it('sends nothing for the second press of a double click that began on a role above', async () => {
+    shown = details({ checkin: { viewer_id: 'c9', total: 3, available: 3, stamps: 3, card_slots: 10, business_day: '2026-11-15' } })
+    const w = await open()
+    for (const label of [t('viewers.addToday'), t('checkin.deduct.confirm')]) await button(w, label).trigger('click', { detail: 2 })
+    await flushPromises()
+    expect(posted()).toEqual([])
+    await button(w, t('viewers.addToday')).trigger('click', { detail: 1 })
+    await flushPromises()
+    expect(posted()).toHaveLength(1)
+  })
+
   it('registers today, and deducts from a known check-in viewer', async () => {
     shown = details({ checkin: { viewer_id: 'c9', total: 3, available: 3, stamps: 3, card_slots: 10, business_day: '2026-11-15' } })
     const w = await open()

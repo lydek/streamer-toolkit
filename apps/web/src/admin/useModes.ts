@@ -1,6 +1,6 @@
 // The saved modes and applying one, shared by the modes page and the top bar.
 import { useToast } from 'openvue/usetoast'
-import { ref, shallowRef } from 'vue'
+import { readonly, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { api, ApiError, client } from './api'
@@ -10,7 +10,7 @@ import { successToast, warnToast, errorToast } from './toasts'
 import { WS_RETRY_MS } from '../overlay/socket'
 import { formatList } from '../format'
 
-const reason = (e: unknown) => errorMessage(e instanceof ApiError ? e.code : 'unknown', e instanceof ApiError ? e.params : {})
+const reason = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
 /** Read again whenever the Host says the modes or the one in use changed, and after a reconnect. */
 export function useModes() {
@@ -61,5 +61,5 @@ export function useApplyMode() {
       applying.value = undefined
     }
   }
-  return { applying, apply }
+  return { applying: readonly(applying), apply }
 }

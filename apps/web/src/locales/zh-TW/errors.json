@@ -18,6 +18,9 @@
       "too_many": "最多 20 個設定檔。"
     },
     "unknown": "發生錯誤（{code}）",
+    "host": {
+      "unreachable": "工具沒有回應，請再試一次；一直沒有回應時，請重新開啟工具。"
+    },
     "commands": {
       "taken": "已被{feature}的「{label}」使用。"
     },

@@ -2,6 +2,7 @@ import { useToast } from 'openvue/usetoast'
 import { type ComputedRef, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
+import { oneAtATime } from './latest'
 import { successToast } from './toasts'
 import { type Cross, type Side, alignedCorner, boxOf, pointOf } from './relativeAlign'
 import { colorOf, hexOf } from './sourceColor'
@@ -85,7 +86,8 @@ export function useItemEditor(page: {
   const unanswered = new Map<string, number>()
   const bump = (counts: Map<string, number>, source: string, by: number) => counts.set(source, (counts.get(source) ?? 0) + by)
   // `also`: fields that must change along with it (a capture resolution applies only in its custom mode).
-  async function setField(item: ItemRow, key: string, value: unknown, also: Record<string, unknown> = {}) {
+  // `quiet`: one of many while a color is being picked; the last one says it was changed.
+  async function setField(item: ItemRow, key: string, value: unknown, also: Record<string, unknown> = {}, quiet = false) {
     const now = sources.value.get(item.source)
     if (!now) return
     bump(edits, item.source, 1)
@@ -103,6 +105,7 @@ export function useItemEditor(page: {
     writes.set(item.source, write.catch(() => {}))
     try {
       await write
+      if (quiet) return
       // A page size, file, font or text may change the source's size on the canvas, which OBS sends no event for.
       geometry.value++
       toast.add(successToast(t('scene.src.changed', { source: item.source })))
@@ -121,8 +124,27 @@ export function useItemEditor(page: {
   }
   // The Windows text source keeps `color`, the FreeType one `color1`.
   const colorKey = (item: ItemRow) => (field(item, 'color1') !== undefined && field(item, 'color') === undefined ? 'color1' : 'color')
-  const textColor = (item: ItemRow) => hexOf(Number(field(item, colorKey(item)) ?? 0xffffff))
-  const setTextColor = (item: ItemRow, hex: string) => setField(item, colorKey(item), colorOf(hex, colorKey(item) === 'color1'))
+  const writeColor = (item: ItemRow, hex: string, quiet = false) =>
+    setField(item, colorKey(item), colorOf(hex, colorKey(item) === 'color1'), {}, quiet)
+  // While the picker is open each move shows in OBS, one write at a time. The box keeps the color picked last: an earlier
+  // one written back into it would move the open picker.
+  const picking = shallowRef<{ item: ItemRow; hex: string }>()
+  const writePicked = oneAtATime(async () => {
+    const now = picking.value
+    if (!now) return
+    await writeColor(now.item, now.hex, true)
+    if (picking.value === now) picking.value = undefined
+  })
+  function pickTextColor(item: ItemRow, hex: string) {
+    picking.value = { item, hex }
+    void writePicked()
+  }
+  const textColor = (item: ItemRow) =>
+    picking.value?.item.source === item.source ? picking.value.hex : hexOf(Number(field(item, colorKey(item)) ?? 0xffffff))
+  const setTextColor = (item: ItemRow, hex: string) => {
+    picking.value = undefined
+    return writeColor(item, hex)
+  }
   // Capture and audio choices, asked when a list opens (devices and windows change while OBS runs).
   const LISTED: Record<string, string[]> = {
     video_capture: ['video_device_id', 'resolution'],
@@ -336,6 +358,7 @@ export function useItemEditor(page: {
     fontOf,
     setField,
     textColor,
+    pickTextColor,
     setTextColor,
     options,
     listedFields,

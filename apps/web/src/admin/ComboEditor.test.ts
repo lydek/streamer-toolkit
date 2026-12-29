@@ -73,6 +73,18 @@ describe('ComboEditor', () => {
     wrapper.unmount()
   })
 
+  it('removes one step for a double click', async () => {
+    const steps = ['a', 'b', 'a'].map((sound_id) => ({ type: 'sound' as const, sound_id, volume: 100, repeat: 1, gap_ms: 0 }))
+    const wrapper = mountEditor({ combo: { ...file('c1', 'Claps', 1000), kind: 'combo' as const, steps } })
+    const first = () => wrapper.get(`button[aria-label="${t('sound.combo.remove', { n: 1 })}"]`)
+    await first().trigger('click', { detail: 1 })
+    await first().trigger('click', { detail: 2 })
+    expect(wrapper.findAll('ol > li')).toHaveLength(2)
+    // The next step's first control, not its own delete button.
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(t('sound.combo.pick', { n: 1 }))
+    wrapper.unmount()
+  })
+
   it('names the combo limits from limits.json', () => {
     const { comboStepsMax, comboRepeatMax, comboPointsMax, comboGapMaxMs, comboLengthMaxMs } = limits.sound
     const sound = (repeat: number, gap_ms: number) => ({ type: 'sound' as const, sound_id: 'a', volume: 100, repeat, gap_ms })

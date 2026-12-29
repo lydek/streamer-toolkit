@@ -12,7 +12,7 @@
       <div class="roles" @keydown.esc="onEsc">
         <RoleChip v-for="r in twitchRoles" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
         <RoleChip v-for="g in allRoles ? mine : mine.slice(0, HELD_SHOWN)" :key="g.id" :name="g.name" :color="g.color">
-          <button type="button" class="x" :aria-label="t('viewers.removeRole', { name: g.name })" :disabled="busy" @click="member(g.id, false)">×</button>
+          <button type="button" class="x" :aria-label="t('viewers.removeRole', { name: g.name })" :disabled="busy" @click="secondPress($event) || member(g.id, false)">×</button>
         </RoleChip>
         <Button v-if="mine.length > HELD_SHOWN" :label="allRoles ? t('shownList.less') : t('shownList.all', { n: mine.length })" text size="small" :aria-expanded="allRoles" @click="allRoles = !allRoles" />
         <RoleChip v-if="viewer.test" kind="test" :name="t('viewers.roles.test')" />
@@ -41,11 +41,12 @@
       </dl>
       <template v-if="viewer.checkin">
         <!-- The total itself is never edited: only a business day up to today can be added, once per day. -->
+        <!-- Adding a role closes its list and these move up: the second press of a double click there must not send them. -->
         <form class="adjust" @submit.prevent="checkIn">
           <h3>{{ t('viewers.backfill') }}</h3>
           <div>
             <InputText v-model="date" type="date" :min="limits.checkin.firstDay" :max="viewer.checkin.business_day" required :aria-label="t('viewers.backfillDay')" />
-            <Button type="submit" :label="dateLabel" :disabled="busy || !date" />
+            <Button type="submit" :label="dateLabel" :disabled="busy || !date" @click="secondPress($event) && $event.preventDefault()" />
           </div>
         </form>
         <form class="adjust" @submit.prevent="deduct">
@@ -53,7 +54,7 @@
           <div>
             <InputNumber v-model="amount" :min="1" :max="viewer.checkin.available" :use-grouping="false" class="count" :aria-label="t('checkin.deduct.amount')" />
             <InputText v-model="reason" class="reason" :maxlength="limits.checkin.deductReasonMax" autocomplete="off" :placeholder="t('checkin.deduct.reason')" :aria-label="t('checkin.deduct.reason')" />
-            <Button type="submit" :label="t('checkin.deduct.confirm')" :disabled="busy || !viewer.checkin.available || !amount" />
+            <Button type="submit" :label="t('checkin.deduct.confirm')" :disabled="busy || !viewer.checkin.available || !amount" @click="secondPress($event) && $event.preventDefault()" />
           </div>
         </form>
       </template>
@@ -89,6 +90,7 @@ import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import ViewerAvatar from './ViewerAvatar.vue'
 import ViewerHistory from './ViewerHistory.vue'
 import limits from '../api/limits.json'
+import { keepFocusWhile, secondPress } from './page'
 import { useSwitchValues } from './switchValues'
 
 /** `changed`: something the viewer list shows may differ now; `removed`: the viewer left the list. */

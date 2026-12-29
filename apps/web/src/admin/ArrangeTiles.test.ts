@@ -68,6 +68,21 @@ describe('ArrangeTiles', () => {
     expect(live()).toBe(t('arrange.moved', { name: '聊天室', position: 2 }))
   })
 
+  it('hides or adds one tile for a double click', async () => {
+    const wrapper = arrange(['chat', 'alerts', 'feed'])
+    const press = async (b: HTMLButtonElement, detail: number) => {
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
+      await flushPromises()
+    }
+    await press(button('chat', 'remove'), 1)
+    await press(button('alerts', 'remove'), 2)
+    expect(wrapper.props('saved')).toEqual(['alerts', 'feed'])
+    const first = () => document.querySelector<HTMLButtonElement>('[data-available] [data-action="add"]')!
+    await press(first(), 1)
+    await press(first(), 2)
+    expect(wrapper.props('saved')).toHaveLength(3)
+  })
+
   it('puts focus back and announces nothing when the save fails', async () => {
     outcome = false
     const wrapper = arrange(['chat', 'alerts'])

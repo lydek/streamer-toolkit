@@ -105,7 +105,7 @@
                 :draggable="!obsDown"
                 @dragstart="onDragstart($event, item)"
                 @dragover="onDragover($event, item)"
-                @dragleave="over = null"
+                @dragleave="dragLeft($event) && (over = null)"
                 @drop="onDrop($event, item)"
                 @dragend="dragged = over = null"
               >
@@ -240,7 +240,7 @@ import { type ItemChange, useItemEditor } from './sceneItemEditor'
 import SceneList from './SceneList.vue'
 import { type ItemRow, itemRows, kindIcon, kindKey, obsReady, setStudioMode, transitionNow, updateItem } from './scenes'
 import { EMPTY } from './units'
-import { keepFocusWhile } from './page'
+import { dragLeft, keepFocusWhile } from './page'
 import { useSwitchValues } from './switchValues'
 
 const { t } = useI18n()

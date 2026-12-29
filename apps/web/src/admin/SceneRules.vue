@@ -137,13 +137,7 @@
                     <output :for="`rule-volume-${i}`">{{ rule.volume }}%</output>
                   </span>
                 </div>
-                <Button
-                  :label="t('music.rules.delete')"
-                  icon="pi pi-trash"
-                  severity="danger"
-                  text
-                  @click="remove(i)"
-                />
+                <DeleteButton :label="t('app.labelled', { label: t('music.rules.delete'), value: rule.name })" @delete="remove(i)" />
               </div>
             </td>
           </tr>
@@ -169,7 +163,9 @@ import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
+import DeleteButton from './DeleteButton.vue'
 import ShownList from './ShownList.vue'
+import { keepFocus, nextRow } from './page'
 import { beforeSwitch } from './profiles'
 import { revealFocus } from './revealFocus'
 import { useRowRefs } from './rowRefs'
@@ -304,8 +300,10 @@ function add() {
 }
 
 function remove(i: number) {
+  const row = nextRow('.rule-group', document.getElementById(`rule-edit-${i}`)?.parentElement ?? null)
   draft.value.splice(i, 1)
   if (editing.value === i) editing.value = null
+  void keepFocus(() => row()?.querySelector<HTMLElement>('[aria-expanded]'))
   void save()
 }
 </script>

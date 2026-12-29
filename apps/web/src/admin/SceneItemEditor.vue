@@ -377,6 +377,7 @@
             class="color"
             :value="textColor(item)"
             :aria-label="t('scene.src.color')"
+            @input="(e: Event) => pickTextColor(item, (e.target as HTMLInputElement).value)"
             @change="(e: Event) => setTextColor(item, (e.target as HTMLInputElement).value)"
           />
         </span>
@@ -477,6 +478,7 @@ const {
   fontOf,
   setField,
   textColor,
+  pickTextColor,
   setTextColor,
   options,
   listedFields,

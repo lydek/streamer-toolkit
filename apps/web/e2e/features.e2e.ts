@@ -130,7 +130,7 @@ test('search finds features by name or description', async ({ page }) => {
   await openFeatures(page)
   const search = page.getByRole('searchbox', { name: zh.features.search })
   // Found by its description only.
-  await search.fill('VSeeFace')
+  await search.fill('VTuber Plus')
   await expect(page.getByText(zh.features.avatar.name, { exact: true })).toBeVisible()
   await expect(sw(page, 'chat')).toHaveCount(0)
   await search.fill('沒有這個功能')

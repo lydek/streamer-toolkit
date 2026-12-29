@@ -388,7 +388,7 @@ async function put(list: Mode[], same: () => boolean) {
   try {
     return (await api(client.PUT('/api/admin/modes', { body: list }))).modes
   } catch (e) {
-    const why = errorMessage(e instanceof ApiError ? e.code : 'unknown')
+    const why = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
     if (same()) failed.value = why
     else toast.add(errorToast(why))
   } finally {

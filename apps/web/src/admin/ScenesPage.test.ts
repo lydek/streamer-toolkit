@@ -768,11 +768,27 @@ describe('ScenesPage', () => {
     await flushPromises()
     expect(post).toHaveBeenLastCalledWith('/api/admin/obs/source/refresh', { body: { input: 'Chat overlay' } })
     await openSource('Capture')
-    const color = wrapper.get(`input[type="color"]`)
-    await color.setValue('#ff0000')
+    const color = wrapper.get<HTMLInputElement>(`input[type="color"]`)
+    const colors = () => put.mock.calls.map((c) => c[1].body.fields.color).filter((c) => c !== undefined)
+    // The picker is open (only `input` comes): the first color goes out at once, then the last one, not those between.
+    let sent!: () => void
+    put.mockImplementationOnce(() => new Promise((r) => (sent = () => r({ data: undefined, response: new Response(null, { status: 204 }) }))))
+    const toasts = toastAdd.mock.calls.length
+    for (const c of ['#00ff00', '#0000ff', '#ff0000']) {
+      color.element.value = c
+      await color.trigger('input')
+    }
+    await flushPromises()
+    expect(colors()).toEqual([0x00ff00])
+    expect(color.element.value, 'the box keeps the color picked last').toBe('#ff0000')
+    sent()
+    await flushPromises()
+    expect(colors()).toEqual([0x00ff00, 0x0000ff])
+    expect(toastAdd, 'nothing said while picking').toHaveBeenCalledTimes(toasts)
     await color.trigger('change')
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/obs/source', { body: { input: 'Capture', fields: { color: 0x0000ff } } })
+    expect(toastAdd).toHaveBeenCalledTimes(toasts + 1)
 
     // The font's size changed before its face is saved: the size goes out after, with the new face.
     let release!: () => void

@@ -69,7 +69,7 @@
                 <label :for="`vtp-${s.key}-damage`">{{ t('avatar.field.damage') }}</label>
                 <InputNumber v-model="s.form.damage" v-bind="{ required: true }" :input-id="`vtp-${s.key}-damage`" :min="-limits.avatar.damageMax" :max="limits.avatar.damageMax" :use-grouping="false" :max-fraction-digits="0" />
               </div>
-              <Button v-if="steps.length > 1" icon="pi pi-times" text class="remove" :aria-label="t('avatar.deleteStep', { n: i + 1 })" @click="removeStep(i)" />
+              <Button v-if="steps.length > 1" icon="pi pi-times" text class="remove" :aria-label="t('avatar.deleteStep', { n: i + 1 })" @click="secondPress($event) || removeStep(i)" />
             </div>
           </div>
           <Button v-if="steps.length < limits.avatar.stepsMax" id="vtp-add" :label="t('avatar.addStep')" icon="pi pi-plus" text @click="addStep" />
@@ -137,7 +137,7 @@ import {
   type Trigger,
   withAct,
 } from './avatarSteps'
-import { keepFocusWhile } from './page'
+import { keepFocusWhile, secondPress } from './page'
 import { errorToast, infoToast, successToast } from './toasts'
 import { filled, vFilled } from './validity'
 import limits from '../api/limits.json'

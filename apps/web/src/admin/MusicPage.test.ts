@@ -479,6 +479,19 @@ describe('MusicPage scene rules', () => {
     )
   })
 
+  it('asks before it deletes a rule, then moves on to the next one', async () => {
+    library.scene_rules = [rule(), rule({ id: 'r2', name: '遊戲' })]
+    const wrapper = await page()
+    await edit(wrapper)
+    const saves = put.mock.calls.length
+    await wrapper.get('.edit-row .pi-trash').trigger('click')
+    expect(put.mock.calls.length).toBe(saves)
+    await wrapper.get('.edit-row .delete .p-button-danger').trigger('click')
+    await flushPromises()
+    expect(put).toHaveBeenLastCalledWith('/api/admin/music/scene-rules', { body: [rule({ id: 'r2', name: '遊戲' })] })
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(t('music.rules.editFor', { name: '遊戲' }))
+  })
+
   it('keeps a saved change when the list could not be read again before the next save fails', async () => {
     library.scene_rules = [rule()]
     const wrapper = await page()

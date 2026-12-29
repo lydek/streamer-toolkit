@@ -19,5 +19,6 @@ pub const MEDIA_GIF_MS: u32 = domain::media::GIF_MS;
 pub const MEDIA_DURATION_MAX_MS: u32 = domain::media::DURATION_MAX_MS;
 pub const BREAK_TEXT_MAX: usize = domain::TEXT_MAX;
 pub const BREAK_MINUTES_MAX: u32 = domain::MINUTES_MAX;
+pub const WARNING_MIC_SECONDS_MAX: u32 = domain::warnings::MIC_SECONDS_MAX;
 pub const TEXT_SIZE: std::ops::RangeInclusive<u16> = domain::appearance::TEXT_SIZE;
 pub const TEXT_SIZE_STEP: u16 = domain::appearance::TEXT_SIZE_STEP;
