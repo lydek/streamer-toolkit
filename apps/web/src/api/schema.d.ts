@@ -1574,7 +1574,7 @@ export interface paths {
         };
         /**
          * A report to share when asking for help: versions, connections, modules turned off and the latest warnings and
-         *     errors as time, level and code only.
+         *     errors as time, level, place in the program and code only, and where a crash happened.
          */
         get: operations["report"];
         put?: never;
@@ -6446,6 +6446,13 @@ export interface components {
             generated_at: string;
             /** @description Newest first. */
             log: components["schemas"]["ReportLine"][];
+            /** @description The OBS sources each overlay has open. */
+            overlays: components["schemas"]["OverlayCounts"];
+            /**
+             * Format: int32
+             * @description The port the app listens on now; an overlay added to OBS under another one stays blank.
+             */
+            port: number;
         };
         DismissBody: {
             /** @description The version in the notice, `major.minor.patch`. */
@@ -6926,7 +6933,19 @@ export interface components {
             code?: string | null;
             /** @description `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE`. */
             level: string;
+            /**
+             * Format: int64
+             * @description The line of that module's file, so a line without a code can still be found.
+             */
+            line?: number | null;
+            /** @description Where in the program a crash (`desktop.panic`) happened: source file, line and column. */
+            location?: string | null;
             message: string;
+            /**
+             * @description The part of the program that wrote it: its Rust module path. Many lines have no code, and the report leaves
+             *     out the message.
+             */
+            target: string;
         };
         LoginBody: {
             /**
@@ -8133,11 +8152,15 @@ export interface components {
         };
         /** @enum {string} */
         RehearsalType: "rehearsal.state";
-        /** @description A log line in the report: no message text, so no names, IDs or secrets. */
+        /** @description A log line in the report: no message text, so no names, IDs or secrets. A crash's `location` names only source code. */
         ReportLine: {
             at: string;
             code?: string | null;
             level: string;
+            /** Format: int64 */
+            line?: number | null;
+            location?: string | null;
+            target: string;
         };
         RequestBoard: {
             /** @description In order; the first one is next. */

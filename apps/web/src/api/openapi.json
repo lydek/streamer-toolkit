@@ -5147,7 +5147,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "A report to share when asking for help: versions, connections, modules turned off and the latest warnings and\nerrors as time, level and code only.",
+        "summary": "A report to share when asking for help: versions, connections, modules turned off and the latest warnings and\nerrors as time, level, place in the program and code only, and where a crash happened.",
         "operationId": "report",
         "responses": {
           "200": {
@@ -22074,6 +22074,7 @@
         "required": [
           "at",
           "level",
+          "target",
           "message"
         ],
         "properties": {
@@ -22101,8 +22102,19 @@
             "description": "The line of that module's file, so a line without a code can still be found.",
             "minimum": 0
           },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where in the program a crash (`desktop.panic`) happened: source file, line and column."
+          },
           "message": {
             "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "description": "The part of the program that wrote it: its Rust module path. Many lines have no code, and the report leaves\nout the message."
           }
         }
       },
@@ -25679,10 +25691,11 @@
       },
       "ReportLine": {
         "type": "object",
-        "description": "A log line in the report: no message text, so no names, IDs or secrets.",
+        "description": "A log line in the report: no message text, so no names, IDs or secrets. A crash's `location` names only source code.",
         "required": [
           "at",
-          "level"
+          "level",
+          "target"
         ],
         "properties": {
           "at": {
@@ -25696,6 +25709,7 @@
           },
           "level": {
             "type": "string"
+          },
           "line": {
             "type": [
               "integer",
@@ -25704,6 +25718,14 @@
             "format": "int64",
             "minimum": 0
           },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": "string"
           }
         }
       },

@@ -412,6 +412,8 @@ pub(super) fn wire_status(
             eventsub_up: Arc::new(move || eventsub_admin.eventsub_up()),
             obs: obs.states(),
             modules: modules.clone(),
+            port: config.port,
+            overlays: overlays.clone(),
         }));
     // The remote console listens on a port of its own, when switched on (docs/design/pairing.md), and offers only these
     // actions, each with its module's own handler.

@@ -118,7 +118,10 @@ impl ObsControl {
         match tokio::time::timeout(COMMAND_TIMEOUT, command(connection.client.clone())).await {
             Ok(result) => result,
             Err(_) => {
-                tracing::warn!("OBS did not answer a command, reconnecting");
+                tracing::warn!(
+                    code = "obs.no_answer",
+                    "OBS did not answer a command, reconnecting"
+                );
                 // Taken back at once, so commands sent before the connection task notices fail as not connected.
                 let mut slot = self.0.lock().unwrap();
                 if slot

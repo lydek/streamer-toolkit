@@ -78,7 +78,7 @@ impl FirstChats {
             };
             (self.connected)(false);
             let wait = backoff.ended();
-            tracing::warn!(error = %error, retry_in = ?wait, "Twitch IRC connection ended");
+            tracing::warn!(code = %error, retry_in = ?wait, "Twitch IRC connection ended");
             tokio::select! {
                 _ = tokio::time::sleep(wait) => {}
                 changed = account.changed() => if changed.is_err() { return },

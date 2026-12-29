@@ -197,7 +197,7 @@ impl EventSub {
                 EventSubError::Helix(HelixError::RateLimited(Some(reset))) => delay.max(*reset),
                 _ => delay,
             };
-            tracing::warn!(error = %error, retry_in = ?wait, "EventSub session ended");
+            tracing::warn!(code = "eventsub.session_ended", error = %error, retry_in = ?wait, "EventSub session ended");
             tokio::select! {
                 _ = tokio::time::sleep(wait) => {}
                 changed = account.changed() => if changed.is_err() { return },
@@ -342,7 +342,9 @@ impl EventSub {
             match serde_json::from_value::<ChatEvent>(event) {
                 Ok(chat) if removed.iter().any(|r| chat.taken_down_by(r)) => {}
                 Ok(chat) => (self.deliver)(chat.into_message(sent_at)),
-                Err(e) => tracing::warn!(error = %e, "unreadable chat notification"),
+                Err(e) => {
+                    tracing::warn!(code = %unreadable(&kind), error = %e, "unreadable chat notification")
+                }
             }
             return None;
         }
@@ -354,7 +356,7 @@ impl EventSub {
             let removal = chat_removal(&kind, event);
             match &removal {
                 Some(removal) => (self.deliver_removal)(channel, removal.clone()).await,
-                None => tracing::warn!(subscription = %kind, "unreadable chat removal"),
+                None => tracing::warn!(code = %unreadable(&kind), "unreadable chat removal"),
             }
             return removal;
         }
@@ -368,7 +370,7 @@ impl EventSub {
         if matches!(kind.as_str(), POLL_BEGIN | POLL_PROGRESS | POLL_END) {
             match super::contests::poll_from_json(event) {
                 Some(poll) => (self.deliver_contest)(Contest::Poll(poll)),
-                None => tracing::warn!(subscription = %kind, "unreadable poll notification"),
+                None => tracing::warn!(code = %unreadable(&kind), "unreadable poll notification"),
             }
             return None;
         }
@@ -378,7 +380,9 @@ impl EventSub {
         ) {
             match super::contests::prediction_from_json(event, kind == PREDICTION_LOCK) {
                 Some(p) => (self.deliver_contest)(Contest::Prediction(p)),
-                None => tracing::warn!(subscription = %kind, "unreadable prediction notification"),
+                None => {
+                    tracing::warn!(code = %unreadable(&kind), "unreadable prediction notification")
+                }
             }
             return None;
         }
@@ -390,7 +394,9 @@ impl EventSub {
         if let Some(change) = change {
             match serde_json::from_value::<RedemptionEvent>(event) {
                 Ok(r) => (self.deliver_redemption)(r.into_redemption(change)),
-                Err(e) => tracing::warn!(error = %e, "unreadable redemption notification"),
+                Err(e) => {
+                    tracing::warn!(code = %unreadable(&kind), error = %e, "unreadable redemption notification")
+                }
             }
             return None;
         }
@@ -399,7 +405,7 @@ impl EventSub {
             .and_then(|e| e.into_alert(&kind, id, sent_at))
         {
             Some(alert) => (self.deliver_alert)(alert),
-            None => tracing::warn!(subscription = %kind, "unreadable alert notification"),
+            None => tracing::warn!(code = %unreadable(&kind), "unreadable alert notification"),
         }
         None
     }
@@ -453,7 +459,7 @@ impl EventSub {
                 // which subscribes again after a backoff; so does an empty points bucket with a reset time, waited
                 // for first.
                 Err(EventSubError::Helix(e)) if not_offered(&e) => {
-                    tracing::warn!(subscription = kind, error = ?e, "EventSub subscription refused");
+                    tracing::warn!(code = %format_args!("eventsub.refused.{kind}"), error = ?e, "EventSub subscription refused");
                 }
                 Err(EventSubError::Helix(HelixError::Refused(500..600))) => missing.push(body),
                 other => other?,
@@ -461,6 +467,12 @@ impl EventSub {
         }
         Ok(missing)
     }
+}
+
+/// The log code of a notification of type `kind` that could not be read. The diagnostic report carries only codes, so
+/// the subscription's type is part of it.
+fn unreadable(kind: &str) -> String {
+    format!("eventsub.unreadable.{kind}")
 }
 
 async fn create(helix: &Helix, body: &serde_json::Value) -> Result<(), EventSubError> {
@@ -478,7 +490,7 @@ async fn subscribe_later(
     let mut reset = Duration::ZERO;
     loop {
         let wait = backoff.ended().max(reset);
-        tracing::warn!(subscription = kind, retry_in = ?wait, "EventSub subscription not made yet");
+        tracing::warn!(code = %format_args!("eventsub.delayed.{kind}"), retry_in = ?wait, "EventSub subscription not made yet");
         tokio::time::sleep(wait).await;
         match create(&helix, &body).await {
             Err(EventSubError::Helix(HelixError::RateLimited(Some(wait)))) => reset = wait,
@@ -488,7 +500,7 @@ async fn subscribe_later(
                 | HelixError::Auth(AuthError::Unreachable | AuthError::StorageFailed),
             )) => reset = Duration::ZERO,
             Err(EventSubError::Helix(e)) if not_offered(&e) => {
-                tracing::warn!(subscription = kind, error = ?e, "EventSub subscription refused");
+                tracing::warn!(code = %format_args!("eventsub.refused.{kind}"), error = ?e, "EventSub subscription refused");
                 return Ok(body);
             }
             other => return other.map(|()| body),
@@ -506,7 +518,9 @@ fn settle(
             let settled = settled?;
             missing.retain(|body| *body != settled);
         }
-        Err(e) => tracing::error!(error = %e, "EventSub subscription no longer tried"),
+        Err(e) => {
+            tracing::error!(code = "eventsub.retry_ended", error = %e, "EventSub subscription no longer tried")
+        }
     }
     Ok(())
 }
