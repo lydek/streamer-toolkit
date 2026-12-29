@@ -23,6 +23,7 @@
             <span v-if="(line.event.payload.customRoles?.length ?? 0) > ROLES_SHOWN" class="chat-role" data-tauri-drag-region>+{{ line.event.payload.customRoles!.length - ROLES_SHOWN }}</span>
           </template>
           <b :style="line.event.payload.color ? { color: line.event.payload.color } : undefined">{{ line.event.payload.userName }}</b>
+          <span v-if="line.event.source === 'simulation'" class="tag">{{ t('overlay.chatWindow.simulated') }}</span>
           <span v-if="look.show.firstChat && isFirst(line.event)" class="tag">{{ t('overlay.chatWindow.firstChat') }}</span> <span class="text">
             <template v-for="(part, i) in parts(line.event)" :key="i">
               <img v-if="part.url" class="chat-emote" :src="part.url" :alt="part.text" :title="part.text" @error="failed.add(part.url)" />
@@ -30,7 +31,10 @@
             </template>
           </span>
         </template>
-        <span v-else>{{ itemText(line.event.payload) }}</span>
+        <template v-else>
+          <span>{{ itemText(line.event.payload) }}</span>
+          <span v-if="line.event.source === 'simulation'" class="tag">{{ t('overlay.chatWindow.simulated') }}</span>
+        </template>
       </li>
     </ol>
     <!-- After the list: lines that do not fit go off the top, so this always shows. -->
@@ -70,6 +74,7 @@ const items = shallowRef<Item[]>([])
 const firsts = reactive(new Set<string>())
 /** Emote and badge images that failed to load show their name instead. */
 const failed = reactive(new Set<string>())
+const FAILED_MAX = 500
 const badges = shallowRef<BadgeTable>(new Map())
 const readBadges = badgeReader((table) => (badges.value = table))
 
@@ -113,10 +118,17 @@ function receive(msg: Incoming) {
     if (saved) look.value = saved.payload
     items.value = (msg.payload['chat_window.item'] ?? []).slice(-MAX_MESSAGES)
     firsts.clear()
+    failed.clear()
   } else if (msg.seq > state.value.lastSeq) {
     if (msg.type === 'chat_window.changed') look.value = msg.payload
     if (msg.type === 'chat_window.item') items.value = [...items.value, msg].slice(-MAX_MESSAGES)
-    if (msg.type === 'chat.first') firsts.add(msg.payload.messageId)
+    if (msg.type === 'chat.first') {
+      // Only what is still listed, or a day-long stream would keep every one.
+      for (const id of firsts) if (!state.value.messages.some((m) => m.id === id)) firsts.delete(id)
+      firsts.add(msg.payload.messageId)
+    }
+    // Images that fail again put their own names back.
+    if (failed.size > FAILED_MAX) failed.clear()
   }
   state.value = apply(state.value, msg)
   if (look.value.show.badges) readBadges(state.value.messages)

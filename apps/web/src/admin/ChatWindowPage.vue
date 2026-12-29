@@ -60,12 +60,12 @@
           <ol :class="['win', `style-${drawn}`]" :style="{ background: `rgb(0 0 0 / ${look.opacity / 100})`, zoom: look.zoom / 100 }">
             <li v-for="line in sample" :key="line.id" :class="line.item ? 'item' : 'chat'" :style="line.color ? { '--user-color': line.color } : undefined">
               <time v-if="look.show.time">{{ line.time }}</time>
-              <template v-if="line.item"><i v-if="line.icon" :class="line.icon" aria-hidden="true"></i>{{ line.text }}</template>
+              <template v-if="line.item">{{ line.text }}</template>
               <template v-else>
                 <span v-if="line.badge && look.show.badges" :class="['bdg', line.badge]" :title="t(`chatWindow.sample.${line.badge}`)" role="img" :aria-label="t(`chatWindow.sample.${line.badge}`)">
                   <i :class="['pi', line.badge === 'mod' ? 'pi-shield' : 'pi-star-fill']" aria-hidden="true"></i>
                 </span>
-                <span v-if="line.avatar" class="av" aria-hidden="true">{{ firstChar(line.name!) }}</span>
+                <span v-if="line.role && look.show.badges" class="role">{{ line.role }}</span>
                 <b :style="{ color: line.color }">{{ line.name }}</b>
                 <span v-if="line.first && look.show.firstChat" class="tag">{{ t('chatWindow.items.firstChat') }}</span>
                 <span class="text">{{ line.text }}</span>
@@ -99,7 +99,6 @@ import KeyCombo from './KeyCombo.vue'
 import { keyNames } from './keyNames'
 import LoadFailed from './LoadFailed.vue'
 import { errorToast, successToast } from './toasts'
-import { firstChar } from './viewerAvatar'
 import limits from '../api/limits.json'
 
 type Show = Schemas['ChatWindowShow']
@@ -149,9 +148,9 @@ const drawn = computed(() => {
 const sample = computed(() => {
   const { redemptions, support } = look.value.show
   return [
-    { id: 1, time: '21:04', badge: 'mod', name: t('chatWindow.sample.fish'), color: '#7dd3fc', text: t('chatWindow.sample.fishSays') },
-    { id: 2, time: '21:04', name: t('chatWindow.sample.newcomer'), color: '#e4e4e7', text: t('chatWindow.sample.newcomerSays'), first: true, avatar: true },
-    ...(redemptions ? [{ id: 3, time: '21:05', item: true, icon: 'pi pi-gift', text: t('chatWindow.sample.redemption') }] : []),
+    { id: 1, time: '21:04', badge: 'mod', role: t('chatWindow.sample.role'), name: t('chatWindow.sample.fish'), color: '#7dd3fc', text: t('chatWindow.sample.fishSays') },
+    { id: 2, time: '21:04', name: t('chatWindow.sample.newcomer'), color: '#e4e4e7', text: t('chatWindow.sample.newcomerSays'), first: true },
+    ...(redemptions ? [{ id: 3, time: '21:05', item: true, text: t('chatWindow.sample.redemption') }] : []),
     ...(support ? [{ id: 4, time: '21:05', item: true, text: t('chatWindow.sample.sub') }] : []),
     { id: 5, time: '21:06', badge: 'vip', name: t('chatWindow.sample.berry'), color: '#f9a8d4', text: t('chatWindow.sample.berrySays') },
   ]
@@ -357,6 +356,17 @@ async function openWindow() {
   background: #f472b6;
 }
 
+/* A sample custom role: `.chat-role` in overlay/chat/emote.css, which the window itself uses. */
+.role {
+  margin-right: 0.25em;
+  padding: 0 0.3em;
+  border: 1px solid #f472b6;
+  border-radius: 0.3em;
+  background: #18181b;
+  font-size: 0.75em;
+  vertical-align: 0.12em;
+}
+
 .tag {
   margin: 0 0.25rem 0 0.375rem;
   padding: 0 0.375rem;
@@ -367,24 +377,6 @@ async function openWindow() {
 
 .item {
   color: #fca5a5;
-}
-
-.item .pi {
-  margin-right: 0.375rem;
-  font-size: 0.875em;
-}
-
-/* A sample avatar, in the window's own colours. */
-.av {
-  display: inline-grid;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-right: 0.25rem;
-  border-radius: 50%;
-  background: #2f4b5a;
-  font-size: 0.6875rem;
-  vertical-align: -0.25rem;
 }
 
 /* As ChatWindow.vue draws each style. */

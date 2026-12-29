@@ -109,7 +109,7 @@
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
             <i :class="EVENT_LOOKS[e.event.kind].icon" aria-hidden="true"></i>
-            <span>{{ eventText(e.event) }}<span v-if="e.event.message" class="muted">「{{ e.event.message }}」</span> <span v-if="e.event.cost != null" class="muted">{{ t('chatLog.cost', { n: formatNumber(e.event.cost) }) }}</span></span>
+            <span>{{ eventText(e.event) }}<span v-if="e.event.message" class="muted">「{{ e.event.message }}」</span> <span v-if="e.event.cost != null" class="muted">{{ t('chatLog.cost', { n: formatNumber(e.event.cost) }) }}</span> <span v-if="e.event.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span></span>
           </template>
         </li>
       </ol>

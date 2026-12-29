@@ -280,6 +280,17 @@ it('stays at the newest message when a narrower window wraps the lines, unless t
   wrapper.unmount()
 })
 
+it('marks simulated chat', async () => {
+  const wrapper = await paired()
+  const say = (seq: number, source: string) =>
+    Socket.all[0].onmessage!({ data: JSON.stringify({ type: 'chat.message', seq, id: `m${seq}`, source, occurredAt: '', payload: { userName: 'Fan', text: 'hi' } }) })
+  say(1, 'twitch')
+  say(2, 'simulation')
+  await flushPromises()
+  expect(wrapper.findAll('.chat li').map((li) => li.find('.tag').exists())).toEqual([false, true])
+  wrapper.unmount()
+})
+
 it('keeps the chat at the newest message, unless the reader scrolled up', async () => {
   const wrapper = await paired()
   const say = async (seq: number) => {

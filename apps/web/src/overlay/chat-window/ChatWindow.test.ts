@@ -74,6 +74,39 @@ it('reads the chat window kind, follows the saved look and shows chat as text on
   // A broken emote image shows its name.
   await w.findAll('li')[1].get('img').trigger('error')
   expect(w.findAll('li')[1].text()).toBe('小魚 hi Kappa')
+  // After a reconnect it is tried again.
+  socket.send({ type: 'snapshot', version: 1, seq: 5, payload: { 'chat.message': [chat(5, 'Kappa', { fragments: [{ type: 'emote', text: 'Kappa', emoteId: '25' }] })] } })
+  await flushPromises()
+  expect(w.get('li img').attributes('alt')).toBe('Kappa')
+})
+
+it('tries broken images again after 500 of them, so the list of them never grows all stream', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  const emotes = (seq: number, from: number, n: number) =>
+    chat(seq, '', { fragments: Array.from({ length: n }, (_, i) => ({ type: 'emote', text: `E${from + i}`, emoteId: `${from + i}` })) })
+  socket.send({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [emotes(1, 0, 501)] } })
+  await flushPromises()
+  const images = () => w.findAll('li')[0]!.findAll('img')
+  const all = images()
+  for (const image of all.slice(0, 500)) image.element.dispatchEvent(new Event('error'))
+  socket.send(chat(2, 'hi'))
+  await flushPromises()
+  expect(images()).toHaveLength(1)
+  await images()[0]!.trigger('error')
+  socket.send(chat(3, 'hi'))
+  await flushPromises()
+  expect(images()).toHaveLength(501)
+})
+
+it('marks simulated messages and events', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  socket.onopen?.()
+  socket.send({ type: 'snapshot', version: 1, seq: 2, payload: { 'chat.message': [chat(1, 'hi'), { ...chat(2, 'test'), source: 'simulation' }] } })
+  await flushPromises()
+  expect(w.findAll('li').map((li) => li.find('.tag').exists())).toEqual([false, true])
+  expect(w.get('.tag').text()).toBe(i18n.global.t('overlay.chatWindow.simulated'))
 })
 
 it('shows Twitch badges before the name, unless switched off', async () => {

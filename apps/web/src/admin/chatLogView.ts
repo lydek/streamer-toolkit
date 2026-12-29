@@ -39,7 +39,7 @@ export const EVENT_LOOKS: Record<LogEvent['kind'], { icon: string; color: string
 }
 
 /** One line of the chat log, placed by its time. */
-export type Entry = { kind: 'message'; at: string; message: LoggedChat } | { kind: 'event'; at: string; event: LogEvent }
+export type Entry = { kind: 'message'; at: string; message: LoggedChat } | { kind: 'event'; at: string; event: LogEvent & { simulated?: boolean } }
 
 /** Messages and events in time order. */
 export function merge(messages: LoggedChat[], events: LogEvent[]): Entry[] {
@@ -120,20 +120,8 @@ export function filterEntries(
   })
 }
 
-/**
- * A key per entry that stays with it as lines come and go: a message's ID, or an event's kind, time and name (events
- * have no ID), counted when several are the same.
- */
-export function entryKeys(entries: Entry[]): string[] {
-  const seen = new Map<string, number>()
-  return entries.map((e) => {
-    if (e.kind === 'message') return e.message.id
-    const key = `event|${e.event.kind}|${e.at}|${e.event.userName ?? ''}`
-    const n = seen.get(key) ?? 0
-    seen.set(key, n + 1)
-    return n ? `${key}|${n}` : key
-  })
-}
+/** A key per entry that stays with it as lines come and go: its ID, apart for messages and events. */
+export const entryKeys = (entries: Entry[]): string[] => entries.map((e) => (e.kind === 'message' ? e.message.id : `event|${e.event.id}`))
 
 const two = (n: number) => String(n).padStart(2, '0')
 /** `11/16` in local time. */

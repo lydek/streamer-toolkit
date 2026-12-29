@@ -150,7 +150,7 @@ describe('ChatLogPage', () => {
   it('keeps the live alert and redemption lines as new chat pushes the oldest out', async () => {
     feed.alertFeed.value = [
       { id: 'r1', at: '2026-11-30T10:01:40.500Z', kind: 'redemption', userName: 'Berry', reward: '喝水提醒', cost: 1200, title: '', simulated: false },
-      { id: 'a1', at: '2026-11-30T10:01:50.500Z', kind: 'raid', userName: 'Raider', viewers: 5, title: '', simulated: false },
+      { id: 'a1', at: '2026-11-30T10:01:50.500Z', kind: 'raid', userName: 'Raider', viewers: 5, title: '', simulated: true },
     ]
     const wrapper = await setup()
     calls.listener!({ ...snapshot(), payload: { ...snapshot().payload, 'chat.message': Array.from({ length: 200 }, (_, i) => live(i + 1)) } })
@@ -158,6 +158,7 @@ describe('ChatLogPage', () => {
     const events = () => wrapper.findAll('ol.lines > li.event').map((r) => r.element)
     const before = events()
     expect(before).toHaveLength(2)
+    expect(before.map((li) => !!li.querySelector('[data-simulated]'))).toEqual([false, true])
     expect(before[0]!.textContent).toMatch(/Berry 兌換了「喝水提醒」\s*1,200 點/)
     expect(before.map((li) => li.querySelector('.pi')?.className)).toEqual(['pi pi-gift', 'pi pi-users'])
     expect(before.map((li) => (li as HTMLElement).style.getPropertyValue('--event-color'))).toEqual(['var(--p-red-400)', 'var(--p-blue-400)'])

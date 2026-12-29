@@ -68,12 +68,14 @@ describe('chat panel filters', () => {
 })
 
 describe('entry keys', () => {
-  it('keys an event by its kind, time and name, counting equal ones, so it keeps its key as lines come and go', () => {
+  it('keys an entry by its ID, so it keeps its key as lines come and go', () => {
     const at = '2026-11-19T10:00:00Z'
-    const before = entryKeys(merge([msg('old', '2026-11-19T09:00:00Z')], [event('raid', at), event('raid', at), event('follow', at)]))
-    expect(before).toEqual(['old', `event|raid|${at}|Kai`, `event|raid|${at}|Kai|1`, `event|follow|${at}|Kai`])
-    // The oldest message trimmed and a new one in: the events' keys stay.
-    const after = entryKeys(merge([msg('new', '2026-11-19T11:00:00Z')], [event('raid', at), event('raid', at), event('follow', at)]))
-    expect(after).toEqual([...before.slice(1), 'new'])
+    // Alike but for their IDs; an event may share its ID with a message.
+    const events = ['r1', 'r2', 'old'].map((id) => ({ ...event('raid', at), id }))
+    const before = entryKeys(merge([msg('old', '2026-11-19T09:00:00Z')], events))
+    expect(before).toEqual(['old', 'event|r1', 'event|r2', 'event|old'])
+    // The oldest message and event trimmed and a new one in: the other events' keys stay.
+    const after = entryKeys(merge([msg('new', '2026-11-19T11:00:00Z')], events.slice(1)))
+    expect(after).toEqual(['event|r2', 'event|old', 'new'])
   })
 })
