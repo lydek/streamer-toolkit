@@ -68,7 +68,12 @@ async fn request(
     stream.read_to_string(&mut res).await.unwrap();
     let status = res[9..12].parse().unwrap();
     let (head, body) = res.split_once("\r\n\r\n").unwrap_or((&res, ""));
-    (status, head.to_lowercase(), body.to_owned())
+    let head = head.to_lowercase();
+    assert!(
+        !head.contains("access-control-"),
+        "no page of another origin reads the console: {head}"
+    );
+    (status, head, body.to_owned())
 }
 
 async fn send(port: u16, method: &str, path: &str, headers: &[(&str, &str)]) -> (u16, String) {
@@ -202,8 +207,22 @@ async fn the_page_has_strict_headers_and_no_cors() {
         assert!(head.contains("cache-control: no-store"), "{head}");
         assert!(head.contains("x-content-type-options: nosniff"), "{head}");
         assert!(head.contains("referrer-policy: no-referrer"), "{head}");
-        assert!(!head.contains("access-control-allow"), "{head}");
     }
+}
+
+/// All of 127.0.0.0/8 is this computer, so 127.0.0.2 stands for its other addresses: only a listener on all of them
+/// answers there.
+#[tokio::test]
+async fn it_listens_on_127_0_0_1_alone() {
+    let (_console, port, _dir) = console_on(None).await;
+    let connect = |ip: &'static str| {
+        tokio::time::timeout(
+            Duration::from_millis(500),
+            tokio::net::TcpStream::connect((ip, port)),
+        )
+    };
+    assert!(matches!(connect("127.0.0.1").await, Ok(Ok(_))));
+    assert!(!matches!(connect("127.0.0.2").await, Ok(Ok(_))));
 }
 
 #[tokio::test]
@@ -535,7 +554,8 @@ async fn a_revoked_device_is_refused_at_once_and_its_socket_closes() {
         .insert(header::ORIGIN, format!("http://{h}").parse().unwrap());
     req.headers_mut()
         .insert(header::COOKIE, cookie.parse().unwrap());
-    let (mut socket, _) = tokio_tungstenite::connect_async(req).await.unwrap();
+    let (mut socket, res) = tokio_tungstenite::connect_async(req).await.unwrap();
+    assert_eq!(guard::cors_header(res.headers()), None);
     assert_eq!(next_json(&mut socket).await["type"], "snapshot");
 
     let id = console.devices().list()[0].id.clone();

@@ -826,7 +826,7 @@ mod tests {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let port = listener.local_addr().unwrap().port();
             tokio::spawn(fake.clone().serve(listener));
-            let dir = tempfile::tempdir().unwrap();
+            let dir = crate::tests::db_tempdir();
             let data = dir.path().to_owned();
             std::fs::create_dir_all(data.join("music")).unwrap();
             let start = fake.snapshot().program;

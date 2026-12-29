@@ -63,9 +63,12 @@ test('picking a built-in template applies live, without reloading the overlay', 
 test('a long word breaks inside the source instead of running out of it', { tag: '@host' }, async ({ page, request }) => {
   await page.setViewportSize({ width: 400, height: 600 })
   // `compact` keeps each message on one line and cuts it with an ellipsis.
+  for (const [id, list] of [['default', 'ul.chat:not(.bubble):not(.compact)'], ['bubble', 'ul.bubble']]) {
     await select(request, id)
     await page.goto(`${HOST}/overlay/chat/`)
     const text = await say(request, 'W'.repeat(200))
+    // In that template: the overlay may still show another one for a moment.
+    const word = page.locator(`${list} li.message [data-field="text"]`, { hasText: text })
     await expect(word).toBeVisible()
     expect(await word.evaluate((el) => el.getBoundingClientRect().right), id).toBeLessThanOrEqual(400)
   }

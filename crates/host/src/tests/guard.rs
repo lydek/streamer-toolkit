@@ -92,6 +92,12 @@ async fn port_zero_binds_a_free_port_and_allows_it() {
     let bound = bind(config).await.unwrap();
     let port = bound.port();
     assert_ne!(port, 0);
+    let address = bound.listener.local_addr().unwrap().ip();
+    assert_eq!(
+        address,
+        std::net::Ipv4Addr::LOCALHOST,
+        "only this computer reaches it"
+    );
     let res = bound
         .router
         .oneshot(
@@ -326,6 +332,40 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
         .await
         .unwrap();
     assert_eq!(res.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+}
+
+/// Only the build's assets and the templates may be read from another origin (the tests above and `template_routes`).
+/// The sockets' handshakes are checked in `sockets::connect`.
+#[tokio::test]
+async fn the_api_and_the_pages_send_no_cors() {
+    let app = app();
+    for uri in [
+        "/api/health",
+        "/api/admin/general",
+        "/admin/",
+        "/overlay/chat/",
+    ] {
+        let res = app
+            .clone()
+            .oneshot(
+                get_req(uri, "127.0.0.1:47810")
+                    .header(header::ORIGIN, "http://127.0.0.1:47810")
+                    .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{uri}");
+        assert_eq!(cors_header(res.headers()), None, "{uri}");
+    }
+}
+
+/// The first CORS header among `headers`.
+pub(super) fn cors_header(headers: &header::HeaderMap) -> Option<&header::HeaderName> {
+    headers
+        .keys()
+        .find(|h| h.as_str().starts_with("access-control-"))
 }
 
 /// The routes outside the admin API, each with what it answers. A path that exists answers a method it does not serve

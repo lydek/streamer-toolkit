@@ -59,7 +59,7 @@ fn names(list: &Value) -> Vec<(&str, bool)> {
 
 #[tokio::test]
 async fn profiles_are_created_renamed_and_deleted_and_survive_a_restart() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, _, _) = host_on(tmp.path()).await;
     let (_, list) = call(&app, Method::GET, "/api/admin/profiles", None).await;
     assert_eq!(names(&list), [("預設", true)]);
@@ -96,7 +96,7 @@ async fn profiles_are_created_renamed_and_deleted_and_survive_a_restart() {
 
 #[tokio::test]
 async fn a_name_with_url_characters_can_still_be_renamed_and_deleted() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, _, _) = host_on(tmp.path()).await;
     let (status, _) = create(&app, "a/b?#%").await;
     assert_eq!(status, StatusCode::OK);
@@ -112,7 +112,7 @@ async fn a_name_with_url_characters_can_still_be_renamed_and_deleted() {
 
 #[tokio::test]
 async fn switching_applies_the_modules_tiles_and_shortcuts_at_once_and_back() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, hotkeys, told) = host_on(tmp.path()).await;
     let scene = json!({ "id": "", "combo": "Ctrl+Alt+Digit1", "action": { "kind": "scene", "scene": "Live" } });
     let body = Some(json!({ "enabled": true, "bindings": [scene] }));
@@ -165,7 +165,7 @@ fn s_off(s: &settings::Settings, module: &str) -> Vec<String> {
 
 #[tokio::test]
 async fn a_switch_to_a_profile_with_a_feature_off_drops_its_shortcuts() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, hotkeys, _) = host_on(tmp.path()).await;
     let scene = json!({ "id": "", "combo": "Ctrl+Alt+Digit1", "action": { "kind": "scene", "scene": "Live" } });
     let body = Some(json!({ "enabled": true, "bindings": [scene] }));
@@ -183,7 +183,7 @@ async fn a_switch_to_a_profile_with_a_feature_off_drops_its_shortcuts() {
 
 #[tokio::test]
 async fn a_switch_that_turns_clips_off_keeps_the_mode_hold() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     settings::update(tmp.path(), |s| s.clips.held = true).unwrap();
     let (app, _, _) = host_on(tmp.path()).await;
     create(&app, "no clips").await;
@@ -200,7 +200,7 @@ async fn a_switch_that_turns_clips_off_keeps_the_mode_hold() {
 
 #[tokio::test]
 async fn unlock_keys_another_profile_uses_are_refused() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, _, _) = host_on(tmp.path()).await;
     let scene = json!({ "id": "", "combo": "Ctrl+Alt+Digit1", "action": { "kind": "scene", "scene": "Live" } });
     let body = Some(json!({ "enabled": true, "bindings": [scene] }));
@@ -218,7 +218,7 @@ async fn unlock_keys_another_profile_uses_are_refused() {
 
 #[tokio::test]
 async fn profile_routes_need_the_admin_token() {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = db_tempdir();
     let (app, _, _) = host_on(tmp.path()).await;
     let req = get_req("/api/admin/profiles", "127.0.0.1:47810")
         .body(Body::empty())

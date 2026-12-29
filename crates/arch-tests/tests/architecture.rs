@@ -82,6 +82,10 @@ fn crate_dependencies_point_inward() {
         for dep in forbidden {
             problems.push(format!("{name} must not depend on {dep}"));
         }
+        // The fake services are a dev tool: only tests and examples (dev-dependencies) may use them, never the app.
+        if !is_module(dir) && name != "integrations" && deps.contains("fakes") {
+            problems.push(format!("{name} must not depend on fakes"));
+        }
     }
     assert!(problems.is_empty(), "{problems:#?}");
 }
@@ -209,6 +213,123 @@ fn application_folders_do_not_use_infrastructure() {
         }
     }
     assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// A module reads and writes only its own tables (docs/architecture.md §4): no query names a table another module's
+/// migrations create, and none puts a table's name in with `format!`, where this cannot see it. Test files and test
+/// items are left out.
+#[test]
+fn modules_only_query_their_own_tables() {
+    let modules = workspace_root().join("crates/modules");
+    let mut owners = HashMap::new();
+    let mut migrations_of = Vec::new();
+    for module in fs::read_dir(&modules).unwrap().flatten() {
+        let Ok(migrations) = fs::read_dir(module.path().join("migrations")) else {
+            continue;
+        };
+        for file in migrations.flatten() {
+            let sql = fs::read_to_string(file.path()).unwrap();
+            for created in sql.split("CREATE TABLE").skip(1) {
+                let name = created.trim_start().trim_start_matches("IF NOT EXISTS");
+                let name = name.trim_start().split(|c: char| !is_word(c)).next();
+                owners.insert(name.unwrap().to_owned(), module.file_name());
+            }
+            migrations_of.push((module.file_name(), file.path(), sql));
+        }
+    }
+    assert!(owners.contains_key("chat_messages"), "{owners:?}");
+
+    let mut problems = Vec::new();
+    for (module, path, sql) in &migrations_of {
+        let keywords = [&QUERIES[..], &["TABLE", "EXISTS", "ON", "REFERENCES"]].concat();
+        for (keyword, table) in tables_after(sql, &keywords) {
+            if owners.get(&table).is_some_and(|owner| owner != module) {
+                problems.push(format!("{}: {keyword} {table}", path.display()));
+            }
+        }
+    }
+    for path in layer_files("src") {
+        let Ok(inside) = path.strip_prefix(&modules) else {
+            continue;
+        };
+        if inside.iter().any(|c| c.to_string_lossy().contains("tests")) {
+            continue;
+        }
+        let module = inside.iter().next().unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        // Joined, so a table on the line after its keyword is seen too.
+        let code: String = without_test_items(&text)
+            .into_iter()
+            .filter(|(_, line)| !line.trim_start().starts_with("//"))
+            .map(|(_, line)| format!("{line}\n"))
+            .collect();
+        for (keyword, table) in tables_after(&code, &QUERIES) {
+            if table == "{" || owners.get(&table).is_some_and(|owner| owner != module) {
+                problems.push(format!("{}: {keyword} {table}", path.display()));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// What comes before a table in a query.
+const QUERIES: [&str; 4] = ["FROM", "JOIN", "INTO", "UPDATE"];
+
+fn is_word(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// The name after each of the SQL `keywords` (upper case, as every query here writes them), with every name of a list
+/// (`FROM a x, b y`); `{` for one that `format!` fills in.
+fn tables_after<'a>(sql: &'a str, keywords: &[&'a str]) -> Vec<(&'a str, String)> {
+    let mut tokens = Vec::new();
+    let mut rest = sql;
+    while let Some(c) = rest.chars().next() {
+        let len = rest.find(|c| !is_word(c)).unwrap_or(rest.len());
+        let (token, after) = rest.split_at(len.max(c.len_utf8()));
+        // A string goes on in the next line after a `\`.
+        if !c.is_whitespace() && c != '\\' {
+            tokens.push(token);
+        }
+        rest = after;
+    }
+    let is_name = |t: &str| t.starts_with(|c: char| c.is_ascii_lowercase() || c == '{');
+    let mut found = Vec::new();
+    for (i, keyword) in tokens.iter().enumerate() {
+        if !keywords.contains(keyword) {
+            continue;
+        }
+        let mut next = tokens[i + 1..].iter().peekable();
+        // `UPDATE OR IGNORE x`
+        if next.next_if(|t| **t == "OR").is_some() {
+            next.next();
+        }
+        while let Some(table) = next.next_if(|t| is_name(t)) {
+            found.push((*keyword, (*table).to_owned()));
+            next.next_if(|t| **t == "AS");
+            next.next_if(|t| is_name(t));
+            if *keyword != "FROM" || next.next_if(|t| **t == ",").is_none() {
+                break;
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn every_table_of_a_query_is_found() {
+    let names = |sql| -> Vec<String> {
+        let found = tables_after(sql, &QUERIES);
+        found.into_iter().map(|(_, table)| table).collect()
+    };
+    assert_eq!(
+        names("SELECT x FROM a, b AS y, c z JOIN d ON d.x = y.x"),
+        ["a", "b", "c", "d"]
+    );
+    assert_eq!(names("UPDATE OR IGNORE a SET x = 1"), ["a"]);
+    assert_eq!(names("INSERT INTO \\\n    a (b, c)"), ["a"]);
+    assert_eq!(names("DELETE FROM {table}"), ["{"]);
+    assert_eq!(names(r#"("DELETE FROM a", b)"#), ["a"]);
 }
 
 /// External platform SDKs live only in `integrations`; modules and `core` get internal events instead.

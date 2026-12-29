@@ -99,10 +99,35 @@ const choiceLines = (choice: Locator) =>
     return { widths, empty: box.clientWidth - widths.at(-1)!.reduce((a, b) => a + b, 0) }
   })
 
+type Reading = Window & { reading: number }
+/** Counts what the page is still reading, for `read`; before the page opens. */
+const countReads = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as Reading
+    const ask = window.fetch
+    w.reading = 0
+    window.fetch = async (...request) => {
+      w.reading++
+      try {
+        const answer = await ask(...request)
+        await answer.clone().arrayBuffer()
+        return answer
+      } finally {
+        w.reading--
+      }
+    }
+  })
+/** Waits for everything asked for so far, and for it to be drawn. */
+async function read(page: Page) {
+  await page.waitForFunction(() => (window as unknown as Reading).reading === 0)
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
+}
+
 for (const [width, height] of [[1280, 900], [390, 844]] as const)
   test(`every home drawer holds its content at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await mock(page)
+    await countReads(page)
     await page.goto('/admin/')
     await toLiveHome(page)
     const ids = await page.locator('[data-drawer-tile]').evaluateAll((tiles) => tiles.map((el) => (el as HTMLElement).dataset.drawerTile!))
@@ -112,6 +137,7 @@ for (const [width, height] of [[1280, 900], [390, 844]] as const)
       await page.locator(`[data-drawer-tile="${id}"]`).click()
       const content = page.locator('.drawer-content')
       await expect(content).toBeVisible()
+      await read(page)
       if (await content.evaluate((el) => el.scrollWidth > el.clientWidth)) wide.push(id)
       if (id === 'alerts') {
         // Two lines of three, all as wide as each other.
@@ -169,4 +195,11 @@ test('the break card is in the middle of OBS’s picture, as large a part of it 
   await mock(page, shown)
   await page.goto('/admin/screen-tools')
   await expect(page.locator('.preview .face')).toContainText(payload.text)
+  // The rest of the page still comes in around the preview, which changes its size.
+  await expect(async () => {
+    const [frame, face] = await Promise.all([page.locator('.preview').boundingBox(), page.locator('.preview .face').boundingBox()])
+    // Within a hundredth of the picture: small text is laid out in whole pixels.
+    expect(Math.abs(face!.width / frame!.width - card.width / 1920)).toBeLessThan(0.01)
+    expect(Math.abs(face!.height / frame!.height - card.height / 1080)).toBeLessThan(0.01)
+  }).toPass({ timeout: 5_000 })
 })

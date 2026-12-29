@@ -383,8 +383,8 @@ async fn manual_check_ins_follow_the_one_per_day_rule() {
         (200, serde_json::json!({ "added": 1 }))
     );
     assert_eq!(call(&a.app, "POST", &uri, Some(today)).await.1["added"], 0);
-    // Back-fill a past day, then the same day again.
-    let past = serde_json::json!({ "dates": ["2026-11-05"] });
+    // Back-fill a past day, named twice, then the same day again.
+    let past = serde_json::json!({ "dates": ["2026-11-05", "2026-11-05"] });
     assert_eq!(
         call(&a.app, "POST", &uri, Some(past.clone())).await.1["added"],
         1
