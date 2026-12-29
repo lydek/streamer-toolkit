@@ -135,7 +135,7 @@ test('each action goes to its console endpoint with the console header', async (
   await page.getByRole('switch', { name: r.break.toggle }).click()
   await page.getByLabel(r.chat.say).fill('大家好')
   await press(r.chat.send)
-  await expect(page.getByRole('status').filter({ hasText: zh.errors.chat.send_refused })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: zh.errors.chat.send_refused })).toBeVisible()
   for (const call of c.calls) actions.push([call.method, call.path, call.body])
   expect(actions).toEqual([
     ['POST', '/api/console/queue/skip', undefined],
@@ -206,6 +206,6 @@ test('the emergency stop never waits for another action, and a failed break swit
 
   const toggle = page.getByRole('switch', { name: r.break.toggle })
   await toggle.click()
-  await expect(page.getByRole('status').filter({ hasText: zh.errors.overlays.storage_failed })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: zh.errors.overlays.storage_failed })).toBeVisible()
   await expect(toggle).not.toBeChecked()
 })

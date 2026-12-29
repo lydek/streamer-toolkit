@@ -1,7 +1,8 @@
 //! Paired console devices (docs/design/pairing.md §4, §5). The pairing code lives in memory only, one at a time. A
 //! device is kept as the SHA-256 of its session value, with its ID, name and times, in `paired-devices.json` in the
 //! data folder: never in the database, so no backup holds one and restoring an old backup never brings a revoked
-//! device back. A file that cannot be read means no devices (fail closed).
+//! device back. A file that cannot be read means no devices (fail closed), and stays as it is until a device pairs (which
+//! reads it once more, to keep the others) or all are revoked.
 
 use std::{
     collections::HashSet,
@@ -37,6 +38,9 @@ const MAX_ATTEMPTS: u32 = 5;
 const IDLE_LIMIT_MS: i64 = 90 * 24 * 60 * 60 * 1000;
 /// How often a device's last use is written; in between it is kept in memory.
 const LAST_USED_WRITE: Duration = Duration::from_secs(5 * 60);
+/// A file another program holds (a virus scanner) is read again this often, this many times in all.
+const READ_RETRY: Duration = Duration::from_millis(100);
+const READ_TRIES: u32 = 10;
 
 /// A paired device as the admin window lists it. `name` is the device's own input.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
@@ -82,12 +86,16 @@ struct Pending {
 struct Inner {
     port: Option<u16>,
     devices: Vec<Stored>,
+    /// The file was there at the start but could not be read: it may hold devices missing above.
+    unread: bool,
     pending: Option<Pending>,
     /// When the last uses were last written; `None` before the first time since the start.
     written: Option<Instant>,
     /// The devices (IDs) used since the start. The first use of each is written at once: a page that only listens
     /// makes no further request.
     used: HashSet<String>,
+    /// A revocation is not in the file yet, so the device would come back after a restart: written again until it is.
+    revocation_unsaved: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -137,11 +145,12 @@ pub(crate) struct Devices {
 }
 
 impl Devices {
-    /// Reads the saved devices, drops the expired ones and publishes the list; every hour after, expiry is checked
-    /// again.
+    /// Reads the saved devices, drops the expired ones and publishes the list; every minute after, expiry is checked
+    /// again and a revocation that could not be saved is written again.
     pub(crate) fn load(data_dir: &Path, bus: Arc<EventBus>) -> Arc<Self> {
         let path = data_dir.join(FILE);
-        let saved = match std::fs::read(&path) {
+        let mut unread = false;
+        let saved = match read_patiently(&path) {
             Ok(bytes) => match serde_json::from_slice::<DeviceFile>(&bytes) {
                 Ok(file) => file,
                 Err(e) => {
@@ -154,7 +163,8 @@ impl Devices {
                 DeviceFile::default()
             }
             Err(e) => {
-                tracing::warn!(error = %e, "paired console devices unreadable; every device has to pair again");
+                tracing::warn!(error = %e, "paired console devices unreadable; none works until the next start reads them");
+                unread = true;
                 DeviceFile::default()
             }
         };
@@ -164,9 +174,11 @@ impl Devices {
             inner: Mutex::new(Inner {
                 port: saved.port,
                 devices: saved.devices,
+                unread,
                 pending: None,
                 written: None,
                 used: HashSet::new(),
+                revocation_unsaved: false,
             }),
             revoked: watch::Sender::new(0),
         });
@@ -178,15 +190,16 @@ impl Devices {
         }
         let weak = Arc::downgrade(&this);
         tokio::spawn(async move {
-            let mut hourly = tokio::time::interval(Duration::from_secs(60 * 60));
-            hourly.tick().await;
+            let mut every = tokio::time::interval(Duration::from_secs(60));
+            every.tick().await;
             loop {
-                hourly.tick().await;
+                every.tick().await;
                 let Some(devices) = weak.upgrade() else {
                     return;
                 };
                 let mut inner = devices.lock();
                 devices.expire(&mut inner);
+                devices.save_revocation(&mut inner);
             }
         });
         this
@@ -209,8 +222,9 @@ impl Devices {
         if inner.port == Some(port) {
             return;
         }
+        let had_devices = !inner.devices.is_empty();
         // No port yet: nothing paired through a listener to compare with.
-        if inner.port.is_some() && !inner.devices.is_empty() {
+        if inner.port.is_some() && had_devices {
             tracing::info!(
                 count = inner.devices.len(),
                 port,
@@ -221,7 +235,10 @@ impl Devices {
             self.publish(&inner);
         }
         inner.port = Some(port);
-        let _ = self.write(&mut inner);
+        // Without devices the port waits for the first pairing: the file may hold some that could not be read.
+        if had_devices {
+            let _ = self.write_revocation(&mut inner);
+        }
     }
 
     /// A new pairing code while `listening` (checked under the lock, so a listener stopping at the same time voids it
@@ -294,6 +311,8 @@ impl Devices {
             return Err(PairError::Failed);
         }
         inner.pending = None;
+        self.read_again(&mut inner)
+            .map_err(|_| PairError::SaveFailed)?;
         self.expire(&mut inner);
         if inner.devices.len() >= MAX_DEVICES {
             return Err(PairError::Full);
@@ -317,6 +336,32 @@ impl Devices {
         tracing::info!(device = %device.id, name = ?device.name, "console device paired");
         self.publish(&inner);
         Ok((device, value))
+    }
+
+    /// Before a pairing writes over a file that could not be read at the start: the devices in it stay paired, unless
+    /// they paired on another port. Still unreadable, it is an error and the file stays as it is.
+    fn read_again(&self, inner: &mut Inner) -> std::io::Result<()> {
+        if !inner.unread {
+            return Ok(());
+        }
+        match std::fs::read(&self.path) {
+            Ok(bytes) => {
+                if let Ok(file) = serde_json::from_slice::<DeviceFile>(&bytes)
+                    && file.port == inner.port
+                {
+                    inner.devices = file.devices;
+                    // They work from here on, whatever becomes of the pairing: the admin window has to list them.
+                    self.publish(inner);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                tracing::warn!(error = %e, "paired console devices still unreadable; nothing paired");
+                return Err(e);
+            }
+        }
+        inner.unread = false;
+        Ok(())
     }
 
     /// The device a session value belongs to; counts as a use.
@@ -348,7 +393,7 @@ impl Devices {
     }
 
     /// Revokes one device at once: its requests get 401 and its sockets close. `Ok(false)`: no such device. An error:
-    /// revoked now, but not saved, so it would come back after a restart.
+    /// revoked now, but not saved yet, so it would come back after a restart.
     pub(crate) fn revoke(&self, id: &str) -> std::io::Result<bool> {
         let mut inner = self.lock();
         let Some(i) = inner.devices.iter().position(|s| s.device.id == id) else {
@@ -358,19 +403,48 @@ impl Devices {
         self.revoked.send_modify(|n| *n += 1);
         tracing::info!(device = %gone.device.id, name = ?gone.device.name, "console device revoked");
         self.publish(&inner);
-        self.write(&mut inner).map(|()| true)
+        self.write_revocation(&mut inner).map(|()| true)
     }
 
     /// Revokes every device and voids the pairing code.
     pub(crate) fn revoke_all(&self) -> std::io::Result<()> {
         let mut inner = self.lock();
         inner.pending = None;
+        // What the file holds is revoked as well: never read back, even if it cannot be written now.
+        inner.unread = false;
         let count = inner.devices.len();
         inner.devices.clear();
         self.revoked.send_modify(|n| *n += 1);
         tracing::info!(count, "every console device revoked");
         self.publish(&inner);
-        self.write(&mut inner)
+        self.write_revocation(&mut inner)
+    }
+
+    /// Whether a revocation is still not in the file, after trying again.
+    pub(crate) fn revocation_unsaved(&self) -> bool {
+        let mut inner = self.lock();
+        self.save_revocation(&mut inner);
+        inner.revocation_unsaved
+    }
+
+    /// Tries again to save a revocation.
+    fn save_revocation(&self, inner: &mut Inner) {
+        if inner.revocation_unsaved {
+            let _ = self.write(inner);
+        }
+    }
+
+    fn write_revocation(&self, inner: &mut Inner) -> std::io::Result<()> {
+        let result = self.write(inner);
+        if result.is_err() {
+            inner.revocation_unsaved = true;
+        }
+        result
+    }
+
+    /// The file could not be read since the start: none of its devices works, and all of them do again once it is.
+    pub(crate) fn unread(&self) -> bool {
+        self.lock().unread
     }
 
     pub(crate) fn revocations(&self) -> watch::Receiver<u64> {
@@ -409,7 +483,8 @@ impl Devices {
         });
     }
 
-    /// Writes a temporary file, then renames it, so a crash never leaves half a file.
+    /// Writes a temporary file, then renames it, so a crash never leaves half a file. When that saves a revocation at
+    /// last, whichever change it was for, the admin window hears of it.
     fn write(&self, inner: &mut Inner) -> std::io::Result<()> {
         let file = DeviceFile {
             port: inner.port,
@@ -436,10 +511,29 @@ impl Devices {
         })();
         // Also after a failure, so a broken disk is not tried again on every request.
         inner.written = Some(Instant::now());
-        if let Err(e) = &result {
-            tracing::warn!(error = %e, "paired console devices not saved");
+        match &result {
+            Ok(()) => {
+                if std::mem::take(&mut inner.revocation_unsaved) {
+                    self.publish(inner);
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "paired console devices not saved"),
         }
         result
+    }
+}
+
+/// Reads the file at the start, waiting up to a second for a program that holds it.
+fn read_patiently(path: &Path) -> std::io::Result<Vec<u8>> {
+    let mut tries = 1;
+    loop {
+        match std::fs::read(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound && tries < READ_TRIES => {
+                tries += 1;
+                std::thread::sleep(READ_RETRY);
+            }
+            done => return done,
+        }
     }
 }
 
@@ -566,9 +660,9 @@ mod tests {
     async fn a_pairing_that_cannot_be_saved_pairs_nothing_and_is_not_retried_at_once() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
+        let devices = Devices::load(&dir, Arc::new(EventBus::default()));
         // A folder where the file should be: every write fails.
         std::fs::create_dir_all(dir.join(FILE)).unwrap();
-        let devices = Devices::load(&dir, Arc::new(EventBus::default()));
         let before = Instant::now();
         let code = devices.start_code(|| true).unwrap().code;
         assert_eq!(
@@ -580,5 +674,197 @@ mod tests {
             devices.lock().written >= Some(before),
             "the failed write counts as the last one"
         );
+    }
+
+    /// A folder with one device paired on port 47820, and its session value.
+    fn paired_folder() -> (tempfile::TempDir, String) {
+        let tmp = tempfile::tempdir().unwrap();
+        let devices = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        devices.listen_on(47820);
+        let code = devices.start_code(|| true).unwrap().code;
+        let (_, value) = devices.pair(&code, "OBS").unwrap();
+        (tmp, value)
+    }
+
+    /// Opens the device file as a virus scanner may: nobody else can read it meanwhile.
+    #[cfg(windows)]
+    fn hold(dir: &Path) -> std::fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(dir.join(FILE))
+            .unwrap()
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_file_held_for_a_moment_at_the_start_keeps_its_devices() {
+        let (tmp, value) = paired_folder();
+        let held = hold(tmp.path());
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            drop(held);
+        });
+        let devices = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        release.join().unwrap();
+        devices.listen_on(47820);
+        assert!(devices.session(&value).is_some());
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_file_that_stays_held_lets_no_device_in_and_is_not_written_over() {
+        let (tmp, value) = paired_folder();
+        let held = hold(tmp.path());
+        let devices = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        drop(held);
+        devices.listen_on(47820);
+        assert_eq!(devices.session(&value), None, "fail closed");
+        let next = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        next.listen_on(47820);
+        assert!(next.session(&value).is_some(), "back at the next start");
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn pairing_after_a_failed_read_keeps_the_devices_of_the_same_port() {
+        for (port, kept) in [(47820, true), (47821, false)] {
+            let (tmp, value) = paired_folder();
+            let held = hold(tmp.path());
+            let devices = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+            drop(held);
+            devices.listen_on(port);
+            let code = devices.start_code(|| true).unwrap().code;
+            let (_, new) = devices.pair(&code, "phone").unwrap();
+            let next = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+            next.listen_on(port);
+            assert!(next.session(&new).is_some());
+            assert_eq!(next.session(&value).is_some(), kept, "port {port}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_file_still_held_while_pairing_keeps_its_devices_for_the_next_try() {
+        let (tmp, value) = paired_folder();
+        let held = hold(tmp.path());
+        let devices = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        devices.listen_on(47820);
+        let pair = || {
+            let code = devices.start_code(|| true).unwrap().code;
+            devices.pair(&code, "phone")
+        };
+        assert_eq!(pair().unwrap_err(), PairError::SaveFailed);
+        drop(held);
+        pair().unwrap();
+        assert!(devices.session(&value).is_some());
+        assert_eq!(devices.list().len(), 2);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn devices_read_back_are_listed_even_when_the_pairing_fails() {
+        let (tmp, _) = paired_folder();
+        let full = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        full.listen_on(47820);
+        while full.list().len() < MAX_DEVICES {
+            let code = full.start_code(|| true).unwrap().code;
+            full.pair(&code, "OBS").unwrap();
+        }
+        let held = hold(tmp.path());
+        let bus = Arc::new(EventBus::default());
+        let devices = Devices::load(tmp.path(), bus.clone());
+        drop(held);
+        devices.listen_on(47820);
+        let (_, mut events) = bus.subscribe();
+        let code = devices.start_code(|| true).unwrap().code;
+        assert_eq!(devices.pair(&code, "phone").unwrap_err(), PairError::Full);
+        let told: serde_json::Value = serde_json::from_str(&events.try_recv().unwrap()).unwrap();
+        assert_eq!(
+            told["payload"]["devices"].as_array().unwrap().len(),
+            MAX_DEVICES
+        );
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn revoking_all_never_reads_the_unread_devices_back() {
+        let (tmp, value) = paired_folder();
+        let held = hold(tmp.path());
+        let devices = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        devices.listen_on(47820);
+        assert!(devices.unread());
+        assert!(devices.revoke_all().is_err(), "the file is still held");
+        assert!(!devices.unread());
+        assert!(devices.revocation_unsaved(), "still held");
+        drop(held);
+        let code = devices.start_code(|| true).unwrap().code;
+        devices.pair(&code, "phone").unwrap();
+        assert_eq!(devices.session(&value), None);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_revocation_that_could_not_be_saved_is_written_again() {
+        let (tmp, value) = paired_folder();
+        let bus = Arc::new(EventBus::default());
+        let devices = Devices::load(tmp.path(), bus.clone());
+        devices.listen_on(47820);
+        let id = devices.session(&value).unwrap();
+        let held = hold(tmp.path());
+        devices.revoke(&id).unwrap_err();
+        assert!(devices.revocation_unsaved());
+        drop(held);
+        let (_, mut events) = bus.subscribe();
+        assert!(!devices.revocation_unsaved(), "asking tries again");
+        assert!(events.try_recv().is_ok(), "the admin window hears of it");
+        let next = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        next.listen_on(47820);
+        assert_eq!(next.session(&value), None, "gone after a restart too");
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn another_write_that_saves_the_revocation_tells_the_admin_window() {
+        let (tmp, value) = paired_folder();
+        let bus = Arc::new(EventBus::default());
+        let devices = Devices::load(tmp.path(), bus.clone());
+        devices.listen_on(47820);
+        let code = devices.start_code(|| true).unwrap().code;
+        let (other, _) = devices.pair(&code, "phone").unwrap();
+        let held = hold(tmp.path());
+        devices.revoke(&other.id).unwrap_err();
+        drop(held);
+        let (_, mut events) = bus.subscribe();
+        devices.session(&value).unwrap();
+        assert!(events.try_recv().is_ok());
+        assert!(!devices.lock().revocation_unsaved);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test(start_paused = true)]
+    async fn an_unsaved_revocation_is_written_again_within_a_minute() {
+        let (tmp, value) = paired_folder();
+        let devices = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        devices.listen_on(47820);
+        let id = devices.session(&value).unwrap();
+        let held = hold(tmp.path());
+        devices.revoke(&id).unwrap_err();
+        drop(held);
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        assert!(!devices.lock().revocation_unsaved);
+        let next = Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        assert!(next.list().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_moved_port_still_revokes_for_good() {
+        let (tmp, value) = paired_folder();
+        let load = || Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        load().listen_on(47821);
+        let back = load();
+        back.listen_on(47820);
+        assert_eq!(back.session(&value), None);
     }
 }

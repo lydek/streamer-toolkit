@@ -38,7 +38,7 @@ interface Calls {
 /** Opens the section with the console as `view` and `devices` paired; records what the page asked for. */
 async function open(page: Page, view: Partial<Schemas['ConsoleView']> = {}, devices: Schemas['Device'][] = [], pushed = true) {
   await mockAdmin(page)
-  let current: Schemas['ConsoleView'] = { enabled: true, port: 47820, status: { state: 'listening', port: 47820 }, ...view }
+  let current: Schemas['ConsoleView'] = { enabled: true, port: 47820, devices_unread: false, revocation_unsaved: false, status: { state: 'listening', port: 47820 }, ...view }
   const calls: Calls = { puts: [], pairing: [], revoked: [] }
   await page.route('**/api/admin/console', (r) => {
     if (r.request().method() === 'GET') return r.fulfill({ json: current })
@@ -48,6 +48,8 @@ async function open(page: Page, view: Partial<Schemas['ConsoleView']> = {}, devi
     current = {
       enabled: body.enabled,
       port: body.port,
+      devices_unread: false,
+      revocation_unsaved: false,
       status: body.enabled ? { state: 'listening', port: body.port } : { state: 'off' },
     }
     return r.fulfill({ json: current })

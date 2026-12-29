@@ -79,12 +79,16 @@
       </section>
 
       <section class="card" aria-labelledby="sound-title">
-        <h2 id="sound-title">{{ t('sounds.title') }}</h2>
+        <h2 id="sound-title" ref="soundTitle" tabindex="-1">{{ t('sounds.title') }}</h2>
         <div class="buttons">
           <button v-for="s in sounds" :key="s.id" type="button" :disabled="busy" @click="act('POST', `/api/console/sounds/${encodeURIComponent(s.id)}/play`)">{{ s.label }}</button>
           <button type="button" class="text" :disabled="busy" @click="act('POST', '/api/console/sounds/stop')">{{ t('sounds.stop') }}</button>
         </div>
-        <p v-if="!sounds.length" class="muted">{{ t('sounds.none') }}</p>
+        <p v-if="soundsFailed" class="muted" role="alert">
+          {{ t('sounds.failed') }}
+          <button ref="soundRetry" type="button" class="text" @click="loadSounds">{{ t('sounds.retry') }}</button>
+        </p>
+        <p v-else-if="soundsFailed === false && !sounds.length" class="muted">{{ t('sounds.none') }}</p>
       </section>
 
       <section class="card" aria-labelledby="music-title">
@@ -140,11 +144,13 @@
     </template>
 
     <p class="notice" role="status">{{ notice }}</p>
+    <!-- A new element each time: the same words again would not be read out. -->
+    <p v-if="failure" :key="failures" class="notice error" role="alert">{{ failure }}</p>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import limits from '../api/limits.json'
 import type { components } from '../api/schema'
 import { remainingMs } from '../overlay/marathon/marathon'
@@ -163,6 +169,8 @@ const busy = ref(false)
 const stopping = ref(false)
 const sending = ref(false)
 const notice = ref('')
+const failure = ref('')
+const failures = ref(0)
 const code = ref('')
 const name = ref(t('pair.defaultName'))
 const codeError = ref('')
@@ -197,6 +205,8 @@ watch(chatList, (list) => {
   if (list) resized?.observe(list)
 })
 const sounds = ref<Sound[]>([])
+/** Whether the last read of the sounds failed; `undefined` before the first answer. */
+const soundsFailed = ref<boolean>()
 const now = ref(Date.now())
 let socket: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -226,10 +236,13 @@ const queueText = computed(() => {
   return parts.join(' · ')
 })
 
-function tell(text: string) {
-  notice.value = text
+/** Says how an action went. A failure stays as long as the admin window's error toasts and can be copied. */
+function tell(text: string, failed = false) {
+  notice.value = failed ? '' : text
+  failure.value = failed ? text : ''
+  if (failed) failures.value++
   clearTimeout(noticeTimer)
-  noticeTimer = setTimeout(() => (notice.value = ''), 4000)
+  noticeTimer = setTimeout(() => (notice.value = failure.value = ''), failed ? 8000 : 4000)
 }
 
 function stopSocket() {
@@ -286,13 +299,28 @@ function connect() {
   }
 }
 
+// A reconnect and 重試 can read at the same time: only the newest answer counts.
+let soundReads = 0
 async function loadSounds() {
+  const read = ++soundReads
   try {
-    sounds.value = (await call<{ sounds: Sound[] }>('GET', '/api/console/sounds')).sounds
+    const now = (await call<{ sounds: Sound[] }>('GET', '/api/console/sounds')).sounds
+    if (read !== soundReads) return
+    sounds.value = now
+    soundsFailed.value = false
   } catch {
-    // Played sounds still work from the admin window; the list comes back on the next connect.
+    // The sounds read before stay; the next connect reads them again.
+    if (read === soundReads) soundsFailed.value = true
   }
 }
+// 重試 leaves with its line once the sounds are there: the focus it had goes to the heading above them.
+const soundTitle = useTemplateRef('soundTitle')
+const soundRetry = useTemplateRef('soundRetry')
+watch(soundsFailed, async () => {
+  if (!soundRetry.value || document.activeElement !== soundRetry.value) return
+  await nextTick()
+  soundTitle.value?.focus()
+})
 
 async function pair() {
   codeError.value = nameError.value = ''
@@ -317,10 +345,12 @@ async function send(method: 'POST' | 'PUT', path: string, body?: unknown, done?:
   try {
     await call(method, path, body)
     if (done) tell(done)
+    // What failed before is over; what was done before stays its time.
+    else failure.value = ''
     return true
   } catch (e) {
     if (e instanceof ConsoleError && e.status === 401) void check()
-    else tell(e instanceof ConsoleError ? errorText(e.code) : t('pair.unreachable'))
+    else tell(e instanceof ConsoleError ? errorText(e.code) : t('pair.unreachable'), true)
     return false
   }
 }

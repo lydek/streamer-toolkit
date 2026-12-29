@@ -148,6 +148,8 @@ impl Console {
             enabled: saved.enabled,
             port: saved.port.unwrap_or(self.default_port),
             status: self.status(),
+            devices_unread: self.devices.unread(),
+            revocation_unsaved: self.devices.revocation_unsaved(),
         }
     }
 
@@ -272,6 +274,12 @@ pub(crate) struct ConsoleView {
     /// The port it listens on when switched on.
     port: u16,
     status: ConsoleStatus,
+    /// The paired devices could not be read since the start: none works until the next start reads them, and none is
+    /// listed. Revoking all of them still works.
+    devices_unread: bool,
+    /// A revoked device is still in the file and would come back after a restart. Asking tries to save it again, as
+    /// the Host does every minute.
+    revocation_unsaved: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

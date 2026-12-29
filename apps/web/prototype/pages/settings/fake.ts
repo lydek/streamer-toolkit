@@ -12,7 +12,7 @@ const today = (time: string) => {
   return new Date(new Date().setHours(h!, m, s)).toISOString()
 }
 
-let console_: Schemas['ConsoleView'] = { enabled: true, port: 47820, status: { state: 'listening', port: 47820 } }
+let console_: Schemas['ConsoleView'] = { enabled: true, port: 47820, devices_unread: false, revocation_unsaved: false, status: { state: 'listening', port: 47820 } }
 const FIRST: Schemas['Device'][] = [
   { id: 'dock', name: 'OBS Dock', createdAt: at('2026-11-29', '20:14:00'), lastUsedAt: new Date().toISOString() },
   { id: 'laptop', name: '筆電', createdAt: at('2026-11-20', '18:02:00'), lastUsedAt: new Date(Date.now() - 3 * DAY).toISOString() },
@@ -54,7 +54,7 @@ const shorter = (next: Schemas['RecordRetention']) => next !== 'forever' && (ret
 export default {
   '/api/admin/console': {
     get: () => console_,
-    put: (_, body) => (console_ = { ...body, status: body.enabled ? { state: 'listening', port: body.port } : { state: 'off' } }),
+    put: (_, body) => (console_ = { ...body, devices_unread: false, revocation_unsaved: false, status: body.enabled ? { state: 'listening', port: body.port } : { state: 'off' } }),
   },
   '/api/admin/console/devices': { get: () => devices, delete: () => setDevices([]) },
   '/api/admin/console/devices/{id}': { delete: (id) => setDevices(devices.filter((d) => d.id !== id)) },
