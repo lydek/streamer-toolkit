@@ -91,6 +91,9 @@ fn main() {
     let base_identifier = context.config().identifier.clone();
     let data_dir =
         data_folder::resolve().unwrap_or_else(|e| fail(&text::data_folder_unusable("", &e)));
+    if !cfg!(dev) && data_folder::opened_from_zip(&data_dir) {
+        fail(text::OPENED_FROM_ZIP);
+    }
     // Before anything is written: a refused folder must not even get logs, so only a failure after `init_logs`
     // leaves the system's own message behind.
     let unusable = |e: std::io::Error| -> ! {
@@ -118,7 +121,7 @@ fn main() {
     }
     data_folder::ensure_writable(&data_dir).unwrap_or_else(|e| unusable(e));
     init_logs(&data_dir.join(host::paths::LOGS));
-    log_panics();
+    log_panics(crashed);
     let instance = data_folder::instance_id(&data_dir).unwrap_or_else(|e| unusable(e));
     tracing::info!(data_dir = %data_dir.display(), "starting");
     // The single-instance plugin names its lock after the identifier: one running copy per data folder.
@@ -149,119 +152,10 @@ fn main() {
                 .build(),
         )
         .setup(move |app| {
-            CredentialManager::init()?;
-            // After the single-instance lock, so a second copy on this folder never migrates under the first;
-            // a confirmed restore goes in before the database opens.
-            let version = app.package_info().version.to_string();
-            let notice = host::restore_pending(&data_dir).then(restore_notice);
-            let applied = tauri::async_runtime::block_on(host::apply_pending(&data_dir, &version));
-            if let Some(close) = notice {
-                close();
-            }
-            match applied {
-                Ok(false) => {}
-                Ok(true) => message_box(text::RESTORED, false),
-                Err(e @ host::BackupError::PutBack(_)) => {
-                    tracing::error!(code = "backup.put_back_failed", error = %e, "data not put back");
-                    fail(&text::restore_put_back_failed(&data_dir.display().to_string(), &e))
-                }
-                Err(e @ host::BackupError::IdDamaged(_)) => {
-                    tracing::error!(code = "backup.restore_id_damaged", error = %e, "restore cannot go on");
-                    fail(&text::restore_id_damaged(&data_dir.display().to_string()))
-                }
-                Err(host::BackupError::Kept(kept)) => {
-                    tracing::error!(code = "backup.previous_kept", kept = %kept.display(), "data of an unfinished restore kept");
-                    let moved = kept.parent() != Some(data_dir.as_path());
-                    message_box(&text::restore_previous_kept(&kept.display().to_string(), moved), true);
-                }
-                Err(e @ host::BackupError::MarkerLeft(_)) => {
-                    tracing::error!(code = "backup.marker_left", error = %e, "restore marker left behind");
-                    message_box(&text::restore_marker_left(&data_dir.display().to_string(), &e), true);
-                }
-                Err(e) => {
-                    tracing::error!(code = "backup.restore_failed", error = %e, "restore not applied");
-                    message_box(&text::restore_failed(&e), true);
-                }
-            }
-            let db = match tauri::async_runtime::block_on(host::db::open(&data_dir)) {
-                Ok(db) => db,
-                Err(e) => {
-                    tracing::error!(code = "db.unusable", error = %e, "database not opened");
-                    fail(&text::database_unusable(
-                        &data_dir.join(host::db::DB_FILE).display().to_string(),
-                        &e,
-                    ))
-                }
-            };
-            // Release builds never read the variable.
-            let fake = cfg!(dev)
-                .then(|| std::env::var(FAKE_SERVICES).ok())
-                .flatten();
-            let twitch = fake_services(cfg!(dev), fake.as_deref());
-            if fake.is_some() && twitch.is_none() {
-                tracing::warn!(code = "dev.fake_services_ignored", "{FAKE_SERVICES} must be 127.0.0.1:<port> or localhost:<port>");
-            }
-            // The fake Twitch's tokens and the fake OBS password stay in memory, never in the Credential Manager.
-            type Slots = (Arc<dyn SecretStore>, Arc<dyn SecretStore>, Arc<dyn SecretStore>);
-            let (twitch_secrets, obs_secrets, bot_secrets): Slots = if twitch.is_some() {
-                tracing::warn!(code = "dev.fake_services", "using the fake Twitch; secrets stay in memory");
-                (
-                    Arc::new(InMemory::with(fake_stored_token())),
-                    Arc::new(InMemory::default()),
-                    Arc::new(InMemory::default()),
-                )
-            } else {
-                (
-                    CredentialManager::new(&format!("{instance}/twitch"))?,
-                    CredentialManager::new(&format!("{instance}/obs"))?,
-                    CredentialManager::new(&format!("{instance}/twitch-bot"))?,
-                )
-            };
-            app.manage(AppState {
-                admin_token: random_token()?,
-                data_dir: data_dir.clone(),
-                twitch_secrets,
-                obs_secrets,
-                bot_secrets,
-                twitch: twitch.unwrap_or_default(),
-                host_port: Mutex::new(None),
-                chat: Mutex::default(),
-                exiting: AtomicBool::default(),
-                db,
-                close_hint: Mutex::default(),
-                chat_window_moves: OnceLock::new(),
-                click_through: chat_window::ClickThrough::default(),
-                hotkeys: hotkeys::State::default(),
-            });
-            create_tray(app.handle())?;
-            let handle = app.handle().clone();
-            // A folder without settings has no OBS URL yet, so a taken default port can be swapped for a free one.
-            let first_run = !settings::path(&data_dir).exists();
-            let port = start_port(cfg!(dev), first_run, || settings::load(&data_dir).port);
-            let bound = match tauri::async_runtime::block_on(host::bind(host_config(&handle, port))) {
-                Err(HostError::PortInUse(_)) if first_run => {
-                    tauri::async_runtime::block_on(host::bind(host_config(&handle, 0)))
-                }
-                other => other,
-            };
-            match bound {
-                Ok(bound) => {
-                    if bound.port() != port || first_run {
-                        let chosen = bound.port();
-                        if let Err(e) = settings::update(&data_dir, |s| s.port = chosen) {
-                            tracing::error!(code = "settings.save_failed", error = %e, "port not saved");
-                        }
-                    }
-                    start(&handle, bound)?
-                }
-                Err(HostError::PortInUse(port)) => {
-                    tracing::warn!(code = "port.in_use", port, "asking for another port");
-                    open_port_page(&handle)?
-                }
-                Err(e) => {
-                    tracing::error!(code = "host.start_failed", error = %e, "host not started");
-                    fail(&text::host_failed(&e))
-                }
+            if let Err(e) = set_up(app, &data_dir, &instance) {
+                // Returned to Tauri, it would only panic: no window says so, and the log leaves out the reason.
+                tracing::error!(code = "desktop.setup_failed", error = %e, "app not set up");
+                fail(text::APP_FAILED)
             }
             Ok(())
         })
@@ -416,9 +310,146 @@ fn open_logs(dir: &Path) -> Option<WorkerGuard> {
     Some(guard)
 }
 
+/// Opens the data and starts the Host, once the single-instance lock is held.
+fn set_up(
+    app: &mut tauri::App,
+    data_dir: &Path,
+    instance: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    CredentialManager::init()?;
+    // After the single-instance lock, so a second copy on this folder never migrates under the first;
+    // a confirmed restore goes in before the database opens.
+    let version = app.package_info().version.to_string();
+    let notice = host::restore_pending(data_dir).then(restore_notice);
+    let applied = tauri::async_runtime::block_on(host::apply_pending(data_dir, &version));
+    if let Some(close) = notice {
+        close();
+    }
+    match applied {
+        Ok(false) => {}
+        Ok(true) => message_box(text::RESTORED, false),
+        Err(e @ host::BackupError::PutBack(_)) => {
+            tracing::error!(code = "backup.put_back_failed", error = %e, "data not put back");
+            fail(&text::restore_put_back_failed(
+                &data_dir.display().to_string(),
+                &e,
+            ))
+        }
+        Err(e @ host::BackupError::IdDamaged(_)) => {
+            tracing::error!(code = "backup.restore_id_damaged", error = %e, "restore cannot go on");
+            fail(&text::restore_id_damaged(&data_dir.display().to_string()))
+        }
+        Err(host::BackupError::Kept(kept)) => {
+            tracing::error!(code = "backup.previous_kept", kept = %kept.display(), "data of an unfinished restore kept");
+            let moved = kept.parent() != Some(data_dir);
+            message_box(
+                &text::restore_previous_kept(&kept.display().to_string(), moved),
+                true,
+            );
+        }
+        Err(e @ host::BackupError::MarkerLeft(_)) => {
+            tracing::error!(code = "backup.marker_left", error = %e, "restore marker left behind");
+            message_box(
+                &text::restore_marker_left(&data_dir.display().to_string(), &e),
+                true,
+            );
+        }
+        Err(e) => {
+            tracing::error!(code = "backup.restore_failed", error = %e, "restore not applied");
+            message_box(&text::restore_failed(&e), true);
+        }
+    }
+    let db = match tauri::async_runtime::block_on(host::db::open(data_dir)) {
+        Ok(db) => db,
+        Err(e) => {
+            tracing::error!(code = "db.unusable", error = %e, "database not opened");
+            fail(&text::database_unusable(
+                &data_dir.join(host::db::DB_FILE).display().to_string(),
+                &e,
+            ))
+        }
+    };
+    // Release builds never read the variable.
+    let fake = cfg!(dev)
+        .then(|| std::env::var(FAKE_SERVICES).ok())
+        .flatten();
+    let twitch = fake_services(cfg!(dev), fake.as_deref());
+    if fake.is_some() && twitch.is_none() {
+        tracing::warn!(
+            code = "dev.fake_services_ignored",
+            "{FAKE_SERVICES} must be 127.0.0.1:<port> or localhost:<port>"
+        );
+    }
+    // The fake Twitch's tokens and the fake OBS password stay in memory, never in the Credential Manager.
+    type Slots = (
+        Arc<dyn SecretStore>,
+        Arc<dyn SecretStore>,
+        Arc<dyn SecretStore>,
+    );
+    let (twitch_secrets, obs_secrets, bot_secrets): Slots = if twitch.is_some() {
+        tracing::warn!(
+            code = "dev.fake_services",
+            "using the fake Twitch; secrets stay in memory"
+        );
+        (
+            Arc::new(InMemory::with(fake_stored_token())),
+            Arc::new(InMemory::default()),
+            Arc::new(InMemory::default()),
+        )
+    } else {
+        (
+            CredentialManager::new(&format!("{instance}/twitch"))?,
+            CredentialManager::new(&format!("{instance}/obs"))?,
+            CredentialManager::new(&format!("{instance}/twitch-bot"))?,
+        )
+    };
+    app.manage(AppState {
+        admin_token: random_token()?,
+        data_dir: data_dir.to_owned(),
+        twitch_secrets,
+        obs_secrets,
+        bot_secrets,
+        twitch: twitch.unwrap_or_default(),
+        host_port: Mutex::new(None),
+        exiting: AtomicBool::default(),
+        db,
+        close_hint: Mutex::default(),
+        chat_window_moves: OnceLock::new(),
+        click_through: chat_window::ClickThrough::default(),
+        hotkeys: hotkeys::State::default(),
+    });
+    create_tray(app.handle())?;
+    let handle = app.handle().clone();
+    // A folder without settings has no OBS URL yet, so a taken default port can be swapped for a free one.
+    let first_run = !settings::path(data_dir).exists();
+    let port = start_port(cfg!(dev), first_run, || settings::load(data_dir).port);
+    match bound {
+        Ok(bound) => {
+            if bound.port() != port || first_run {
+                let chosen = bound.port();
+                if let Err(e) = settings::update(data_dir, |s| s.port = chosen) {
+                    tracing::error!(code = "settings.save_failed", error = %e, "port not saved");
+                }
+            }
+            start(&handle, bound)?
+        }
+        Err(HostError::PortInUse(port)) => {
+            tracing::warn!(code = "port.in_use", port, "asking for another port");
+            open_port_page(&handle)?
+        }
+        Err(e) => {
+            tracing::error!(code = "host.start_failed", error = %e, "host not started");
+            fail(&text::host_failed(&e))
+        }
+    }
+    Ok(())
+}
+
 /// Release builds have no console, so a panicked task would die without a trace: log where it happened. The
-/// payload may hold anything (viewer input, a token), so only its type goes into the log, never its text.
-fn log_panics() {
+/// payload may hold anything (viewer input, a token), so only its type goes into the log, never its text. A panic on
+/// the calling thread, the app's main one, ends the app, so `crashed` runs too.
+fn log_panics(crashed: fn()) {
+    let main = std::thread::current().id();
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let payload = info.payload();
@@ -438,7 +469,20 @@ fn log_panics() {
             "a task crashed"
         );
         default(info);
+        if std::thread::current().id() == main {
+            crashed();
+        }
     }));
+}
+
+/// The app is about to end by itself: writes out the log and says so, since its windows only vanish. The box gets a
+/// thread of its own, so it never runs the panicked thread's window code again. Without one there is only the log:
+/// `thread::spawn` would panic again here.
+fn crashed() {
+    flush_logs();
+    if let Ok(shown) = std::thread::Builder::new().spawn(|| message_box(text::CRASHED, true)) {
+        let _ = shown.join();
+    }
 }
 
 /// Shows a native error box and exits; used before any window exists.
@@ -1103,7 +1147,10 @@ mod tests {
     fn a_panic_logs_where_it_happened_but_not_its_message() {
         use std::{
             io::Write,
-            sync::{Arc, Mutex},
+            sync::{
+                Arc, Mutex,
+                atomic::{AtomicUsize, Ordering},
+            },
         };
         #[derive(Clone, Default)]
         struct Buf(Arc<Mutex<Vec<u8>>>);
@@ -1123,13 +1170,20 @@ mod tests {
                 move || buf.clone()
             })
             .finish();
-        super::log_panics();
+        static CRASHES: AtomicUsize = AtomicUsize::new(0);
+        super::log_panics(|| {
+            CRASHES.fetch_add(1, Ordering::SeqCst);
+        });
+        // A task on another thread dies alone; only the main thread takes the app with it.
+        assert!(std::thread::spawn(|| panic!("a task")).join().is_err());
+        assert_eq!(CRASHES.load(Ordering::SeqCst), 0);
         let line = line!() + 2;
         let caught = tracing::subscriber::with_default(subscriber, || {
             std::panic::catch_unwind(|| panic!("secret-viewer-text"))
         });
         let _ = std::panic::take_hook();
         assert!(caught.is_err());
+        assert_eq!(CRASHES.load(Ordering::SeqCst), 1);
         let log = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
         assert!(log.contains("desktop.panic"), "{log}");
         assert!(log.contains(&format!("main.rs:{line}:")), "{log}");
