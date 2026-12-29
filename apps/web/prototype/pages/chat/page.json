@@ -3,5 +3,8 @@
   "route": "/chat",
   "copies": {
     "Page.vue": "apps/web/src/admin/ChatPage.vue"
+  },
+  "ahead": {
+    "Page.vue": "The template system: which event lines the chat shows, and their words."
   }
 }

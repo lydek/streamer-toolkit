@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "route": "/credits",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/CreditsPage.vue"
-  }
-}

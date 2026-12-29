@@ -3,5 +3,8 @@
   "route": "/alerts",
   "copies": {
     "Page.vue": "apps/web/src/admin/AlertsPage.vue"
+  },
+  "ahead": {
+    "Page.vue": "The template system: the look and the words in tabs, with the words shared with the template editor."
   }
 }

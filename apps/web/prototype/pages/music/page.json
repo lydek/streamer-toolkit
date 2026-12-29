@@ -2,9 +2,12 @@
   "fate": "app",
   "copies": {
     "MusicPage.vue": "apps/web/src/admin/MusicPage.vue",
-    "MusicPlayer.vue": "apps/web/src/admin/MusicPlayer.vue",
-    "SceneRules.vue": "apps/web/src/admin/SceneRules.vue",
     "MusicRow.vue": "apps/web/src/admin/MusicRow.vue",
     "PlaylistSongs.vue": "apps/web/src/admin/PlaylistSongs.vue"
+  },
+  "ahead": {
+    "MusicPage.vue": "YouTube videos in the music library.",
+    "MusicRow.vue": "YouTube videos in the music library.",
+    "PlaylistSongs.vue": "YouTube videos in the music library."
   }
 }

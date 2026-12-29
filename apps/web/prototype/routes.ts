@@ -9,15 +9,18 @@ const metas = import.meta.glob<PageMeta>('./pages/*/page.json', { eager: true, i
 const components = import.meta.glob<RouteComponent>('./pages/*/Page.vue')
 const strings = import.meta.glob<Messages>('./pages/*/zh-TW.json', { eager: true, import: 'default' })
 
-i18n.global.setLocaleMessage(
-  'zh-TW',
-  Object.values(strings).reduce(overlayMessages, i18n.global.getLocaleMessage('zh-TW')) as Messages,
-)
-addPages(
-  router,
-  // A folder without a route only replaces app files (vite.config.ts).
-  Object.entries(metas).filter(([, meta]) => meta.route !== undefined).map(([file, meta]) => {
-    const dir = file.slice(0, file.lastIndexOf('/'))
-    return { dir, meta, component: components[`${dir}/Page.vue`] }
-  }),
-)
+// The app's own pages and strings stay as they are in that mode (vite.config.ts).
+if (!__APP_PAGES__) {
+  i18n.global.setLocaleMessage(
+    'zh-TW',
+    Object.values(strings).reduce(overlayMessages, i18n.global.getLocaleMessage('zh-TW')) as Messages,
+  )
+  addPages(
+    router,
+    // A folder without a route only replaces app files (vite.config.ts).
+    Object.entries(metas).filter(([, meta]) => meta.route !== undefined).map(([file, meta]) => {
+      const dir = file.slice(0, file.lastIndexOf('/'))
+      return { dir, meta, component: components[`${dir}/Page.vue`] }
+    }),
+  )
+}

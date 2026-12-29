@@ -3,5 +3,8 @@
   "route": "/captions",
   "copies": {
     "Page.vue": "apps/web/src/admin/CaptionsPage.vue"
+  },
+  "ahead": {
+    "Page.vue": "Captions: greyed out in the app."
   }
 }

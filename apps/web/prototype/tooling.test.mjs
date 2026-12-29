@@ -52,8 +52,15 @@ describe('upstream.mjs', () => {
     expect(folderProblems(['page.json', 'Bar.vue'], { copies })).toEqual([])
     expect(folderProblems(['page.json', 'Bar.vue', 'New.vue'], { copies })).toEqual([])
     expect(folderProblems(['page.json', 'New.vue'], {})).toHaveLength(1)
-    expect(metaProblems({ fate: 'app', copies })).toEqual([])
+    expect(metaProblems({ fate: 'app', copies, ahead: { 'Bar.vue': 'More.' } })).toEqual([])
     expect(metaProblems({ fate: 'app' })).toHaveLength(1)
+  })
+
+  it('asks what each copy has more than the app, and for nothing else', () => {
+    const copies = { 'Bar.vue': 'apps/web/src/admin/AppBar.vue' }
+    for (const ahead of [undefined, {}, { 'Bar.vue': ' ' }, { 'Bar.vue': 1 }])
+      expect(metaProblems({ fate: 'app', copies, ahead })).toEqual([expect.stringContaining('ahead["Bar.vue"] must say')])
+    expect(metaProblems({ fate: 'app', copies, ahead: { 'Bar.vue': 'More.', 'Gone.vue': 'More.' } })).toEqual([expect.stringContaining('ahead["Gone.vue"] is no copy')])
   })
 
   it('reports keys no locale has, keys two pages disagree on and a bad page.json', () => {
@@ -100,7 +107,7 @@ describe('upstream.mjs on a repo', () => {
     writeFileSync(`${dir}/${path}`, content)
   }
   const get = (path) => readFileSync(`${dir}/${path}`, 'utf8').replaceAll('\r\n', '\n')
-  const meta = (copies) => put('apps/web/prototype/pages/p/page.json', JSON.stringify({ fate: 'app', copies }))
+  const meta = (copies) => put('apps/web/prototype/pages/p/page.json', JSON.stringify({ fate: 'app', copies, ahead: Object.fromEntries(Object.keys(copies).map((k) => [k, 'More.'])) }))
   const copy = 'apps/web/prototype/pages/p/Foo.ts'
   beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -129,6 +136,18 @@ describe('upstream.mjs on a repo', () => {
     expect(report(env, false)).toBe(0)
   })
 
+  it('names a copy that no longer differs from the app, its imports aside', () => {
+    const said = () => console.log.mock.calls.flat().filter((line) => line.startsWith('same '))
+    put(FILE, text("import { a } from './a'", 'one'))
+    put(`${copy}.base`, text("import { a } from './a'", 'one'))
+    put(copy, text("import { a } from '../../../src/admin/a'", 'one mine'))
+    report(env, false)
+    expect(said()).toEqual([])
+    put(copy, text("import { a } from '../../../src/admin/a'", 'one'))
+    expect(report(env, false)).toBe(0)
+    expect(said()).toEqual([expect.stringContaining('p/Foo.ts')])
+  })
+
   it('keeps a conflict marked, calls the copy broken and does not accept it until resolved', () => {
     put(FILE, text('one', 'two app', 'three'))
     put(copy, text('one', 'two mine', 'three'))
@@ -153,8 +172,8 @@ describe('upstream.mjs on a repo', () => {
 
   it('refuses a copies key that leaves the page folder', () => {
     for (const key of ['../../../src/admin/Foo.ts', '/etc/x', 'C:/x', 'a\\b', 'a/../../b'])
-      expect(metaProblems({ fate: 'app', copies: { [key]: FILE } })).toHaveLength(1)
-    expect(metaProblems({ fate: 'app', copies: { 'a/b.ts': FILE } })).toEqual([])
+      expect(metaProblems({ fate: 'app', copies: { [key]: FILE }, ahead: { [key]: 'More.' } })).toHaveLength(1)
+    expect(metaProblems({ fate: 'app', copies: { 'a/b.ts': FILE }, ahead: { 'a/b.ts': 'More.' } })).toEqual([])
     meta({ '../../../src/admin/Foo.ts': FILE })
     put(`${FILE}.base`, text('one', 'two', 'three'))
     expect(() => update(env, 'sync', 'p/../../../src/admin/Foo.ts')).toThrow('outside the page folder')
@@ -248,12 +267,12 @@ describe('the app build', () => {
         ],
         build: { write: false, rollupOptions: { input: entry } },
       })
-    await expect(css('@import "../../prototype/pages/dialog-style/style.css";')).rejects.toThrow('must not import the prototype')
+    await expect(css('@import "../../prototype/many-switch.css";')).rejects.toThrow('must not import the prototype')
     // Spellings a text scan misses, and a path in other letters (Windows ignores the case).
     for (const rule of [
-      '@import/**/"../../prototype/pages/dialog-style/style.css";',
-      '@import URL("../../prototype/pages/dialog-style/style.css");',
-      '@import "../../PROTOTYPE/pages/dialog-style/style.css";',
+      '@import/**/"../../prototype/many-switch.css";',
+      '@import URL("../../prototype/many-switch.css");',
+      '@import "../../PROTOTYPE/many-switch.css";',
     ])
       await expect(css(rule)).rejects.toThrow('must not import the prototype')
     await expect(css('@import "./style.css";')).resolves.toBeDefined()

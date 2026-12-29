@@ -75,6 +75,8 @@ const COMMANDS: Record<string, unknown> = {
   open_download_page: null,
   open_logs_folder: null,
   open_chat_window: null,
+  open_twitch_automod: null,
+  capture_hotkeys: null,
   chat_window_hotkey_taken: false,
   pick_vtuber_plus_folder: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\VTuber Plus',
   pick_image_file: 'C:\\Users\\streamer\\Pictures\\Starting Soon.png',

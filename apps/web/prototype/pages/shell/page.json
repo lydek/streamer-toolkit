@@ -4,14 +4,12 @@
     "AppBar.vue": "apps/web/src/admin/AppBar.vue",
     "NavCrumb.vue": "apps/web/src/admin/NavCrumb.vue",
     "stage.ts": "apps/web/src/admin/stage.ts",
-    "homeLines.ts": "apps/web/src/admin/homeLines.ts",
-    "homeData.ts": "apps/web/src/admin/homeData.ts",
-    "tiles.ts": "apps/web/src/admin/tiles.ts",
-    "AlertsDrawer.vue": "apps/web/src/admin/AlertsDrawer.vue",
-    "AppDrawer.vue": "apps/web/src/admin/AppDrawer.vue",
-    "CreditsDrawer.vue": "apps/web/src/admin/CreditsDrawer.vue",
-    "CounterDrawer.vue": "apps/web/src/admin/CounterDrawer.vue",
-    "ScreenToolsDrawer.vue": "apps/web/src/admin/ScreenToolsDrawer.vue",
-    "ObsStatusLink.vue": "apps/web/src/admin/ObsStatusLink.vue"
+    "AlertsDrawer.vue": "apps/web/src/admin/AlertsDrawer.vue"
+  },
+  "ahead": {
+    "AppBar.vue": "The template system: the menu marks the template's own page while its editor is open.",
+    "NavCrumb.vue": "The template system: the menu marks the template's own page while its editor is open.",
+    "stage.ts": "An ended stream to show after the stream, while the faked one is still live.",
+    "AlertsDrawer.vue": "Hype train and charity alerts: the Host cannot simulate them."
   }
 }

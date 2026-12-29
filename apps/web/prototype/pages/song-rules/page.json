@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "route": "/song-rules",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/SongRulesPage.vue"
-  }
-}

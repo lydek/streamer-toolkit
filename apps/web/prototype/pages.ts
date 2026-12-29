@@ -9,6 +9,8 @@ export interface PageMeta {
   fate: 'app' | 'prototype' | 'discard'
   /** Files copied from the app: name in this folder, and the repo path it came from. */
   copies?: Record<string, string>
+  /** For each copy, what the prototype has that the app does not. Once the app has it too, the copy goes. */
+  ahead?: Record<string, string>
 }
 
 export interface Page {

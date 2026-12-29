@@ -120,12 +120,11 @@ export function replaceCopies(pages: string): Plugin {
 // GitHub Pages serves a project site under a path (`PROTOTYPE_BASE=/streamer-toolkit/`), where the app expects the root of
 // its origin (`/admin/`, `/overlay/…`, `/templates/…`). Assets follow Vite's `base`; the few places the app spells such a
 // URL out are swapped when building, and a swap that no longer matches fails the build instead of shipping a broken link.
-// shortcut: text swaps on four app files; a new hard-coded URL there needs another line here (pages.mjs finds it).
+// shortcut: text swaps on the app files below; a new hard-coded URL there needs another line here (site.mjs finds it).
 const SWAPS: { file: RegExp; from: string; to: string }[] = [
   { file: /\/src\/admin\/router\.ts$/, from: "createWebHistory('/admin/')", to: `createWebHistory('${base}admin/')` },
-  { file: /\/CardPreview\.vue$/, from: 'src="/overlay/checkin/', to: `src="${base}overlay/checkin/` },
-  { file: /\/TemplatePicker\.vue$/, from: ':src="`/overlay/', to: `:src="\`${base}overlay/` },
-  { file: /\/(Alerts|Chat)Overlay\.vue$/, from: '/templates/built-in/', to: `${base}templates/built-in/` },
+  ...['TemplatePicker', 'OverlayPreviews'].map((name) => ({ file: new RegExp(`/${name}\\.vue$`), from: ':src="`/overlay/', to: `:src="\`${base}overlay/` })),
+  ...['AlertsOverlay', 'ChatOverlay'].map((name) => ({ file: new RegExp(`/${name}\\.vue$`), from: '/templates/built-in/', to: `${base}templates/built-in/` })),
 ]
 const baseSwaps = (): Plugin => {
   const hit = new Set<number>()
@@ -147,7 +146,7 @@ const baseSwaps = (): Plugin => {
     },
     buildEnd(error) {
       if (error) return
-      const missed = SWAPS.filter((_, i) => !hit.has(i)).map((swap) => swap.from)
+      const missed = SWAPS.filter((_, i) => !hit.has(i)).map((swap) => `${swap.from} (${swap.file.source})`)
       if (missed.length) this.error(`prototype: the app no longer spells ${missed.join(', ')} as vite.config.ts expects (SWAPS)`)
     },
   }
@@ -210,7 +209,9 @@ const templates: Plugin = { name: 'prototype-templates', configureServer: serveT
 
 const outDir = noCsp ? 'dist/no-csp' : base === '/' ? 'dist' : 'dist/pages'
 
-export default defineConfig(({ command, isPreview }) => ({
+// `--mode app-pages`: the app's own pages on the same fakes, with nothing of the prototype's in their place; audit.mjs
+// compares the two.
+export default defineConfig(({ command, isPreview, mode }) => ({
   root: here,
   base,
   appType: 'mpa',
@@ -222,10 +223,11 @@ export default defineConfig(({ command, isPreview }) => ({
     'import.meta.env.DEV': 'true',
     'import.meta.env.MODE': JSON.stringify('development'),
     __DEV_SERVER__: JSON.stringify(command === 'serve' && !isPreview),
+    __APP_PAGES__: JSON.stringify(mode === 'app-pages'),
   },
   css: { postcss: { plugins: [woff2Icons] } },
   plugins: [
-    replaceCopies(resolve(here, 'pages')),
+    ...(mode === 'app-pages' ? [] : [replaceCopies(resolve(here, 'pages'))]),
     vue(),
     VueI18nPlugin({ include: [resolve(web, 'src/locales/**'), resolve(here, 'pages/*/zh-TW.json')], dropMessageCompiler: true }),
     devServer(),

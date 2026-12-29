@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "copies": {
-    "RedemptionList.vue": "apps/web/src/admin/RedemptionList.vue",
-    "RedemptionActions.vue": "apps/web/src/admin/RedemptionActions.vue"
-  }
-}

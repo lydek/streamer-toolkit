@@ -1,7 +1,6 @@
 [
   "MusicPage.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
   "MusicPage.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
-  "MusicRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
-  "PlaylistRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
-  "SceneRules.vue TS2322 Type 'string | undefined' is not assignable to type 'string'."
+  "MusicPage.vue TS2353 Object literal may only specify known properties, and 'inert' does not exist",
+  "MusicRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'."
 ]

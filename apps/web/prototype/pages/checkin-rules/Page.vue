@@ -62,13 +62,13 @@ watch(
 <style scoped>
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 36rem);
   gap: 1rem;
   align-items: start;
 }
 
 /* The form, then the preview beside it once there is room for both. */
-@container view (min-width: 64.02rem) {
+@container view (min-width: 60.02rem) {
   .split {
     grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);
   }
@@ -87,9 +87,13 @@ watch(
   margin: 0;
   padding: 0.75rem 1rem;
   list-style: none;
-  border-radius: var(--p-content-border-radius);
-  background: var(--p-content-background);
-  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+/* Neither way in is set up. */
+.chat:empty {
+  display: none;
 }
 
 .chat li {
@@ -97,6 +101,7 @@ watch(
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.375rem;
+  overflow-wrap: anywhere;
 }
 
 .who {

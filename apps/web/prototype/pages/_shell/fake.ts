@@ -18,7 +18,8 @@ const at = (hhmm: string) => {
 }
 const STARTED = ago(4985) // 1:23:05
 
-const modules: Schemas['ModuleState'][] = 'alerts avatar bgm bot chat checkin clips counter marathon media mic-avatar mixer polls raids redemption rewards scene screen-tools singing-booth songs sound stream-info warnings'
+/** The feature switches; a profile switch flips them too. */
+export const modules: Schemas['ModuleState'][] = 'alerts avatar bgm bot chat checkin clips counter marathon media mic-avatar mixer polls raids redemption rewards scene screen-tools singing-booth songs sound stream-info warnings'
   .split(' ')
   .map((id) => ({ id, enabled: true, closed: false }))
 
@@ -37,12 +38,12 @@ const twitch: Schemas['Overview'] = {
   chat_missed_writes: null,
   chat_write_delayed: null,
   status: { state: 'signed_in', user_id: '1', login: 'streamer_demo' },
+  bot_account: { state: 'signed_out' },
 }
 
-// The old file starts with OBS not connected (its 「原型：OBS 沒連上」 box) while still showing scenes and sources
-// (obs.state and the OBS commands are the scene pages' fake).
-// To try the connected state: __fake.publish('obs.status', { state: 'connected', reason: null })
-const obsStatus: Schemas['ObsStatusPayload'] = { state: 'reconnecting', reason: null }
+// Connected, as the scenes and sources shown need it. To try it without OBS:
+// __fake.publish('obs.status', { state: 'reconnecting', reason: null })
+const obsStatus: Schemas['ObsStatusPayload'] = { state: 'connected', reason: null }
 
 // One queue per overlay: they play side by side, and each skips and clears on its own.
 const queues: Record<Schemas['Stage'], Schemas['QueueStatus']> = {
@@ -140,6 +141,10 @@ export const flow = {
   },
 }
 
+export const overlayCounts: Schemas['OverlayCounts'] = {
+  alerts: 1, bgm: 1, break: 1, chat: 1, checkin: 1, clip: 1, counter: 1, credits: 1, leaderboard: 1, 'mic-avatar': 1,
+  marathon: 1, polls: 1, songs: 1, sound: 1, warnings: 1,
+}
 let alertSent = false
 
 export function snapshot() {
@@ -157,12 +162,7 @@ export function snapshot() {
     'obs.status': [{ payload: obsStatus }],
     'stream.status': [{ payload: { state: 'live', startedAt: STARTED, viewers: 42 } satisfies Schemas['StreamStatusPayload'] }],
     'presentation.queue': Object.values(queues).map((payload) => ({ payload })),
-    'overlay.connections': [{
-      payload: {
-        alerts: 1, bgm: 1, break: 1, chat: 1, checkin: 1, clip: 1, counter: 1, credits: 1, leaderboard: 1, 'mic-avatar': 1,
-        marathon: 1, other: 0, polls: 1, songs: 1, sound: 1, warnings: 1,
-      } satisfies Schemas['OverlayCounts'],
-    }],
+    'overlay.connections': [{ payload: overlayCounts }],
   }
 }
 
@@ -178,7 +178,14 @@ let saved = twitch.scopes.filter((s) => FEATURE.includes(s))
 // A new code each login, so a replaced flow cannot be finished by the timer of the one before it.
 const USER_CODES = ['WDJB-MJHT', 'KQRN-8F2P', 'ZXVC-4LMA']
 let logins = 0
-const homeTiles = new Map<string, string[] | null>()
+// What a cancelled sign-in goes back to.
+let botBefore: Schemas['Overview']['bot_account']
+function setBot(next: Schemas['Overview']['bot_account']) {
+  twitch.bot_account = next
+  publish('twitch.status', twitch)
+}
+/** The saved tiles of each home, by stage; a profile holds them. */
+export const homeTiles = new Map<string, string[] | null>()
 
 export default {
   '/api/admin/modules': { get: () => modules },
@@ -218,6 +225,22 @@ export default {
       publish('twitch.status', twitch)
     },
   },
+  // The bot account signs in as the streamer does, and is approved a few seconds later.
+  '/api/admin/twitch/bot/login': {
+    post: () => {
+      const verification_uri = 'https://www.twitch.tv/activate'
+      const user_code = USER_CODES[logins++ % USER_CODES.length]!
+      if (twitch.bot_account?.state !== 'pending') botBefore = twitch.bot_account
+      setBot({ state: 'pending', user_code, verification_uri, expires_at_ms: Date.now() + 30 * 60_000 })
+      setTimeout(() => {
+        const now = twitch.bot_account
+        if (now?.state === 'pending' && now.user_code === user_code) setBot({ state: 'signed_in', login: 'demo_helper' })
+      }, 4000)
+      return { user_code, verification_uri, expires_in_secs: 30 * 60 }
+    },
+  },
+  '/api/admin/twitch/bot/cancel': { post: () => void (twitch.bot_account?.state === 'pending' && setBot(botBefore)) },
+  '/api/admin/twitch/bot/logout': { post: () => setBot({ state: 'signed_out' }) },
   '/api/admin/twitch/client-id': {
     put: (_, body) => {
       const id = body.client_id.trim()

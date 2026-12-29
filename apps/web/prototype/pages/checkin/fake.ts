@@ -40,6 +40,23 @@ const recent = (viewer_id: string, user_name: string, stamps: number, minutes: n
   ({ viewer_id, user_name, stamps, card_slots: 10, occurred_at: new Date(Date.now() - minutes * 60_000).toISOString() })
 const find = (id: string) => viewers.find((v) => v.id === id)
 const missing = () => new Fail('checkin.viewer_not_found', 404)
+/** What was done to a viewer's check-ins on the pages since they loaded, for the viewer history. */
+export const changes: { login: string; entry: Pick<S['ViewerHistoryEntry'], 'at' | 'kind' | 'amount' | 'reason' | 'backfilled' | 'business_day'> }[] = []
+const changed = (v: S['CheckinViewer'], entry: Omit<(typeof changes)[number]['entry'], 'at'>) =>
+  void changes.unshift({ login: v.user_login, entry: { at: new Date().toISOString(), ...entry } })
+
+/** The check-in half of the viewer list and of a viewer's dialog. */
+export const checkinOf = (login: string): S['ViewerCheckin'] => {
+  const v = viewers.find((x) => x.user_login === login)
+  return { available: v?.available ?? 0, stamps: v?.stamps ?? 0, total: v?.total ?? 0, card_slots: settings.card_slots, business_day: businessDay(), viewer_id: v?.id ?? null }
+}
+/** The ID of someone's check-in record, made now for someone who never checked in. */
+export function checkinIdOf(login: string, name: string) {
+  const known = viewers.find((v) => v.user_login === login)
+  if (known) return known.id
+  viewers.push(viewer(`v${viewers.length + 1}`, name, login, 0, 0, 0, ''))
+  return viewers.at(-1)!.id
+}
 
 /** Registers a day of a viewer, each only once; false when it already was. */
 function checkIn(v: S['CheckinViewer'], date: string) {
@@ -96,6 +113,7 @@ export default {
       const now = businessDay()
       const added = (body.dates.length ? body.dates : [now]).filter((day) => checkIn(v, day))
       if (added.includes(now)) today++
+      for (const day of added) changed(v, { kind: 'check_in', business_day: day, backfilled: day !== now })
       return { added: added.length }
     },
   },
@@ -111,6 +129,7 @@ export default {
       if (body.amount > v.available) return new Fail('checkin.not_enough_stamps', 409)
       v.available -= body.amount
       deductions.unshift({ id: `d${deductions.length + 1}`, viewer_id: id, user_name: v.user_name, amount: body.amount, reason: body.reason ?? '', deducted_at: new Date().toISOString() })
+      changed(v, { kind: 'deduction', amount: body.amount, reason: body.reason })
       return { available: v.available }
     },
   },

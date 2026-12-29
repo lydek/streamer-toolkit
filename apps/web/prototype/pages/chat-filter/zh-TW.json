@@ -1,8 +1,0 @@
-{
-  "chatFilter": {
-    "automodOpened": "已用瀏覽器開啟 Twitch 的 AutoMod 設定頁。",
-    "badTerm": "請輸入字詞，不能只有 *。",
-    "badUrl": "請輸入網域，例如 instagram.com。",
-    "least": "最小是 {n}。"
-  }
-}

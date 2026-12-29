@@ -14,8 +14,6 @@ let contest: S['ContestPayload'] = {
     outcomes: [{ id: 'o0', title: '能', points: 12400, users: 18 }, { id: 'o1', title: '不能', points: 8900, users: 11 }],
   },
 }
-// Nothing running, for journeys.mjs's empty data: in the fake itself, as Twitch takes one poll at a time.
-if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('contest') === 'none') contest = { poll: null, prediction: null }
 let templates: S['PollTemplate'][] = [
   { title: '下一首唱什麼？', choices: ['晴天', '小幸運', '告白氣球'], seconds: 120 },
   { title: '今晚玩哪款？', choices: ['恐怖遊戲', '派對遊戲'], seconds: 60 },

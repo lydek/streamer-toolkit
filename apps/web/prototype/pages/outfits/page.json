@@ -3,5 +3,8 @@
   "route": "/outfits",
   "copies": {
     "Page.vue": "apps/web/src/admin/OutfitsPage.vue"
+  },
+  "ahead": {
+    "Page.vue": "Avatar outfits: greyed out in the app."
   }
 }

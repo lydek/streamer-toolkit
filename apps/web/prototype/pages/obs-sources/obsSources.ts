@@ -28,7 +28,7 @@ export const OVERLAYS: OverlayEntry[] = [
   { id: 'sound', group: 'interact', path: '/overlay/sound/', module: 'sound', size: 'audio' },
   { id: 'counter', group: 'interact', path: '/overlay/counter/', module: 'counter', size: { width: 600, height: 200 } },
   { id: 'marathon', group: 'interact', path: '/overlay/marathon/', module: 'marathon', size: { width: 600, height: 160 } },
-  { id: 'polls', group: 'interact', path: '/overlay/polls/', module: 'polls', size: { width: 600, height: 300 } },
+  { id: 'polls', group: 'interact', path: '/overlay/polls/', module: 'polls', size: { width: 600, height: 400 } },
   { id: 'bgm', group: 'media', path: '/overlay/bgm/', module: 'bgm', size: { width: 600, height: 120 } },
   { id: 'requests', group: 'media', path: '/overlay/requests/', size: { width: 1280, height: 720 } },
   { id: 'break', group: 'media', path: '/overlay/break/', module: 'screen-tools', size: { width: 1920, height: 1080 } },

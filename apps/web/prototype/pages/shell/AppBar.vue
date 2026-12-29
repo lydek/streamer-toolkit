@@ -9,7 +9,7 @@
           <RouterLink to="/" ref="nameEl" class="brand-name" :title="t('nav.home')">{{ t('app.name') }}</RouterLink>
           <!-- Which settings profile is in use, with the others behind it; nothing to switch with fewer than two. -->
           <button
-            v-if="profiles.list.length > 1"
+            v-if="(profiles.list?.length ?? 0) > 1"
             ref="profileEl"
             type="button"
             class="profile"
@@ -258,6 +258,7 @@ import { TOAST_MS, errorToast, successToast, warnToast } from '../../../src/admi
 import CommandPalette from '../../../src/admin/CommandPalette.vue'
 import NavCrumb from '../../../src/admin/NavCrumb.vue'
 import PendingCount from '../../../src/admin/PendingCount.vue'
+import { activeName, loadProfiles, summary, switchProfile, useProfiles } from '../../../src/admin/profiles'
 import { navPath } from '../template-editor/store'
 import StatusLight from '../../../src/admin/StatusLight.vue'
 import { DOCK_WIDE_QUERY, setChatToggle, setSheet, shownWidth, useDock } from '../../../src/admin/dock'
@@ -648,12 +649,6 @@ function onScroll() {
 let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
 let modesObserver: ResizeObserver | undefined
-// The prototype's other screens (首頁, 開播前檢查) still read the old store: keep its mode in step.
-watch(activeMode, (id) => {
-  const mode = modes.value.find((m) => m.id === id)
-  if (mode) stageModes.active = mode.name
-})
-const activeName = () => profiles.active
 // Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use, the path and
 // its counts, the profile's name, the chat panel (measured on the chat log, which hides it).
 watch(
@@ -662,29 +657,39 @@ watch(
   { flush: 'post' },
 )
 
+const profiles = useProfiles()
 const profileEl = ref<HTMLElement>()
 const profileMenu = ref<InstanceType<typeof Menu>>()
 const profileOpen = ref(false)
 // The one in use carries a check; the others keep its room so the names line up.
 const profileItems = computed<MenuItem[]>(() => [
-  ...profiles.list.map((p) => ({ label: p.name, icon: p.name === activeName() ? 'pi pi-check' : 'pi pi-fw', command: () => void pickProfile(p.name) })),
+  ...(profiles.list ?? []).map((p) => ({ label: p.name, icon: p.active ? 'pi pi-check' : 'pi pi-fw', command: () => void pickProfile(p.name) })),
   { separator: true },
   { label: t('profiles.manageAll'), icon: 'pi pi-cog', command: () => void router.push('/settings/profiles') },
 ])
 async function pickProfile(name: string) {
-  const text = useProfile(name)
+  const changed = name !== activeName()
   profileEl.value?.focus()
-  if (!text) return
+  try {
+    await switchProfile(name)
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+    return
+  }
   await nextTick()
   // Home and 設定 › 設定檔 show the note with 復原; where it is not on screen, a toast says it.
   const onScreen = [...document.querySelectorAll('.pf-done')].some((b) => {
     const r = b.getBoundingClientRect()
     return r.height > 0 && r.bottom > 60 && r.top < innerHeight
   })
-  if (!onScreen) toast.add(successToast(text))
+  if (changed && !onScreen && profiles.done) toast.add(successToast(summary(profiles.done, t)))
 }
 
 onMounted(() => {
+  // The menu shows only once the profiles are read, so a failed first read is tried once more.
+  void loadProfiles()
+    .catch(() => loadProfiles())
+    .catch(() => {})
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
   barObserver = new ResizeObserver(onScroll)

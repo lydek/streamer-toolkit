@@ -2,9 +2,8 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { errorMessage, i18n } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { type LiveState } from '../../../src/admin/liveState'
-import { type Check, type Stage, preStreamChecks, sessionRange, streamStage } from '../../../src/admin/preStream'
-import { botAccount } from './botAccount'
 import { DEMO_ENDED } from './demo'
+import { type Stage, preStreamChecks, sessionRange, streamStage } from '../../../src/admin/preStream'
 import { clockText } from '../../../src/clock'
 import { twitchOverview } from '../../../src/admin/status'
 import { useServices } from '../../../src/admin/services'
@@ -55,21 +54,9 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
 
   // The app bar keeps the Twitch status current; OBS and the open overlays come with the live events.
   const services = useServices()
-  // What the lines and counts no Host operation answers yet are read from; a failed read leaves its line out.
-  const today = shallowRef<Schemas['CheckinToday']>()
-  const keep = <V>(into: { value: V | undefined }, from: Promise<V>) => void from.then((v) => (into.value = v), () => {})
-  keep(today, api(client.GET('/api/admin/checkin/today')))
-  // The app's own checks (extraChecks.ts) come after these, in StageCard.vue.
-  function demoChecks(): Check[] {
-    const lines: (Check | false)[] = [
-      botAccount.value === 'expired' && { id: 'bot', ok: false, warn: true, fix: '/settings/connections', fixLabel: t('settings.bot.relogin'), text: t('appBar.pending.botExpired') },
-    ]
-    return lines.filter((c): c is Check => !!c)
-  }
-  const checks = computed(() => [
-    ...preStreamChecks(twitchOverview.value, source.live(), source.modules(), source.live().overlays, services.unused),
-    ...demoChecks(),
-  ])
+  const checks = computed(() =>
+    preStreamChecks(twitchOverview.value, source.live(), source.modules(), source.live().overlays, services.unused),
+  )
 
   onScopeDispose(() => {
     window.clearInterval(clock)
@@ -81,10 +68,10 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
     const s = summary.value
     if (!s) return undefined
     if ((shown.value === 'live') === !s.endedAt) return s
-    // The old summary counts the peak among its numbers, not in the time line.
-    return shown.value === 'after' ? { ...DEMO_ENDED, peakViewers: undefined } : undefined
+    // The faked stream is still live: 下播後 shows the demo's last one.
+    return shown.value === 'after' ? DEMO_ENDED : undefined
   })
-  // The last ended stream's title: the faked session is still live, so the demo's.
+  /** The title the last ended stream had, when known. */
   const lastTitle = computed(() => DEMO_ENDED.title)
   // How long a live session has run, or when an ended one ran.
   const when = computed(() => {
@@ -101,27 +88,15 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
   const stats = computed(() => {
     const s = session.value
     if (!s) return []
-    // The old file's summary after a stream: six numbers, no raids, redemptions or first chats.
-    if (s.endedAt) {
-      return [
-        { key: 'peak', value: DEMO_ENDED.peakViewers ?? 0 },
-        { key: 'follows', value: s.follows },
-        { key: 'subs', value: s.subs },
-        { key: 'bits', value: s.bits },
-        { key: 'chatMessages', value: s.chatMessages },
-        { key: 'songsSung', value: s.songsSung },
-      ]
-    }
     return [
       { key: 'follows', value: s.follows },
       { key: 'subs', value: s.subs },
       { key: 'bits', value: s.bits },
       { key: 'raids', value: s.raids },
       { key: 'redemptions', value: s.redemptions },
-      { key: 'songsSung', value: s.songsSung },
-      ...(today.value ? [{ key: 'checkins', value: today.value.count }] : []),
       { key: 'chatMessages', value: s.chatMessages },
       { key: 'firstChats', value: s.firstChats },
+      ...(s.songsSung || source.modules()?.some((m) => m.id === 'songs' && m.enabled) ? [{ key: 'songsSung', value: s.songsSung }] : []),
     ]
   })
 

@@ -1,5 +1,3 @@
-// What home draws that no Host operation answers yet, as the single-file prototype had it. Moving a screen back into
-// the app replaces each of these with real data; none of this goes along.
 import type { components } from '../../../src/api/schema'
 
 /** 下播後 while the faked stream is still live: the last stream's summary. */

@@ -39,6 +39,8 @@ let rules: Schemas['SceneRuleBody'][] = [
 playlists = grow(playlists, Infinity, (i) => ({ id: `pm${i}`, name: name(i), tracks: ids(4, 4 + (i % 18)) }))
 // One playlist as long as the library is, with songs left to add.
 if (many) playlists[0]!.tracks = [...new Set([...playlists[0]!.tracks, ...tracks.filter((_, i) => i % 3).map((t) => t.id)])]
+/** The scene rules, which a profile holds. */
+export const sceneRules = { get: () => rules, set: (next: typeof rules) => void (rules = next) }
 rules = grow(rules, Infinity, (i) => rule(`rm${i}`, name(i + 2), [name(i)], playlists[i % playlists.length]!.id, i % 2 === 0, 20 + i))
 
 const playlistOf = (p: (typeof playlists)[number]): Schemas['MusicPlaylist'] => ({

@@ -1,5 +1,5 @@
-// Does the built prototype start, does each page folder's route show its page, and does each home tile open its drawer in
-// every stage?
+// Does the built prototype start, does every page of the app and of a page folder show, and does each home tile open its
+// drawer in every stage?
 // Run after a build; it also opens the home page with `?many`. It renders only what a route or
 // a home tile reaches: a copy that shows behind another click (a dialog, a tab, the app bar's menus) is not opened here
 // (docs/dev.md says what accept.mjs adds).
@@ -24,6 +24,7 @@ const browser = await chromium.launch()
 const page = await browser.newPage()
 const errors = []
 let drawers = 0
+let pagesOpened = 0
 page.on('pageerror', (e) => errors.push(e.message.split('\n')[0]))
 // A production build only logs what a component throws in render, a watcher or a handler.
 page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text().split('\n')[0]} (${new URL(page.url()).pathname})`))
@@ -31,13 +32,18 @@ try {
   // `/setup` is a page of the app's that every build has. An unbuilt page (its route has a guard) must open too: the
   // app only lets them in dev mode, which this build has to claim.
   await page.goto(`${origin}/admin/setup`)
-  const unbuilt = await page.evaluate(() =>
+  const known = await page.evaluate(() =>
     document
       .querySelector('#app')
       .__vue_app__.config.globalProperties.$router.getRoutes()
-      .find((r) => r.beforeEnter)?.path,
+      .map((r) => ({ path: r.path, guarded: !!r.beforeEnter, moved: !!r.redirect })),
   )
-  for (const route of new Set(['/setup', ...(unbuilt ? [unbuilt] : []), ...routes])) {
+  // The app's pages with no folder here answer from the fakes too: they must open as well.
+  const own = known.filter((r) => !r.guarded && !r.moved && !r.path.startsWith('/:')).map((r) => r.path)
+  const unbuilt = known.filter((r) => r.guarded).slice(0, 1).map((r) => r.path)
+  const all = new Set([...own, ...unbuilt, ...routes])
+  pagesOpened = all.size
+  for (const route of all) {
     await page.goto('about:blank')
     await page.goto(`${origin}/admin${concrete(route)}`)
     const shown = await page
@@ -115,5 +121,5 @@ try {
   await browser.close()
   await new Promise((done) => site.httpServer.close(done))
 }
-console.log(errors.length ? errors.join('\n') : `ok: ${routes.length} page(s), ${drawers} drawer(s)`)
+console.log(errors.length ? errors.join('\n') : `ok: ${pagesOpened} page(s), ${drawers} drawer(s)`)
 process.exitCode = errors.length ? 1 : 0

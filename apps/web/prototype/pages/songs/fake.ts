@@ -1,11 +1,12 @@
 // 點歌, 歌單, 點歌規則 and 練唱台: one file, since they share the songs. The old prototype's demo data.
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
-import type { Board, Found, Request, Song } from './extra'
 import { publish } from '../../world'
 import { FLOW_KEPT, at as pick, grow, login, name, person, song as made } from '../../many'
 
 type Schemas = components['schemas']
+type Request = Schemas['RequestView']
+type Song = Schemas['SongView']
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000 - 3_600_000).toISOString()
 const today = (hm: string) => new Date(`${new Date().toDateString()} ${hm}`).toISOString()
@@ -23,23 +24,18 @@ let songs = [
   song('s2', 'Lemon', '米津玄師', 'c-ja', ago(3), 9, { youtube_url: 'https://youtu.be/lemon' }),
   song('s3', '修煉愛情', '林俊傑', 'c-zh', ago(41), 3),
   song('s4', '新歌練習中', '', 'c-no', null, 0),
-]
-let more = [
-  song('s5', '晴天娃娃', 'Aimer', 'c-ja', ago(41), 2, { booth: 'ready' }),
-  song('s6', '晴天（Live）', '周杰倫', 'c-zh', null, 0, { booth: 'missing' }),
+  song('s5', '晴天娃娃', 'Aimer', 'c-ja', ago(41), 2),
+  song('s6', '晴天（Live）', '周杰倫', 'c-zh', null, 0),
 ]
 categories = grow(categories, Infinity, (i) => category(`c-many${i}`, name(i), i * 3, i % 6 !== 5))
 songs = grow(songs, Infinity, (i) => song(`sm${i}`, made(i).title, made(i).artist, pick(categories, i).id, i % 4 ? ago(i) : null, i % 17))
-const everySong = () => [...songs, ...more]
-/** The demo library says 128 songs, 96 with a link; changes to the listed ones count from there. */
-const totals = () => ({ total: 128 + songs.length - 4, linked: 96 + songs.filter((s) => s.youtube_url).length - 2 })
 
 const video = (title: string, channel: string, slug: string) => ({ title, channel, url: `https://youtu.be/${slug}` })
-const candidates: Record<string, Omit<Found, 'id'>> = {
-  s3: { sure: true, video: video('林俊傑 修煉愛情 官方 MV', '林俊傑', 'practice-love'), videos: [video('林俊傑 修煉愛情 官方 MV', '林俊傑', 'practice-love'), video('修煉愛情 伴奏版', '伴奏頻道', 'practice-inst'), video('修煉愛情 Live', '演唱會剪輯', 'practice-live')] },
-  s4: { sure: false, video: null, videos: [video('新歌練習 翻唱', '某翻唱頻道', 'newsong-cover'), video('新歌練習 伴奏', '伴奏頻道', 'newsong-inst')] },
+const candidates: Record<string, Omit<Schemas['FoundLink'], 'id'>> = {
+  s3: { sure: true, video: video('林俊傑 修煉愛情 官方 MV', '林俊傑', 'practice-love') },
+  s4: { sure: false, video: video('新歌練習 翻唱', '某翻唱頻道', 'newsong-cover') },
 }
-const found = (sid: string): Found => ({ id: sid, ...(candidates[sid] ?? { sure: false, video: null }) })
+const found = (sid: string): Schemas['FoundLink'] => ({ id: sid, ...(candidates[sid] ?? { sure: false, video: null }) })
 
 const request = (rid: string, title: string, artist: string, viewer: string | null, at: string, extra: Partial<Request> = {}): Request => ({
   id: rid, title, artist, viewer, requested_at: today(at), by_hand: false, points: false, cost: null, random: false, key_shift: 0, started_at: null, finished_at: null, song_id: null, ...extra,
@@ -66,18 +62,17 @@ let reviews: Schemas['ReviewView'][] = [
 queued = grow(queued, Infinity, (i) => request(`qm${i}`, made(i).title, made(i).artist, person(i), '21:30', { points: i % 3 === 0 }))
 sung = grow(sung, Infinity, (i) => request(`dm${i}`, made(i + 50).title, made(i + 50).artist, person(i + 50), '20:10', { finished_at: today('20:30') }))
 reviews = grow(reviews, Infinity, (i) => ({ id: `vm${i}`, viewer: person(i + 20), words: `${made(i).title} ${made(i).artist}`, points: i % 2 === 0, redemption_id: i % 2 === 0 ? `rv${i}` : null, score: (i * 13) % 100, requested_at: today('21:25'), song: i % 3 ? { id: `sm${i + 4}`, title: made(i + 4).title, artist: made(i + 4).artist } : null }))
+let unsettled: Schemas['RequestBoard']['unsettled'] = [{ id: 'u1', fulfil: false, viewer: '小雨', asked: '告白氣球' }]
 
 const booth = new Map<string, Schemas['BoothState']>([['r0', 'ready'], ['q1', 'ready'], ['q2', 'preparing'], ['q3', 'missing'], ['q4', 'failed'], ['q5', 'no_link']])
 
-function board(): Board {
-  let eta = singing ? REMAINING : 0
+function board(): Schemas['RequestBoard'] {
   return {
     singing,
     queued,
     sung,
     reviews,
     unsettled,
-    today: { ...count },
   }
 }
 const shown = (r: Request): Schemas['ShownSong'] => ({ title: r.title, artist: r.artist, viewer: r.viewer })
@@ -134,7 +129,7 @@ export default {
   '/api/admin/song-requests': {
     get: () => board(),
     post: (_, body) => {
-      const s = everySong().find((x) => x.id === body.song_id)
+      const s = songs.find((x) => x.id === body.song_id)
       if (!s) return gone()
       if (find(s.id) || [singing, ...queued].some((r) => r?.title === s.title)) return new Fail('songs.already_queued', 409)
       queued = [...queued, request(id(), s.title, s.artist, body.viewer ?? null, new Date().toTimeString().slice(0, 5), { song_id: s.id, by_hand: true })]
@@ -144,9 +139,7 @@ export default {
     post: (_, body) => {
       if (singing?.id !== body.id) return new Fail('songs.not_allowed', 409)
       sung = [{ ...singing, finished_at: new Date().toISOString() }, ...sung]
-      count.sung++
-      if (!singing.by_hand) count.byViewers++
-      for (const s of everySong()) if (s.id === singing.song_id) s.last_sung_at = new Date().toISOString()
+      for (const s of songs) if (s.id === singing.song_id) s.last_sung_at = new Date().toISOString()
       const first = queued.shift()
       singing = first ? { ...first, started_at: new Date().toISOString() } : null
     },
@@ -200,19 +193,19 @@ export default {
       if (!v) return gone()
       // Back where it was asked, as the page's 排進第 N 首 says.
       const at = queued.findIndex((r) => r.requested_at > v.requested_at)
-      const s = everySong().find((x) => x.title === body.title)
+      const s = songs.find((x) => x.title === body.title)
       const made = request(id(), body.title, body.artist ?? '', v.viewer ?? null, '00:00', { points: v.points, requested_at: v.requested_at, song_id: s?.id ?? null })
       queued.splice(at < 0 ? queued.length : at, 0, made)
       reviews = reviews.filter((x) => x !== v)
     },
   },
   '/api/admin/song-list': {
-    get: () => ({ songs, more, categories, ...totals(), found: ['s3', 's4'].filter((sid) => songs.some((s) => s.id === sid && !s.youtube_url)).map(found) }),
+    get: () => ({ songs, categories }),
   },
   '/api/admin/song-list/songs': {
     post: (_, body) => {
       if (invalid(body)) return new Fail('songs.invalid', 400)
-      if (everySong().some((s) => s.title === body.title.trim() && s.artist === (body.artist?.trim() ?? ''))) return new Fail('songs.duplicate', 409)
+      if (songs.some((s) => s.title === body.title.trim() && s.artist === (body.artist?.trim() ?? ''))) return new Fail('songs.duplicate', 409)
       const made = save(body, song(id(), '', '', null, null, 0))
       songs = [...songs, made]
       return made
@@ -220,17 +213,15 @@ export default {
   },
   '/api/admin/song-list/songs/{id}': {
     put: (sid, body) => {
-      const old = everySong().find((s) => s.id === sid)
+      const old = songs.find((s) => s.id === sid)
       if (!old) return gone()
       if (invalid(body)) return new Fail('songs.invalid', 400)
       const saved = save(body, old)
       songs = songs.map((s) => (s.id === sid ? saved : s))
-      more = more.map((s) => (s.id === sid ? saved : s))
       return saved
     },
     delete: (sid) => {
       songs = songs.filter((s) => s.id !== sid)
-      more = more.filter((s) => s.id !== sid)
     },
   },
   '/api/admin/song-list/categories': {
@@ -252,7 +243,7 @@ export default {
     },
     delete: (cid) => {
       categories = categories.filter((c) => c.id !== cid)
-      for (const s of everySong()) if (s.category_id === cid) s.category_id = null
+      for (const s of songs) if (s.category_id === cid) s.category_id = null
     },
   },
   '/api/admin/song-list/import/preview': { post: () => imported },

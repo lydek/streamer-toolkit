@@ -1,7 +1,0 @@
-{
-  "bot": {
-    "greetings": {
-      "returning": { "daysLabel": "天數" }
-    }
-  }
-}

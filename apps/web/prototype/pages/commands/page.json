@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "route": "/commands",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/BotCommandsPage.vue"
-  }
-}

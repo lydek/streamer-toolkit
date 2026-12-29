@@ -46,7 +46,7 @@
       <ShownList ref="trackList" head-class="lib-head" :items="library?.tracks ?? []" :label="t('music.searchTracks')" :text="(track) => track.title">
       <template #head>
         <h2 id="music-library" class="sr-only">{{ t('music.library') }}</h2>
-        <span class="muted">{{ t('music.librarySummary', { n: library?.tracks.length ?? 0 }) }}</span>
+        <span v-if="library" class="muted">{{ t('music.librarySummary', { n: library.tracks.length }) }}</span>
       </template>
       <template #action>
           <FilePick

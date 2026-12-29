@@ -1,8 +1,6 @@
 {
   "music": {
     "title": "名稱",
-    "play": "試聽 {title}",
-    "stop": "停止試聽 {title}",
     "youtube": {
       "add": "YouTube 網址",
       "link": "YouTube 或 YouTube Music 影片網址",

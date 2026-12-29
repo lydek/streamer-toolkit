@@ -7,6 +7,7 @@
 //                                                   exit 2: only behind (a source changed, moved or went away) or stale
 //                                                   (a known.json entry nothing reports any more); --allow-behind reports it
 //                                                   and exits 0.
+//                                                   Also names each copy that no longer differs from the app.
 //   node upstream.mjs sync <page>/<file> [path]     three-way merges the app's changes into the copy; conflicts stay
 //                                                   marked. `path`: the source's new repo path, when it moved.
 //   node upstream.mjs accept <page>/<file> [path]   after reading the changes: today's source becomes the copy's base
@@ -114,6 +115,11 @@ const leavesFolder = (key) => key.includes('..') || key.includes('\\') || /^([a-
 export function metaProblems(meta) {
   const problems = []
   for (const key of Object.keys(meta.copies ?? {})) if (leavesFolder(key)) problems.push(`copies key "${key}" must stay inside the page folder`)
+  // A copy without a reason is one nobody deletes, and it falls behind the app.
+  const ahead = meta.ahead ?? {}
+  for (const key of Object.keys(meta.copies ?? {}))
+    if (typeof ahead[key] !== 'string' || !ahead[key].trim()) problems.push(`ahead["${key}"] must say what the prototype has that the app does not`)
+  for (const key of Object.keys(ahead)) if (!Object.hasOwn(meta.copies ?? {}, key)) problems.push(`ahead["${key}"] is no copy (delete the line)`)
   // No route: the folder only replaces app files.
   const routed = meta.route !== undefined || !Object.keys(meta.copies ?? {}).length
   if (routed && (typeof meta.route !== 'string' || !meta.route.startsWith('/'))) problems.push('route must start with /')
@@ -257,6 +263,10 @@ export function report(env, allowBehind) {
       }
       if (hasConflict(copy)) fail(`pages/${page}/${file}: conflict markers (resolve them, then accept ${page}/${file})`)
       const source = read(resolve(root, from))
+      // Only said: a new copy is the same too, until its design changes.
+      if (source !== undefined && copy === rebase(source, from, `apps/web/prototype/pages/${page}/${file}`))
+        console.log(`same    ${page}/${file}: no longer differs from ${from} (delete it, its .base and its line in page.json)`)
+      else console.log(`ahead   ${page}/${file}: ${meta.ahead?.[file]}`)
       if (source === base) continue
       behind++
       if (source !== undefined) console.log(`behind  ${page}/${file}: ${from} changed`)
