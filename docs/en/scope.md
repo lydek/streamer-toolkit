@@ -1,4 +1,4 @@
-<!-- source: docs/scope.md source-sha256: 0fe301fe6e8263be204e37d44506058f76c2594781b0fe0b3f3563bc8af53215 -->
+<!-- source: docs/scope.md source-sha256: 279290bf96ee1f784defc5443dbc73be1297550e3360562ba72621643b7432fa -->
 [繁體中文](../scope.md) | **English**
 
 # Scope
@@ -13,7 +13,7 @@ A local-first Twitch streaming toolkit that builds only what real streams need. 
 - Videos played in shoutouts still come from Twitch; if the source is gone, they cannot play.
 
 ## Goal
-The target is the prototype's full feature set, in six groups: home, song requests, chat, interaction, screen and sound, and viewers. Work goes through the phases below; after each phase, try it on a real stream and publish a release.
+The target is the prototype's full feature set, in six groups: home, song requests, chat, interaction, screen and sound, and viewers. Work goes through the phases below; after each phase, try it on a real stream; when to publish a release is decided separately.
 
 ## Base already built
 All of these are done; the phases below build on them.
@@ -34,7 +34,7 @@ Each phase depends only on earlier phases; the order within a phase follows stre
 
 | # | Contents |
 |---|---|
-| 0 | Every screen in place: group tabs across the top, every page (unbuilt ones are grey and inert in the tabs, home tiles and feature list; in dev mode they open, so their screens can follow the prototype before their backend exists), the feature on/off page, the persistent chat panel, customizable tabs, text size |
+| 0 | Every screen in place: the path at the top (a tab bar on phones), every page (unbuilt ones are grey and inert in the lists at the top, home tiles and feature list; in dev mode they open, so their screens can follow the prototype before their backend exists), the feature on/off page, the persistent chat panel, customizable tabs, text size |
 | 1 | Shared foundations: extended Twitch event fields, OBS control and events, the presentation queue, stream status and sessions, the activity log, viewer identity, overlay connection tracking |
 | 2 | Features that only need the shared foundations: scenes and background music, home statistics, the event feed, chat history and display, counters, screen tools, the card editor, rehearsal and more |
 | 3 | Requesting permissions per feature, and features that write to Twitch: chat bot, channel point reward management, stream info, polls and predictions and more |
@@ -43,7 +43,7 @@ Each phase depends only on earlier phases; the order within a phase follows stre
 | 6 | Modes |
 | 7 | Advanced viewer features, personal badges, chat moderation, chat filtering |
 | 8 | Avatars (VTuber Plus, VSeeFace), live captions |
-| 9 | Hotkeys, always-on-top chat window, profiles, bot account, themes and languages |
+| 9 | Hotkeys, always-on-top chat window, profiles, bot account, themes (the English UI is deferred) |
 | 10 | Overlay templates: every overlay that shows something uses one template system; click a part of the preview to adjust its details and drag to lay it out; a draft does not change the screen until it is applied to OBS; templates can be exported and imported as zip files (run early; see [design/overlay-templates.md](design/overlay-templates.md)) |
 
 **Other ideas:** go to the backlog; not scheduled, no specs.
@@ -51,7 +51,7 @@ Each phase depends only on earlier phases; the order within a phase follows stre
 ## Not doing
 General rules engine, Linux, native mobile apps, cloud services, raffles, OneComme integration.
 
-**Boundary of sound combos:** a sound combo is one kind of item in the sound library, with only fixed step types (play a sound, wait) and no conditions, variables, loops or branches. Triggering uses the existing bindings (the places that pick a sound for rewards, alerts and check-ins), with no new event-matching rules. To trigger several features at once, use the reward drawer. Steps across features (videos, counters, VTuber Plus, OBS) are not built for now.
+**Boundary of sound combos:** a sound combo is one kind of item in the sound library, with only fixed step types (play a sound, wait) and no conditions, variables, loops or branches. Triggering uses the existing bindings (the places that pick a sound for rewards, alerts and check-ins), with no new event-matching rules. To have one reward trigger several features at once, pick the same reward on each feature's page. Steps across features (videos, counters, VTuber Plus, OBS) are not built for now.
 
 ## Three questions before adding a feature
 1. Does it solve a problem I have already hit while streaming?

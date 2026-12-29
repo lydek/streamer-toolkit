@@ -1,4 +1,4 @@
-<!-- source: docs/modules/checkin.md source-sha256: 4349286aae9731666aa9ca0758bed5b70bde85507e667b011562463880bb1035 -->
+<!-- source: docs/modules/checkin.md source-sha256: 049dbc9edb31fcb015d4ace0e784d508692fb68cd40b85a8339f180b5e91aef1 -->
 [繁體中文](../../modules/checkin.md) | **English**
 
 # Daily check-in
@@ -13,7 +13,7 @@ A complex module (see [architecture.md](../architecture.md) §3). This document 
 - Viewers are identified by their Twitch user ID (renaming does not matter); internal IDs are UUID v7, with the Twitch user ID stored in its own column. The name kept is the latest one seen.
 - Simulated events (`source=simulation`) are never written to check-in records.
 - Each recorded check-in (command, redemption, manual or past-day entry; not a repeat on the same business day, and several days back-filled at once count as one) is told to the Host (`checked_in` in `checkin::start`, in the same place as `checkin.changed`) so virtual avatar interactions start. The simulator's check-in is started by the Host itself; the card style's test on OBS starts nothing.
-- Redemptions made while the program is closed never arrive (a Twitch limitation); redemptions received while it runs but not yet handled are applied after a restart, counted for the business day of the redemption.
+- Redemptions made while the program is closed or disconnected from Twitch are not received and not fetched later: they give no stamp and have to be completed or refunded on Twitch's own page; redemptions received while it runs but not yet handled are applied after a restart, counted for the business day of the redemption.
 - While the module is disabled, chat check-in commands are dropped, like other in-memory events; existing records are kept.
 - When a chat check-in fails to write (for example, the database is briefly busy), it is retried after 1, 2 and 4 seconds while later check-ins wait in order; if it still fails, it is logged, the number of such failures since this start is returned as `failed_writes` with the viewer list, and the check-in page shows a notice.
 - Disabling offers "pause" or "off" ([architecture.md](../architecture.md) §4):

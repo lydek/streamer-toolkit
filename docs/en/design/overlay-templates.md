@@ -1,4 +1,4 @@
-<!-- source: docs/design/overlay-templates.md source-sha256: af9e3bea10b6ad5fb6b874aaaf6896eb60f0eef925ff28f599121aefbeda7384 -->
+<!-- source: docs/design/overlay-templates.md source-sha256: 0dab64e5f7e7e67fe224542f628c09c9f8621ffcabaa74576cbd22728dc08fb9 -->
 [繁體中文](../../design/overlay-templates.md) | **English**
 
 # Overlay templates: click to adjust, drag to lay out, and share
@@ -61,11 +61,11 @@ Other editor actions:
 - Left: the layer list. On top are the core parts (the `parts` the template declares), which can be shown or hidden but not deleted; below are the custom layers, which can be added, given another image, moved forward or back, shown or hidden, and deleted.
 - Middle: the canvas (it stays on screen while scrolling down), the sample data switch, undo/redo and the canvas background switch (dark checkerboard, light checkerboard, reference image).
 - Right: the property panel, which shows the properties of one thing at a time:
-  - Nothing selected (click empty space): "Whole template", meaning the variables not tied to a part, such as the background (plain color, background image, opacity), the overall font (uploaded fonts included), corner radius and entrance animation; "Assets", "Extra CSS" and "Open template folder" are folded below, and chat also has "Role styles". "Assets" lists the template's images and fonts, and those not in use can be deleted.
-  - A core part: that part's variables, plus position and size for a movable part. The alert "Title" and the chat "Event text" also show the current display text and "Edit" (see "Display text" below).
+  - Nothing selected (click empty space): "Whole template", meaning the variables not tied to a part, such as the background (plain color, background image, opacity), the overall font (uploaded fonts included), corner radius, and the effects of the whole template (see "Effects" in section 5); "Assets", "Extra CSS" and "Open template folder" are folded below, and chat also has "Role styles". "Assets" lists the template's images and fonts, and those not in use can be deleted.
+  - A core part: that part's variables and effects, plus position and size for a movable part. The alert "Title" and the chat "Event text" also show the current display text and "Edit" (see "Display text" below).
   - With a part or layer selected, "Advanced style" (see section 5) is folded below, followed by "Write this part in extra CSS".
-  - An image layer: replace image, position, width and height, opacity, corner radius.
-  - A text layer: content, font, font size, color, outline or shadow, position and box width.
+  - An image layer: replace image, position, width and height, opacity, corner radius, effects.
+  - A text layer: content, font, font size, color, outline or shadow, position and box width, effects.
 
 ### Roles and events in chat
 
@@ -75,7 +75,7 @@ Other editor actions:
 - Full variants come in phase two: overriding every variable and advanced style per part, also for states such as first chat, highlighted messages and Bits, and for each event kind. Until then, people who write CSS can use the attributes in section 7 in the extra CSS.
 - Event lines (follow, subscription, raid, channel point redemption) have these parts: event box, event icon, event text, and the name in the event. Whether the OBS chat shows each kind is switched in the chat settings under "Events", all off by default to avoid repeating the alerts. The switches are not in the template, so changing or importing a template does not touch them.
 - Bits are a chat message already, not an event: they show as usual, with `data-bits`.
-- Custom roles belong to the viewer feature (phase 7). Until then, custom roles in the editor are greyed out and cannot be clicked (under the rule for features not built yet), but can be in developer mode.
+- Custom roles belong to the viewer feature (done) and can be clicked in the editor like any other role.
 
 ### Display text
 
@@ -106,7 +106,7 @@ The alert titles and the chat event lines are content, not appearance, so their 
 
 `templates/<kind>/<UUID>/`:
 
-- `template.json`: `name`, `kind`, `base` (the built-in template it was copied from), `format` (version), `parts` (part declarations), `vars` (variable declarations), `layers` (custom layers, see section 5)
+- `template.json`: `name`, `kind`, `base` (the built-in template it was copied from), `format` (version), `parts` (part declarations), `vars` (variable declarations), `layers` (custom layers, see section 5), `effects` (see section 5)
 - `vars.json`: variable values
 - `template.html`: an HTML fragment using the kind's binding markers and `data-part`
 - `layout.json`: structured data for drag positions and advanced styles, from which the Host generates `layout.css` (see section 5)
@@ -167,6 +167,21 @@ Chat role styles are also stored in `layout.json`, under `variants`:
 - The Host turns `variants` into rules in `layout.css`, with the role attribute plus the part as the selector, for example `[data-roles~="moderator"] [data-part="name"] { color: #22c55e; }`. The runtime puts `data-roles` on each message's root element, and the selectors also cover a part that is the root element itself. The rules are written in the priority order from section 3, lowest first, so the higher role wins when they stack. Each role writes only the fields it sets: the name color and text color as `color` on the `name` and `text` parts; the background and opacity as `--role-msg-bg` and `--role-msg-alpha`, which one rule then combines into the background (an unset one uses the template's value). So a higher role overrides only the fields it sets, and an opacity on its own also works.
 - Role rules are more specific than a plain `[data-part]`, so extra CSS that should override one must include the role attribute in its selector too ("Write this part in extra CSS" still writes only the part).
 
+### Effects
+
+Parts, layers and the whole template can have effects, stored in `effects` in `template.json`:
+
+- There are four moments: entrance (`enter`), loop (`loop`), stamp (`stamp`) and exit (`leave`). Only the stamps of the check-in card have the stamp moment. The chat is always on screen, so its messages and events have only an entrance, its layers only a loop, and its other parts and the whole template none. The alert's card is itself a part, so alerts have no effects on the whole template either.
+- Each moment has at most one effect: `effects.<target>.<moment>` holds `use` (the effect ID), `ms` (its length, 100 to 10000 milliseconds) and `delay` (0 to 5000 milliseconds). `<target>` is `p:<part key>`, `l:<layer id>` or `whole` (the whole template).
+- The whole template includes the template content and the custom layers, which move together.
+- An effect is plain data, with no CSS and no scripts: `id`, `name`, `for` (the moments it can be used at), `ms`, `ease` and `frames`. Each frame has `at` (a percentage of the time) and may add a shift (`x`, `y`, as percentages of the target's own size), scale, rotation, opacity, blur and brightness. The last frame always returns to the target's own look; an exit plays the effect backwards.
+- The runtime plays them with the Web Animations API and leaves a part's offset (`translate`) and the rotation of its advanced style (`rotate`) alone. Nothing plays when the system is set to reduce motion.
+- For a stamp, its slot shows empty until the stamp lands, and only then does the count go up by one; on a full card, 「集滿」 (full) appears only after the last stamp has landed.
+- The Host validates them on save and on load: the target, the moment and the effect ID must exist, and the effect must be usable at that moment; an entry that fails is dropped and the others still apply. Times are clamped to their range. Deleting a layer deletes its effects too.
+- One set of effects, 「基本」 (basic), is built in. Whether other effects can be imported is not decided yet.
+
+The prototype's four built-in check-in cards pick their layout with a variable, `design`; that is only how the prototype does it. A real template has its layout in its own `template.html` and `style.css`, without this variable.
+
 ## 6. Variables
 
 Each item in `vars` has `key`, `type`, `label` and `default`. The only types are:
@@ -211,12 +226,12 @@ Timing, scrolling, queuing and other logic stay in our JS; templates hold only m
 ## 9. Host
 
 - A new templates module: template storage, `template.json` validation (including `parts`), each kind's default, and version history. The zip and file checks move out of `card_packs` to be shared (allowlist, magic bytes, size, rejecting script and `on*`, path checks); the rules are not loosened.
-- One allowlist, the animation pack's, and no SVG. Today the chat folder template (the type table in `templates.rs`) still serves `.svg`, `.avif` and `.ico`, while animation packs (`card_packs.rs`) reject SVG; after the merge the chat template no longer serves these three either.
+- One allowlist, the animation pack's, and no SVG (done): the chat folder template no longer serves `.svg`, `.avif` or `.ico`.
 - Routes:
   - `GET /templates/<kind>/{id}/{*path}` is for OBS and serves the applied snapshot.
   - `GET /templates/draft/<kind>/{id}/{*path}` is for the preview and serves the working folder; `draft` comes before the kind, so a `draft/` subfolder inside a template cannot collide, and relative paths resolve correctly under both routes.
   - Both keep the template CSP, `nosniff`, `no-store` and `Access-Control-Allow-Origin: *`.
-- Admin API: list, copy, create (from a built-in template or blank), rename, save variables and extra CSS, save layers, save `layout.json` (it accepts only structured positions, advanced styles and role styles; the Host validates them and generates `layout.css` itself), upload assets, delete assets, delete templates, set the default, apply, restore a version, import, export.
+- Admin API: list, copy, create (from a built-in template or blank), rename, save variables and extra CSS, save layers and effects, save `layout.json` (it accepts only structured positions, advanced styles and role styles; the Host validates them and generates `layout.css` itself), upload assets, delete assets, delete templates, set the default, apply, restore a version, import, export.
 - "Open template folder": a new Tauri IPC command that accepts only a template UUID; the Host resolves it to `templates/<kind>/<UUID>/` and opens that in File Explorer; it never accepts an arbitrary path. Only the admin window's capability gets it.
 - Live reload: the per-second scan covers only `templates/chat/` today; it extends to the working folder of every user template. On a change the Host re-checks the template and publishes a draft update for the preview (to the admin window only); OBS is not affected.
 - Every "Apply" publishes `template.changed` (with the kind and the template ID), and the existing live reload follows it.
@@ -284,9 +299,9 @@ The screens are settled in the prototype first, then split into issues (label `p
 1. Prototype: the template library (copy, new template), the editor (template switch, the "⋯" menu, layer list, canvas click plus drag, property panel on the right with "Whole template", advanced style, role styles, chat event lines, the display text dialog, custom layers, assets, extra CSS, open folder, undo/redo, dark/light background), the draft/apply bar, the error list, version restore, import and export; "Display text" in the alerts settings and "Events" in the chat settings.
 2. Host: the module, folder format, shared checks and routes; defaults, `?template=<id>`, template tracking on `/ws/overlay` and the OBS source URL comparison (two sub-issues).
 3. The shared overlay runtime; chat, alerts and check-in switch to it and get `data-part` and part declarations.
-4. Click a part to adjust its details: part selection and the variable form, advanced style, extra CSS; copy, new template, save as new template, rename; draft/apply/restore/discard, undo/redo, asset upload and the deletion rules; the open-folder IPC command and live reload of working folders; the check-in card's look moves into variables (five sub-issues).
+4. Click a part to adjust its details: part selection and the variable form, effects, advanced style, extra CSS; copy, new template, save as new template, rename; draft/apply/restore/discard, undo/redo, asset upload and the deletion rules; the open-folder IPC command and live reload of working folders; the check-in card's look moves into variables (six sub-issues).
 5. Drag layout and custom layers: dragging, resizing, aligning and resetting on the canvas, writing `layout.css`; "+ Image" and "+ Text" layers and the layer list (two sub-issues).
-6. Roles, events and display text: role and state attributes on chat messages, event lines and their switches; role styles (`variants`); display text and its dialog for alerts and chat (three sub-issues). Custom roles wait for the viewer feature in phase 7.
+6. Roles, events and display text: role and state attributes on chat messages, event lines and their switches; role styles (`variants`); display text and its dialog for alerts and chat (three sub-issues). Custom roles use the viewer feature (done).
 7. Zip import and export, replacing animation pack uploads.
 8. The other overlays move to templates one by one: song requests, counters, leaderboards, polls, the break card, the marathon timer, credits, warnings; each gets its contract and parts, its current look as the built-in `default`, sample data, and its `frame-src`. Once all of them are templates, the "Overlay appearance" page is removed; until then it affects only the overlays not yet on templates.
 
@@ -333,7 +348,7 @@ What to verify:
 - Sharing: zip export and import.
 - Entry: each feature page keeps its own "Templates" section, and all of them open the same editor.
 - A different template per scene (`?template=<id>`).
-- Check-in card: the look (colors, images, animation) moves into template variables; the content (title, description, slots per row, repeated check-ins) stays in the check-in settings.
+- Check-in card: the look (colors, images, animation) moves into the template; the content (title, description, slots per row, repeated check-ins) stays in the check-in settings.
 - Schedule: [scope.md](../scope.md) gets phase 10, run early; the labels of phases 0–9 are not renumbered.
 - Nothing has been released, so there is no migration from the old formats; the new format simply replaces them.
 - This document lives in `docs/design/` because it spans modules and changes the security rules for templates.

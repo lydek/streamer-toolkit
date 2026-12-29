@@ -2,7 +2,7 @@
 
 # 配對：手機遙控台與 OBS Dock
 
-狀態：設計已定案（2026-11-29），尚未實作。現行規則以 [architecture.md](../architecture.md)「本機 API 安全」為準；第 10 節的規則改動要先經同意。
+狀態：設計已定案（2026-11-29）。第 11 節的第 1 段「本機遙控台」已完成，第 2 段「區網開放」還沒做。現行規則以 [architecture.md](../architecture.md)「本機 API 安全」為準；第 10 節的提案 B 要先經同意才套用。
 
 ## 1. 目標與範圍
 
@@ -90,7 +90,7 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 | 撤銷全部裝置 | 停駐視窗回到配對畫面 |
 | OBS 關閉時移走 `obs_profile_cookies` | 要重新配對 |
 
-原本依 OBS 原始程式碼（`frontend/widgets/OBSBasic_Browser.cpp`）推論 cookie 依設定檔分開、換設定檔要重新配對；實測換設定檔不影響配對。
+原本依 OBS 原始碼（`frontend/widgets/OBSBasic_Browser.cpp`）推論 cookie 依設定檔分開、換設定檔要重新配對；實測換設定檔不影響配對。
 
 ### 手機（區網開放之後）
 
@@ -111,6 +111,7 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 
 - 「設定 › 遙控台」列出裝置：名稱、配對時間、最後使用時間；每台可「撤銷」，另有「全部撤銷」。
 - 撤銷立即生效：刪掉雜湊、中斷該裝置開著的 WebSocket，之後的請求回 401。
+- 撤銷寫不進檔案時（例如被其他程式佔用），這次執行仍立即生效；Host 每分鐘再寫一次，寫進去之前，設定頁會提醒重新開啟程式後裝置可能又能操作。
 - 裝置端回到配對畫面。
 - 關閉遙控台只是停止監聽，不刪配對。
 - 配對管理只在主 port 的管理 API（要管理 token）：`/api/admin/console/*`。遙控台 port 沒有任何能新增、列出或撤銷裝置的端點，裝置不能幫別的裝置配對。
@@ -123,7 +124,7 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 2. **Origin**：改變狀態的請求與 WebSocket 必須帶 Origin，且等於上述位址的 `http://` origin。缺少或 `null` 一律拒絕。dev 建置另外接受 Vite 的 origin。
 3. **自訂標頭**：改變狀態的請求要帶 `X-Toolkit-Console: 1`。表單送不出自訂標頭；跨 origin 的 fetch 會先 preflight，而我們不開 CORS。
 4. **session**：除了遙控台靜態檔與 `/pair`，都要有效 cookie，否則 401。
-5. **白名單**：用「方法＋路由樣式」列出允許的端點，其他回 403。新端點預設不在名單內。
+5. **白名單**：用「方法＋路由樣式」列出允許的端點，其他路徑回 404，路徑對但方法不在名單內回 405。新端點預設不在名單內。
 
 另外：
 
@@ -140,7 +141,7 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 
 | 允許 | 不允許 |
 |---|---|
-| 連線狀態、事件流、聊天訊息 | 任何設定（含模組開關、port、遙控台本身） |
+| 連線狀態、聊天訊息 | 任何設定（含模組開關、port、遙控台本身） |
 | 呈現佇列：跳過、緊急停止 | Twitch 登入、登出、Client ID |
 | 音效與音樂播放控制 | OBS 位址與密碼 |
 | 計數器、馬拉松、休息畫面 | 備份、還原、匯入、上傳檔案 |
@@ -164,7 +165,7 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 
 ## 10. `AGENTS.md` 安全規則的修改提案
 
-尚未套用；同意後才在實作的同一個 PR 修改，[architecture.md](../architecture.md)、[dev.md](../dev.md) 同步更新。全部針對 Hard rules 的 `Security` 一條。
+提案 A、C～F 已隨本機遙控台套用。提案 B 還沒套用；同意後才在區網開放的同一個 PR 修改，[architecture.md](../architecture.md)、[dev.md](../dev.md) 同步更新。全部針對 Hard rules 的 `Security` 一條。
 
 **提案 A（綁定位址）**，取代 `bind HTTP/WebSocket to 127.0.0.1 only.`：
 
@@ -215,7 +216,7 @@ Pairing codes stay in memory; console session values never go into localStorage,
 - 撤銷後 HTTP 回 401，開著的 WebSocket 被關閉。
 - 錯的 Host、錯的或缺少的 Origin、缺自訂標頭各自被拒。
 - 來自主 port origin、會改變狀態的遙控台請求被拒；遙控台 cookie 打主 port 管理 API 回 401；管理 token 打遙控台回 401。
-- 列舉所有管理路由，不在白名單的一律 403 或 404。
+- 列舉所有管理路由，不在白名單的一律 404 或 405。
 - 備份檔不含 `paired-devices.json`；記錄檔不含配對碼與 cookie。
 - 實機：Dock 在重開 OBS、重開本工具後仍維持配對。
 
