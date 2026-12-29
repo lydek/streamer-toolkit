@@ -937,12 +937,6 @@ form.filters .buttons {
   gap: 0.5rem;
 }
 
-form.filters .sep {
-  width: 1px;
-  align-self: stretch;
-  background: var(--p-surface-800);
-}
-
 /* Fields stacked in a form (or a .stack) or set in a settings card's row (FormRow) share one width per kind, so
    same-purpose fields line up: text and choices 20rem, numbers 8rem (prototype `.row .select/.input`). Multi-line text
    keeps its own; a wide field (`.wide`, such as a stream title) takes the row. A number with a unit keeps its 5rem

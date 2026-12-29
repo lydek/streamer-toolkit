@@ -234,14 +234,12 @@
   },
   "leaderboard": {
     "inObs": "在 OBS：{periods}",
-    "copyFor": "複製「{board}」的 OBS 網址",
     "period": "期間",
     "periods": {
       "stream": "本場",
       "month": "本月",
       "all": "全部"
     },
-    "board": "排名",
     "empty": "還沒有紀錄。",
     "allKept": "「全部」只算保存期限內的紀錄；打卡的「全部」，就是打卡頁的累計次數，含匯入次數。",
     "values": {
@@ -311,7 +309,6 @@
       "unknown": "無法確認",
       "featureOff": "功能已關閉"
     },
-    "heading": "事件模擬器",
     "hint": "模擬事件不會寫入紀錄。",
     "userName": "名稱",
     "text": "聊天訊息",
@@ -455,7 +452,6 @@
     "lastSeen": "最後出現",
     "details": "詳細",
     "page": "第 {page} / {n} 頁",
-    "previous": "上一頁",
     "next": "下一頁",
     "groups": {
       "empty": "還沒有自訂身分組。",
