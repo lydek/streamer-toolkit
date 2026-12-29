@@ -121,6 +121,23 @@ pub fn resolve() -> io::Result<PathBuf> {
     Ok(exe_dir.join("data"))
 }
 
+/// Whether this copy was opened inside the zip: Windows then runs it from a folder it makes under the temp folder and
+/// deletes later, with all data in it. A data folder that is already there is opened as usual, so nothing gets locked in.
+pub fn opened_from_zip(data_dir: &Path) -> bool {
+    !has_flag("--data-dir") && !data_dir.exists() && in_folder(data_dir, &env::temp_dir())
+}
+
+/// Whether the folder that holds `path` is inside `parent`, however the two are spelled (short names, links).
+fn in_folder(path: &Path, parent: &Path) -> bool {
+    match (
+        path.parent().map(fs::canonicalize),
+        fs::canonicalize(parent),
+    ) {
+        (Some(Ok(folder)), Ok(parent)) => folder.starts_with(parent),
+        _ => false,
+    }
+}
+
 /// Creates the folder and proves it is writable; a copy never falls back to another folder silently.
 pub fn ensure_writable(dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)?;
@@ -193,6 +210,19 @@ fn new_id() -> io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_copy_run_from_the_temp_folder_is_told_from_an_extracted_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let zip = temp
+            .path()
+            .join("Temp1_streamer-toolkit.zip/Streamer Toolkit");
+        fs::create_dir_all(&zip).unwrap();
+        assert!(in_folder(&zip.join("data"), temp.path()));
+        let elsewhere = tempfile::tempdir().unwrap();
+        assert!(!in_folder(&elsewhere.path().join("data"), temp.path()));
+        assert!(!in_folder(&zip.join("missing/data"), temp.path()));
+    }
 
     fn access(explicit: bool, allow: bool, state: FolderState) -> DevAccess {
         dev_access(true, explicit, allow, || Ok(state)).unwrap()

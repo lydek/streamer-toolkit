@@ -90,7 +90,11 @@ pub fn host_failed(error: &HostError) -> String {
     format!("無法啟動本機服務，程式不會繼續執行：\n\n{reason}\n\n詳情記在資料夾 logs 的記錄檔。")
 }
 
+pub const OPENED_FROM_ZIP: &str = "請先把 zip 解壓縮，再開啟解壓縮出來的程式。\n\n直接從 zip 裡開啟時，設定與紀錄會存在 Windows 的暫存資料夾，之後會被刪除。";
+
 pub const APP_FAILED: &str = "無法啟動程式。詳情記在資料夾 logs 的記錄檔。";
+
+pub const CRASHED: &str = "程式發生錯誤，即將關閉，請重新開啟。\n\n詳情記在資料夾 logs 的記錄檔。";
 
 pub fn data_folder_unusable(dir: &str, error: &io::Error) -> String {
     let error = io_reason(error);
