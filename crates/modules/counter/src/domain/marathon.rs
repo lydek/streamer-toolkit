@@ -3,10 +3,14 @@
 //! while live and not paused.
 
 use toolkit_core::events::AlertKind;
-use toolkit_core::time::Timestamp;
+use toolkit_core::time::{SignedDuration, Timestamp};
 
 const MINUTE_MS: i64 = 60_000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;
+
+/// Live is said about once a minute. After this long without it (no network, the computer asleep, signed out of
+/// Twitch), whether the stream stayed live is not known any more.
+const UNSEEN_MAX_MS: i64 = 10 * MINUTE_MS;
 
 /// The most minutes one sub or 100 bits may add, and the longest cap, in hours (a week).
 pub(crate) const MINUTES_MAX: u32 = 24 * 60;
@@ -43,9 +47,10 @@ impl Default for MarathonOptions {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Marathon {
-    /// As of `anchor`.
+    /// What is left if nothing since `anchor` counts.
     pub remaining_ms: i64,
-    /// When `remaining_ms` was last worked out; while live, the last time the toolkit saw the stream live.
+    /// Where counting goes on from if the stream stayed live: the last time the toolkit saw it live, or later when a
+    /// change since met 0 or the cap ([`Self::change`]).
     pub anchor: Timestamp,
     /// Paused by hand; a stream starting never clears it.
     pub paused: bool,
@@ -75,16 +80,33 @@ impl Marathon {
             .max(0)
     }
 
+    /// What is left at `now` if the time since the anchor counts.
+    fn left(&self, now: Timestamp) -> i64 {
+        (self.remaining_ms - self.since_anchor(now)).max(0)
+    }
+
     /// Counts down from the anchor to `now` when `counting`, then moves the anchor to `now`.
-    pub(crate) fn settle(&mut self, now: Timestamp, counting: bool) {
+    fn settle(&mut self, now: Timestamp, counting: bool) {
         if counting {
-            self.remaining_ms = (self.remaining_ms - self.since_anchor(now)).max(0);
+            self.remaining_ms = self.left(now);
         }
         self.anchor = now;
     }
 
+    /// Changes the remaining time before it is known whether the time since the anchor counts. Both answers are worked
+    /// out, since 0 and the cap cut them differently, and kept as one: the anchor moves so that the time since it is
+    /// the difference between the two.
+    fn change(&mut self, now: Timestamp, change: impl Fn(&mut Self)) {
+        let mut counted = self.clone();
+        counted.settle(now, !self.paused);
+        change(&mut counted);
+        change(self);
+        let difference = self.remaining_ms - counted.remaining_ms;
+        self.anchor = now - SignedDuration::from_millis(difference);
+    }
+
     /// Adds (or with a negative `ms`, takes) time, staying between 0 and the cap.
-    pub(crate) fn add_ms(&mut self, ms: i64) {
+    fn add_ms(&mut self, ms: i64) {
         self.remaining_ms = (self.remaining_ms.saturating_add(ms)).clamp(0, self.cap_ms());
     }
 
@@ -120,112 +142,99 @@ pub(crate) enum Seen {
     Offline,
 }
 
-/// The clock: the marathon and what the toolkit has seen of the stream.
+/// The clock: the marathon and what the toolkit has seen of the stream. The marathon is as of the last status, and a read
+/// changes nothing in it: only the next status says whether the time since then counts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Clock {
     pub(crate) marathon: Marathon,
     pub(crate) seen: Seen,
-    /// Before the first status: time added beyond the cap that the closed time may still make room for, at most that
-    /// closed time. Kept in memory only; a restart before the first status drops it.
-    over_cap_ms: i64,
+    /// When a status last said live, while `seen` is `Live`.
+    seen_at: Timestamp,
 }
 
 impl Clock {
     pub(crate) fn new(marathon: Marathon) -> Self {
         Self {
+            seen_at: marathon.anchor,
             marathon,
             seen: Seen::Unknown,
-            over_cap_ms: 0,
         }
     }
 
-    /// Counting down now.
-    pub(crate) fn running(&self) -> bool {
-        self.seen == Seen::Live && !self.marathon.paused && self.marathon.remaining_ms > 0
+    fn counting(&self) -> bool {
+        self.seen == Seen::Live && !self.marathon.paused
     }
 
-    /// Before the first status the anchor stays: it is the last time the stream was seen live, which the first
-    /// status still needs to count the time the toolkit was closed.
-    pub(crate) fn settle(&mut self, now: Timestamp) {
-        if self.seen == Seen::Unknown {
-            return;
+    /// Too long without a status, the clock is as after a restart: the stream may have ended meanwhile.
+    fn doubt(&mut self, now: Timestamp) {
+        if self.seen == Seen::Live && (now - self.seen_at).as_millis() > i128::from(UNSEEN_MAX_MS) {
+            self.seen = Seen::Unknown;
         }
-        let counting = self.running();
-        self.marathon.settle(now, counting);
+    }
+
+    /// The marathon as it stands at `now`, and whether it is counting down.
+    pub(crate) fn look(&mut self, now: Timestamp) -> (Marathon, bool) {
+        self.doubt(now);
+        let mut shown = self.marathon.clone();
+        shown.settle(now, self.counting());
+        let running = self.counting() && shown.remaining_ms > 0;
+        (shown, running)
     }
 
     /// A live status for `session`, which started at `started_at`. The same stream counts since the anchor (also
     /// after a restart, as the stream stayed live), unless the toolkit saw it go offline since; a new stream counts
     /// from its start. A manual pause stays.
     pub(crate) fn live(&mut self, session: &str, started_at: Timestamp, now: Timestamp) {
-        let over = std::mem::take(&mut self.over_cap_ms);
         let m = &mut self.marathon;
         let same = m.session.as_deref() == Some(session);
-        let counted = match (same, self.seen) {
-            (true, Seen::Offline) => false,
-            (true, _) => true,
-            (false, _) => {
-                m.anchor = m.anchor.max(started_at);
-                true
-            }
-        };
-        let counting = counted && !m.paused;
-        if counting && same {
-            // What the closed time takes makes room under the cap for time held over it. A new stream counts only
-            // from its start, so the closed time that made room for it is not taken: nothing held comes back.
-            m.remaining_ms += over;
+        if !same {
+            m.anchor = m.anchor.max(started_at);
         }
-        m.settle(now, counting);
-        m.remaining_ms = m.remaining_ms.min(m.cap_ms());
+        let counted = !(same && self.seen == Seen::Offline);
+        m.settle(now, counted && !m.paused);
         m.session = Some(session.to_owned());
         self.seen = Seen::Live;
+        self.seen_at = now;
     }
 
-    /// An offline status: counts up to now if the toolkit saw the stream live, otherwise only up to the anchor (the
-    /// last time it saw it live, before it was closed).
+    /// An offline status: counts up to now if the toolkit saw the stream live a moment ago, otherwise only up to the
+    /// last time it did.
     pub(crate) fn offline(&mut self, now: Timestamp) {
-        self.over_cap_ms = 0;
-        self.settle(now);
+        self.doubt(now);
+        if self.seen == Seen::Live {
+            self.marathon.settle(now, self.counting());
+        }
         self.seen = Seen::Offline;
     }
 
-    /// A pause or resume before the first status gives up the time the toolkit was closed: whether the stream
-    /// stayed live is not known yet, so none of it is counted.
+    /// A pause or resume while it is not known whether the stream is live gives up the time since the last status:
+    /// none of it is counted.
     pub(crate) fn pause(&mut self, paused: bool, now: Timestamp) {
-        if self.seen == Seen::Unknown {
-            self.over_cap_ms = 0;
-            self.marathon.settle(now, false);
-        }
-        self.settle(now);
+        self.doubt(now);
+        self.marathon.settle(now, self.counting());
         self.marathon.paused = paused;
     }
 
-    /// Before the first status, time added to a clock already at 0 starts from now: the closed time had nothing
-    /// left to take, so it never takes from what is added. Otherwise the closed time may still be taken, so what goes
-    /// over the cap is held (up to that closed time) until the first status says how much of it there is room for.
+    /// Adds (or with a negative `ms`, takes) time.
     pub(crate) fn add(&mut self, ms: i64, now: Timestamp) {
-        let m = &mut self.marathon;
-        if self.seen == Seen::Unknown && m.remaining_ms > 0 && !m.paused {
-            // Time taken comes off what is shown; what is held only ever grows by what the cap cut off.
-            let total = m.remaining_ms.saturating_add(ms).max(0);
-            m.remaining_ms = total.min(m.cap_ms());
-            self.over_cap_ms = (self.over_cap_ms + total - m.remaining_ms).min(m.since_anchor(now));
-            return;
+        self.doubt(now);
+        // Down to 0 on screen: what is added starts from there, whatever the next status says.
+        if self.counting() && self.marathon.left(now) == 0 {
+            self.marathon.settle(now, true);
         }
-        if self.seen == Seen::Unknown && m.remaining_ms == 0 {
-            // The closed time so far is given up, and with it what was held for it.
-            self.over_cap_ms = 0;
-            m.settle(now, false);
-        }
-        self.settle(now);
-        self.marathon.add_ms(ms);
+        self.marathon.change(now, |m| m.add_ms(ms));
+    }
+
+    /// The options, keeping the remaining time under the new cap.
+    pub(crate) fn set_options(&mut self, options: MarathonOptions, now: Timestamp) {
+        self.doubt(now);
+        self.marathon.change(now, |m| m.set_options(options));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use toolkit_core::time::SignedDuration;
 
     fn at(min: i64) -> Timestamp {
         "2026-11-21T10:00:00Z".parse::<Timestamp>().unwrap() + SignedDuration::from_mins(min)
@@ -244,6 +253,11 @@ mod tests {
 
     fn minutes(c: &Clock) -> i64 {
         c.marathon.remaining_ms / MINUTE_MS
+    }
+
+    /// Counting down as of the last status or change.
+    fn running(c: &Clock) -> bool {
+        c.counting() && c.marathon.remaining_ms > 0
     }
 
     #[test]
@@ -313,32 +327,33 @@ mod tests {
         c.add(-500 * MINUTE_MS, at(0));
         assert_eq!(minutes(&c), 0, "never below 0");
         c.add(90 * MINUTE_MS, at(0));
-        c.marathon.set_options(MarathonOptions {
+        let lower = MarathonOptions {
             max_hours: 1,
             ..c.marathon.options
-        });
+        };
+        c.set_options(lower, at(0));
         assert_eq!(minutes(&c), 60, "a lower cap trims it");
     }
 
     #[test]
     fn it_counts_down_only_while_live_and_not_paused() {
         let mut c = clock(60);
-        c.settle(at(10));
+        c.look(at(10));
         assert_eq!(minutes(&c), 60, "not live yet");
         c.live("s1", at(10), at(10));
         c.live("s1", at(10), at(20));
         assert_eq!(minutes(&c), 50);
-        assert!(c.running());
+        assert!(running(&c));
         c.offline(at(25));
         assert_eq!(minutes(&c), 45);
-        c.settle(at(40));
+        c.look(at(40));
         assert_eq!(minutes(&c), 45, "offline");
 
         // A manual pause stays when the next stream starts.
         c.pause(true, at(40));
         c.live("s2", at(50), at(50));
         c.live("s2", at(50), at(70));
-        assert_eq!((minutes(&c), c.running()), (45, false));
+        assert_eq!((minutes(&c), running(&c)), (45, false));
         c.pause(false, at(70));
         c.live("s2", at(50), at(75));
         assert_eq!(minutes(&c), 40);
@@ -364,7 +379,7 @@ mod tests {
         let mut restarted = Clock::new(saved);
         restarted.offline(at(40));
         assert_eq!(minutes(&restarted), 50);
-        restarted.settle(at(90));
+        restarted.look(at(90));
         assert_eq!(minutes(&restarted), 50);
     }
 
@@ -376,7 +391,7 @@ mod tests {
         c.live("s1", at(0), at(10));
         let saved = c.marathon.clone();
         let mut restarted = Clock::new(saved.clone());
-        restarted.settle(at(40));
+        restarted.look(at(40));
         restarted.add(5 * MINUTE_MS, at(42));
         assert_eq!(restarted.marathon.anchor, at(10));
         restarted.live("s1", at(0), at(45));
@@ -388,13 +403,13 @@ mod tests {
 
         // A new stream counts from its start, also after a read.
         let mut restarted = Clock::new(saved.clone());
-        restarted.settle(at(40));
+        restarted.look(at(40));
         restarted.live("s2", at(50), at(55));
         assert_eq!(minutes(&restarted), 45);
 
         // Offline at the first status: nothing counted.
         let mut restarted = Clock::new(saved.clone());
-        restarted.settle(at(40));
+        restarted.look(at(40));
         restarted.offline(at(41));
         assert_eq!(minutes(&restarted), 50);
 
@@ -412,7 +427,7 @@ mod tests {
         paused.pause(true, at(10));
         let mut restarted = Clock::new(paused.marathon);
         restarted.live("s1", at(0), at(40));
-        assert_eq!((minutes(&restarted), restarted.running()), (50, false));
+        assert_eq!((minutes(&restarted), running(&restarted)), (50, false));
 
         // Paused and resumed before the first status: the closed time is given up, counting resumes from there.
         let mut restarted = Clock::new(saved);
@@ -498,12 +513,170 @@ mod tests {
     }
 
     #[test]
+    fn a_long_time_without_a_status_counts_only_if_the_same_stream_stayed_live() {
+        // Last seen live at 10; then no network until 100, with the page read and 5 minutes added meanwhile.
+        let mut c = clock(100);
+        c.live("s1", at(0), at(0));
+        c.live("s1", at(0), at(10));
+        c.look(at(40));
+        c.add(5 * MINUTE_MS, at(50));
+        assert_eq!((minutes(&c), running(&c)), (95, false));
+
+        let mut ended = c.clone();
+        ended.offline(at(100));
+        assert_eq!(minutes(&ended), 95);
+        let mut same = c.clone();
+        same.live("s1", at(0), at(100));
+        assert_eq!((minutes(&same), running(&same)), (5, true));
+        let mut next = c.clone();
+        next.live("s2", at(80), at(100));
+        assert_eq!(minutes(&next), 75);
+
+        // The status that ends it comes first, with nothing read in between.
+        let mut c = clock(100);
+        c.live("s1", at(0), at(10));
+        c.offline(at(100));
+        assert_eq!(minutes(&c), 100 - 10);
+        // Read, and 40 minutes added at a cap of 2 hours, before 10 minutes were over: what that took comes back too.
+        let mut c = clock(100);
+        c.live("s1", at(0), at(10));
+        assert_eq!(c.look(at(19)).0.remaining_ms, 81 * MINUTE_MS);
+        c.add(40 * MINUTE_MS, at(20));
+        assert_eq!(minutes(&c), 120);
+        let mut ended = c.clone();
+        ended.offline(at(100));
+        assert_eq!(minutes(&ended), 120);
+        c.live("s1", at(0), at(100));
+        assert_eq!(minutes(&c), 40);
+        // Paused from 12 to 18: only that part is certain, and the pause itself is never counted.
+        let mut c = clock(100);
+        c.live("s1", at(0), at(10));
+        c.pause(true, at(12));
+        c.pause(false, at(18));
+        c.look(at(19));
+        let mut ended = c.clone();
+        ended.offline(at(100));
+        assert_eq!(minutes(&ended), 88);
+        c.live("s1", at(0), at(50));
+        assert_eq!(minutes(&c), 88 - 32);
+        // Used up and added to, or emptied by hand: what was taken before that stays taken.
+        let mut c = clock(15);
+        c.live("s1", at(0), at(10));
+        c.add(30 * MINUTE_MS, at(17));
+        c.offline(at(100));
+        assert_eq!(minutes(&c), 30);
+        let mut c = clock(15);
+        c.live("s1", at(0), at(10));
+        c.add(-10 * MINUTE_MS, at(12));
+        c.offline(at(100));
+        assert_eq!(minutes(&c), 0);
+        // Paused and resumed meanwhile: that time is given up, as before the first status.
+        let mut c = clock(100);
+        c.live("s1", at(0), at(10));
+        c.pause(true, at(60));
+        c.pause(false, at(61));
+        c.live("s1", at(0), at(70));
+        assert_eq!(minutes(&c), 100 - 10 - 9);
+    }
+
+    #[test]
+    fn changes_without_a_status_come_out_as_if_it_had_been_there() {
+        // 5 minutes left at the last status: used up at 5, and 30 minutes added, each minute until 30.
+        for added in 6..30 {
+            let mut c = clock(5);
+            c.live("s1", at(0), at(0));
+            c.look(at(4));
+            c.add(30 * MINUTE_MS, at(added));
+            c.live("s1", at(0), at(added + 1));
+            assert_eq!(minutes(&c), 29, "added at {added}");
+        }
+        // The cap lowered to an hour at 9 or 30, with 100 left at 0: trimmed then, and counted on from there.
+        for (lowered, left) in [(9, 59), (30, 59), (60, 39)] {
+            let mut c = clock(100);
+            c.live("s1", at(0), at(0));
+            let lower = MarathonOptions {
+                max_hours: 1,
+                ..c.marathon.options
+            };
+            c.set_options(lower, at(lowered));
+            let mut ended = c.clone();
+            c.live("s1", at(0), at(lowered + 1));
+            assert_eq!(minutes(&c), left, "lowered at {lowered}");
+            ended.offline(at(100));
+            assert_eq!(minutes(&ended), 60);
+        }
+        // Any order of reads, changes and restarts: the same stream still live gives what a clock that saw every minute
+        // has.
+        let mut seed: u32 = 7;
+        let mut next = |below: u32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            i64::from((seed >> 16) % below)
+        };
+        for _ in 0..2000 {
+            let mut c = clock(next(121));
+            c.live("s1", at(0), at(0));
+            let (mut left, mut now) = (minutes(&c), 0);
+            for _ in 0..next(6) {
+                let later = next(25);
+                now += later;
+                left = (left - later).max(0);
+                match next(4) {
+                    0 => drop(c.look(at(now))),
+                    1 => c = Clock::new(c.marathon.clone()),
+                    2 => {
+                        let hours = u32::try_from(next(3) + 1).unwrap();
+                        let options = MarathonOptions {
+                            max_hours: hours,
+                            ..c.marathon.options
+                        };
+                        c.set_options(options, at(now));
+                        left = left.min(i64::from(hours) * 60);
+                    }
+                    _ => {
+                        let added = next(120) - 50;
+                        c.add(added * MINUTE_MS, at(now));
+                        left =
+                            (left + added).clamp(0, i64::from(c.marathon.options.max_hours) * 60);
+                    }
+                }
+                assert!((left..=180).contains(&minutes(&c)));
+            }
+            c.live("s1", at(0), at(now + 1));
+            assert_eq!(minutes(&c), (left - 1).max(0));
+        }
+    }
+
+    #[test]
+    fn a_read_changes_nothing_the_next_status_says() {
+        let after = |read: Option<i64>, status: &dyn Fn(&mut Clock)| {
+            let mut c = clock(100);
+            c.live("s1", at(0), at(0));
+            if let Some(read) = read {
+                c.look(at(read));
+            }
+            status(&mut c);
+            minutes(&c)
+        };
+        for read in [None, Some(8), Some(15)] {
+            // Another stream from 9, seen at 20; s1 is only known live at 0.
+            assert_eq!(after(read, &|c| c.live("s2", at(9), at(20))), 89);
+            // Offline long after, and offline once the toolkit was started again.
+            assert_eq!(after(read, &|c| c.offline(at(40))), 100);
+            let restarted = after(read, &|c| {
+                *c = Clock::new(c.marathon.clone());
+                c.offline(at(9));
+            });
+            assert_eq!(restarted, 100);
+        }
+    }
+
+    #[test]
     fn it_stops_at_zero() {
         let mut c = clock(5);
         c.live("s1", at(0), at(0));
         c.live("s1", at(0), at(20));
-        assert_eq!((c.marathon.remaining_ms, c.running()), (0, false));
+        assert_eq!((c.marathon.remaining_ms, running(&c)), (0, false));
         c.add(10 * MINUTE_MS, at(20));
-        assert!(c.running(), "added time runs again while live");
+        assert!(running(&c), "added time runs again while live");
     }
 }

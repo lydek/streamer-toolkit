@@ -94,6 +94,8 @@
             <Button :label="t('counter.cancel')" text @click="closeAddViewer" />
           </div>
         </form>
+        <LoadFailed v-if="viewersFailed" :message="viewersFailed" @retry="loadViewerCounters" />
+        <p v-else-if="!viewerCounters">{{ t('app.loading') }}</p>
         <div v-if="viewerCounters" class="tbl-wrap viewer-wrap">
           <ShownList v-if="viewerCounters.length" ref="viewerList" v-slot="{ items }" :items="viewerCounters" head-class="tbl-top" :label="t('counter.viewers.searchCounters')" :text="(c) => c.name">
           <table class="table">
@@ -150,6 +152,7 @@ const toast = useToast()
 const live = useLiveEvents()
 const counters = shallowRef<Schemas['CounterBody'][]>()
 const failed = ref('')
+const viewersFailed = ref('')
 const newName = ref('')
 const newCommand = ref('')
 const busy = ref(false)
@@ -232,13 +235,15 @@ async function closeAddViewer() {
   addViewerBtn.value?.$el.focus()
 }
 
+const loadReason = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : t('counter.loadFailed'))
+
 const load = latestOnly(
   () => api(client.GET('/api/admin/counters')),
   (list) => {
     counters.value = list
     failed.value = ''
   },
-  (e) => (failed.value = e instanceof ApiError ? errorMessage(e.code) : t('counter.loadFailed')),
+  (e) => (failed.value = loadReason(e)),
 )
 
 async function create() {
@@ -264,8 +269,11 @@ async function create() {
 
 const loadViewerCounters = latestOnly(
   () => api(client.GET('/api/admin/counters/viewers')),
-  (list) => (viewerCounters.value = list),
-  report,
+  (list) => {
+    viewerCounters.value = list
+    viewersFailed.value = ''
+  },
+  (e) => (viewersFailed.value = loadReason(e)),
 )
 
 async function createViewerCounter() {

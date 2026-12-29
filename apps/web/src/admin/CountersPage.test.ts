@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import Menu from 'openvue/menu'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import { counterTile } from './counters'
 import CounterRow from './CounterRow.vue'
@@ -194,6 +194,25 @@ describe('CountersPage', () => {
     expect(document.activeElement?.closest('[data-id]')?.getAttribute('data-id')).toBe('c2')
     await wrapper.get('#counters-tab-viewers').trigger('click')
     expect([panel('global').style.display, panel('viewers').style.display]).toEqual(['none', ''])
+  })
+
+  it('says in place why the viewer counters cannot be read, and reads them again', async () => {
+    let broken = true
+    const read = get.getMockImplementation() as (path: string, init?: never) => unknown
+    get.mockImplementation((path: string, init?: never) =>
+      broken && path === '/api/admin/counters/viewers'
+        ? Promise.resolve({ error: { code: 'counter.storage_failed' }, response: new Response(null, { status: 503 }) })
+        : read(path, init),
+    )
+    const wrapper = await page()
+    const panel = wrapper.get('section[aria-labelledby="counters-tab-viewers"]')
+    expect(panel.get('.load-failed span').text()).toBe(errorMessage('counter.storage_failed'))
+    expect(toastAdd).not.toHaveBeenCalled()
+    broken = false
+    await panel.get('.load-failed button').trigger('click')
+    await flushPromises()
+    expect(panel.find('.load-failed').exists()).toBe(false)
+    expect(panel.text()).toContain('猜中死亡次數')
   })
 
   it('shows a long list ten a page, and searches it by name or command', async () => {
