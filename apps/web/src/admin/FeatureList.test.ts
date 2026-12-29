@@ -41,7 +41,10 @@ describe('FeatureList', () => {
       [category('chatroom'), [name('chat'), name('chatFilter')]],
       [category('bot'), [name('bot')]],
     ])
-    expect(sections('viewers')[2]).toEqual([category('raids'), [name('shoutouts'), name('credits'), name('raids')]])
+    expect(sections('viewers').slice(1)).toEqual([
+      [category('raids'), [name('shoutouts'), name('credits'), name('raids')]],
+      [category('leaderboard'), [name('leaderboard')]],
+    ])
   })
 
   it('counts the rows each group and the whole list show, always-on features as on', () => {

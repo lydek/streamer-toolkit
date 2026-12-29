@@ -36,7 +36,13 @@ export function feedResult(item: FeedItem): string {
   return t('feed.result', { what, outcome: r.reason ? t('feed.because', { outcome, reason: t(`feed.reason.${r.reason}`) }) : outcome })
 }
 
-/** The home tile's line: how many, and the latest. */
+const NOT_SHOWN: Schemas['FeedOutcome'][] = ['sound_missing', 'off_air', 'declined', 'queue_full']
+
+/** The alert to offer a replay of: one that did not play as it should, unless the streamer stopped it. Sounds, cards and
+ *  videos have no replay. */
+export const alertToReplay = (item: FeedItem) =>
+  item.event.kind === 'alert' && item.result?.triggered === 'alert' && NOT_SHOWN.includes(item.result.outcome) ? item.id : null
+
 /** The Host lists at most this many feed items. */
 const FEED_MAX = 50
 

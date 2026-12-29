@@ -160,6 +160,9 @@ pub struct ReviewView {
     score: u8,
     /// Requested with channel points: skipping it refunds them, unless the reward skips the queue on Twitch.
     points: bool,
+    /// Twitch's ID of that redemption, as in the home page's event feed.
+    #[schema(required)]
+    redemption_id: Option<String>,
     /// RFC 3339.
     requested_at: String,
 }
@@ -172,6 +175,7 @@ impl From<(Review, Option<Song>)> for ReviewView {
             viewer: r.viewer_name,
             score: if song.is_some() { r.score } else { 0 },
             points: r.redemption.is_some(),
+            redemption_id: r.redemption.map(|r| r.id),
             song: song.map(|s| SuggestedSong {
                 id: s.id,
                 title: s.title,

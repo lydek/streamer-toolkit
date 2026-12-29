@@ -67,10 +67,10 @@ export const FEATURES: Feature[] = [
   { id: 'imageSizes', group: 'media', icon: 'pi pi-image', pages: ['/image-sizes'], fixed: true },
   { id: 'viewers', group: 'viewers', icon: 'pi pi-users', pages: ['/viewers'], module: 'viewers', scopes: ['moderation:read', 'channel:read:vips'] },
   { id: 'roles', group: 'viewers', icon: 'pi pi-tags', pages: ['/roles'], requires: ['viewers'], module: 'roles' },
-  { id: 'leaderboard', group: 'viewers', icon: 'pi pi-trophy', pages: ['/leaderboard'], fixed: true },
   { id: 'shoutouts', group: 'viewers', icon: 'pi pi-video', pages: ['/shoutouts'], module: 'clips', scopes: [SCOPES.shoutouts] },
   { id: 'credits', group: 'viewers', icon: 'pi pi-list', pages: ['/credits'], fixed: true },
   { id: 'raids', group: 'viewers', icon: 'pi pi-send', pages: ['/raids'], module: 'raids', scopes: [SCOPES.raids, SCOPES.follows] },
+  { id: 'leaderboard', group: 'viewers', icon: 'pi pi-trophy', pages: ['/leaderboard'], fixed: true },
 ]
 
 /** On: always-on, or a built feature whose module is enabled. A feature not built yet is never on. */

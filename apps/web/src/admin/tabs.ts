@@ -191,7 +191,6 @@ export const GROUPS: TabGroup[] = [
         { path: '/roles', label: 'pages.roles.name', icon: 'pi pi-tags' },
       ],
     },
-    { id: 'leaderboard', icon: 'pi pi-trophy', pages: [{ path: '/leaderboard', label: 'pages.leaderboard.name', icon: 'pi pi-trophy' }] },
     {
       id: 'raids',
       icon: 'pi pi-send',
@@ -201,6 +200,7 @@ export const GROUPS: TabGroup[] = [
         { path: '/credits', label: 'pages.credits.name', icon: 'pi pi-list' },
       ],
     },
+    { id: 'leaderboard', icon: 'pi pi-trophy', pages: [{ path: '/leaderboard', label: 'pages.leaderboard.name', icon: 'pi pi-trophy' }] },
   ]),
 ]
 
