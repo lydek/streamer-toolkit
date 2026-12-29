@@ -2288,14 +2288,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Which browser source `DELETE /api/admin/obs/sources/extra` would leave for an overlay and which would go, to confirm
+         *     first: a source that goes takes its size, custom CSS and filters with it, and OBS cannot bring it back.
+         */
+        get: operations["extra_sources"];
         put?: never;
         post?: never;
         /**
-         * Leaves one browser source for an overlay that has several, and answers with its name. The others' items go; in a
-         *     scene that showed the overlay only through one of them, the source left takes its place. OBS drops a source with
-         *     its last item. Groups are never edited: 409 `obs.extra_in_group` when more than one of the sources is in one, and
-         *     nothing changes. A failure part way leaves the rest as it was; asking again finishes it.
+         * Leaves one browser source (`keep`) of those named for an overlay. The others' items go; in a scene that showed the
+         *     overlay only through one of them, the source left takes its place. OBS drops a source with its last item. Groups are
+         *     never edited: 409 `obs.extra_in_group` when a source that would go is in one, and nothing changes. A failure part way
+         *     leaves the rest as it was; asking again finishes it.
          */
         delete: operations["remove_extra_sources"];
         options?: never;
@@ -6466,6 +6470,15 @@ export interface components {
         };
         /** @enum {string} */
         DockSide: "left" | "right";
+        /** @description What was confirmed, as `GET /api/admin/obs/sources/extra` named it. */
+        DropExtrasBody: {
+            /** @description The source to leave, also when another scene is on air by now. */
+            keep: string;
+            /** @description The overlay's path and query, as in `GET /api/admin/obs/sources`. */
+            overlay: string;
+            /** @description The sources to take out. One that shows the overlay but is not named, such as one added in OBS since, stays. */
+            remove: string[];
+        };
         /**
          * @description Body of the errors admin handlers return: a stable `<area>.<reason>` code the admin UI translates.
          *     The missing-token 401 has an empty body, and malformed JSON gets axum's plain-text rejection.
@@ -6490,6 +6503,11 @@ export interface components {
         };
         /** @enum {string} */
         ExternalService: "twitch" | "obs";
+        /** @description What removing an overlay's extra sources would do, by the sources' names in OBS. */
+        ExtraSources: {
+            kept: string;
+            removed: string[];
+        };
         /** @description A step an apply could not do; the others were done. */
         FailedStep: {
             /** @description An error code (`errors.<code>`). */
@@ -6838,10 +6856,6 @@ export interface components {
              * @description Degrees clockwise around its align point, 0-360.
              */
             rotation: number;
-        };
-        KeptSource: {
-            /** @description The browser source left, by its name in OBS. */
-            kept: string;
         };
         KeyShift: {
             /**
@@ -16218,7 +16232,7 @@ export interface operations {
             };
         };
     };
-    remove_extra_sources: {
+    extra_sources: {
         parameters: {
             query: {
                 /** @description The overlay's path and query, as in `GET /api/admin/obs/sources`. */
@@ -16235,8 +16249,61 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KeptSource"];
+                    "application/json": components["schemas"]["ExtraSources"];
                 };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_extra_sources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DropExtrasBody"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: {
                 headers: {

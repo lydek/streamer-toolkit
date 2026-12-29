@@ -111,7 +111,11 @@ async fn switching_scenes_and_editing_sources_come_back_as_events() {
     })
     .await;
 
-    c.control.add_source("Break", "Camera").await.unwrap();
+    let connection = c.control.connection().unwrap();
+    c.control
+        .add_source(&connection, "Break", "Camera")
+        .await
+        .unwrap();
     until(&mut c.state, "the new item", |s| {
         items(s, "Break") == ["Camera", "Logo"]
     })
@@ -137,7 +141,6 @@ async fn switching_scenes_and_editing_sources_come_back_as_events() {
     })
     .await;
 
-    let connection = c.control.connection().unwrap();
     c.control
         .remove_item(&connection, "Break", camera)
         .await
@@ -149,6 +152,7 @@ async fn switching_scenes_and_editing_sources_come_back_as_events() {
 
     c.control
         .create_browser_source(
+            &connection,
             "Live",
             "Alerts",
             "http://127.0.0.1:47811/overlay/alerts/",

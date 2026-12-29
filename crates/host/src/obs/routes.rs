@@ -9,7 +9,7 @@ use axum::{
     extract::State,
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{delete, get, put},
+    routing::{get, put},
 };
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
@@ -25,7 +25,9 @@ use utoipa::ToSchema;
 use super::{
     ObsLink,
     events::ObsStatusPayload,
-    overlay_sources::{add_overlay, overlay_sources, remove_extra_sources, remove_overlay},
+    overlay_sources::{
+        add_overlay, extra_sources, overlay_sources, remove_extra_sources, remove_overlay,
+    },
 };
 use crate::admin::{ErrorBody, error};
 
@@ -60,7 +62,10 @@ pub(crate) fn routes(link: Arc<ObsLink>) -> Router {
                 .post(add_overlay)
                 .delete(remove_overlay),
         )
-        .route("/api/admin/obs/sources/extra", delete(remove_extra_sources))
+        .route(
+            "/api/admin/obs/sources/extra",
+            get(extra_sources).delete(remove_extra_sources),
+        )
         .with_state(link)
 }
 

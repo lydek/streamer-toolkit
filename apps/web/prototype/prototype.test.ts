@@ -58,9 +58,9 @@ describe('page fakes', () => {
 
   it('hands a handler the body of a DELETE too', async () => {
     const seen: unknown[] = []
-    register({ a: { default: { '/api/admin/obs/sources/extra': { delete: (_id, body) => (seen.push(body), { kept: 'Wheel' }) } } } })
+    register({ a: { default: { '/api/admin/obs/sources/extra': { delete: (_id, body) => void seen.push(body) } } } })
     const body = { overlay: '/overlay/wheel/', keep: 'Wheel', remove: ['Wheel 2'] }
-    expect((await ask('DELETE', '/api/admin/obs/sources/extra', body))?.status).toBe(200)
+    expect((await ask('DELETE', '/api/admin/obs/sources/extra', body))?.status).toBe(204)
     expect(seen).toEqual([body])
   })
 

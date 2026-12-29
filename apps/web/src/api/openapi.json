@@ -7727,12 +7727,12 @@
       }
     },
     "/api/admin/obs/sources/extra": {
-      "delete": {
+      "get": {
         "tags": [
           "admin"
         ],
-        "summary": "Leaves one browser source for an overlay that has several, and answers with its name. The others' items go; in a\nscene that showed the overlay only through one of them, the source left takes its place. OBS drops a source with\nits last item. Groups are never edited: 409 `obs.extra_in_group` when more than one of the sources is in one, and\nnothing changes. A failure part way leaves the rest as it was; asking again finishes it.",
-        "operationId": "remove_extra_sources",
+        "summary": "Which browser source `DELETE /api/admin/obs/sources/extra` would leave for an overlay and which would go, to confirm\nfirst: a source that goes takes its size, custom CSS and filters with it, and OBS cannot bring it back.",
+        "operationId": "extra_sources",
         "parameters": [
           {
             "name": "overlay",
@@ -7749,11 +7749,67 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KeptSource"
+                  "$ref": "#/components/schemas/ExtraSources"
                 }
               }
             }
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Leaves one browser source (`keep`) of those named for an overlay. The others' items go; in a scene that showed the\noverlay only through one of them, the source left takes its place. OBS drops a source with its last item. Groups are\nnever edited: 409 `obs.extra_in_group` when a source that would go is in one, and nothing changes. A failure part way\nleaves the rest as it was; asking again finishes it.",
+        "operationId": "remove_extra_sources",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DropExtrasBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "400": {
             "content": {
               "application/json": {
@@ -20658,6 +20714,32 @@
           "right"
         ]
       },
+      "DropExtrasBody": {
+        "type": "object",
+        "description": "What was confirmed, as `GET /api/admin/obs/sources/extra` named it.",
+        "required": [
+          "overlay",
+          "keep",
+          "remove"
+        ],
+        "properties": {
+          "keep": {
+            "type": "string",
+            "description": "The source to leave, also when another scene is on air by now."
+          },
+          "overlay": {
+            "type": "string",
+            "description": "The overlay's path and query, as in `GET /api/admin/obs/sources`."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The sources to take out. One that shows the overlay but is not named, such as one added in OBS since, stays."
+          }
+        }
+      },
       "ErrorBody": {
         "type": "object",
         "description": "Body of the errors admin handlers return: a stable `<area>.<reason>` code the admin UI translates.\nThe missing-token 401 has an empty body, and malformed JSON gets axum's plain-text rejection.",
@@ -20713,6 +20795,25 @@
           "twitch",
           "obs"
         ]
+      },
+      "ExtraSources": {
+        "type": "object",
+        "description": "What removing an overlay's extra sources would do, by the sources' names in OBS.",
+        "required": [
+          "kept",
+          "removed"
+        ],
+        "properties": {
+          "kept": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "FailedStep": {
         "type": "object",
@@ -21815,18 +21916,6 @@
             "type": "number",
             "format": "float",
             "description": "Degrees clockwise around its align point, 0-360."
-          }
-        }
-      },
-      "KeptSource": {
-        "type": "object",
-        "required": [
-          "kept"
-        ],
-        "properties": {
-          "kept": {
-            "type": "string",
-            "description": "The browser source left, by its name in OBS."
           }
         }
       },
