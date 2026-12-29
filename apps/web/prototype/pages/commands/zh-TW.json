@@ -1,7 +1,0 @@
-{
-  "bot": {
-    "owners": { "music": "觀眾點播" },
-    "commands": { "en": "EN：{reply}" },
-    "account": { "refused": "上一則沒送出：聊天室僅限追隨者。把機器人設成管理員就能發言。" }
-  }
-}

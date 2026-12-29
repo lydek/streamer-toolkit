@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "route": "/chat-window",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/ChatWindowPage.vue"
-  }
-}

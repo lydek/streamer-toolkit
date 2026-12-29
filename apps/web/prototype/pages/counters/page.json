@@ -1,8 +1,0 @@
-{
-  "fate": "app",
-  "route": "/counters",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/CountersPage.vue",
-    "ViewerCounterRow.vue": "apps/web/src/admin/ViewerCounterRow.vue"
-  }
-}

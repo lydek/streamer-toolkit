@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "copies": {
-    "CheckinOutbox.vue": "apps/web/src/admin/CheckinOutbox.vue",
-    "CheckinDeductions.vue": "apps/web/src/admin/CheckinDeductions.vue"
-  }
-}

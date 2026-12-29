@@ -6,7 +6,7 @@ import { counterNames } from '../counters/fake'
 import { BRACES, VALUES, randomRange } from '../../../src/admin/varValues'
 
 type Schemas = components['schemas']
-type Command = Schemas['BotCommandView'] & { reply_en?: string }
+type Command = Schemas['BotCommandView']
 
 let count = 0
 const command = (name: string, reply: string, extra: Partial<Command> = {}): Command => ({
@@ -21,7 +21,7 @@ const command = (name: string, reply: string, extra: Partial<Command> = {}): Com
   ...extra,
 })
 let commands = [
-  command('discord', '歡迎加入 Discord：discord.gg/xxxx', { reply_en: 'Join our Discord: discord.gg/xxxx', viewer_cooldown_seconds: 300 }),
+  command('discord', '歡迎加入 Discord：discord.gg/xxxx', { viewer_cooldown_seconds: 300 }),
   command('歌單', '歌單在這裡：example.com/songs', { allowed: 'subscriber', cooldown_seconds: 60, enabled: false }),
   command('運勢', '{觀眾} 今天大吉！做什麼都很順，記得把握機會。', { more: ['{觀眾} 今天小吉，慢慢來，好事會自己找上門。', '{觀眾} 今天諸事不宜……那就留在聊天室陪主播吧。'] }),
 ]
@@ -135,8 +135,7 @@ export default {
       if (!old) return new Fail('bot.not_found', 404)
       if (commandInvalid(body)) return new Fail('bot.invalid', 400)
       if (taken(named(body).name, id)) return new Fail('commands.taken', 409)
-      // A rewritten reply drops its English line.
-      const next: Command = { ...named(body), id, reply_en: body.reply === old.reply ? old.reply_en : undefined }
+      const next: Command = { ...named(body), more: body.more ?? [], id }
       commands = commands.map((c) => (c.id === id ? next : c))
       return next
     },

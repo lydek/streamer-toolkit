@@ -3,5 +3,8 @@
   "route": "/alert-events",
   "copies": {
     "Page.vue": "apps/web/src/admin/AlertEventsPage.vue"
+  },
+  "ahead": {
+    "Page.vue": "Hype train, charity and shared chat alerts: the Host has no such alert kinds."
   }
 }

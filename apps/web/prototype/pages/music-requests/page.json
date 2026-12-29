@@ -3,5 +3,8 @@
   "route": "/music-requests",
   "copies": {
     "Page.vue": "apps/web/src/admin/MusicRequestsPage.vue"
+  },
+  "ahead": {
+    "Page.vue": "Viewer music requests: greyed out in the app."
   }
 }

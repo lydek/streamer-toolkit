@@ -2,8 +2,9 @@
   "fate": "app",
   "route": "/rewards",
   "copies": {
-    "Page.vue": "apps/web/src/admin/RewardsPage.vue",
-    "TakeoverDialog.vue": "apps/web/src/admin/TakeoverDialog.vue",
-    "RewardDialog.vue": "apps/web/src/admin/RewardDialog.vue"
+    "Page.vue": "apps/web/src/admin/RewardsPage.vue"
+  },
+  "ahead": {
+    "Page.vue": "Everything a reward does, in one drawer: the app has no such list."
   }
 }

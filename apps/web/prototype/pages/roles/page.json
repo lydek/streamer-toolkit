@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "route": "/roles",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/RolesPage.vue"
-  }
-}

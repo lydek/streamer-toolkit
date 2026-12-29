@@ -3,6 +3,7 @@
 import type { Schemas } from '../../../src/admin/api'
 import type { Handlers } from '../../contract'
 import { publish } from '../../world'
+import { modules, overlayCounts } from '../_shell/fake'
 import { at as pick, before, grow, line, name } from '../../many'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -22,18 +23,6 @@ let devices = grow(FIRST, 10, (i) => ({ ...FIRST[0]!, id: `many-${i}`, name: nam
 const setDevices = (next: Schemas['Device'][]) => {
   devices = next
   publish('console.devices', { devices })
-}
-/** What the console section's demo switches change. */
-export const demo = {
-  expired: false,
-  busy(on: boolean) {
-    const { port } = console_
-    console_ = { ...console_, status: on ? { state: 'failed', port, code: 'console.port_in_use' } : { state: 'listening', port } }
-  },
-  devices(kind: 'two' | 'none' | 'full') {
-    const full = Array.from({ length: 10 }, (_, i) => ({ ...FIRST[i % 2]!, id: `demo-${i}`, name: `裝置 ${i + 1}` }))
-    setDevices(kind === 'none' ? [] : kind === 'full' ? full : FIRST)
-  },
 }
 export function snapshot() {
   return { 'console.devices': [{ payload: { devices } }] }
@@ -59,12 +48,23 @@ export default {
   '/api/admin/console/devices': { get: () => devices, delete: () => setDevices([]) },
   '/api/admin/console/devices/{id}': { delete: (id) => setDevices(devices.filter((d) => d.id !== id)) },
   '/api/admin/console/pairing': {
-    post: () => ({ code: '48291736', expiresAt: new Date(Date.now() + (demo.expired ? 0 : 5 * 60_000)).toISOString() }),
+    post: () => ({ code: '48291736', expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() }),
     delete: () => {},
   },
   '/api/admin/diagnostics/connections': { get: () => connections },
   '/api/admin/diagnostics/logs': {
     get: (_, __, query) => LOG.filter((l) => RANK[l.level.toLowerCase()]! <= RANK[query?.get('level') ?? 'warn']!),
+  },
+  '/api/admin/diagnostics/report': {
+    get: () => ({
+      app_version: '0.1.0',
+      connections,
+      disabled_modules: modules.filter((m) => !m.enabled).map((m) => m.id),
+      generated_at: new Date().toISOString(),
+      log: LOG.map(({ at, level, target, code }) => ({ at, level, target, code })),
+      overlays: overlayCounts,
+      port: 47810,
+    }),
   },
   '/api/admin/performance': {
     get: () => ({

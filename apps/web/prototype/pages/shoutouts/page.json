@@ -1,7 +1,0 @@
-{
-  "fate": "app",
-  "route": "/shoutouts",
-  "copies": {
-    "Page.vue": "apps/web/src/admin/ShoutoutsPage.vue"
-  }
-}

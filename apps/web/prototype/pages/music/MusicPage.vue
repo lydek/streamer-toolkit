@@ -25,8 +25,10 @@
 
     <section v-if="part === 'player'" class="section rules-section" aria-labelledby="music-rules">
       <h2 id="music-rules" class="sr-only">{{ t('music.rules.heading') }}</h2>
+      <!-- Not editable while a switch is on its way, or before the new profile's rules are here. -->
       <SceneRules
         v-if="library"
+        :inert="profiles.busy || readAt !== profiles.switches || undefined"
         :rules="library.scene_rules"
         :playlists="library.playlists"
         :obs-scenes="live.obsState?.scenes.map((s) => s.name) ?? []"
@@ -44,7 +46,7 @@
       <ShownList ref="trackList" head-class="lib-head" :items="library?.tracks ?? []" :label="t('music.searchTracks')" :text="(track) => track.title">
       <template #head>
         <h2 id="music-library" class="sr-only">{{ t('music.library') }}</h2>
-        <span class="muted">{{ t('music.librarySummary', { n: library?.tracks.length ?? 0 }) }}</span>
+        <span v-if="library" class="muted">{{ t('music.librarySummary', { n: library.tracks.length }) }}</span>
       </template>
       <template #action>
           <FilePick
@@ -186,16 +188,16 @@ import FilePick from '../../../src/admin/FilePick.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { importMusic, measureUnmeasured, playingRule } from '../../../src/admin/music'
-import MusicPlayer from './MusicPlayer.vue'
+import MusicPlayer from '../../../src/admin/MusicPlayer.vue'
 import MusicRow from '../../../src/admin/MusicRow.vue'
 import { addOverlay, obsProblems, overlayRows, useObsSources } from '../../../src/admin/obsSources'
-import { latestOnly } from '../../../src/admin/latest'
 import { keepFocus } from '../../../src/admin/page'
 import PlaylistRow from '../../../src/admin/PlaylistRow.vue'
 import { playlistSaver } from '../../../src/admin/playlistSongs'
+import { useProfiles } from '../../../src/admin/profiles'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import ShownList from '../../../src/admin/ShownList.vue'
-import SceneRules from './SceneRules.vue'
+import SceneRules from '../../../src/admin/SceneRules.vue'
 import { addYoutube, isPlaylistOnly, videoOf, youtube, youtubeOf } from './youtube'
 import { vFilled } from '../../../src/admin/validity'
 import limits from '../../../src/api/limits.json'
@@ -309,11 +311,26 @@ async function addToScene() {
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 const report = (e: unknown) => toast.add(errorToast(message(e)))
 
-const load = latestOnly(
-  () => api(client.GET('/api/admin/music')),
-  (now) => {
+// The scene rules belong to the profile: a stale list must not be saved over the one just switched to.
+const profiles = useProfiles()
+/** The switch count the library on screen was read at. */
+const readAt = ref(profiles.switches)
+let reads = 0
+
+async function load() {
+  const mine = ++reads
+  const at = profiles.switches
+  try {
+    const now = await api(client.GET('/api/admin/music'))
+    if (mine !== reads) return
     library.value = now
+    readAt.value = at
     failed.value = ''
+  } catch (e) {
+    if (mine === reads) failed.value = e instanceof ApiError ? errorMessage(e.code) : t('music.loadFailed')
+  }
+}
+watch(() => profiles.switches, load)
 const save = playlistSaver(library, load, report)
 
 /** Loads the library, then measures the tracks without a length and shows them once saved. */

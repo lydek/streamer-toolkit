@@ -85,17 +85,16 @@ const scenes = new Map(SCENES.map((name) => [name, BASE.map(make)]))
 const obs = { live: '遊戲畫面', preview: '聊天', studio: false, transition: '淡入淡出 300 ms' }
 
 const SOUNDING = (name: string, list: string[]) => ({ name, global: false, scenes: list })
-// `kind` is the prototype's own: OBS names no kind for a global device, nor for a source no scene item shows.
-const inputs: (Schemas['Input'] & { kind?: string })[] = [
-  { name: '麥克風', kind: '麥克風', global: true, scenes: SCENES, volumeDb: -3, muted: false, monitor: 'off' },
-  { name: '桌面音訊', kind: '桌面音訊', global: true, scenes: SCENES, volumeDb: -12, muted: false, monitor: 'off' },
+const inputs: Schemas['Input'][] = [
+  { name: '麥克風', global: true, scenes: SCENES, volumeDb: -3, muted: false, monitor: 'off' },
+  { name: '桌面音訊', global: true, scenes: SCENES, volumeDb: -12, muted: false, monitor: 'off' },
   { ...SOUNDING('遊戲音訊', ['遊戲畫面', '遊戲畫面（小窗）', '比賽畫面', '測試用']), volumeDb: -18, muted: false, monitor: 'off' },
-  { ...SOUNDING('背景音樂', ['開場', '聊天', '畫畫', '休息中', '技術問題', '結尾', '結尾名單']), volumeDb: -22, muted: false, monitor: 'off', kind: '瀏覽器' },
+  { ...SOUNDING('背景音樂', ['開場', '聊天', '畫畫', '休息中', '技術問題', '結尾', '結尾名單']), volumeDb: -22, muted: false, monitor: 'off' },
   { ...SOUNDING('特效 Overlay', SCENES), volumeDb: -6, muted: false, monitor: 'monitor_and_output' },
-  { ...SOUNDING('音效', SCENES), kind: '瀏覽器', volumeDb: -8, muted: false, monitor: 'monitor_and_output' },
-  { ...SOUNDING('Discord', ['合作連線', '比賽畫面']), kind: '應用程式音訊', volumeDb: -10, muted: true, monitor: 'monitor_only' },
+  { ...SOUNDING('音效', SCENES), volumeDb: -8, muted: false, monitor: 'monitor_and_output' },
+  { ...SOUNDING('Discord', ['合作連線', '比賽畫面']), volumeDb: -10, muted: true, monitor: 'monitor_only' },
 ]
-inputs.push(...grow<(typeof inputs)[number]>([], 100, (i) => ({ ...SOUNDING(name(i + 8), SCENES), kind: '應用程式音訊', volumeDb: -6 - i, muted: i % 4 === 1, monitor: 'off' })))
+inputs.push(...grow<(typeof inputs)[number]>([], 100, (i) => ({ ...SOUNDING(name(i + 8), SCENES), volumeDb: -6 - i, muted: i % 4 === 1, monitor: 'off' })))
 const LEVELS = [-14, -16, -10, -8, -30, -40, -18]
 
 const itemOf = (i: Item): Schemas['SceneItem'] => ({

@@ -3,5 +3,8 @@
   "route": "/goals",
   "copies": {
     "Page.vue": "apps/web/src/admin/GoalsPage.vue"
+  },
+  "ahead": {
+    "Page.vue": "Goals: greyed out in the app."
   }
 }

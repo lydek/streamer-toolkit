@@ -1,9 +1,0 @@
-{
-  "songList": {
-    "coolingDown": "冷卻中",
-    "foundSure": "找到 {n} 部，最像「{title}」",
-    "foundUnsure": "沒有明確結果",
-    "sure": "有把握",
-    "pickVideo": "挑影片"
-  }
-}

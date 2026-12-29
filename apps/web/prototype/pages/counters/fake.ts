@@ -17,6 +17,9 @@ guesses.push(...grow<S['ViewerCountBody']>([], Infinity, (i) => count(person(i +
 viewerCounters = grow(viewerCounters, Infinity, (i) => ({ id: `wm${i}`, name: name(i), counts: Array.from({ length: Math.min(i * 3, 200) }, (_, j) => count(person(j), Math.max(1, 90 - j))) }))
 let next = 3
 
+/** What the viewer counters hold for one viewer. */
+export const countsOf = (user: string) => viewerCounters.flatMap((c) => c.counts.filter((x) => x.display_name === user).map((x) => ({ name: c.name, count: x.value })))
+
 const missing = () => new Fail('counter.not_found', 404)
 // The Host also answers `commands.taken` with the module and label; Fail carries only the code and status.
 const taken = (command: string, except?: string) =>

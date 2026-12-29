@@ -10,7 +10,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
-import { mockAdmin } from '../e2e/fixtures.ts'
 import { AUDIT_VIEWPORTS, collectLayoutIssues, collectPageStructure } from '../e2e/layoutChecks.ts'
 
 const here = import.meta.dirname
@@ -70,106 +69,6 @@ function readAppRoutes() {
   return { built: [...new Set(built)] }
 }
 
-const ALL_MODULES = [
-  'alerts', 'avatar', 'bgm', 'bot', 'chat', 'chat-filter', 'checkin', 'clips', 'counter', 'marathon',
-  'media', 'mic-avatar', 'mixer', 'polls', 'raids', 'redemption', 'rewards', 'roles', 'scene',
-  'screen-tools', 'singing-booth', 'songs', 'sound', 'stream-info', 'viewers', 'warnings',
-].map((id) => ({ id, enabled: true, closed: false }))
-
-const ALL_SCOPES = [
-  'user:read:chat', 'moderator:read:followers', 'channel:read:subscriptions', 'channel:read:redemptions',
-  'bits:read', 'channel:manage:broadcast', 'channel:manage:polls', 'channel:manage:predictions',
-  'channel:manage:redemptions', 'channel:read:vips', 'moderation:read', 'moderator:manage:chat_messages',
-  'moderator:manage:banned_users', 'moderator:manage:shoutouts', 'channel:manage:raids',
-  'user:read:follows', 'user:write:chat',
-]
-
-/** Installs a rich mock on the App page so every built page renders real content instead of FeatureOffPage or errors. */
-async function installAppMock(page) {
-  const obsState = {
-    scene: 'Game',
-    scenes: [
-      {
-        name: 'Game',
-        items: [
-          { id: 1, source: '特效 Overlay', kind: 'browser_source', enabled: true, locked: false, x: 0, y: 0, width: 1920, height: 1080 },
-          { id: 2, source: 'Mic', kind: 'wasapi_input_capture', enabled: true, locked: false },
-        ],
-      },
-      { name: 'Opening', items: [] },
-    ],
-    inputs: [
-      { name: 'Mic', global: true, scenes: [], volumeDb: -3, muted: false, monitor: 'off' },
-      { name: 'Game audio', global: false, scenes: ['Game'], volumeDb: -6, muted: false, monitor: 'off' },
-    ],
-    streaming: true,
-    recording: false,
-  }
-
-  const overview = {
-    client_id: 'a1b2c3d4e5f6g7h8',
-    eventsub_connected: true,
-    irc_connected: true,
-    scopes: ALL_SCOPES,
-    chat_missed_writes: null,
-    chat_write_delayed: null,
-    status: { state: 'signed_in', user_id: '1', login: 'streamer_demo' },
-  }
-
-  // The E2E mock: kept in step with the API by the E2E suite, so a page error here is the page, not the mock. Its
-  // HTTP answers match the snapshot below: signed in, OBS connected.
-  await mockAdmin(page, {
-    modules: ALL_MODULES,
-    overview,
-    obs: { host: '127.0.0.1', port: 4455, password_set: true, status: { state: 'connected', reason: null } },
-  })
-
-  // Built-in template files, served from the source tree; everything else falls through to the E2E mock.
-  await page.route(/\/templates\//, (route) => {
-    const url = new URL(route.request().url())
-    if (url.pathname.startsWith('/templates/')) {
-      const m = /^\/templates\/built-in\/(chat|alerts)\/([a-z]+)\/(template\.html|style\.css)$/.exec(url.pathname)
-      const file = m && resolve(web, 'src/overlay', m[1], 'templates', m[2], m[3])
-      if (file && existsSync(file)) {
-        return route.fulfill({
-          status: 200,
-          contentType: file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
-          // As the Host sends it: the sandboxed preview iframe fetches these from a null origin.
-          headers: { 'Access-Control-Allow-Origin': '*' },
-          body: readFileSync(file, 'utf8'),
-        })
-      }
-      return route.fulfill({ status: 404, body: '' })
-    }
-    return route.fallback()
-  })
-
-  const snapshot = {
-    type: 'snapshot',
-    version: 1,
-    seq: 1,
-    payload: {
-      'twitch.status': [{ id: 't1', type: 'twitch.status', version: 1, seq: 1, occurredAt: '', source: 'system', payload: overview }],
-      'obs.status': [{ id: 'os1', type: 'obs.status', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: { state: 'connected', reason: null } }],
-      'obs.state': [{ id: 'o1', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: obsState }],
-      'stream.status': [{ id: 's1', type: 'stream.status', version: 1, seq: 1, occurredAt: '', source: 'system', payload: { state: 'live', startedAt: new Date(Date.now() - 3600_000).toISOString(), viewers: 42 } }],
-      'chat.message': [],
-      'presentation.queue': [],
-      'bgm.player': [],
-      'counter.values': [],
-      'counter.marathon': [],
-      'screen.break': [],
-      'screen.warnings': [],
-      'screen.appearance': [],
-      'clip.state': [],
-      'leaderboard.update': [],
-      'twitch.contest': [],
-      'songs.queue': [],
-    },
-  }
-  await page.routeWebSocket(/\/ws\/admin$/, (ws) => ws.send(JSON.stringify(snapshot)))
-}
-
 /** Normalizes digits/counts to separate real structural diffs from mock-data count differences. */
 const norm = (s) => s.replace(/\d+(?:,\d+)*/g, '#').replace(/\s+/g, ' ').trim()
 
@@ -217,12 +116,6 @@ async function visitAndInspect(page, origin, route, viewports) {
   const errors = []
   const onErr = (e) => errors.push(e.message.split('\n')[0])
   page.on('pageerror', onErr)
-  // A page that catches its own load failure shows no error, only less content: an API call with no mock counts as one.
-  const onRes = (r) => {
-    const url = new URL(r.url())
-    if (r.status() === 404 && url.pathname.startsWith('/api/')) errors.push(`API 沒有 mock：${r.request().method()} ${url.pathname}`)
-  }
-  page.on('response', onRes)
   try {
     // Loaded again at each size, as in the layout E2E: some parts read the window size only when they mount.
     const load = async (width, height) => {
@@ -236,6 +129,9 @@ async function visitAndInspect(page, origin, route, viewports) {
         .waitFor({ timeout: 10_000 })
         .catch(() => errors.push(`沒有 <main>（${width}×${height}）`))
       await page.waitForTimeout(300)
+      // A page that catches its own load failure shows no error, only less content: a call the fakes do not answer
+      // counts as one. They stand in for `fetch`, so no response shows it.
+      for (const call of await page.evaluate(() => window.__fake.unknown)) errors.push(`API 沒有 mock：${call}`)
     }
     let structure
     const layoutByViewport = []
@@ -258,7 +154,6 @@ async function visitAndInspect(page, origin, route, viewports) {
     return { structure, layoutByViewport, errors: [...new Set(errors)] }
   } finally {
     page.off('pageerror', onErr)
-    page.off('response', onRes)
   }
 }
 
@@ -493,20 +388,21 @@ const closers = []
 const closeAll = () => Promise.allSettled(closers.reverse().map((close) => close()))
 let protoOrigin, appOrigin, browser
 try {
-  const protoServer = await createServer({
-    configFile: resolve(here, 'vite.config.ts'),
-    server: { host: '127.0.0.1', port: 0, strictPort: false },
-    logLevel: 'error',
-  })
-  closers.push(() => protoServer.close())
-  const appServer = await createServer({
-    root: web,
-    configFile: resolve(web, 'vite.config.ts'),
-    mode: 'e2e',
-    server: { host: '127.0.0.1', port: 0, strictPort: false },
-    logLevel: 'error',
-  })
-  closers.push(() => appServer.close())
+  // Both sides run on the prototype's fakes, so a difference is the page's, not the data's. Each has its own pre-bundle
+  // cache: sharing the one of a prototype server that is running would break the pages open on it.
+  const serve = async (mode) => {
+    const server = await createServer({
+      configFile: resolve(here, 'vite.config.ts'),
+      mode,
+      cacheDir: resolve(web, `node_modules/.vite-audit-${mode}`),
+      server: { host: '127.0.0.1', port: 0, strictPort: false },
+      logLevel: 'error',
+    })
+    closers.push(() => server.close())
+    return server
+  }
+  const protoServer = await serve('development')
+  const appServer = await serve('app-pages')
   await protoServer.listen()
   await appServer.listen()
   protoOrigin = protoServer.resolvedUrls.local[0].replace(/\/$/, '')
@@ -524,7 +420,6 @@ try {
   const appCtx = await browser.newContext({ locale: 'zh-TW' })
   const protoPage = await protoCtx.newPage()
   const appPage = await appCtx.newPage()
-  await installAppMock(appPage)
 
   const routes = []
   for (const route of checked) {

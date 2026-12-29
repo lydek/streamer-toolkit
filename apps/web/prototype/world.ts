@@ -27,7 +27,7 @@ export const json = (body: unknown, status = 200) =>
 /** A contract path as a pattern: each `{param}` matches one segment. */
 export const pattern = (path: string) => new RegExp(`^${path.replace(/\{[^}]+\}/g, '([^/]+)')}$`)
 
-type Handler = (id: string, body: unknown, query: URLSearchParams) => unknown
+type Handler = (id: string, body: unknown, query: URLSearchParams, path: string[]) => unknown
 let handlers = new Map<string, Record<string, Handler>>()
 let seeds: NonNullable<PageFake['snapshot']>[] = []
 let flows: NonNullable<PageFake['flow']>[] = []
@@ -156,9 +156,13 @@ export async function handle(method: string, path: string, request: Request): Pr
   const key = path in spec.paths ? path : [...handlers.keys()].find((p) => pattern(p).test(path))
   const handler = key ? handlers.get(key)?.[method.toLowerCase()] : undefined
   if (!key || !handler) return
-  const body = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) ? await request.clone().json().catch(() => ({})) : undefined
+  const file = request.headers.get('content-type') === 'application/octet-stream'
+  const body = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) ? await (file ? request.clone().blob() : request.clone().json().catch(() => ({}))) : undefined
   // The client encodes a path parameter (a file name with non-ASCII letters), the handlers compare plain text.
-  const answer = handler(decodeURIComponent(pattern(key).exec(path)?.[1] ?? ''), body, new URL(request.url).searchParams)
+  const params = (pattern(key).exec(path)?.slice(1) ?? []).map(decodeURIComponent)
+  const answer = handler(params[0] ?? '', body, new URL(request.url).searchParams, params)
+  // A download is a file, not JSON.
+  if (answer instanceof Blob) return new Response(answer)
   if (answer instanceof Fail) return json({ code: answer.code }, answer.status)
   return answer === undefined ? new Response(null, { status: 204 }) : json(answer)
 }
