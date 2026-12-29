@@ -197,3 +197,108 @@ it('drops what waits, and the ratio left free, once the scene was left, also whe
   await flushPromises()
   expect(put.mock.calls[1]![1]).toMatchObject({ body: { scene: 'Break', size: { width: 400, height: 200 } } })
 })
+
+/** An editor whose first change OBS refuses; `answer` sends what OBS has, asked for after that. */
+function refusedOnce(fields: Record<string, unknown>) {
+  let send!: (fields: object) => void
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    new Promise((r) => {
+      if (path === '/api/admin/obs/source') send = (fields) => r({ data: { fields }, response: new Response() })
+    })) as never)
+  vi.spyOn(client, 'PUT')
+    .mockResolvedValueOnce({ error: { code: 'obs.failed' }, response: new Response(null, { status: 502 }) } as never)
+    .mockResolvedValue({ response: new Response(null, { status: 204 }) } as never)
+  const item = { id: 2, obsId: 2, scene: 'Game', source: 'Title', kind: 'text', enabled: true } as unknown as ItemRow
+  let editor!: ItemEditor
+  mount(
+    {
+      setup() {
+        editor = useItemEditor({
+          state: computed(() => ({ scenes: [] }) as never),
+          target: computed(() => 'Game'),
+          current: computed(() => ({ items: [] })),
+          rows: computed(() => [item]),
+          siblings: () => [item],
+          report: () => {},
+        })
+        return () => null
+      },
+    },
+    { global: { plugins: [i18n] } },
+  )
+  editor.sources.value = new Map([['Title', { fields } as never]])
+  return { item, editor, answer: (now: object) => send(now), shown: () => editor.sources.value.get('Title')!.fields }
+}
+
+it('keeps a field changed while the one before it was refused', async () => {
+  const { item, editor, answer, shown } = refusedOnce({ text: 'old', url: 'old' })
+  void editor.setField(item, 'text', 'new')
+  void editor.setField(item, 'url', 'new')
+  await flushPromises()
+  // Read before the second change reached OBS.
+  answer({ text: 'old', url: 'old' })
+  await flushPromises()
+  expect(shown()).toEqual({ text: 'old', url: 'new' })
+})
+
+it('keeps a field set back to the value refused before', async () => {
+  const { item, editor, answer, shown } = refusedOnce({ shutdown: false })
+  for (const on of [true, false, true]) void editor.setField(item, 'shutdown', on)
+  await flushPromises()
+  answer({ shutdown: false })
+  await flushPromises()
+  expect(shown()).toEqual({ shutdown: true })
+})
+
+it('reads a source when its tab opens, but not while a change is on its way', async () => {
+  const { item, editor, answer, shown } = refusedOnce({ text: 'old' })
+  const all = () => (vi.mocked(client.GET).mock.calls as unknown[][]).filter(([path]) => path === '/api/admin/obs/source').length
+  const before = all()
+  const reopen = async () => {
+    editor.editorTab.value = 'layout'
+    await flushPromises()
+    editor.editorTab.value = 'source'
+    await flushPromises()
+  }
+  editor.open.value = item.id
+  await reopen()
+  expect(all() - before).toBe(1)
+  answer({ text: 'old' })
+  await flushPromises()
+
+  let sent!: () => void
+  vi.mocked(client.PUT)
+    .mockReset()
+    .mockReturnValue(new Promise((r) => (sent = () => r({ response: new Response(null, { status: 204 }) } as never))) as never)
+  void editor.setField(item, 'text', 'new')
+  await reopen()
+  expect(all() - before).toBe(1)
+  expect(shown()).toEqual({ text: 'new' })
+  sent()
+  await flushPromises()
+  await reopen()
+  expect(all() - before).toBe(2)
+})
+
+it('goes back to what OBS has when a field is refused twice', async () => {
+  const { item, editor, answer, shown } = refusedOnce({ text: 'old', css: 'old' })
+  vi.mocked(client.PUT).mockResolvedValueOnce({ error: { code: 'obs.failed' }, response: new Response(null, { status: 502 }) } as never)
+  void editor.setField(item, 'text', 'first')
+  void editor.setField(item, 'text', 'second')
+  void editor.setField(item, 'css', 'new')
+  await flushPromises()
+  // Asked for after the second refusal; the first one's answer no longer counts.
+  answer({ text: 'old', css: 'old' })
+  await flushPromises()
+  expect(shown()).toEqual({ text: 'old', css: 'new' })
+})
+
+it('puts back what changed along with a refused field', async () => {
+  const { item, editor, answer, shown } = refusedOnce({ res_type: 0, resolution: '', device: 'a' })
+  void editor.setField(item, 'resolution', '1920x1080', { res_type: 1 })
+  void editor.setField(item, 'device', 'b')
+  await flushPromises()
+  answer({ res_type: 0, resolution: '', device: 'a' })
+  await flushPromises()
+  expect(shown()).toEqual({ res_type: 0, resolution: '', device: 'b' })
+})

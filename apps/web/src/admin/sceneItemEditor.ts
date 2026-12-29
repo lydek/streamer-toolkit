@@ -184,6 +184,8 @@ export function useItemEditor(page: {
   // Changes made to each source, and those not yet answered: a read that overlaps one would show older fields.
   const edits = new Map<string, number>()
   const unanswered = new Map<string, number>()
+  // The change each field was last set by, by source and field.
+  const setBy = new Map<string, number>()
   const bump = (counts: Map<string, number>, source: string, by: number) => counts.set(source, (counts.get(source) ?? 0) + by)
   // `also`: fields that must change along with it (a capture resolution applies only in its custom mode).
   // `quiet`: one of many while a color is being picked; the last one says it was changed.
@@ -191,16 +193,19 @@ export function useItemEditor(page: {
     const now = sources.value.get(item.source)
     if (!now) return
     bump(edits, item.source, 1)
+    const mine = edits.get(item.source)!
     bump(unanswered, item.source, 1)
-    const before = now.fields[key]
-    const show = (v: unknown) => {
+    const fields: Record<string, unknown> = { ...also, [key]: value }
+    const before = now.fields as Record<string, unknown>
+    const show = (some: Record<string, unknown>) => {
       const latest = sources.value.get(item.source)
-      if (latest) sources.value = new Map(sources.value).set(item.source, { ...latest, fields: { ...latest.fields, ...also, [key]: v } as never })
+      if (latest) sources.value = new Map(sources.value).set(item.source, { ...latest, fields: { ...latest.fields, ...some } as never })
     }
-    show(value)
+    for (const k in fields) setBy.set(`${item.source}/${k}`, mine)
+    show(fields)
     // `fields` is a free-form object in the API description; its keys are checked by the Host.
     const write = (writes.get(item.source) ?? Promise.resolve()).then(() =>
-      api(client.PUT('/api/admin/obs/source', { body: { input: item.source, fields: { ...also, [key]: value } as never } })),
+      api(client.PUT('/api/admin/obs/source', { body: { input: item.source, fields: fields as never } })),
     )
     writes.set(item.source, write.catch(() => {}))
     try {
@@ -212,12 +217,11 @@ export function useItemEditor(page: {
     } catch (e) {
       report(e)
       // What OBS has now, rather than a guess (another change may have failed too).
-      try {
-        const got = await api(client.GET('/api/admin/obs/source', { params: { query: { input: item.source } } }))
-        sources.value = new Map(sources.value).set(item.source, got)
-      } catch {
-        if (sources.value.get(item.source)?.fields[key] === value) show(before)
-      }
+      const got = await api(client.GET('/api/admin/obs/source', { params: { query: { input: item.source } } })).catch(() => undefined)
+      // Older than a change made since, which the form keeps: only the fields not set again since go back.
+      const were = (got?.fields ?? before) as Record<string, unknown>
+      if (got && edits.get(item.source) === mine) sources.value = new Map(sources.value).set(item.source, got)
+      else show(Object.fromEntries(Object.keys(fields).flatMap((k) => (setBy.get(`${item.source}/${k}`) === mine ? [[k, were[k]]] : []))))
     } finally {
       bump(unanswered, item.source, -1)
     }
@@ -282,12 +286,13 @@ export function useItemEditor(page: {
   watch([open, editorTab, () => rows.value.find((o) => o.id === open.value)?.source], async ([id]) => {
     const item = rows.value.find((o) => o.id === id)
     if (!item || shownTab(item) !== 'source') return
+    // A change still on its way is newer than what this read would bring: the form keeps it.
+    if (unanswered.get(item.source)) return
     const changed = edits.get(item.source)
-    const writing = !!unanswered.get(item.source)
     try {
       const got = await api(client.GET('/api/admin/obs/source', { params: { query: { input: item.source } } }))
-      // A change made or still on its way meanwhile is newer than this read: the form keeps it.
-      if (writing || edits.get(item.source) !== changed) return
+      // So is one made meanwhile.
+      if (edits.get(item.source) !== changed) return
       sources.value = new Map(sources.value).set(item.source, got)
       // With the lists at hand the pickers can name what is set now.
       for (const key of listedFields(item)) void loadOptions(item, key)

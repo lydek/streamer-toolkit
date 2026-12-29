@@ -449,7 +449,7 @@
           </template>
         </template>
       </template>
-      <!-- Image: its file, typed in when OBS runs on this computer; elsewhere OBS changes it. -->
+      <!-- Image: its file, typed in or picked in a file window when OBS runs on this computer; elsewhere OBS changes it. -->
       <template v-else-if="sources.get(item.source)!.family === 'image'">
         <span>{{ t('scene.src.file') }}</span>
         <span class="fields">
@@ -460,6 +460,7 @@
             class="wide"
             @change="(e: Event) => setField(item, 'file', (e.target as HTMLInputElement).value)"
           />
+          <Button v-if="local && canPickFile" :label="t('scene.src.pickFile')" icon="pi pi-folder-open" size="small" severity="secondary" @click="pickFile(item)" />
           <span v-if="!local" class="hint">{{ t('scene.src.fileRemote') }}</span>
         </span>
       </template>
@@ -479,6 +480,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useToast } from 'openvue/usetoast'
 import { useI18n } from 'vue-i18n'
 import { infoToast } from './toasts'
+import { useFilePicker } from './filePicker'
 import { type Cross, type Side, boxOf } from './relativeAlign'
 import ItemMap from './ItemMap.vue'
 import { ALIGNS, AROUND, type Align, BOUNDS, type BoundsKind, type EditorPart, type Goal, type ItemChange, type ItemEditor, RESET, extentOf, flips, onCanvas, snapped } from './sceneItemEditor'
@@ -554,6 +556,11 @@ function commitFace(value = faceDraft.value) {
   faceDraft.value = null
   if (value === null || value === String(fontOf(item).face ?? '')) return
   void setField(item, 'font', { ...fontOf(item), face: value })
+}
+const { canPick: canPickFile, pick } = useFilePicker('pick_image_file')
+async function pickFile(row: ItemRow) {
+  const file = await pick()
+  if (file) void setField(row, 'file', file)
 }
 const at = computed(() => siblings.findIndex((r) => r.id === item.id))
 

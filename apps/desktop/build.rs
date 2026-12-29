@@ -15,6 +15,7 @@ fn main() {
             "chat_window_hotkey_taken",
             "capture_hotkeys",
             "pick_vtuber_plus_folder",
+            "pick_image_file",
         ]),
     ))
     .expect("failed to run tauri-build");

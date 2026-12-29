@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { invoke } from '@tauri-apps/api/core'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import InputNumber from 'openvue/inputnumber'
@@ -14,6 +15,7 @@ import { setServicesDown } from './status'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
@@ -802,6 +804,54 @@ describe('ScenesPage', () => {
     await flushPromises()
     expect(client.GET).toHaveBeenCalledWith('/api/admin/obs/source', { params: { query: { input: 'Other overlay' } } })
     expect(wrapper.get('tr.editor').text()).toContain(t('scene.sourceUrlHidden'))
+  })
+
+  it("changes an image source's file with the one 換檔案 picks, in the desktop app and with OBS on this computer only", async () => {
+    let local = true
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data:
+          path === '/api/admin/obs/source'
+            ? { family: 'image', fields: { file: 'D:/old.png' }, url_hidden: false }
+            : path === '/api/admin/obs/sources'
+              ? { local, sources: [] }
+              : { canvas: { width: 1920, height: 1080 }, items: [] },
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    const put = vi.spyOn(client, 'PUT').mockImplementation(ok as never)
+    const open = async () => {
+      const wrapper = await page()
+      snapshot(connected('Game', [item(1, 'Logo', 'image_source')]))
+      await flushPromises()
+      await wrapper.findAll('.item-name').find((b) => b.text() === 'Logo')!.trigger('click')
+      await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t('scene.tabs.source'))!.trigger('click')
+      await flushPromises()
+      return { wrapper, pick: () => wrapper.findAll('tr.editor button').find((b) => b.text() === t('scene.src.pickFile')) }
+    }
+    const browser = await open()
+    expect(browser.wrapper.get('tr.editor').text()).toContain(t('scene.src.file'))
+    expect(browser.pick()).toBeUndefined()
+    browser.wrapper.unmount()
+    Object.assign(window, { __TAURI_INTERNALS__: {} })
+    try {
+      const { wrapper, pick } = await open()
+      vi.mocked(invoke).mockResolvedValueOnce(null)
+      await pick()!.trigger('click')
+      await flushPromises()
+      expect(put).not.toHaveBeenCalled()
+      vi.mocked(invoke).mockResolvedValueOnce('D:\\new.png')
+      await pick()!.trigger('click')
+      await flushPromises()
+      expect(invoke).toHaveBeenCalledWith('pick_image_file')
+      expect(put).toHaveBeenCalledWith('/api/admin/obs/source', { body: { input: 'Logo', fields: { file: 'D:\\new.png' } } })
+      wrapper.unmount()
+      local = false
+      const remote = await open()
+      expect(remote.wrapper.get('tr.editor').text()).toContain(t('scene.src.fileRemote'))
+      expect(remote.pick()).toBeUndefined()
+    } finally {
+      delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+    }
   })
 
   it("changes a browser source's CSS and refreshes it, and a text source's color, one field at a time", async () => {

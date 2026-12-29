@@ -1,5 +1,0 @@
-{
-  "scene": {
-    "src": { "pickFile": "換檔案", "pickFileHint": "會開啟選擇檔案的視窗（prototype 不開）。" }
-  }
-}

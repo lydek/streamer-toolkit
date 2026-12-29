@@ -212,6 +212,7 @@
       "fontSize": "字型大小",
       "color": "文字顏色",
       "file": "檔案",
+      "pickFile": "換檔案",
       "fileRemote": "OBS 不在這台電腦上，請在 OBS 換檔案。",
       "video_device_id": "裝置",
       "resolution": "解析度",

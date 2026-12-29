@@ -15,6 +15,7 @@
     "allow-chat-window-hotkey-taken",
     "allow-capture-hotkeys",
     "allow-pick-vtuber-plus-folder",
+    "allow-pick-image-file",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

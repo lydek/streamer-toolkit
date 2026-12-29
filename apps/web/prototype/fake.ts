@@ -65,6 +65,7 @@ const TOKEN = 'prototype-dummy-token'
 //   open_chat_window            nothing: the chat window is a window of its own
 //   chat_window_hotkey_taken    false: the hotkey is free
 //   pick_vtuber_plus_folder     a folder path (null would be a cancelled dialog)
+//   pick_image_file             an image's path (same)
 //   close_hint                  nothing: the hint's answer is only passed on to the Host
 // Not answered: retry_with_port (the port page, which the prototype does not build).
 const COMMANDS: Record<string, unknown> = {
@@ -76,6 +77,7 @@ const COMMANDS: Record<string, unknown> = {
   open_chat_window: null,
   chat_window_hotkey_taken: false,
   pick_vtuber_plus_folder: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\VTuber Plus',
+  pick_image_file: 'C:\\Users\\streamer\\Pictures\\Starting Soon.png',
   close_hint: null,
 }
 
