@@ -281,15 +281,17 @@ impl ObsControl {
 }
 
 impl ObsControl {
-    /// `CreateInput` of kind `browser_source` with its `url`, `width` and `height`, as an item of `scene`.
+    /// `CreateInput` of kind `browser_source` with its `url`, `width` and `height`, as an item of `scene`, in the OBS
+    /// of `connection` only.
     pub async fn create_browser_source(
         &self,
+        connection: &Connection,
         scene: &str,
         name: &str,
         url: &str,
         (width, height): (u32, u32),
     ) -> Result<(), StreamingError> {
-        self.run(|client| async move {
+        self.run_on(connection, |client| async move {
             let created = client
                 .inputs()
                 .create(Create {
@@ -308,9 +310,14 @@ impl ObsControl {
         .await
     }
 
-    /// `CreateSceneItem`: the existing source `source` as a new item of `scene`.
-    pub async fn add_source(&self, scene: &str, source: &str) -> Result<(), StreamingError> {
-        self.run(|client| async move {
+    /// `CreateSceneItem`: the existing source `source` as a new item of `scene`, in the OBS of `connection` only.
+    pub async fn add_source(
+        &self,
+        connection: &Connection,
+        scene: &str,
+        source: &str,
+    ) -> Result<(), StreamingError> {
+        self.run_on(connection, |client| async move {
             client
                 .scene_items()
                 .create(CreateSceneItem {

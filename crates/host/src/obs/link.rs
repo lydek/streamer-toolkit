@@ -250,24 +250,6 @@ impl StreamingSoftware for ObsLink {
         self.control.browser_sources().await
     }
 
-    async fn create_browser_source(
-        &self,
-        scene: &str,
-        name: &str,
-        url: &str,
-        size: (u32, u32),
-    ) -> Result<(), StreamingError> {
-        self.check(scene, None)?;
-        self.control
-            .create_browser_source(scene, name, url, size)
-            .await
-    }
-
-    async fn add_source(&self, scene: &str, source: &str) -> Result<(), StreamingError> {
-        self.check(scene, None)?;
-        self.control.add_source(scene, source).await
-    }
-
     async fn set_item_position(
         &self,
         scene: &str,

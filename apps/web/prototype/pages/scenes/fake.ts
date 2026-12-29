@@ -345,15 +345,23 @@ export default {
       for (const s of holders) s.scenes = s.scenes.filter((n) => n !== scene)
     },
   },
-  // As the Host: one source stays (the one in the most scenes), and takes the others' place where it was not.
+  // As the Host: one source stays (one on air, else the one in the most scenes), and takes the others' place where it was
+  // not.
   '/api/admin/obs/sources/extra': {
-    delete: (_id, _body, query) => {
+    get: (_id, _body, query) => {
       const shown = placed.filter((s) => s.overlay === query.get('overlay') && s.scenes.length)
-      const kept = [...shown].sort((a, b) => b.scenes.length - a.scenes.length)[0]
+      const onAir = (s: (typeof shown)[number]) => Number(s.scenes.includes(obs.live))
+      const kept = [...shown].sort((a, b) => onAir(b) - onAir(a) || b.scenes.length - a.scenes.length)[0]
+      if (!kept) return new Fail('obs.not_found', 404)
+      return { kept: kept.name, removed: shown.filter((s) => s !== kept).map((s) => s.name) }
+    },
+    delete: (_id, body) => {
+      const named = [body.keep, ...body.remove]
+      const shown = placed.filter((s) => s.overlay === body.overlay && named.includes(s.name) && s.scenes.length)
+      const kept = shown.find((s) => s.name === body.keep)
       if (!kept) return new Fail('obs.not_found', 404)
       kept.scenes = SCENES.filter((name) => shown.some((s) => s.scenes.includes(name)))
       for (const s of shown) if (s !== kept) s.scenes = []
-      return { kept: kept.name }
     },
   },
   '/api/admin/mixer/mic': {

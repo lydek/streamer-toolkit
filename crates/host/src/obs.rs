@@ -21,11 +21,16 @@ mod tests {
     use super::{
         events::{STATE_EVENT, STATUS_EVENT},
         overlay_sources::{
-            Extra, Hold, Via, drop_extras, free_name, hold, removable, sources_of, valid_overlay,
+            DropExtrasBody, Extra, Hold, Via, drop_extras, free_name, hold, removable,
+            source_to_keep, sources_of, valid_overlay,
         },
         routes::valid_host,
     };
     use crate::overlay::OverlayKind;
+    use axum::{
+        Json,
+        extract::{Query, State},
+    };
     use fakes::{
         metrics::{Fault, Recorder},
         obs::FakeObs,
@@ -45,7 +50,7 @@ mod tests {
     use toolkit_core::{
         bus::EventBus,
         settings::{self, ExternalService},
-        streaming::{BrowserSource, StreamingError, StreamingSoftware, StreamingState},
+        streaming::{BrowserSource, StreamingError, StreamingState},
     };
 
     struct NoPassword;
@@ -275,6 +280,12 @@ mod tests {
         assert!(!answered, "answered without waiting");
     }
 
+    /// What the streamer confirmed of an overlay's sources.
+    fn confirmed(overlay: &str, keep: &str, remove: &[&str]) -> Json<DropExtrasBody> {
+        let body = serde_json::json!({"overlay": overlay, "keep": keep, "remove": remove});
+        Json(serde_json::from_value(body).unwrap())
+    }
+
     /// The error code of `answer`.
     async fn code_of(answer: axum::response::Response) -> String {
         let body = axum::body::to_bytes(answer.into_body(), 1024).await;
@@ -295,7 +306,9 @@ mod tests {
         states.wait_for(|s| s.scene.is_some()).await.unwrap();
         for (name, overlay) in sources {
             let url = format!("http://127.0.0.1:47810{overlay}");
-            link.create_browser_source("Break", name, &url, (10, 10))
+            let connection = link.control.connection().unwrap();
+            (link.control)
+                .create_browser_source(&connection, "Break", name, &url, (10, 10))
                 .await
                 .unwrap();
             let there = |s: &StreamingState| {
@@ -447,39 +460,50 @@ mod tests {
         let before = fake.snapshot().scenes;
         let uri = "/?overlay=/overlay/wheel/".parse().unwrap();
         let query = Query::try_from_uri(&uri).unwrap();
-        let answer = overlay_sources::remove_extra_sources(State(link), query).await;
-        assert_eq!(answer.status(), axum::http::StatusCode::OK);
+        let answer = overlay_sources::extra_sources(State(link.clone()), query).await;
+        let answer = axum::body::to_bytes(answer.into_body(), 65536).await;
+        let answer: serde_json::Value = serde_json::from_slice(&answer.unwrap()).unwrap();
+        assert_eq!(answer, serde_json::json!({"kept": "Wheel", "removed": []}));
+        let body = confirmed("/overlay/wheel/", "Wheel", &[]);
+        let answer = overlay_sources::remove_extra_sources(State(link), body).await;
+        assert_eq!(answer.status(), axum::http::StatusCode::NO_CONTENT);
         assert_eq!(fake.snapshot().scenes, before);
         assert!(!valid_overlay("/overlay/wheel/?preview"), "never added");
     }
 
     #[tokio::test]
-    async fn a_removal_says_so_when_new_settings_come_while_it_reads_obs() {
+    async fn a_change_says_so_when_new_settings_come_while_it_reads_obs() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
         let sources = [("One", "/overlay/wheel/"), ("Two", "/overlay/wheel/")];
         let (fake, link) = link_with(&dir, &sources).await;
         let doubled = fake.snapshot().scenes;
 
-        let uri = "/?overlay=/overlay/wheel/".parse().unwrap();
         let mut cleaning = std::pin::pin!(overlay_sources::remove_extra_sources(
             State(link.clone()),
-            Query::try_from_uri(&uri).unwrap(),
+            confirmed("/overlay/wheel/", "One", &["Two"]),
         ));
         let uri = "/?scene=Break&overlay=/overlay/wheel/".parse().unwrap();
         let mut removing = std::pin::pin!(overlay_sources::remove_overlay(
             State(link.clone()),
             Query::try_from_uri(&uri).unwrap(),
         ));
+        let new = serde_json::json!({"scene": "Break", "overlay": "/overlay/chat/", "name": "Chat", "width": 400, "height": 600});
+        let mut adding = std::pin::pin!(overlay_sources::add_overlay(
+            State(link.clone()),
+            Json(serde_json::from_value(new).unwrap()),
+        ));
         // Up to asking OBS for its browser sources.
+        run_to_first_wait(adding.as_mut()).await;
         run_to_first_wait(cleaning.as_mut()).await;
         run_to_first_wait(removing.as_mut()).await;
         settings::update(&dir, |s| s.obs.host = "obs-pc.invalid".into()).unwrap();
         link.restart();
         // Not "done": the state they plan from is empty by now.
-        let (cleaned, removed) = tokio::join!(cleaning, removing);
+        let (cleaned, removed, added) = tokio::join!(cleaning, removing, adding);
         assert_eq!(code_of(cleaned).await, "obs.not_connected");
         assert_eq!(code_of(removed).await, "obs.not_connected");
+        assert_eq!(code_of(added).await, "obs.not_connected");
         assert_eq!(fake.snapshot().scenes, doubled);
     }
 
@@ -490,10 +514,9 @@ mod tests {
         let bus = Arc::new(EventBus::default());
         let link = ObsLink::start(dir.clone(), 0, Arc::new(NoPassword), bus);
         let first = link.cleaning.lock().await;
-        let uri = "/?overlay=/overlay/chat/".parse().unwrap();
         let mut waiting = std::pin::pin!(overlay_sources::remove_extra_sources(
             State(link.clone()),
-            Query::try_from_uri(&uri).unwrap(),
+            confirmed("/overlay/chat/", "Chat", &["Chat 2"]),
         ));
         // Up to the lock held above.
         run_to_first_wait(waiting.as_mut()).await;
@@ -680,7 +703,10 @@ mod tests {
             items,
         };
         let sources = ["A", "B"].map(str::to_owned);
-        let plan = |scenes: &[Scene], live| drop_extras(scenes, live, &sources);
+        let plan = |scenes: &[Scene], live| {
+            let kept = source_to_keep(scenes, live, &sources).unwrap();
+            drop_extras(scenes, kept, &sources).map(|steps| (kept.clone(), steps))
+        };
         let remove = |scene: &str, item| Extra::Remove {
             scene: scene.into(),
             item,
@@ -806,8 +832,14 @@ mod tests {
             Err((StatusCode::CONFLICT, "obs.extra_in_group"))
         );
         assert_eq!(
-            drop_extras(&both, None, &[]),
+            drop_extras(&both, "C", &sources),
             Err((StatusCode::NOT_FOUND, "obs.not_found"))
+        );
+        assert_eq!(source_to_keep(&both, None, &[]), None);
+        // The one confirmed stays, also when the scene on air would choose the other by now.
+        assert_eq!(
+            drop_extras(&scenes, "A", &sources),
+            Ok(vec![remove("Both", 2), replace("Only B", 4)])
         );
     }
 

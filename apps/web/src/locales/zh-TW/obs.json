@@ -350,7 +350,11 @@
     "duplicateWhy": "同一個來源放在多個場景沒關係，同一個場景放兩次才會疊。",
     "removeExtra": "移除多的",
     "removeExtraFor": "移除多的：{name}",
+    "removeExtraTitle": "移除「{name}」多的來源？",
+    "removeExtraText": "只留下「{name}」，用到下列來源的場景會改放它。下列來源會從 OBS 刪除，寬高、自訂 CSS 和濾鏡也一起消失，不能復原。",
+    "removeExtraLine": "「{name}」（{scenes}）",
     "removedExtra": "已移除多的來源，留下「{name}」。",
+    "noExtra": "「{name}」已經沒有多的來源了。",
     "leaderboardRow": "排行榜：{board}・{period}",
     "problems": {
       "duplicate": "「{name}」在 OBS 有 {n} 個來源",

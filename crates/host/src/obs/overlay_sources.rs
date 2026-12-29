@@ -399,14 +399,11 @@ pub(crate) async fn add_overlay(
     {
         return error(StatusCode::BAD_REQUEST, "obs.invalid_source");
     }
-    if !link.obs_is_local() {
-        return error(StatusCode::CONFLICT, "obs.not_local");
-    }
-    let browser = match link.browser_sources().await {
-        Ok(browser) => browser,
-        Err(e) => return command_response(Err(e)),
+    // Checked again after OBS answered: new settings meanwhile would put this Host's address in another computer's OBS.
+    let (connection, browser, state) = match local_obs(&link).await {
+        Ok(read) => read,
+        Err(answer) => return answer,
     };
-    let state = link.state();
     let mut taken: Vec<String> = browser.iter().map(|s| s.name.clone()).collect();
     taken.extend(state.inputs.iter().map(|i| i.name.clone()));
     // OBS names scenes and sources from one pool.
@@ -421,12 +418,18 @@ pub(crate) async fn add_overlay(
         .any(|s| s.name == body.scene && hold(&state.scenes, s, &existing).is_some());
     let result = if held {
         Ok(())
+    } else if let Err(e) = link.check(&body.scene, None) {
+        Err(e)
     } else if let Some(source) = existing.first() {
-        link.add_source(&body.scene, source).await
+        (link.control)
+            .add_source(&connection, &body.scene, source)
+            .await
     } else {
         let url = format!("http://127.0.0.1:{}{}", link.port, body.overlay);
         let name = free_name(name, &taken);
-        link.create_browser_source(&body.scene, &name, &url, (body.width, body.height))
+        let size = (body.width, body.height);
+        (link.control)
+            .create_browser_source(&connection, &body.scene, &name, &url, size)
             .await
     };
     command_response(result)
@@ -513,10 +516,22 @@ pub(crate) struct ExtraSourcesQuery {
     overlay: String,
 }
 
+/// What was confirmed, as `GET /api/admin/obs/sources/extra` named it.
+#[derive(Deserialize, ToSchema)]
+pub(crate) struct DropExtrasBody {
+    /// The overlay's path and query, as in `GET /api/admin/obs/sources`.
+    overlay: String,
+    /// The source to leave, also when another scene is on air by now.
+    keep: String,
+    /// The sources to take out. One that shows the overlay but is not named, such as one added in OBS since, stays.
+    remove: Vec<String>,
+}
+
+/// What removing an overlay's extra sources would do, by the sources' names in OBS.
 #[derive(Serialize, ToSchema)]
-pub(crate) struct KeptSource {
-    /// The browser source left, by its name in OBS.
+pub(crate) struct ExtraSources {
     kept: String,
+    removed: Vec<String>,
 }
 
 /// What happens to one item of an extra source.
@@ -528,33 +543,41 @@ pub(super) enum Extra {
     Replace { scene: String, item: i64 },
 }
 
-/// Which of `sources` (browser sources showing one overlay, in OBS's order) stays, and what to do with the items of
-/// the others so that every scene keeps showing the overlay. The one that stays is one inside a group, since groups are
+/// Whether a group in any scene holds `source`.
+fn grouped(scenes: &[Scene], source: &str) -> bool {
+    let mut items = scenes.iter().flat_map(|s| &s.items);
+    items.any(|i| i.children.iter().any(|c| c.source == source))
+}
+
+/// Which of `sources` (browser sources showing one overlay, in OBS's order) stays: one inside a group, since groups are
 /// never edited; else one the scene on air shows, so nothing reloads there; else the one in the most scenes.
-pub(super) fn drop_extras(
+pub(super) fn source_to_keep<'a>(
     scenes: &[Scene],
     live: Option<&str>,
-    sources: &[String],
-) -> Result<(String, Vec<Extra>), (StatusCode, &'static str)> {
-    let grouped = |source: &String| {
-        let mut items = scenes.iter().flat_map(|s| &s.items);
-        items.any(|i| i.children.iter().any(|c| c.source == *source))
-    };
+    sources: &'a [String],
+) -> Option<&'a String> {
     let shows = |scene: &Scene, source: &String| {
         on_screen(scenes, &scene.items, std::slice::from_ref(source))
     };
-    let kept = sources
-        .iter()
-        .rev()
-        .max_by_key(|source| {
-            let on_air = scenes
-                .iter()
-                .any(|s| Some(s.name.as_str()) == live && shows(s, source));
-            let held = scenes.iter().filter(|s| shows(s, source)).count();
-            (grouped(source), on_air, held)
-        })
-        .ok_or((StatusCode::NOT_FOUND, "obs.not_found"))?;
-    if sources.iter().any(|s| s != kept && grouped(s)) {
+    sources.iter().rev().max_by_key(|source| {
+        let on_air = scenes
+            .iter()
+            .any(|s| Some(s.name.as_str()) == live && shows(s, source));
+        let held = scenes.iter().filter(|s| shows(s, source)).count();
+        (grouped(scenes, source), on_air, held)
+    })
+}
+
+/// What to do with the items of `sources` other than `kept` so that every scene keeps showing the overlay.
+pub(super) fn drop_extras(
+    scenes: &[Scene],
+    kept: &str,
+    sources: &[String],
+) -> Result<Vec<Extra>, (StatusCode, &'static str)> {
+    if !sources.iter().any(|s| s == kept) {
+        return Err((StatusCode::NOT_FOUND, "obs.not_found"));
+    }
+    if sources.iter().any(|s| s != kept && grouped(scenes, s)) {
         return Err((StatusCode::CONFLICT, "obs.extra_in_group"));
     }
     let mut steps = Vec::new();
@@ -562,11 +585,11 @@ pub(super) fn drop_extras(
         let (mut extras, rest): (Vec<&SceneItem>, Vec<_>) = scene
             .items
             .iter()
-            .partition(|i| i.source != *kept && sources.contains(&i.source));
+            .partition(|i| i.source != kept && sources.contains(&i.source));
         // `rest` shows it by the source left, or through a nested scene, which keeps showing it.
         if !on_screen(scenes, rest, sources) {
             // A hidden one is worth keeping only where the source left has no item at all.
-            let has_item = scene.items.iter().any(|i| i.source == *kept);
+            let has_item = scene.items.iter().any(|i| i.source == kept);
             let stand_in = extras
                 .iter()
                 .position(|i| i.enabled)
@@ -583,7 +606,7 @@ pub(super) fn drop_extras(
             item: i.id,
         }));
     }
-    Ok((kept.clone(), steps))
+    Ok(steps)
 }
 
 /// What a removal is planned from, all of it one OBS on this computer: its connection, which the removal then keeps to,
@@ -612,17 +635,58 @@ async fn local_obs(
     read.await.map_err(|e| command_response(Err(e)))
 }
 
-/// Leaves one browser source for an overlay that has several, and answers with its name. The others' items go; in a
-/// scene that showed the overlay only through one of them, the source left takes its place. OBS drops a source with
-/// its last item. Groups are never edited: 409 `obs.extra_in_group` when more than one of the sources is in one, and
-/// nothing changes. A failure part way leaves the rest as it was; asking again finishes it.
+/// Which browser source `DELETE /api/admin/obs/sources/extra` would leave for an overlay and which would go, to confirm
+/// first: a source that goes takes its size, custom CSS and filters with it, and OBS cannot bring it back.
 #[utoipa::path(
-    delete,
+    get,
     path = "/api/admin/obs/sources/extra",
     tag = "admin",
     params(ExtraSourcesQuery),
     responses(
-        (status = 200, body = KeptSource),
+        (status = 200, body = ExtraSources),
+        (status = 400, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody),
+        (status = 502, body = ErrorBody),
+    )
+)]
+pub(crate) async fn extra_sources(
+    State(link): State<Arc<ObsLink>>,
+    Query(query): Query<ExtraSourcesQuery>,
+) -> Response {
+    if !valid_overlay(&query.overlay) {
+        return error(StatusCode::BAD_REQUEST, "obs.invalid_source");
+    }
+    let (_, browser, state) = match local_obs(&link).await {
+        Ok(read) => read,
+        Err(answer) => return answer,
+    };
+    let sources = sources_of(browser, &query.overlay, link.port);
+    let Some(kept) = source_to_keep(&state.scenes, state.scene.as_deref(), &sources).cloned()
+    else {
+        return error(StatusCode::NOT_FOUND, "obs.not_found");
+    };
+    match drop_extras(&state.scenes, &kept, &sources) {
+        Ok(_) => Json(ExtraSources {
+            removed: sources.into_iter().filter(|s| *s != kept).collect(),
+            kept,
+        })
+        .into_response(),
+        Err((status, code)) => error(status, code),
+    }
+}
+
+/// Leaves one browser source (`keep`) of those named for an overlay. The others' items go; in a scene that showed the
+/// overlay only through one of them, the source left takes its place. OBS drops a source with its last item. Groups are
+/// never edited: 409 `obs.extra_in_group` when a source that would go is in one, and nothing changes. A failure part way
+/// leaves the rest as it was; asking again finishes it.
+#[utoipa::path(
+    delete,
+    path = "/api/admin/obs/sources/extra",
+    tag = "admin",
+    request_body = DropExtrasBody,
+    responses(
+        (status = 204),
         (status = 400, body = ErrorBody),
         (status = 404, body = ErrorBody),
         (status = 409, body = ErrorBody),
@@ -631,9 +695,9 @@ async fn local_obs(
 )]
 pub(crate) async fn remove_extra_sources(
     State(link): State<Arc<ObsLink>>,
-    Query(query): Query<ExtraSourcesQuery>,
+    Json(body): Json<DropExtrasBody>,
 ) -> Response {
-    if !valid_overlay(&query.overlay) {
+    if !valid_overlay(&body.overlay) {
         return error(StatusCode::BAD_REQUEST, "obs.invalid_source");
     }
     let _alone = link.cleaning.lock().await;
@@ -642,9 +706,10 @@ pub(crate) async fn remove_extra_sources(
         Ok(read) => read,
         Err(answer) => return answer,
     };
-    let sources = sources_of(browser, &query.overlay, link.port);
-    let (kept, steps) = match drop_extras(&state.scenes, state.scene.as_deref(), &sources) {
-        Ok(plan) => plan,
+    let mut sources = sources_of(browser, &body.overlay, link.port);
+    sources.retain(|s| *s == body.keep || body.remove.contains(s));
+    let steps = match drop_extras(&state.scenes, &body.keep, &sources) {
+        Ok(steps) => steps,
         Err((status, code)) => return error(status, code),
     };
     for step in steps {
@@ -654,7 +719,7 @@ pub(crate) async fn remove_extra_sources(
             }
             Extra::Replace { scene, item } => {
                 link.control
-                    .replace_item(&connection, &scene, item, &kept)
+                    .replace_item(&connection, &scene, item, &body.keep)
                     .await
             }
         };
@@ -662,5 +727,5 @@ pub(crate) async fn remove_extra_sources(
             return command_response(Err(e));
         }
     }
-    Json(KeptSource { kept }).into_response()
+    StatusCode::NO_CONTENT.into_response()
 }

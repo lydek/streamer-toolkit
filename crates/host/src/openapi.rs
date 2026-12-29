@@ -193,6 +193,7 @@ use crate::{
         obs::overlay_sources::overlay_sources,
         obs::overlay_sources::add_overlay,
         obs::overlay_sources::remove_overlay,
+        obs::overlay_sources::extra_sources,
         obs::overlay_sources::remove_extra_sources,
         templates::chat_template,
         templates::select_chat_template,

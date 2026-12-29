@@ -904,8 +904,10 @@ async fn commands_go_through_the_current_connection() {
     control.switch_scene("BRB").await.unwrap();
     control.set_item_enabled("Live", 1, false).await.unwrap();
     control.set_item_locked("Live", 2, true).await.unwrap();
+    let connection = control.connection().unwrap();
     control
         .create_browser_source(
+            &connection,
             "Live",
             "Chat",
             "http://127.0.0.1:47810/overlay/chat/",
@@ -913,8 +915,10 @@ async fn commands_go_through_the_current_connection() {
         )
         .await
         .unwrap();
-    control.add_source("BRB", "Chat").await.unwrap();
-    let connection = control.connection().unwrap();
+    control
+        .add_source(&connection, "BRB", "Chat")
+        .await
+        .unwrap();
     control.remove_item(&connection, "Live", 9).await.unwrap();
     // Front to back, position 0 of the two items is OBS's index 1.
     control.set_item_position("Live", 2, 0).await.unwrap();
@@ -1119,10 +1123,12 @@ async fn recent_browser_sources_reuse_one_read_until_something_may_have_changed(
     assert_eq!(lists(), 2);
 
     // Adding, re-pointing or removing a source makes the next read go to OBS.
+    let connection = control.connection().unwrap();
     for change in 0..3 {
         match change {
             0 => control
                 .create_browser_source(
+                    &connection,
                     "Live",
                     "Chat 2",
                     "http://127.0.0.1:47810/overlay/chat/",
@@ -1135,7 +1141,6 @@ async fn recent_browser_sources_reuse_one_read_until_something_may_have_changed(
                 .await
                 .unwrap(),
             _ => {
-                let connection = control.connection().unwrap();
                 control.remove_item(&connection, "Live", 1).await.unwrap();
             }
         }

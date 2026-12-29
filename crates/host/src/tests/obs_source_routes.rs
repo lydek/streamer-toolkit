@@ -159,11 +159,18 @@ async fn extra_sources_of_an_overlay_leave_one_in_every_scene() {
     };
     placed(0).await;
     let extra = "/api/admin/obs/sources/extra?overlay=/overlay/wheel/";
-    let (status, body) = send(Method::DELETE, extra, Value::Null).await;
-    assert_eq!(
-        (status, &body["code"]),
-        (StatusCode::NOT_FOUND, &json!("obs.not_found"))
-    );
+    let confirmed =
+        |remove: &[&str]| json!({"overlay": "/overlay/wheel/", "keep": "First", "remove": remove});
+    for (method, body) in [
+        (Method::GET, Value::Null),
+        (Method::DELETE, confirmed(&["Second"])),
+    ] {
+        let (status, body) = send(method, extra, body).await;
+        assert_eq!(
+            (status, &body["code"]),
+            (StatusCode::NOT_FOUND, &json!("obs.not_found"))
+        );
+    }
     let before = fake.snapshot().scenes;
 
     // "First" in Break and Live, "Second" (another address of the same overlay) in Break and Starting.
@@ -191,7 +198,7 @@ async fn extra_sources_of_an_overlay_leave_one_in_every_scene() {
     set_host("obs-pc.invalid").await;
     let from_break = "/api/admin/obs/sources?scene=Break&overlay=/overlay/wheel/";
     for removal in [extra, from_break] {
-        let (status, body) = send(Method::DELETE, removal, Value::Null).await;
+        let (status, body) = send(Method::DELETE, removal, confirmed(&["Second"])).await;
         assert_eq!(
             (status, &body["code"]),
             (StatusCode::CONFLICT, &json!("obs.not_local"))
@@ -200,12 +207,26 @@ async fn extra_sources_of_an_overlay_leave_one_in_every_scene() {
     assert_eq!(fake.snapshot().scenes, doubled);
     set_host("127.0.0.1").await;
     placed(4).await;
+    // Asked first, which changes nothing.
+    let (status, body) = send(Method::GET, extra, Value::Null).await;
+    assert_eq!(
+        (status, body),
+        (
+            StatusCode::OK,
+            json!({"kept": "First", "removed": ["Second"]})
+        )
+    );
+    assert_eq!(fake.snapshot().scenes, doubled);
+    // One that was not named, as when it was added in OBS after the question, stays.
+    let (status, _) = send(Method::DELETE, extra, confirmed(&["Gone since"])).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(fake.snapshot().scenes, doubled);
     // Two at once (a second window): the later one finds nothing left to do.
     let (one, two) = tokio::join!(
-        send(Method::DELETE, extra, Value::Null),
-        send(Method::DELETE, extra, Value::Null)
+        send(Method::DELETE, extra, confirmed(&["Second"])),
+        send(Method::DELETE, extra, confirmed(&["Second"]))
     );
-    let done = (StatusCode::OK, json!({"kept": "First"}));
+    let done = (StatusCode::NO_CONTENT, Value::Null);
     assert_eq!((one, two), (done.clone(), done));
     assert_eq!(placed(3).await.len(), 1);
     let names = |name: &str| {
@@ -238,7 +259,7 @@ async fn extra_sources_of_an_overlay_leave_one_in_every_scene() {
 
     // Nothing left to do: the same answer, and OBS stays as it is.
     let after = fake.snapshot().scenes;
-    let (status, body) = send(Method::DELETE, extra, Value::Null).await;
-    assert_eq!((status, body), (StatusCode::OK, json!({"kept": "First"})));
+    let (status, body) = send(Method::DELETE, extra, confirmed(&["Second"])).await;
+    assert_eq!((status, body), (StatusCode::NO_CONTENT, Value::Null));
     assert_eq!(fake.snapshot().scenes, after);
 }

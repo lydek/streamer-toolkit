@@ -102,7 +102,7 @@ test('「排行榜：其他」 adds a picked board to the scene, or copies its a
   expect((await added).postDataJSON()).toMatchObject({ scene: 'Game', overlay: url, width: 400, height: 500 })
 })
 
-test('an overlay with two sources offers 「移除多的」, which names the one left', async ({ page }) => {
+test('an overlay with two sources offers 「移除多的」, which says what goes before it does', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const source = (name: string, scenes: string[]) => ({ name, overlay: '/overlay/chat/', scenes, indirect: [] })
   let sources = [source('Chat', ['Game']), source('Chat 2', ['Game', 'Opening'])]
@@ -111,10 +111,15 @@ test('an overlay with two sources offers 「移除多的」, which names the one
     r.fulfill({ json: { connected: true, local: true, live_scene: 'Game', scenes: ['Opening', 'Game'], sources } }),
   )
   const asked: string[] = []
-  await page.route('**/api/admin/obs/sources/extra**', (r) => {
-    asked.push(`${r.request().method()} ${new URL(r.request().url()).searchParams.get('overlay')}`)
+  await page.route('**/api/admin/obs/sources/extra**', async (r) => {
+    if (r.request().method() === 'GET') {
+      // Long enough for the browser to drop the focus of a button turned off meanwhile.
+      await new Promise((done) => setTimeout(done, 200))
+      return r.fulfill({ json: { kept: 'Chat 2', removed: ['Chat'] } })
+    }
+    asked.push(`${r.request().method()} ${r.request().postData()}`)
     sources = [source('Chat 2', ['Game', 'Opening'])]
-    return r.fulfill({ json: { kept: 'Chat 2' } })
+    return r.fulfill({ status: 204 })
   })
   await page.goto('/admin/obs-sources')
   const button = page.getByRole('button', { name: zh.obsSources.removeExtraFor.replace('{name}', zh.obsSources.names.chat) })
@@ -123,8 +128,18 @@ test('an overlay with two sources offers 「移除多的」, which names the one
   expect(box!.x + box!.width).toBeLessThanOrEqual(tag!.x + tag!.width)
   expect(box!.height).toBeLessThan(48)
   await button.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText(zh.obsSources.removeExtraLine.replace('{name}', 'Chat').replace('{scenes}', 'Game'))
+  // A stray Enter confirms nothing.
+  await expect(dialog.getByRole('button', { name: zh.features.cancel })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect(button).toBeFocused()
+  expect(asked).toEqual([])
+  await button.click()
+  await dialog.getByRole('button', { name: zh.obsSources.removeExtra }).click()
   await expect(page.getByText(zh.obsSources.removedExtra.replace('{name}', 'Chat 2'))).toBeVisible()
-  expect(asked).toEqual(['DELETE /overlay/chat/'])
+  expect(asked).toEqual(['DELETE {"overlay":"/overlay/chat/","keep":"Chat 2","remove":["Chat"]}'])
   await expect(button).toHaveCount(0)
   await expect(page.locator('#obs-scene')).toBeFocused()
 })

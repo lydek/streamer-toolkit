@@ -28,7 +28,7 @@
           text
           size="small"
           :disabled="!!saving"
-          @click="removeExtra(d)"
+          @click="askRemoveExtra(d)"
         />
       </span>
     </div>
@@ -86,7 +86,7 @@
             <template v-if="r.url">
               <ToggleSwitch
                 :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
-                :disabled="!data?.local || !!saving || !!indirectIn(r, scene)"
+                :disabled="!data?.local || !!saving || asking || !!indirectIn(r, scene)"
                 :aria-label="t('obsSources.inSceneFor', { name: rowName(r), scene })"
                 @update:model-value="(on: boolean) => setInScene(r, on)"
               />
@@ -123,6 +123,7 @@
     </table>
     </div>
     </ShownList>
+    <ConfirmDialog ref="confirm" danger />
   </FullPage>
 </template>
 
@@ -134,18 +135,19 @@ import { useToast } from 'openvue/usetoast'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import ConfirmDialog from './ConfirmDialog.vue'
 import LoadFailed from './LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { useModules } from './features'
 import FullPage from './FullPage.vue'
 import ShownList from './ShownList.vue'
-import { errorToast, successToast } from './toasts'
+import { errorToast, infoToast, successToast } from './toasts'
 import { servicesDown } from './status'
 import { useLiveEvents } from './liveState'
 import { BOARDS, PERIODS, type OverlayRow, indirectIn, overlayName, overlayRows, pickedBoard, setOverlayInScene, sizeText } from './obsSources'
 import { GROUPS } from './tabs'
 import { EMPTY } from './units'
-import { keepFocusWhile } from './page'
+import { keepFocus, keepFocusWhile } from './page'
 import { latestOnly } from './latest'
 
 const { t } = useI18n()
@@ -212,13 +214,47 @@ async function setInScene(r: OverlayRow, on: boolean) {
   }
 }
 
-/** Leaves one source for the overlay; the scenes that showed it only through another get the one left. */
-async function removeExtra(r: OverlayRow) {
-  if (!r.url) return
-  saving.value = { key: r.key, scene: '', on: false }
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+
+// The switches wait for it too. Not `saving`: the button pressed, turned off, loses the focus, and a cancel would not
+// find it again.
+const asking = ref(false)
+
+/** Asks before OBS deletes sources for good, naming them and the one that stays. */
+async function askRemoveExtra(r: OverlayRow) {
+  const overlay = r.url
+  if (!overlay || asking.value) return
+  asking.value = true
+  try {
+    const { kept, removed } = await api(client.GET('/api/admin/obs/sources/extra', { params: { query: { overlay } } }))
+    const scenes = (name: string) => r.sources.find((s) => s.name === name)?.scenes.join(t('app.listSeparator')) || EMPTY
+    if (removed.length)
+      confirm.value?.ask({
+        title: t('obsSources.removeExtraTitle', { name: rowName(r) }),
+        text: t('obsSources.removeExtraText', { name: kept }),
+        lines: removed.map((name) => t('obsSources.removeExtraLine', { name, scenes: scenes(name) })),
+        ok: t('obsSources.removeExtra'),
+        then: () => void removeExtra(r.key, overlay, kept, removed),
+      })
+    else {
+      // Another window or OBS itself took them out meanwhile: the warning goes, and the button pressed with it.
+      toast.add(infoToast(t('obsSources.noExtra', { name: rowName(r) })))
+      await load()
+      await keepFocus(() => document.getElementById('obs-scene'))
+    }
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+  } finally {
+    asking.value = false
+  }
+}
+
+/** Takes the sources `removed` out, as confirmed; the scenes that showed the overlay only through one get `kept`. */
+async function removeExtra(key: string, overlay: string, kept: string, removed: string[]) {
+  saving.value = { key, scene: '', on: false }
   let done = false
   try {
-    const { kept } = await api(client.DELETE('/api/admin/obs/sources/extra', { params: { query: { overlay: r.url } } }))
+    await api(client.DELETE('/api/admin/obs/sources/extra', { body: { overlay, keep: kept, remove: removed } }))
     done = true
     toast.add(successToast(t('obsSources.removedExtra', { name: kept })))
   } catch (e) {
