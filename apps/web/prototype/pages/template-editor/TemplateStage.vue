@@ -2,7 +2,7 @@
   <section class="prev" :aria-label="t('templateEditor.stage.preview')">
     <div class="tools">
       <Select :model-value="state.sample" :options="options(k.samples)" option-label="label" option-value="value" :aria-label="t('templateEditor.stage.sample')" @update:model-value="pickSample" />
-      <Button :label="t('templateEditor.stage.replay')" icon="pi pi-replay" severity="secondary" @click="replay++" />
+      <Button :label="t('templateEditor.stage.replay')" icon="pi pi-replay" severity="secondary" @click="replay = { all: true }" />
       <span class="tools-end">
         <Button icon="pi pi-undo" text severity="secondary" :aria-label="t('templateEditor.stage.undo')" :title="t('templateEditor.stage.undoKey')" :disabled="!state.undo.length && !state.pending" @click="step(state, -1)" />
         <Button icon="pi pi-undo flip" text severity="secondary" :aria-label="t('templateEditor.stage.redo')" :title="t('templateEditor.stage.redoKey')" :disabled="!state.redo.length" @click="step(state, 1)" />
@@ -43,6 +43,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { boxOf, movable, offOf, resizable, sameSel, select, setBox, setOff, setSize, step } from './editor'
+import type { Play } from './effects'
 import { KINDS, type Opt, type WordKind } from './model'
 import { type Measured, type Node, layerOf, nameOf, partOf, selQuery } from './render'
 import type { Draft, Sel } from './store'
@@ -55,17 +56,20 @@ const { t } = useI18n()
 const MAX_REF_IMAGE_BYTES = 20 * 1024 * 1024
 const k = computed(() => KINDS[props.state.kind])
 const options = (list: Opt[]) => list.map(([value, label]) => ({ value, label }))
-const replay = ref(0)
+const replay = shallowRef<Play>({})
 const canvas = useTemplateRef('canvas')
 const hit = ref<HTMLElement>()
 const frame = () => canvas.value?.measured
-defineExpose({ frame, replay: () => replay.value++ })
-watch(() => props.state.key, () => replay.value++)
+defineExpose({ frame, replay: (play: Play) => (replay.value = play) })
+// The draft and not its key: the first edit of a built-in template gives it a new key.
+watch(() => props.state, () => (replay.value = {}))
 
 function pickSample(value: string) {
   const st = props.state
   st.sample = value
-  replay.value++
+  replay.value = {}
+}
+
 }
 
 const boxes = shallowRef<{ key: string; sel: Sel; style: Record<string, string> }[]>([])

@@ -83,7 +83,7 @@
           <Button v-if="st.layers.length > LAYERS_FIRST" :label="allLayers ? t('shownList.less') : t('shownList.all', { n: st.layers.length })" text size="small" :aria-expanded="allLayers" @click="allLayers = !allLayers" />
         </section>
         <TemplateStage ref="stage" class="stage-col" :state="st" @words="openWords" @tall="tall = $event" />
-        <TemplatePanel class="panel-col" :state="st" :frame="() => stage?.frame()" @words="openWords" @help="helpEl?.open()" @replay="stage?.replay()" />
+        <TemplatePanel class="panel-col" :state="st" :frame="() => stage?.frame()" @words="openWords" @help="helpEl?.open()" @replay="stage?.replay($event)" />
       </div>
     </div>
 

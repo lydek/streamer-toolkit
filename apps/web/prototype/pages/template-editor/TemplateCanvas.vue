@@ -6,29 +6,20 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import type { Play } from './effects'
 import frameUrl from './frame.js?url&no-inline'
+import { iconRules } from './iconRules'
 import { type Measured, scene } from './render'
 import type { Draft } from './store'
 
-const props = defineProps<{ state: Draft; title: string; selected?: string; handle?: boolean; replay?: number }>()
+const props = defineProps<{ state: Draft; title: string; selected?: string; handle?: boolean; replay?: number | Play }>()
 const emit = defineEmits<{ painted: [Measured] }>()
-
-/** The icon font, which the frame's own document does not have: only those rules, with their URLs made absolute. */
-function iconRules() {
-  let css = ''
-  for (const sheet of document.styleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (!/^(@font-face[^}]*openicons|\.pi\b)/i.test(rule.cssText)) continue
-      css += rule.cssText.replace(/url\("([^"]+)"\)/g, (_, url: string) => `url("${new URL(url, sheet.href ?? document.baseURI).href}")`)
-    }
-  }
-  return css
-}
 
 const srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;overflow:hidden;background:transparent}
 body{color:#e2e8f0;font:400 1rem/1.5 system-ui,'Microsoft JhengHei',sans-serif}
 #f{position:relative;width:100%;height:100%;container-type:inline-size;overflow:hidden;user-select:none}
+.te-all{position:absolute;inset:0}
 .te-fill{position:absolute;inset:0;box-sizing:border-box;overflow:hidden}
 .lyr{position:absolute;box-sizing:border-box;overflow-wrap:anywhere}
 .mv{position:absolute;box-sizing:border-box}
@@ -37,12 +28,6 @@ body{color:#e2e8f0;font:400 1rem/1.5 system-ui,'Microsoft JhengHei',sans-serif}
 .hover{outline-color:#ffffff70}
 .sel{outline:2px solid #d8b7ff}
 .te-handle{position:absolute;right:0;bottom:0;z-index:1;width:.8rem;height:.8rem;border:2px solid #04060f;border-radius:2px;background:#d8b7ff}
-@keyframes pv-slide{from{transform:translateX(-1.5rem);opacity:0}}
-@keyframes pv-fade{from{opacity:0}}
-@keyframes pv-pop{from{transform:scale(.8);opacity:0}}
-#f.pv-on [data-anim="slide"]{animation:pv-slide .6s ease-out both}
-#f.pv-on [data-anim="fade"]{animation:pv-fade .8s ease-out both}
-#f.pv-on [data-anim="pop"]{animation:pv-pop .5s ease-out both}
 @media (prefers-reduced-motion:reduce){#f *{animation:none!important}}
 .te-msg{display:flex;align-items:flex-start;gap:1.5cqw;padding:1.5cqw 2.5cqw}
 .te-av{flex:none;display:grid;place-items:center;width:2em;height:2em;border-radius:50%;font-size:.8em;color:#fff}
@@ -57,7 +42,7 @@ body{color:#e2e8f0;font:400 1rem/1.5 system-ui,'Microsoft JhengHei',sans-serif}
 .te-alert{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6cqw;text-align:center}
 .te-alert.horiz{flex-direction:row;gap:1.5cqw}
 .te-stamps{display:grid;justify-content:center}
-.te-stamps i{box-sizing:border-box;display:grid;place-items:center;aspect-ratio:1;font-style:normal;font-size:2.2cqw}
+.te-cell{position:absolute;inset:0;box-sizing:border-box;display:grid;place-items:center}
 .avatar{display:grid;place-items:center;border-radius:50%;flex:none;color:#fff}
 ${iconRules()}
 </style></head><body><div id="f"></div><script src="${new URL(frameUrl, document.baseURI).href}"><\/script></body></html>`
@@ -68,6 +53,7 @@ const measured = shallowRef<Measured>()
 
 // The frame's origin is opaque, so '*' is the only target there is; it gets the template's look and nothing else.
 const post = (message: object) => frameEl.value?.contentWindow?.postMessage(message, '*')
+const play = () => post({ type: 'te:replay', ...(typeof props.replay === 'object' && props.replay) })
 
 function receive(e: MessageEvent) {
   if (!frameEl.value || e.source !== frameEl.value.contentWindow) return
@@ -75,7 +61,7 @@ function receive(e: MessageEvent) {
     // Again after the frame reloads (moved in the page).
     ready.value = true
     paint()
-    if (props.replay !== undefined) post({ type: 'te:replay' })
+    if (props.replay !== undefined) play()
   } else if (e.data?.type === 'te:painted') {
     measured.value = { width: e.data.width, height: e.data.height, nodes: e.data.nodes }
     emit('painted', measured.value)
@@ -89,12 +75,8 @@ function paint() {
   if (ready.value) post({ type: 'te:paint', scene: drawing.value })
 }
 watch(drawing, paint, { flush: 'post' })
-// Restarts the entrance animation; a redraw shows the end state.
-watch(
-  () => props.replay,
-  () => post({ type: 'te:replay' }),
-  { flush: 'post' },
-)
+// Plays the effects again; a redraw shows the parts at rest.
+watch(() => props.replay, play, { flush: 'post' })
 
 defineExpose({ measured, hover: (index: number) => post({ type: 'te:hover', index }) })
 </script>

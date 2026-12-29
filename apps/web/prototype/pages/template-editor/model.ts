@@ -1,5 +1,6 @@
 // The overlay templates of prototype/ui-v2.html: what each kind of overlay lets the streamer change, and the demo library.
 import { amount, many, name } from '../../many'
+import { type Effects, WHOLE, used } from './effects'
 import { t } from './i18n'
 
 export type Kind = 'chat' | 'alerts' | 'checkin'
@@ -71,6 +72,7 @@ export interface KindDef {
   whole: Var[]
   parts: Part[]
   defaults: Record<string, Val>
+  effects?: Effects
   pos?: Record<string, Box>
 }
 
@@ -89,6 +91,7 @@ export interface Entry {
   fonts?: string[]
   style?: Record<string, Adv>
   variants?: Record<string, Variant>
+  effects?: Effects
   css?: string
 }
 
@@ -96,7 +99,6 @@ export const FONT_OPTS: Opt[] = [['noto', 'Noto Sans TC'], ['round', 'jf open �
 const FONT_CSS: Record<string, string> = { noto: "'Noto Sans TC', sans-serif", round: "'jf-openhuninn', 'Noto Sans TC', sans-serif", serif: "'Noto Serif TC', serif" }
 // An uploaded font file; the preview fakes it with a stand-in.
 export const fontCss = (f = '') => FONT_CSS[f] ?? "'Klee One', 'Noto Serif TC', serif"
-export const ANIMS: Opt[] = ['slide', 'fade', 'pop', 'none'].map((k) => [k, t(`templateEditor.anims.${k}`)])
 export const STROKES: Opt[] = ['none', 'stroke', 'shadow'].map((k) => [k, t(`templateEditor.strokes.${k}`)])
 // Sample images: the preview draws gradients in place of real files.
 export const IMG: Record<string, string> = {
@@ -185,7 +187,7 @@ export const KINDS: Record<Kind, KindDef> = {
   alerts: {
     name: t('templateEditor.kinds.alerts'), from: '/alerts', w: 1920, h: 1080, ratio: '16 / 9', full: true, files: ['cat.gif'],
     samples: Object.entries(WORDS.alerts).map(([k, v]) => [k, v.label]),
-    whole: [V('font', 'font', t('templateEditor.vars.font')), V('stroke', 'select', t('templateEditor.vars.textEffect'), { opts: STROKES }), V('anim', 'select', t('templateEditor.vars.entrance'), { opts: ANIMS })],
+    whole: [V('font', 'font', t('templateEditor.vars.font')), V('stroke', 'select', t('templateEditor.vars.textEffect'), { opts: STROKES })],
     parts: [
       { id: 'card', label: t('templateEditor.parts.card'), icon: 'pi-stop', move: true, vars: [V('cardBg', 'color', t('templateEditor.vars.msgBg')), pct('cardAlpha', t('templateEditor.vars.opacity')), size('radius', t('templateEditor.vars.radius'), 0, 80), V('layout', 'select', t('templateEditor.vars.layout'), { opts: [['col', t('templateEditor.opts.col')], ['row', t('templateEditor.opts.row')]] })] },
       { id: 'icon', label: t('templateEditor.parts.icon'), icon: 'pi-star', nudge: true, size: 'iconSize', show: 'iconOn', vars: [V('iconOn', 'toggle', t('templateEditor.vars.show')), V('iconImg', 'image', t('templateEditor.vars.image'), { none: t('templateEditor.vars.builtinIcon') }), V('iconColor', 'color', t('templateEditor.vars.color')), size('iconSize', t('templateEditor.vars.size'), 24, 240)] },
@@ -193,13 +195,14 @@ export const KINDS: Record<Kind, KindDef> = {
       nameInTitle('nameInTitle'),
       { id: 'message', label: t('templateEditor.parts.message'), icon: 'pi-comment', nudge: true, size: 'msgSize', show: 'msgOn', sample: 'cheer', vars: [V('msgOn', 'toggle', t('templateEditor.vars.show')), V('msgColor', 'color', t('templateEditor.vars.color')), size('msgSize', t('templateEditor.vars.fontSize'), 16, 96)] },
     ],
-    defaults: { font: 'noto', stroke: 'none', anim: 'pop', cardBg: '#14162a', cardAlpha: 85, radius: 24, layout: 'col', iconOn: true, iconImg: '', iconColor: '#fbbf24', iconSize: 70, titleColor: '#ffffff', titleSize: 64, tnSame: true, tnColor: '#fde68a', tnBold: true, msgOn: true, msgColor: '#cbd5e1', msgSize: 36 },
+    defaults: { font: 'noto', stroke: 'none', cardBg: '#14162a', cardAlpha: 85, radius: 24, layout: 'col', iconOn: true, iconImg: '', iconColor: '#fbbf24', iconSize: 70, titleColor: '#ffffff', titleSize: 64, tnSame: true, tnColor: '#fde68a', tnBold: true, msgOn: true, msgColor: '#cbd5e1', msgSize: 36 },
+    effects: { 'p:card': { enter: used('pop') } },
     pos: { card: { x: 560, y: 340, w: 800, h: 400 } },
   },
   checkin: {
     name: t('templateEditor.kinds.checkin'), from: '/card-style', w: 800, h: 400, ratio: '2 / 1', files: ['night.png', 'paper.jpg', 'paw.png'],
     samples: [['new', t('templateEditor.samples.new')], ['rep', t('templateEditor.samples.repeat')], ['full', t('templateEditor.samples.full')]],
-    whole: [V('cardBg', 'color', t('templateEditor.vars.background')), pct('cardAlpha', t('templateEditor.vars.backgroundAlpha')), V('bgImg', 'image', t('templateEditor.vars.backgroundImage'), { none: t('templateEditor.vars.none') }), size('radius', t('templateEditor.vars.radius'), 0, 48), V('font', 'font', t('templateEditor.vars.font')), V('anim', 'select', t('templateEditor.vars.entrance'), { opts: ANIMS })],
+    whole: [V('cardBg', 'color', t('templateEditor.vars.background')), pct('cardAlpha', t('templateEditor.vars.backgroundAlpha')), V('bgImg', 'image', t('templateEditor.vars.backgroundImage'), { none: t('templateEditor.vars.none') }), size('radius', t('templateEditor.vars.radius'), 0, 48), V('font', 'font', t('templateEditor.vars.font'))],
     parts: [
       { id: 'avatar', label: t('templateEditor.parts.avatar'), icon: 'pi-user', nudge: true, size: 'avatarSize', show: 'avatarOn', vars: [V('avatarOn', 'toggle', t('templateEditor.vars.show')), size('avatarSize', t('templateEditor.vars.size'), 24, 96)] },
       { id: 'title', label: t('templateEditor.parts.title'), icon: 'pi-pencil', nudge: true, size: 'titleSize', vars: [V('titleColor', 'color', t('templateEditor.vars.color')), size('titleSize', t('templateEditor.vars.fontSize'), 14, 48)] },
@@ -207,7 +210,7 @@ export const KINDS: Record<Kind, KindDef> = {
       { id: 'stamps', label: t('templateEditor.parts.stamps'), icon: 'pi-th-large', vars: [V('stampColor', 'color', t('templateEditor.vars.color')), V('stampImg', 'image', t('templateEditor.vars.pattern'), { none: t('templateEditor.vars.star') }), V('stampShape', 'select', t('templateEditor.vars.shape'), { opts: [['circle', t('templateEditor.opts.circle')], ['square', t('templateEditor.opts.square')]] })] },
       { id: 'plus', label: t('templateEditor.parts.plus'), icon: 'pi-plus', nudge: true, vars: [V('plusColor', 'color', t('templateEditor.vars.color'))] },
     ],
-    defaults: { cardBg: '#1e1b3a', cardAlpha: 100, bgImg: '', radius: 16, font: 'noto', anim: 'slide', avatarOn: true, avatarSize: 48, titleColor: '#ffffff', titleSize: 22, descOn: true, descColor: '#cbd5e1', stampColor: '#d8b7ff', stampImg: '', stampShape: 'circle', plusColor: '#d8b7ff' },
+    effects: { [WHOLE]: { enter: used('slide') }, 'p:stamps': { stamp: used('stamp') } },
   },
 }
 
@@ -218,12 +221,10 @@ export const TEMPLATES: Record<string, Entry> = {
   'chat:big': { name: '大泡泡（直播用）', v: { msgBg: '#fdf4ff', msgAlpha: 92, radius: 18, textColor: '#1a1a2a', nameTwitch: false, nameColor: '#4c1d95', nameSize: 26, textSize: 26, avatarOn: true, evBg: '#fdf4ff', evAlpha: 80, evColor: '#4c1d95' } },
   'chat:neon': { name: '霓虹', errors: true, v: { msgAlpha: 0, textColor: '#e0f2fe', stroke: 'shadow' } },
   'alerts:default': { name: t('templateEditor.builtin.default'), builtin: true },
-  'alerts:banner': { name: t('templateEditor.builtin.banner'), builtin: true, v: { layout: 'row', radius: 0, anim: 'slide', titleSize: 48, iconSize: 54, msgOn: false }, pos: { card: { x: 0, y: 0, w: 1920, h: 160 } } },
+  'alerts:banner': { name: t('templateEditor.builtin.banner'), builtin: true, v: { layout: 'row', radius: 0, titleSize: 48, iconSize: 54, msgOn: false }, effects: { 'p:card': { enter: used('slide') } }, pos: { card: { x: 0, y: 0, w: 1920, h: 160 } } },
   'alerts:text': { name: t('templateEditor.builtin.text'), builtin: true, v: { cardAlpha: 0, iconOn: false, stroke: 'stroke' } },
   'alerts:flash': { name: '大字閃光', v: { titleColor: '#fde047', titleSize: 96, iconSize: 106, cardAlpha: 0, stroke: 'shadow' } },
-  'checkin:simple': { name: t('templateEditor.builtin.simple'), builtin: true },
-  'checkin:journal': { name: t('templateEditor.builtin.journal'), builtin: true, v: { cardBg: '#f5efe1', bgImg: 'paper.jpg', titleColor: '#3b2a1a', descColor: '#6b5a48', stampColor: '#b45309', plusColor: '#b45309', anim: 'fade' } },
-  'checkin:night': { name: '夜空', v: { bgImg: 'night.png', stampColor: '#fde68a', plusColor: '#fde68a', anim: 'pop' } },
+  'checkin:night': { name: '夜空', v: { bgImg: 'night.png', stampColor: '#fde68a', plusColor: '#fde68a' }, effects: { [WHOLE]: { enter: used('pop') }, 'p:stamps': { stamp: used('stamp') } } },
   'checkin:sakura': {
     name: '櫻花飄落', files: ['petals.png'], fonts: ['Sakura.woff2'],
     v: { cardBg: '#fde2ea', font: 'Sakura.woff2', titleColor: '#3b2a1a', descColor: '#6b5a48', stampColor: '#e11d74', plusColor: '#e11d74' },
