@@ -19,7 +19,8 @@
         @update:model-value="(on: boolean) => switches.click('console', on, () => switchConsole(on))"
       />
     </div>
-    <p v-if="!con.view.value" class="card-body">{{ con.loadFailed.value ? t('home.loadFailed') : t('app.loading') }}</p>
+    <LoadFailed v-if="!con.view.value && con.loadFailed.value" class="card-body" :message="t('home.loadFailed')" @retry="con.load" />
+    <p v-else-if="!con.view.value" class="card-body">{{ t('app.loading') }}</p>
     <div v-else-if="con.view.value.enabled" class="obs-rows">
       <FormRow :label="t('settings.console.url')">
         <span class="inline">
@@ -66,7 +67,15 @@
         @click="openPair"
       />
     </div>
-    <p v-if="!consoleDevices.length" class="card-body console-empty">
+    <!-- Asking again saves it again, as the Host also does by itself. -->
+    <LoadFailed v-if="con.view.value?.revocation_unsaved" class="card-body" :message="t('settings.console.unsavedRevoke')" @retry="con.load" />
+    <template v-if="devicesUnread">
+      <p class="card-body" role="alert">{{ t('settings.console.unread') }}</p>
+      <div class="card-foot">
+        <Button :label="t('settings.console.revokeAll')" text @click="askRevokeAll" />
+      </div>
+    </template>
+    <p v-else-if="!consoleDevices.length" class="card-body console-empty">
       <i class="pi pi-mobile" aria-hidden="true"></i>{{ t('settings.console.empty') }}
     </p>
     <template v-else>
@@ -121,7 +130,7 @@
     </div>
   </AppDialog>
   <AppDialog ref="revokeAllEl" class="sheet" aria-labelledby="revoke-all-title" @close="onRevokeAllClose">
-    <h2 id="revoke-all-title">{{ t('settings.console.revokeAllTitle', { n: consoleDevices.length }) }}</h2>
+    <h2 id="revoke-all-title">{{ devicesUnread ? t('settings.console.revokeUnreadTitle') : t('settings.console.revokeAllTitle', { n: consoleDevices.length }) }}</h2>
     <p>{{ t('settings.console.revokeAllText') }}</p>
     <div class="buttons sheet-actions">
       <Button :label="t('twitch.cancel')" text autofocus @click="revokeAllEl?.close()" />
@@ -150,6 +159,7 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas } from './api'
 import { ago, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
 import FormRow from './FormRow.vue'
+import LoadFailed from './LoadFailed.vue'
 import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { formatMinSec } from '../clock'
 import { formatDayClock } from '../format'
@@ -165,6 +175,8 @@ const toast = useToast()
 const consoleDevices = computed(() => props.devices ?? [])
 const pairEl = ref<InstanceType<typeof AppDialog>>()
 const revokeEl = ref<InstanceType<typeof AppDialog>>()
+/** A device that paired since shows the list again: pairing reads the file first. */
+const devicesUnread = computed(() => !!con.view.value?.devices_unread && !consoleDevices.value.length)
 const revokeAllEl = ref<InstanceType<typeof AppDialog>>()
 const portEl = ref<InstanceType<typeof AppDialog>>()
 const con = useConsoleSettings(
@@ -174,6 +186,8 @@ const con = useConsoleSettings(
     toast.add(successToast(t('settings.console.paired', { name: device.name })))
   },
 )
+// The Host sends the list again once an unsaved revocation is saved.
+watch(consoleDevices, () => con.view.value?.revocation_unsaved && con.load())
 keepFocusWhile(() => con.busy.value)
 const switches = useSwitchValues()
 const consolePort = ref('')
@@ -239,6 +253,12 @@ function askPort() {
   portEl.value!.open()
 }
 
+/** A revocation that was not saved is said on the card too, until it is. */
+async function reportRevocation(e: unknown) {
+  reportConsole(e)
+  await con.load()
+}
+
 // Esc and Cancel keep the old port.
 async function onPortClose() {
   if (portEl.value!.returnValue !== 'ok') {
@@ -250,7 +270,7 @@ async function onPortClose() {
     toast.add(successToast(t('settings.console.portDone', { port: pendingPort.value })))
   } catch (e) {
     if (e instanceof ApiError && e.code === 'console.port_invalid') portInputError.value = errorMessage(e.code)
-    else reportConsole(e)
+    else await reportRevocation(e)
   }
 }
 
@@ -284,7 +304,7 @@ async function onRevokeClose() {
     await con.revoke(device.id)
     toast.add(successToast(t('settings.console.revoked', { name: device.name })))
   } catch (e) {
-    reportConsole(e)
+    await reportRevocation(e)
   }
 }
 
@@ -297,8 +317,9 @@ async function onRevokeAllClose() {
   try {
     await con.revokeAll()
     toast.add(successToast(t('settings.console.revokedAll')))
+    if (devicesUnread.value || con.view.value?.revocation_unsaved) await con.load()
   } catch (e) {
-    reportConsole(e)
+    await reportRevocation(e)
   }
 }
 

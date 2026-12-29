@@ -6223,12 +6223,22 @@ export interface components {
         };
         /** @description The console as the admin window shows it. */
         ConsoleView: {
+            /**
+             * @description The paired devices could not be read since the start: none works until the next start reads them, and none is
+             *     listed. Revoking all of them still works.
+             */
+            devices_unread: boolean;
             enabled: boolean;
             /**
              * Format: int32
              * @description The port it listens on when switched on.
              */
             port: number;
+            /**
+             * @description A revoked device is still in the file and would come back after a restart. Asking tries to save it again, as
+             *     the Host does every minute.
+             */
+            revocation_unsaved: boolean;
             status: components["schemas"]["ConsoleStatus"];
         };
         /**

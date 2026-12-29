@@ -20003,9 +20003,15 @@
         "required": [
           "enabled",
           "port",
-          "status"
+          "status",
+          "devices_unread",
+          "revocation_unsaved"
         ],
         "properties": {
+          "devices_unread": {
+            "type": "boolean",
+            "description": "The paired devices could not be read since the start: none works until the next start reads them, and none is\nlisted. Revoking all of them still works."
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -20014,6 +20020,10 @@
             "format": "int32",
             "description": "The port it listens on when switched on.",
             "minimum": 0
+          },
+          "revocation_unsaved": {
+            "type": "boolean",
+            "description": "A revoked device is still in the file and would come back after a restart. Asking tries to save it again, as\nthe Host does every minute."
           },
           "status": {
             "$ref": "#/components/schemas/ConsoleStatus"

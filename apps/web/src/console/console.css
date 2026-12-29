@@ -20,7 +20,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.45 system-ui, 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  font: 0.9375rem/1.45 system-ui, 'Segoe UI', 'Microsoft JhengHei', sans-serif;
 }
 
 /* As a desktop app: only chat, errors and typed text can be highlighted, as in the admin window. */
@@ -168,13 +168,18 @@ button {
 button.primary {
   border-color: var(--primary);
   background: var(--primary);
-  color: #fff;
+  color: var(--bg);
 }
 
 button.danger {
   border-color: var(--red);
   background: var(--red);
   color: #1b0606;
+}
+
+/* At the far end of its row: a thumb reaching for the button before it does not hit it. */
+.buttons .danger {
+  margin-left: auto;
 }
 
 button.text {

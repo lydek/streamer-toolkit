@@ -15,7 +15,7 @@ import { clearGrant, pendingGrant, picking, signIn, useGrant } from './scopes'
 import { setServicesDown, setTwitchOverview } from './status'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
-const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() } }))
+const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), DELETE: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
 /** A new Twitch status, as the app bar takes it from `twitch.status` (and as a read after an action gets it). */
@@ -331,6 +331,66 @@ describe('SettingsView', () => {
     await flushPromises()
     expect(client.PUT.mock.calls.map(([, o]) => (o as { body: { password: string } }).body.password)).toEqual([''])
     expect(wrapper.get<HTMLInputElement>('#obs-password').element.value).toBe('')
+    wrapper.unmount()
+  })
+
+  it('says when the paired devices could not be read, and still revokes them all', async () => {
+    // jsdom has no modal dialogs.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true
+    }
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement, value?: string) {
+      if (value !== undefined) this.returnValue = value
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    }
+    const view = { enabled: true, port: 4801, status: { state: 'listening', port: 4801 } }
+    GETS['/api/admin/console'] = { ...view, devices_unread: true }
+    const wrapper = await mountSettings('console')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(i18n.global.t('settings.console.unread')))
+    client.DELETE.mockImplementation(async () => {
+      GETS['/api/admin/console'] = { ...view, devices_unread: false }
+      return { response: new Response(null, { status: 204 }) }
+    })
+    const press = (scope: string) =>
+      wrapper.findAll(`${scope} button`).find((b) => b.text() === i18n.global.t('settings.console.revokeAll'))!.trigger('click')
+    await press('[aria-labelledby="console-devices"]')
+    expect(wrapper.get('#revoke-all-title').text()).toBe(i18n.global.t('settings.console.revokeUnreadTitle'))
+    await press('[aria-labelledby="revoke-all-title"]')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(i18n.global.t('settings.console.empty')))
+    expect(client.DELETE).toHaveBeenCalledWith('/api/admin/console/devices')
+    delete GETS['/api/admin/console']
+    wrapper.unmount()
+  })
+
+  it('says that a revocation is not saved yet until it is', async () => {
+    const view = { enabled: true, port: 4801, status: { state: 'listening', port: 4801 }, devices_unread: false }
+    GETS['/api/admin/console'] = { ...view, revocation_unsaved: true }
+    const wrapper = await mountSettings('console')
+    const notice = i18n.global.t('settings.console.unsavedRevoke')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(notice))
+    GETS['/api/admin/console'] = { ...view, revocation_unsaved: false }
+    await wrapper.get('[aria-labelledby="console-devices"] .load-failed button').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain(notice))
+    delete GETS['/api/admin/console']
+    wrapper.unmount()
+  })
+
+  it('drops the unsaved revocation notice once the Host has saved it by itself', async () => {
+    const view = { enabled: true, port: 4801, status: { state: 'listening', port: 4801 }, devices_unread: false }
+    GETS['/api/admin/console'] = { ...view, revocation_unsaved: true }
+    const wrapper = await mountSettings('console')
+    const notice = i18n.global.t('settings.console.unsavedRevoke')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(notice))
+    GETS['/api/admin/console'] = { ...view, revocation_unsaved: false }
+    const reads = () => client.GET.mock.calls.filter(([path]: unknown[]) => path === '/api/admin/console').length
+    const before = reads()
+    const event = { id: 'd', type: 'console.devices', version: 1, seq: 9, occurredAt: '', source: 'system', payload: { devices: [] } }
+    socket!.onmessage!({ data: JSON.stringify(event) })
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain(notice))
+    await flushPromises()
+    expect(reads()).toBe(before + 1)
+    delete GETS['/api/admin/console']
     wrapper.unmount()
   })
 

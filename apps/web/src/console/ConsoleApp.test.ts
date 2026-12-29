@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 // @ts-expect-error -- no @types/node in the web app; Vitest runs on Node.
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { contrast, parseHex } from '../admin/chatLog'
 import ConsoleApp from './ConsoleApp.vue'
 import { errorText, t } from './console'
 import limits from '../api/limits.json'
@@ -67,6 +68,122 @@ it('offers music and marathon buttons only when they can do something', async ()
   await flushPromises()
   expect([off('marathon.resume'), off('marathon.add')]).toEqual([false, false])
   wrapper.unmount()
+})
+
+it('keeps a failed action on screen longer than a done one, as an alert', async () => {
+  let ok = false
+  vi.stubGlobal('fetch', async (path: string) => (path === '/api/console/queue/stop' && !ok ? new Response('{}', { status: 500 }) : new Response('{"sounds":[]}')))
+  const wrapper = await paired()
+  const stop = async () => {
+    await wrapper.findAll('button').find((b) => b.text() === t('queue.stop'))!.trigger('click')
+    await flushPromises()
+  }
+  await stop()
+  expect(wrapper.find('.notice[role="alert"]').text()).not.toBe('')
+  expect(wrapper.get('.notice[role="status"]').text()).toBe('')
+  vi.advanceTimersByTime(5000)
+  await flushPromises()
+  const first = wrapper.get('.notice[role="alert"]').element
+  // The same failure again is a new alert, so it is read out again.
+  await stop()
+  expect(wrapper.get('.notice[role="alert"]').element).not.toBe(first)
+
+  // The next answer takes its place.
+  ok = true
+  await stop()
+  expect(wrapper.find('.notice[role="alert"]').exists()).toBe(false)
+  expect(wrapper.get('.notice[role="status"]').text()).toBe(t('queue.stopped'))
+
+  // One that goes through without a word takes it away too, and leaves what was done.
+  const quiet = async () => {
+    await wrapper.findAll('button').find((b) => b.text() === t('sounds.stop'))!.trigger('click')
+    await flushPromises()
+  }
+  await quiet()
+  expect(wrapper.get('.notice[role="status"]').text()).toBe(t('queue.stopped'))
+  ok = false
+  await stop()
+  expect(wrapper.find('.notice[role="alert"]').exists()).toBe(true)
+  await quiet()
+  expect(wrapper.find('.notice[role="alert"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('tells a sound list that could not be read from an empty one, and reads it again on request', async () => {
+  let answer = () => new Response('{}', { status: 500 })
+  vi.stubGlobal('fetch', async (path: string) => (path === '/api/console/sounds' ? answer() : new Response('{}')))
+  const wrapper = await paired()
+  expect(wrapper.text()).toContain(t('sounds.failed'))
+  expect(wrapper.text()).not.toContain(t('sounds.none'))
+
+  answer = () => new Response('{"sounds":[]}')
+  await wrapper.findAll('button').find((b) => b.text() === t('sounds.retry'))!.trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain(t('sounds.none'))
+  expect(wrapper.text()).not.toContain(t('sounds.failed'))
+  wrapper.unmount()
+})
+
+it('goes by the newest read of the sounds, whatever an older one says after it, and keeps the focus after 重試', async () => {
+  const answers: ((sounds?: string) => Promise<void>)[] = []
+  vi.stubGlobal('fetch', (path: string) => {
+    if (path !== '/api/console/sounds') return Promise.resolve(new Response('{}'))
+    return new Promise((r) =>
+      answers.push(async (sounds) => {
+        r(sounds ? new Response(`{"sounds":${sounds}}`) : new Response('{}', { status: 500 }))
+        await flushPromises()
+      }),
+    )
+  })
+  const wrapper = mount(ConsoleApp, { attachTo: document.body })
+  await flushPromises()
+  const reconnect = async () => {
+    Socket.all.at(-1)!.send('bgm.player', 1, { state: 'stopped', playlist: '', track: null })
+    Socket.all.at(-1)!.onclose!()
+    await flushPromises()
+  }
+  await reconnect()
+  expect(answers).toHaveLength(2)
+  await answers[1]('[{"id":"a","label":"Horn"}]')
+  await answers[0]()
+  expect(wrapper.text()).toContain('Horn')
+  expect(wrapper.text()).not.toContain(t('sounds.failed'))
+
+  // 重試 goes once it worked: the focus is on the heading, not lost.
+  vi.advanceTimersByTime(60_000)
+  await reconnect()
+  await answers[2]()
+  const retry = wrapper.findAll('button').find((b) => b.text() === t('sounds.retry'))!
+  retry.element.focus()
+  await retry.trigger('click')
+  await answers[3]('[{"id":"b","label":"Bell"}]')
+  expect(wrapper.text()).toContain('Bell')
+  expect(retry.element.isConnected).toBe(false)
+  expect(document.activeElement?.id).toBe('sound-title')
+  wrapper.unmount()
+})
+
+it('keeps the sounds it has and says the list is old when a reconnect cannot read it', async () => {
+  let answer = () => new Response('{"sounds":[{"id":"a","label":"Horn"}]}')
+  vi.stubGlobal('fetch', async (path: string) => (path === '/api/console/sounds' ? answer() : new Response('{}')))
+  const wrapper = await paired()
+  expect(wrapper.text()).not.toContain(t('sounds.failed'))
+  answer = () => new Response('{}', { status: 500 })
+  Socket.all.at(-1)!.send('bgm.player', 1, { state: 'stopped', playlist: '', track: null })
+  Socket.all.at(-1)!.onclose!()
+  await flushPromises()
+  expect(wrapper.text()).toContain('Horn')
+  expect(wrapper.text()).toContain(t('sounds.failed'))
+  wrapper.unmount()
+})
+
+it('keeps the text of the filled buttons readable (WCAG AA)', () => {
+  const css = readFileSync('src/console/console.css', 'utf8') as string
+  const color = (value: string) => parseHex(value.replace(/var\((--[\w-]+)\)/, (_, name: string) => css.match(new RegExp(`${name}: (#\\w+)`))![1]))!
+  for (const kind of ['primary', 'danger']) {
+    const [, background, text] = css.match(new RegExp(`button\\.${kind} \\{[^}]*background: ([^;]+);\\s*color: ([^;]+);`))!
+    expect(contrast(color(background), color(text)), kind).toBeGreaterThanOrEqual(4.5)
+  }
 })
 
 it('names the code length and the device limits from limits.json while pairing', async () => {

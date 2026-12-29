@@ -7,8 +7,8 @@ import { ago, consoleUrl, parsePort, secondsLeft, spacedCode, useConsoleSettings
 
 describe('console settings', () => {
   it('points OBS at 127.0.0.1 and the port it listens on, or will', () => {
-    expect(consoleUrl({ enabled: true, port: 47820, status: { state: 'listening', port: 47821 } })).toBe('http://127.0.0.1:47821/')
-    expect(consoleUrl({ enabled: false, port: 47830, status: { state: 'off' } })).toBe('http://127.0.0.1:47830/')
+    expect(consoleUrl({ enabled: true, port: 47820, devices_unread: false, revocation_unsaved: false, status: { state: 'listening', port: 47821 } })).toBe('http://127.0.0.1:47821/')
+    expect(consoleUrl({ enabled: false, port: 47830, devices_unread: false, revocation_unsaved: false, status: { state: 'off' } })).toBe('http://127.0.0.1:47830/')
   })
 
   it('takes only whole ports a broadcaster may pick', () => {
