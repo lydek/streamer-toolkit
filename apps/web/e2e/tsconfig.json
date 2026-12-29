@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["**/*.ts", "**/*.vue", "../playwright.config.ts", "../src/**/*.d.ts"]
+}

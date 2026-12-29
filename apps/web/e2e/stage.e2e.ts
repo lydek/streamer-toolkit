@@ -27,7 +27,7 @@ async function open(
   page: Page,
   stream: Schemas['StreamStatusPayload'],
   streamSummary: Schemas['StreamSummary'] | null,
-  more: Parameters<typeof mockAdmin>[1] & {
+  more: Omit<NonNullable<Parameters<typeof mockAdmin>[1]>, 'obs'> & {
     obs?: Schemas['ObsStatusPayload']
     overlays?: Partial<Schemas['OverlayCounts']>
     /** What `GET /api/admin/obs/sources` answers: an overlay row's OBS link waits for it while OBS is connected. */

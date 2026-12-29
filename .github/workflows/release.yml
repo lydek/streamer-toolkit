@@ -1,9 +1,11 @@
 # Pushing a v* tag builds the portable zip and creates a DRAFT release; a person checks it and publishes it by hand.
+# Started by hand it is a rehearsal: the same E2E, build and zip (named 0.0.0, kept only as the run's artifact), no release.
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,14 +18,28 @@ jobs:
   e2e:
     uses: ./.github/workflows/e2e.yml
 
+  # As ci.yml's: an advisory published after the tagged commit's own CI ran also stops the release.
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-deny
+      - name: Licenses and advisories
+        run: cargo deny check
+
   # Read-only and without a stored GitHub token: everything that runs third-party build code runs here.
   build:
-    needs: e2e
+    needs: [e2e, deny]
     runs-on: windows-latest
     permissions:
       contents: read
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0' }}
     outputs:
       zip: ${{ steps.zip.outputs.zip }}
     steps:
@@ -34,9 +50,11 @@ jobs:
           fetch-depth: 0
 
       - name: Tag is on main
+        if: github.event_name == 'push'
         run: git merge-base --is-ancestor "$env:GITHUB_SHA" origin/main
 
       - name: Tag matches the app version
+        if: github.event_name == 'push'
         run: node scripts/check-version.mjs "$env:TAG"
 
       # Actions from outside GitHub are pinned to a commit here and in e2e.yml: a moved tag could change the released exe.
@@ -46,10 +64,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # As ci.yml's: the tagged commit's own CI skips it when its files need no frontend checks.
+      - name: Bundled frontend licenses (allowlist in docs/decisions.md)
+        run: pnpm check:licenses
 
       # Toolchain and components come from rust-toolchain.toml.
+      # No Rust cache: a tag's is never read again, and a rehearsal on main would push out the ones PRs restore.
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # A build tool, not a dependency; pinned. Its release build, so it is not compiled on every release.
       - name: Install cargo-about
@@ -63,6 +84,10 @@ jobs:
       # tauri build turns on tauri/custom-protocol, the only distributable build; the exe is zipped below.
       - name: Build
         run: pnpm tauri build --no-bundle
+
+      # The E2E runs a test Host, never this exe.
+      - name: The exe starts and serves its pages
+        run: node scripts/smoke-exe.mjs target/release/desktop.exe
 
       - name: Zip
         id: zip
@@ -92,9 +117,12 @@ jobs:
             out/*.zip
             out/*.sha256
           if-no-files-found: error
+          # Anyone signed in to GitHub can download it from a public repo, so a rehearsal's is gone after a day (90 is the default).
+          retention-days: ${{ github.event_name == 'push' && 90 || 1 }}
 
   # The only job that may write, and it runs no build code: it creates the draft release from the build's files.
   publish:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:

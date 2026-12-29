@@ -1,7 +1,11 @@
-# UI E2E (Playwright); the slowest check, so it runs on demand and before a release (release.yml), not on every PR.
+# UI E2E (Playwright); the slowest check, so it runs weekly, on demand and before a release (release.yml), not on
+# every PR.
 name: UI E2E
 
 on:
+  schedule:
+    # Mondays 03:17 in Taipei.
+    - cron: '17 19 * * 0'
   workflow_dispatch:
   workflow_call:
 
@@ -23,7 +27,11 @@ jobs:
 
       # Toolchain and components come from rust-toolchain.toml.
       - run: rustup show active-toolchain || rustup toolchain install
+      # Restores the cache cache.yml saves on main; never saves its own, which would push that one out.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci
+          save-if: false
 
       # The E2E Host embeds apps/web/dist, so the frontend is built first.
       - run: pnpm web:build

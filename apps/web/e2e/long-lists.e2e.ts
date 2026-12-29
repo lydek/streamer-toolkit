@@ -5,7 +5,7 @@ import { mockAdmin, pushAdmin, scrollsSideways, zh } from './fixtures'
 const modules = ['chat', 'alerts', 'bot', 'counter', 'mixer', 'scene', 'avatar', 'checkin', 'redemption', 'sound', 'screen-tools'].map((id) => ({ id, enabled: true, closed: false }))
 const rows = <T>(make: (i: number) => T) => Array.from({ length: 20 }, (_, i) => make(i))
 
-async function open(page: Page, path: string, width: number, textSize = 100, more?: () => Promise<void>) {
+async function open(page: Page, path: string, width: number, textSize = 100, more?: () => Promise<unknown>) {
   await mockAdmin(page, { modules })
   await page.setViewportSize({ width, height: 768 })
   await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: textSize }))
