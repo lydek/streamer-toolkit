@@ -104,3 +104,74 @@ fn a_panic_inside_update_saves_nothing_and_later_updates_still_save() {
     update(&dir, |s| s.port = 6000).unwrap();
     assert_eq!(load(&dir).port, 6000);
 }
+
+#[test]
+fn a_file_unreadable_at_the_start_is_not_saved_over_once_it_can_be_read() {
+    let tmp = temp_dir();
+    let dir = tmp.path().to_path_buf();
+    let good = r#"{"port":5000}"#;
+    fs::write(path(&dir), "{").unwrap();
+    assert_eq!(load(&dir), Settings::default());
+    fs::write(path(&dir), good).unwrap();
+    assert!(unsaved(&dir));
+    update(&dir, |s| s.bot.timers.clear()).unwrap_err();
+    assert_eq!(fs::read_to_string(path(&dir)).unwrap(), good);
+    // A file taken away for a moment, as an editor or a restored copy does, is not saved over either.
+    fs::remove_file(path(&dir)).unwrap();
+    assert_eq!(load(&dir), Settings::default());
+    fs::write(path(&dir), good).unwrap();
+    update(&dir, |s| s.bot.timers.clear()).unwrap_err();
+    assert_eq!(fs::read_to_string(path(&dir)).unwrap(), good);
+    // Nor after a save that failed while it was away: a folder in the way of the temporary file.
+    fs::remove_file(path(&dir)).unwrap();
+    let blocked = path(&dir).with_extension("json.tmp");
+    fs::create_dir(&blocked).unwrap();
+    update(&dir, |s| s.bot.timers.clear()).unwrap_err();
+    fs::remove_dir(&blocked).unwrap();
+    fs::write(path(&dir), good).unwrap();
+    assert!(unsaved(&dir));
+    update(&dir, |s| s.bot.timers.clear()).unwrap_err();
+    assert_eq!(fs::read_to_string(path(&dir)).unwrap(), good);
+    // Without a file the defaults are what it holds.
+    fs::remove_file(path(&dir)).unwrap();
+    assert!(!unsaved(&dir));
+    update(&dir, |s| s.port = 6000).unwrap();
+    assert_eq!(load(&dir).port, 6000);
+}
+
+#[test]
+fn a_file_unreadable_later_gives_what_it_last_held() {
+    let tmp = temp_dir();
+    let dir = tmp.path().to_path_buf();
+    update(&dir, |s| s.port = 5000).unwrap();
+    fs::write(path(&dir), "{").unwrap();
+    assert_eq!(load(&dir).port, 5000);
+    assert!(unsaved(&dir));
+    fs::write(path(&dir), r#"{"port":6000}"#).unwrap();
+    assert!(!unsaved(&dir), "no defaults were given out");
+    assert_eq!(
+        update(&dir, |s| s.skip_close_hint = true).unwrap().port,
+        6000
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn the_first_read_waits_for_a_program_that_holds_the_file() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let tmp = temp_dir();
+    let dir = tmp.path().to_path_buf();
+    fs::write(path(&dir), r#"{"port":5000}"#).unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(path(&dir))
+        .unwrap();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        drop(held);
+    });
+    assert_eq!(load(&dir).port, 5000);
+    release.join().unwrap();
+    assert!(!unsaved(&dir));
+}
