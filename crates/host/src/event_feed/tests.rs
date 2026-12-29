@@ -280,6 +280,11 @@ fn it_merges_every_module_newest_first_with_what_became_of_each() {
         Some("Bell")
     );
     assert_eq!(feed[5].at, "2026-11-21T10:01:00.000Z", "one time format");
+    // What a replay, and a review of a song request, are found by.
+    assert_eq!(
+        feed.iter().map(|i| i.id.as_deref()).collect::<Vec<_>>(),
+        [None, Some("s1"), Some("a2"), None, Some("r1"), Some("a1")]
+    );
     assert_eq!(feed[2].viewer.as_deref(), Some("阿凱"));
 }
 

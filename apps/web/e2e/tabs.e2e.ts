@@ -323,7 +323,7 @@ test('a group or a category with no page to open is grey in the path and goes no
   await expect(grey(zh.nav.groups.chat)).toHaveAttribute('title', zh.home.unbuilt)
   await expect(pathList(page).getByRole('link', { name: zh.nav.groups.chat })).toHaveCount(0)
   await pathList(page).getByRole('link', { name: zh.nav.groups.viewers }).click()
-  await expect(page).toHaveURL(/\/admin\/leaderboard$/)
+  await expect(page).toHaveURL(/\/admin\/shoutouts$/)
   // A category whose only pages are not built yet is grey too.
   await pathPart(page, 1).click()
   await expect(grey(zh.nav.categories.viewers)).toBeVisible()

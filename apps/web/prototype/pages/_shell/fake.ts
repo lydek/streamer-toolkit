@@ -106,15 +106,21 @@ let afterNumbers: Schemas['AfterNumbers'] | null = null
 let update: Schemas['UpdateState'] = { current: '0.1.0', available: '0.2.0', check: true, can_check: true }
 
 const feed: Schemas['FeedItem'][] = [
-  { at: at('21:42'), viewer: '小魚', simulated: false, event: { kind: 'redemption', reward: '點歌' }, result: null },
-  { at: at('21:40'), viewer: '阿凱', simulated: false, event: { kind: 'alert', alert: 'subscribe' }, result: { triggered: 'sound', sound: '叮咚', media: null, outcome: 'played', reason: null } },
-  { at: at('21:36'), viewer: '莓莓', simulated: false, event: { kind: 'checkin', trigger: 'reward' }, result: { triggered: 'card', sound: null, media: null, outcome: 'played', reason: null } },
-  { at: at('21:34'), viewer: '橘子', simulated: false, event: { kind: 'redemption', reward: '喝水提醒' }, result: { triggered: 'sound', sound: '喝水', media: null, outcome: 'queued', reason: null } },
-  { at: at('21:31'), viewer: '莓莓', simulated: false, event: { kind: 'alert', alert: 'cheer', amount: 100 }, result: { triggered: 'alert', sound: null, media: null, outcome: 'sound_missing', reason: null } },
+  { id: 'r1', at: at('21:42'), viewer: '小雨', simulated: false, event: { kind: 'redemption', reward: '點歌' }, result: null },
+  { id: 'a1', at: at('21:40'), viewer: '阿凱', simulated: false, event: { kind: 'alert', alert: 'subscribe' }, result: { triggered: 'sound', sound: '叮咚', media: null, outcome: 'played', reason: null } },
+  { id: null, at: at('21:36'), viewer: '莓莓', simulated: false, event: { kind: 'checkin', trigger: 'reward' }, result: { triggered: 'card', sound: null, media: null, outcome: 'played', reason: null } },
+  { id: 'r2', at: at('21:34'), viewer: '橘子', simulated: false, event: { kind: 'redemption', reward: '喝水提醒' }, result: { triggered: 'sound', sound: '喝水', media: null, outcome: 'queued', reason: null } },
+  { id: 'a2', at: at('21:31'), viewer: '莓莓', simulated: false, event: { kind: 'alert', alert: 'cheer', amount: 100 }, result: { triggered: 'alert', sound: null, media: null, outcome: 'sound_missing', reason: null } },
 ]
 
-feed.push(...grow<Schemas['FeedItem']>([], Infinity, (i) => ({ at: before(i + 1, 3), viewer: person(i), simulated: false, event: { kind: 'redemption', reward: name(i) }, result: null })))
+feed.push(...grow<Schemas['FeedItem']>([], Infinity, (i) => ({ id: `rm${i}`, at: before(i + 1, 3), viewer: person(i), simulated: false, event: { kind: 'redemption', reward: name(i) }, result: null })))
 queues.alerts.waiting.push(...grow<Schemas['Waiting']>([], Infinity, (i) => ({ subject: { kind: 'alert', alert: 'follow', viewer: person(i) }, stage: 'alerts', showMs: 6000, onAir: true })))
+
+/** Alert `id` waits in the queue again, so the feed no longer says it did not play. */
+export function requeued(id: string) {
+  const result = feed.find((item) => item.id === id)?.result
+  if (result) result.outcome = 'queued'
+}
 
 /** An alert joins the queue and the feed, and past 8 waiting the first one plays; the viewer count moves with it. */
 export const flow = {
@@ -127,7 +133,7 @@ export const flow = {
       const { subject, stage, showMs } = q.waiting.shift()!
       q.current = { subject, stage, showMs, startedAt: new Date().toISOString(), problem: null }
     }
-    feed.unshift({ at: new Date().toISOString(), viewer: person(i), simulated: false, event: i % 2 ? { kind: 'alert', alert } : { kind: 'redemption', reward: name(i) }, result: null })
+    feed.unshift({ id: null, at: new Date().toISOString(), viewer: person(i), simulated: false, event: i % 2 ? { kind: 'alert', alert } : { kind: 'redemption', reward: name(i) }, result: null })
     if (feed.length > FLOW_KEPT) feed.pop()
     queueChanged([q])
     publish('stream.status', { state: 'live', startedAt: STARTED, viewers: 42 + (i % 90) } satisfies Schemas['StreamStatusPayload'])

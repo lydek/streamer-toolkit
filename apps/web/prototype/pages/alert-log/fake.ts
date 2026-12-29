@@ -3,6 +3,7 @@ import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
 import type { components } from '../../../src/api/schema'
 import { FLOW_KEPT, at as pick, before, grow, person } from '../../many'
+import { requeued } from '../_shell/fake'
 
 type S = components['schemas']
 const at = (h: number, m: number) => new Date(new Date().setHours(h, m, 0, 0)).toISOString()
@@ -43,8 +44,14 @@ export const flow = {
 
 export default {
   '/api/admin/alerts/recent': { get: () => recent },
-  // A replay is not written to the log again.
+  // A replay is no new row: its own waits in the queue again.
   '/api/admin/alerts/recent/{id}/replay': {
-    post: (id) => (recent.some((r) => r.id === id) ? undefined : new Fail('alerts.not_found', 404)),
+    post: (id) => {
+      const one = recent.find((r) => r.id === id)
+      if (!one) return new Fail('alerts.not_found', 404)
+      one.outcome = null
+      requeued(one.id)
+      publish('alert.outcome', { id: one.id, outcome: null } satisfies S['AlertOutcomePayload'])
+    },
   },
 } satisfies Handlers

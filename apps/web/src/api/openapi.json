@@ -7227,12 +7227,6 @@
         }
       }
     },
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/admin/obs/placements": {
       "get": {
         "tags": [
@@ -20998,6 +20992,7 @@
         "type": "object",
         "description": "One item. `viewer` is raw viewer text: render it as text.",
         "required": [
+          "id",
           "at",
           "viewer",
           "event",
@@ -21011,6 +21006,13 @@
           },
           "event": {
             "$ref": "#/components/schemas/FeedEvent"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An alert's ID as in 最近事件, or a redemption's Twitch ID; `null` for a check-in."
           },
           "result": {
             "oneOf": [
@@ -26183,6 +26185,7 @@
           "song",
           "score",
           "points",
+          "redemption_id",
           "requested_at"
         ],
         "properties": {
@@ -26192,6 +26195,13 @@
           "points": {
             "type": "boolean",
             "description": "Requested with channel points: skipping it refunds them, unless the reward skips the queue on Twitch."
+          },
+          "redemption_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Twitch's ID of that redemption, as in the home page's event feed."
           },
           "requested_at": {
             "type": "string",

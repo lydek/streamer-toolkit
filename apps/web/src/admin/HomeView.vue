@@ -146,9 +146,20 @@
                     <time :datetime="item.at">{{ formatTime(item.at) }}</time>
                     <span class="feed-text">
                       {{ feedText(item) }}
+                      <RouterLink v-if="needsReview(item)" to="/songs" class="review">→ {{ t('feed.review') }}</RouterLink>
                       <span v-if="item.simulated" class="tag">{{ t('feed.test') }}</span>
                     </span>
                     <span v-if="item.result" class="feed-result">{{ feedResult(item) }}</span>
+                    <Button
+                      v-if="alertsOn && alertToReplay(item)"
+                      icon="pi pi-replay"
+                      text
+                      rounded
+                      size="small"
+                      :aria-label="t('app.labelled', { label: t('alerts.recent.replay'), value: feedText(item) })"
+                      :title="t('alerts.recent.replay')"
+                      @click="replayAlert(alertToReplay(item)!)"
+                    />
                   </li>
                 </ol>
               </template>
@@ -169,19 +180,8 @@
               @click="!tile.unbuilt && toggle(tile.id, $event.currentTarget)"
               @toggle-number="toggleNumber(tile.id)"
             >
-              <!-- A few tiles act in place: the first counter, the first three sounds, the break card. -->
-              <template v-if="tile.id === 'counter' && live.counters?.length" #actions>
-                <Button
-                  v-for="d in [-1, 1] as const"
-                  :key="d"
-                  :label="d < 0 ? '−1' : '+1'"
-                  :aria-label="t('app.labelled', { label: d < 0 ? '−1' : '+1', value: live.counters[0].name })"
-                  size="small"
-                  severity="secondary"
-                  @click="tileAction(stepCounter(live.counters[0].id, d))"
-                />
-              </template>
-              <template v-else-if="tile.id === 'sound' && sounds.state === 'ready' && sounds.items.length" #actions>
+              <!-- A few tiles act in place: the first three sounds, the mic, the break card. -->
+              <template v-if="tile.id === 'sound' && sounds.state === 'ready' && sounds.items.length" #actions>
                 <Button v-for="s in sounds.items.slice(0, 3)" :key="s.id" :label="s.label" size="small" severity="secondary" @click="tileAction(testSound(s.id))" />
               </template>
               <!-- The chosen mic's mute; disabled, with the reason beside it, while it cannot be used. -->
@@ -255,7 +255,7 @@
         <p>{{ t('raids.tile') }}</p>
       </template>
     </AppDrawer>
-    <CreditsDrawer v-if="seen.has('credits')" :title="moduleName('credits')" :credits="credits" />
+    <CreditsDrawer v-if="seen.has('credits')" :title="moduleName('credits')" :credits="credits" :shoutouts="lists.shoutouts?.length" @retry="loadCredits" />
     <BgmDrawer v-if="seen.has('bgm')" :title="moduleName('bgm')" :live="live" :playlists="playlists" :rules="musicRules" />
   </div>
 </template>
@@ -285,10 +285,11 @@ import { useDock } from './dock'
 import { useDrawer } from './drawer'
 import { type Line, COUNT, arrangedTiles, EXPANDS, TILES, homeTiles, stageDefaults, type Tile } from './tiles'
 import { contentKeys } from './viewHelpers'
-import { errorToast, successToast } from './toasts'
+import { errorToast, infoToast, successToast } from './toasts'
 import { type Stage } from './preStream'
 import { twitchOverview } from './status'
 import { useServices } from './services'
+import { useModes } from './useModes'
 import { reloadModules, useModules } from './features'
 import { useLiveEvents } from './liveState'
 import { isMasked, mask, reveal, saveAfterNumbers, useAfterNumbers } from './afterNumbers'
@@ -300,9 +301,8 @@ import { focusReturnTarget, keepFocus } from './page'
 import { useSwitchValues } from './switchValues'
 import { mixSections, useMic } from './mixer'
 import { obsReady } from './scenes'
-import { stepCounter } from './counters'
 import { hideBreak, showBreak } from './screenTools'
-import { changesCredits, changesFeed, feedResult, feedText } from './feed'
+import { type FeedItem, alertToReplay, changesCredits, changesFeed, feedResult, feedText } from './feed'
 import { changesRecords } from './redemptions'
 import { useHomeData } from './homeData'
 import { useHomeLists } from './homeLists'
@@ -404,7 +404,7 @@ const seen = ref(new Set<string>())
 watch(drawer.current, (id) => id && seen.value.add(id), { immediate: true })
 // Kept here, not in the drawer, so messages keep arriving while it is closed.
 const chatLog = shallowRef(EMPTY_LOG)
-const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon, newViewers, loadNewViewers } = useHomeData(
+const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, loadPlaylists, musicRules, feed, loadFeed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon, newViewers, loadNewViewers } = useHomeData(
   drawer,
   (e) => drawerFailed(e),
 )
@@ -520,20 +520,34 @@ watch(
   () => JSON.stringify([live.value.obsState?.scene, live.value.obsState?.scenes]),
   () => void useObsSources(true),
 )
-const sceneRules = shallowRef<Schemas['SceneRuleBody'][]>([])
-// The modules are loaded before home opens, so this reads right away too; only the latest read's answer shows.
-let rulesRead = 0
+// The playlists' names for the music tile and the scenes' rules for the OBS problems. The modules are usually loaded
+// before home opens, so this reads right away too.
 watch(
   () => modules.value?.some((m) => m.id === 'bgm' && m.enabled),
-  async (bgm) => {
-    const mine = ++rulesRead
-    const rules = bgm ? await api(client.GET('/api/admin/music')).then((m) => m.scene_rules, () => []) : []
-    if (mine === rulesRead) sceneRules.value = rules
-  },
+  (bgm) => bgm && void loadPlaylists(),
   { immediate: true },
 )
 const { lists, songReviews, loadTimers, loadRewards } = useHomeLists()
+const { modes, active: activeMode } = useModes()
+// A redeemed song request that no song matched for sure, until it is reviewed.
+const needsReview = (item: FeedItem) => !!item.id && !!lists.songs?.reviews.some((r) => r.redemption_id === item.id)
+const replaying = new Set<string>()
+async function replayAlert(id: string) {
+  if (replaying.has(id)) return
+  replaying.add(id)
+  await tileAction(
+    api(client.POST('/api/admin/alerts/recent/{id}/replay', { params: { path: { id } } })).then(() => {
+      toast.add(infoToast(t('alerts.recent.replayed')))
+      return loadFeed()
+    }),
+  )
+  replaying.delete(id)
+  // It is queued again, so its button is gone.
+  void keepFocus(() => document.querySelector<HTMLElement>('#block-feed .block-head button'))
+}
 // Check-in redemptions that kept failing, read without opening the drawer (the poll is shared with it).
+// With 特效 off a replay would be queued, but never shown.
+const alertsOn = computed(() => !!modules.value?.some((m) => m.id === 'alerts' && m.enabled))
 const checkinOn = computed(() => !!modules.value?.some((m) => m.id === 'checkin' && m.enabled))
 const { outbox } = useCheckinOutbox(() => checkinOn.value)
 const pending = computed<{ id: string; icon: string; text: string; to?: string; drawer?: string }[]>(() => {
@@ -548,18 +562,20 @@ const pending = computed<{ id: string; icon: string; text: string; to?: string; 
     ...(overview.value?.bot_account?.state === 'signed_in' && overview.value.bot_account.refusal && !services.unused.includes('twitch')
       ? [{ id: 'bot:refused', icon: 'pi pi-reply', text: t('home.pendingBotRefused'), to: '/commands' }]
       : []),
-    ...obsProblems(obsSources.value, sceneRules.value, off, t).map((p) => ({ ...p, icon: p.id === 'bgm:scene' ? 'pi pi-headphones' : 'pi pi-clone' })),
+    ...obsProblems(obsSources.value, musicRules.value, off, t).map((p) => ({ ...p, icon: p.id === 'bgm:scene' ? 'pi pi-headphones' : 'pi pi-clone' })),
   ]
 })
 
 // Shown at once, not throttled: the mixer (the mic's mute), and lines that change rarely or by the streamer's own
-// click (scene, break card, track, a counter's +1/−1, a reward's or timed message's switch). Busy counts (alerts, chat) stay throttled, except while numbers
+// click (scene, break card, track, a counter's step, a reward's or timed message's switch). Busy counts (alerts, chat) stay throttled, except while numbers
 // are masked: whether a tile has one to mask goes by its latest line, so an older one left on it would show its number.
 const IMMEDIATE_TILES = new Set(['mixer', 'scene', 'screen-tools', 'bgm', 'counter', 'rewards', 'commands'])
 const lines = computed(() =>
   tileLines(
     {
-      live: live.value, unfulfilled: unfulfilled.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, newViewers: newViewers.value, viewersMasked: masking.value && isMasked('viewers'), lists,
+      live: live.value, unfulfilled: unfulfilled.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, newViewers: newViewers.value, viewersMasked: masking.value && isMasked('viewers'), checkinMasked: masking.value && isMasked('checkin'), lists,
+      mode: modes.value.find((m) => m.id === activeMode.value)?.name,
+      warnings: modules.value?.some((m) => m.id === 'warnings' && m.enabled) ? live.value.warnings : undefined,
       // 開播前 has no stream to count yet: the last one's alerts and messages are not this one's.
       session: shownStage.value === 'before' ? undefined : stage.session.value,
       stats: statsLine(), summary: summaryLine(), mixer: mixerLine(),
@@ -713,6 +729,8 @@ watch(
     arranging.value = false
     tilesRead = false
     refresh().catch(() => {})
+    // The scenes' rules for the music are the profile's too.
+    if (modules.value?.some((m) => m.id === 'bgm' && m.enabled)) void loadPlaylists()
   },
 )
 
@@ -863,6 +881,10 @@ onBeforeUnmount(() => {
   flex: 1 1 12rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.review {
+  margin-inline-start: 0.25rem;
 }
 
 .feed-result {

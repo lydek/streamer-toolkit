@@ -14,6 +14,10 @@
             <dt>{{ t(`credits.kinds.${k}`) }}</dt>
             <dd>{{ list[k].length }}</dd>
           </div>
+          <div v-if="shoutouts !== undefined">
+            <dt>{{ t('credits.shoutouts') }}</dt>
+            <dd>{{ shoutouts }}</dd>
+          </div>
         </dl>
       </template>
       <div class="play">
@@ -38,6 +42,8 @@ const props = defineProps<{
   title: string
   /** `credits: null` before the first stream. */
   credits: { state: 'loading' | 'failed' } | { state: 'ready'; credits: Schemas['Credits'] | null }
+  /** Channels recommended in the same stream; missing while that feature is off or its list is not read. */
+  shoutouts?: number
   onRetry: () => unknown
 }>()
 const { t } = useI18n()

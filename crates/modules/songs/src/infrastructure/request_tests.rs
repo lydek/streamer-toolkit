@@ -743,6 +743,7 @@ async fn the_page_handles_reviews_through_the_routes() {
     assert_eq!(first["song"]["artist"], "周杰倫");
     assert_eq!(board["reviews"][1]["song"], serde_json::Value::Null);
     assert_eq!(board["reviews"][1]["score"], 0);
+    assert_eq!(first["redemption_id"], serde_json::Value::Null);
     let (a, b) = (
         first["id"].as_str().unwrap().to_owned(),
         board["reviews"][1]["id"].as_str().unwrap().to_owned(),
@@ -1129,6 +1130,11 @@ async fn channel_point_requests_queue_and_are_refunded_on_every_way_out_but_sung
         .map(|r| r.redemption.as_ref().map(|x| x.id.as_str()))
         .collect();
     assert_eq!(points, [Some("r1"), Some("r2"), Some("r3")]);
+    // The home page's event feed links to a review by its redemption.
+    let reviews: Vec<_> = b.reviews.into_iter().map(ReviewView::from).collect();
+    let reviews = serde_json::to_value(reviews).unwrap();
+    assert_eq!(reviews[0]["redemption_id"], "r4");
+    assert_eq!(reviews[1]["redemption_id"], "r7");
 
     // Twitch delivers a redemption again: nothing changes.
     assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));

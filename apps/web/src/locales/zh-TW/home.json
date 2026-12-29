@@ -146,6 +146,11 @@
     "unfulfilledAll": "全部",
     "noUnfulfilled": "沒有未完成的兌換",
     "sceneCount": "{n} 個場景",
+    "mode": "模式：{name}",
+    "subscribed": "{name} 訂閱了 Tier {tier}",
+    "aboutSeconds": "約 {n} 秒",
+    "fullCards": "{n} 人集滿 {slots} 格",
+    "warningsOn": "警語 {n} 條開著",
     "units": {
       "checkin": "人今天打卡",
       "sound": "個音效",
@@ -202,6 +207,7 @@
     "redemption": "{name} 兌換了「{reward}」",
     "checkin": "{name} 打卡",
     "card": "{name} 的集點卡",
+    "review": "進入待審核",
     "test": "測試",
     "result": "{what}：{outcome}",
     "triggered": {
@@ -372,6 +378,7 @@
     "removeBackground": "刪除這張背景圖",
     "importFailed": "{file}：{reason}",
     "total": "本場 {n} 位要感謝",
+    "shoutouts": "推薦頻道",
     "totalLast": "上一場 {n} 位要感謝",
     "noStream": "還沒開過台",
     "thisStream": "本場直播",

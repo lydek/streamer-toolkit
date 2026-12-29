@@ -131,6 +131,9 @@ pub(crate) struct FeedResult {
 /// One item. `viewer` is raw viewer text: render it as text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub(crate) struct FeedItem {
+    /// An alert's ID as in 最近事件, or a redemption's Twitch ID; `null` for a check-in.
+    #[schema(required)]
+    pub(crate) id: Option<String>,
     /// RFC 3339, UTC.
     pub(crate) at: String,
     /// `null` for an anonymous gift or cheer.
@@ -284,6 +287,7 @@ pub(crate) fn compose(from: Timestamp, records: Records, remembered: Remembered)
         push(
             &e.occurred_at,
             FeedItem {
+                id: Some(e.alert_id.clone()),
                 at: String::new(),
                 viewer: e.user_name.clone(),
                 event: FeedEvent::Alert {
@@ -305,6 +309,7 @@ pub(crate) fn compose(from: Timestamp, records: Records, remembered: Remembered)
         push(
             &r.redeemed_at,
             FeedItem {
+                id: Some(r.twitch_redemption_id.clone()),
                 at: String::new(),
                 viewer: Some(r.user_name.clone()),
                 event: FeedEvent::Redemption {
@@ -343,6 +348,7 @@ pub(crate) fn compose(from: Timestamp, records: Records, remembered: Remembered)
         push(
             &c.occurred_at,
             FeedItem {
+                id: None,
                 at: String::new(),
                 viewer: Some(c.user_name.clone()),
                 event: FeedEvent::Checkin {
@@ -369,6 +375,7 @@ pub(crate) fn compose(from: Timestamp, records: Records, remembered: Remembered)
         push(
             &r.alert.occurred_at,
             FeedItem {
+                id: Some(r.alert.id.clone()),
                 at: String::new(),
                 viewer: r.alert.user_name.clone(),
                 event: FeedEvent::Alert {
@@ -397,6 +404,7 @@ pub(crate) fn compose(from: Timestamp, records: Records, remembered: Remembered)
         push(
             &r.queued_at,
             FeedItem {
+                id: None,
                 at: String::new(),
                 viewer: Some(viewer.clone()),
                 event: FeedEvent::Checkin {

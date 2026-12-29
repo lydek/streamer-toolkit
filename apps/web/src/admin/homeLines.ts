@@ -23,20 +23,32 @@ type Loaded<V> = { state: 'loading' | 'failed' } | ({ state: 'ready' } & V)
 
 export const count = formatNumber
 
-export function checkinLine(c: Loaded<{ today: Schemas['CheckinToday'] }>, t: T): Line {
+/** How many checked in today, and how many of their cards are full (`masked` hides that number too), or who came last. */
+export function checkinLine(c: Loaded<{ today: Schemas['CheckinToday'] }>, masked: boolean | undefined, t: T): Line {
   if (c.state !== 'ready') return { state: c.state }
   const last = c.today.recent[0]
+  const full = c.today.full_today
   return {
     state: 'ready',
     num: count(c.today.count),
     unit: t('home.units.checkin'),
-    text: last ? t('home.latest', { text: last.user_name }) : t('checkin.page.empty'),
+    text: !last
+      ? t('checkin.page.empty')
+      : full
+        ? t('home.fullCards', { n: masked ? MASKED : count(full), slots: last.card_slots })
+        : t('home.latest', { text: last.user_name }),
   }
 }
 
-export function sceneLine(obs: { scene?: string | null; scenes: unknown[] } | undefined, t: T): Line {
+/** The scene on air, with the mode in use; how many scenes there are while none is. */
+export function sceneLine(obs: { scene?: string | null; scenes: unknown[] } | undefined, mode: string | undefined, t: T): Line {
   if (!obs?.scene) return { state: 'ready', text: t('scene.notConnected') }
-  return { state: 'ready', num: obs.scene, text: t('home.sceneCount', { n: obs.scenes.length }) }
+  return { state: 'ready', num: obs.scene, text: mode ? t('home.mode', { name: mode }) : t('home.sceneCount', { n: obs.scenes.length }) }
+}
+
+/** The latest alert, a new sub with its tier. */
+function alertLine(p: Schemas['AlertPayload'], t: T): string {
+  return p.kind === 'subscribe' && p.tier ? t('home.subscribed', { name: p.userName ?? t('alerts.anonymous'), tier: p.tier }) : alertTitle(p)
 }
 
 export function bgmLine(p: Schemas['BgmPlayerPayload'], playlists: Schemas['MusicPlaylist'][], t: T): Line {
@@ -47,16 +59,19 @@ export function bgmLine(p: Schemas['BgmPlayerPayload'], playlists: Schemas['Musi
   return { state: 'ready', num: p.track.title, text }
 }
 
-/** The 畫面工具 tile: whether the break card is on screen. */
-export function breakLine(card: Schemas['BreakPayload'], t: T): Line {
-  if (!card.shown) return { state: 'ready', num: t('screenTools.break.hiddenShort'), text: t('screenTools.break.hidden') }
-  return { state: 'ready', num: t('screenTools.break.shownShort'), text: card.text || t('screenTools.break.heading') }
+/** The 休息卡片 tile: whether the card is on screen, and how many warnings are on (`undefined`: that feature is off). */
+export function breakLine(card: Schemas['BreakPayload'], warnings: Schemas['WarningsPayload'] | undefined, t: T): Line {
+  const num = t(card.shown ? 'screenTools.break.shownShort' : 'screenTools.break.hiddenShort')
+  if (warnings) return { state: 'ready', num, text: t('home.warningsOn', { n: [warnings.twitch, warnings.mic, warnings.chatOverlay].filter(Boolean).length }) }
+  return { state: 'ready', num, text: card.shown ? card.text || t('screenTools.break.heading') : '' }
 }
 
-/** The small 呈現佇列 tile: how many wait on every overlay together, and what plays. */
+/** The small 呈現佇列 tile: how many wait on every overlay together, and what plays, for how long. */
 export function queueLine(queues: Schemas['QueueStatus'][] | undefined, t: T): Line {
   if (!queues) return { state: 'loading' }
-  const playing = queues.flatMap((q) => (q.current ? [subjectText(q.current.subject)] : []))
+  const playing = queues.flatMap(({ current }) =>
+    current ? [`${subjectText(current.subject)} · ${t('home.aboutSeconds', { n: Math.max(1, Math.round(current.showMs / 1000)) })}`] : [],
+  )
   const text = playing.length ? t('app.labelled', { label: t('queue.playing'), value: formatList(playing) }) : t('home.queueIdle')
   const waiting = queues.reduce((n, q) => n + q.waiting.length, 0)
   return { state: 'ready', num: count(waiting), unit: t('home.units.queue'), text }
@@ -132,6 +147,12 @@ export interface TileData {
   newViewers: Loaded<{ today: number; total: number }>
   /** The viewers tile's number is masked: the one in its line too. */
   viewersMasked?: boolean
+  /** The same for the check-in tile. */
+  checkinMasked?: boolean
+  /** The name of the mode in use. */
+  mode?: string
+  /** The on-stream warnings, while that feature is on. */
+  warnings?: Schemas['WarningsPayload']
   lists: HomeLists
   /** The session the stage shows (live, or the last one 下播後); none before the stream. */
   session?: Schemas['StreamSummary']
@@ -174,11 +195,11 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
         : { state: status },
     alerts:
       status === 'open'
-        ? { state: 'ready', ...counted(d.session?.alerts, 'home.units.alerts'), text: lastAlert ? alertTitle(lastAlert.payload) : t('alerts.empty') }
+        ? { state: 'ready', ...counted(d.session?.alerts, 'home.units.alerts'), text: lastAlert ? alertLine(lastAlert.payload, t) : t('alerts.empty') }
         : { state: status },
-    // What waits to be handled comes before what came last.
-    redemption: waiting ?? recentLine(d.recent, t),
-    checkin: checkinLine(d.checkinToday, t),
+    // What waits to be handled comes before what came last, so the latest are not shown until it is known.
+    redemption: waiting ?? (d.unfulfilled.state === 'loading' ? { state: 'loading' } : recentLine(d.recent, t)),
+    checkin: checkinLine(d.checkinToday, d.checkinMasked, t),
     sound:
       d.sounds.state === 'ready'
         ? d.sounds.items.length
@@ -190,7 +211,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
             }
           : { state: 'ready', text: t('sound.empty') }
         : { state: d.sounds.state },
-    scene: status === 'open' ? sceneLine(d.live.obsState, t) : { state: status },
+    scene: status === 'open' ? sceneLine(d.live.obsState, d.mode, t) : { state: status },
     mixer: status === 'open' ? d.mixer : { state: status },
     bgm: status !== 'open' ? { state: status } : d.live.bgm ? bgmLine(d.live.bgm.payload, d.playlists, t) : { state: 'loading' },
     feed: d.feed.state === 'ready' ? feedTile(d.feed.items) : { state: d.feed.state },
@@ -227,7 +248,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
       status !== 'open'
         ? { state: status }
         : d.live.breakCard
-          ? breakLine(d.live.breakCard, t)
+          ? breakLine(d.live.breakCard, d.warnings, t)
           : { state: 'loading' },
   }
 }

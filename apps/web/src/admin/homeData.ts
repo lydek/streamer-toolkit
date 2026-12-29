@@ -75,11 +75,12 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
     }
   }
   watch(drawer.current, (id) => id === 'sound' && void loadSounds())
-  // The playlists and the scenes that play them, for the music drawer; reloaded when it opens.
+  // The playlists and the scenes that play them, for the music tile and drawer; reloaded when the drawer opens.
+  // Read for the tile, a failure says nothing: the tile then shows no playlist name.
   const playlists = shallowRef<Schemas['MusicPlaylist'][]>([])
   const musicRules = shallowRef<Schemas['SceneRuleBody'][]>([])
   let playlistsRequest = 0
-  async function loadPlaylists() {
+  async function loadPlaylists(failed: (e: unknown) => void = () => {}) {
     const mine = ++playlistsRequest
     try {
       const page = await api(client.GET('/api/admin/music'))
@@ -87,10 +88,10 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
       playlists.value = page.playlists
       musicRules.value = page.scene_rules
     } catch (e) {
-      if (mine === playlistsRequest) onError(e)
+      if (mine === playlistsRequest) failed(e)
     }
   }
-  watch(drawer.current, (id) => id === 'bgm' && void loadPlaylists())
+  watch(drawer.current, (id) => id === 'bgm' && void loadPlaylists(onError))
   // This stream's alerts, redemptions and check-ins with what became of them; reloaded (at most once a second) when
   // a live message may have changed them.
   const feed = shallowRef<{ state: 'loading' | 'failed' } | { state: 'ready'; items: FeedItem[] }>({ state: 'loading' })
@@ -151,5 +152,5 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
     clearTimeout(creditsTimer)
     clearInterval(viewersTimer)
   })
-  return { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, musicRules, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon, newViewers, loadNewViewers }
+  return { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, loadPlaylists, musicRules, feed, loadFeed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon, newViewers, loadNewViewers }
 }

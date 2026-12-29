@@ -60,14 +60,12 @@ let sung: Request[] = [
   request('d3', '修煉愛情', '林俊傑', '莓莓', '20:50', { finished_at: today('21:02') }),
 ]
 let reviews: Schemas['ReviewView'][] = [
-  { id: 'v1', viewer: '路人甲', words: '晴天 周董', points: false, score: 92, requested_at: today('21:12'), song: { id: 's1', title: '晴天', artist: '周杰倫' } },
-  { id: 'v2', viewer: '小雨', words: '那首很紅的抖音歌', points: false, score: 0, requested_at: today('21:18'), song: null },
+  { id: 'v1', viewer: '路人甲', words: '晴天 周董', points: false, redemption_id: null, score: 92, requested_at: today('21:12'), song: { id: 's1', title: '晴天', artist: '周杰倫' } },
+  { id: 'v2', viewer: '小雨', words: '那首很紅的抖音歌', points: true, redemption_id: 'r1', score: 0, requested_at: today('21:18'), song: null },
 ]
 queued = grow(queued, Infinity, (i) => request(`qm${i}`, made(i).title, made(i).artist, person(i), '21:30', { points: i % 3 === 0 }))
 sung = grow(sung, Infinity, (i) => request(`dm${i}`, made(i + 50).title, made(i + 50).artist, person(i + 50), '20:10', { finished_at: today('20:30') }))
-reviews = grow(reviews, Infinity, (i) => ({ id: `vm${i}`, viewer: person(i + 20), words: `${made(i).title} ${made(i).artist}`, points: i % 2 === 0, score: (i * 13) % 100, requested_at: today('21:25'), song: i % 3 ? { id: `sm${i + 4}`, title: made(i + 4).title, artist: made(i + 4).artist } : null }))
-let unsettled: Board['unsettled'] = [{ id: 'u1', fulfil: false, viewer: '小雨', asked: '告白氣球' }]
-const count = { sung: 14, byViewers: 6 }
+reviews = grow(reviews, Infinity, (i) => ({ id: `vm${i}`, viewer: person(i + 20), words: `${made(i).title} ${made(i).artist}`, points: i % 2 === 0, redemption_id: i % 2 === 0 ? `rv${i}` : null, score: (i * 13) % 100, requested_at: today('21:25'), song: i % 3 ? { id: `sm${i + 4}`, title: made(i + 4).title, artist: made(i + 4).artist } : null }))
 
 const booth = new Map<string, Schemas['BoothState']>([['r0', 'ready'], ['q1', 'ready'], ['q2', 'preparing'], ['q3', 'missing'], ['q4', 'failed'], ['q5', 'no_link']])
 
@@ -93,7 +91,7 @@ export const flow = {
   arrive(i: number) {
     const s = made(i)
     queued = [...queued, request(id(), s.title, s.artist, person(i), new Date().toTimeString().slice(0, 5), { points: i % 3 === 0 })]
-    if (i % 5 === 0) reviews = [...reviews, { id: id(), viewer: person(i), words: s.title, points: false, score: 40, requested_at: new Date().toISOString(), song: null }]
+    if (i % 5 === 0) reviews = [...reviews, { id: id(), viewer: person(i), words: s.title, points: false, redemption_id: null, score: 40, requested_at: new Date().toISOString(), song: null }]
     if (reviews.length > FLOW_KEPT) reviews = reviews.slice(1)
     if (queued.length > 30) {
       if (singing) sung = [{ ...singing, finished_at: new Date().toISOString() }, ...sung]

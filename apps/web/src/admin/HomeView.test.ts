@@ -414,6 +414,16 @@ describe('HomeView 待處理', () => {
 })
 
 describe('HomeView stage blocks', () => {
+  it('reads the playlists once, also when 背景音樂 is turned on later', async () => {
+    onTestFinished(() => shareModules([{ id: 'chat', enabled: true, closed: false }]))
+    const reads = () => vi.mocked(client.GET).mock.calls.filter((call) => (call as unknown[])[0] === '/api/admin/music').length
+    await home()
+    expect(reads()).toBe(0)
+    shareModules([{ id: 'bgm', enabled: true, closed: false }])
+    await flushPromises()
+    expect(reads()).toBe(1)
+  })
+
   it('come from the home of each stage, and 待處理 only with items', async () => {
     await home()
     const headings = () => [...document.querySelectorAll('#tiles h2')].map((h) => h.textContent)
@@ -489,6 +499,71 @@ describe('HomeView blocks that open in place', () => {
     await flushPromises()
     expect(document.getElementById('block-stats')?.closest('li')?.classList).toContain('size-w')
     expect(put).not.toHaveBeenCalled()
+  })
+
+  it('links a song request to its review while it waits, and replays an alert that did not play', async () => {
+    const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+    vi.stubGlobal('WebSocket', class {
+      onmessage?: (e: { data: string }) => void
+      constructor() {
+        sockets.push(this)
+      }
+      close() {}
+    })
+    const redemption = (id: string) => ({ id, at: '2026-11-21T10:00:00Z', viewer: '小魚', simulated: false, event: { kind: 'redemption', reward: '點歌' }, result: null })
+    const alert = (outcome: string) => ({
+      id: 'a1', at: '2026-11-21T10:01:00Z', viewer: '阿凱', simulated: false, event: { kind: 'alert', alert: 'follow' },
+      result: { triggered: 'alert', sound: null, media: null, outcome, reason: null },
+    })
+    const features = (alerts: boolean) => [{ id: 'songs', enabled: true, closed: false }, { id: 'alerts', enabled: alerts, closed: false }]
+    onTestFinished(() => shareModules([{ id: 'chat', enabled: true, closed: false }]))
+    const data: Record<string, unknown> = {
+      ...responses,
+      '/api/admin/home-tiles': ['feed'],
+      '/api/admin/checkin/today': { count: 0, full_today: 0, recent: [] },
+      '/api/admin/modules': features(true),
+      '/api/admin/song-requests': { singing: null, queued: [], sung: [], unsettled: [], reviews: [{ id: 'v1', redemption_id: 'r2' }] },
+      '/api/admin/feed': [alert('off_air'), redemption('r1'), redemption('r2')],
+    }
+    vi.mocked(client.GET).mockImplementation(((path: string) => ok(data[path])) as never)
+    const post = vi.fn(() => {
+      data['/api/admin/feed'] = [alert('queued'), redemption('r1'), redemption('r2')]
+      return ok(undefined)
+    })
+    vi.spyOn(client, 'POST').mockImplementation(post as never)
+    // The feed is read a second after a live message.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await home()
+    await pickStage('live')
+    const topics = ['chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'clip.state', 'songs.queue']
+    const snapshot = { id: 's', type: 'snapshot', version: 1, occurredAt: '', source: 'twitch', seq: 1, payload: Object.fromEntries(topics.map((k) => [k, []])) }
+    sockets.forEach((s) => s.onmessage?.({ data: JSON.stringify(snapshot) }))
+    vi.advanceTimersByTime(1000)
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('#tiles [data-expand="feed"]')!.click()
+    await flushPromises()
+    const rows = () => [...document.querySelectorAll('#block-feed .feed-list > li')]
+    expect(rows().map((row) => !!row.querySelector('a[href="/songs"]'))).toEqual([false, false, true])
+    expect(rows().map((row) => !!row.querySelector('button'))).toEqual([true, false, false])
+    // With 特效 off a replay would not be shown either.
+    shareModules(features(false))
+    await flushPromises()
+    expect(rows()[0]!.querySelector('button')).toBeNull()
+    shareModules(features(true))
+    await flushPromises()
+
+    const replay = rows()[0]!.querySelector('button')!
+    expect(replay.getAttribute('aria-label')).toBe('重播：阿凱 追隨了！')
+    replay.focus()
+    replay.click()
+    replay.click()
+    await flushPromises()
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledWith('/api/admin/alerts/recent/{id}/replay', { params: { path: { id: 'a1' } } })
+    // Queued again: its button is gone, and the focus stays in the block.
+    expect(rows()[0]!.querySelector('button')).toBeNull()
+    expect(document.activeElement).toBe(document.querySelector('#block-feed .block-head button'))
   })
 
   it('opens the presentation queue in a drawer like other tiles, not in place', async () => {
@@ -790,10 +865,8 @@ describe('HomeView tiles that act in place', () => {
     const button = (tile: string, label: string) =>
       [...actions(tile).querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label)!
 
-    button('counter', '+1').click()
-    expect(post).toHaveBeenLastCalledWith('/api/admin/counters/{id}/add', { params: { path: { id: 'c1' } }, body: { delta: 1 } })
-    button('counter', '−1').click()
-    expect(post).toHaveBeenLastCalledWith('/api/admin/counters/{id}/add', { params: { path: { id: 'c1' } }, body: { delta: -1 } })
+    // A counter's number is on stream: only its drawer, which names every counter, changes one.
+    expect(actions('counter')).toBeNull()
     // The first three sounds only.
     expect([...actions('sound').querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['叮咚', '歡呼', '喝水'])
     button('sound', '歡呼').click()
@@ -804,7 +877,7 @@ describe('HomeView tiles that act in place', () => {
     expect(drawer.current.value).toBeNull()
 
     post.mockImplementationOnce(() => Promise.reject(new Error('down')))
-    button('counter', '+1').click()
+    button('sound', '叮咚').click()
     await flushPromises()
     expect(toastAdd).toHaveBeenCalledTimes(1)
 
@@ -889,6 +962,16 @@ describe('HomeView credits', () => {
     button(t('credits.playThanks')).click()
     await flushPromises()
     expect(post).toHaveBeenLastCalledWith('/api/admin/credits/play', { body: { mode: 'rolling' } })
+  })
+
+  it("counts the same stream's shoutouts in the drawer while that feature is on", async () => {
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      ok({ ...responses, '/api/admin/home-tiles': ['credits'], '/api/admin/credits': credits, '/api/admin/modules': [{ id: 'clips', enabled: true, closed: false }], '/api/admin/shoutouts': [{ id: 's1' }, { id: 's2' }] }[path])) as never)
+    await home()
+    tile().click()
+    await flushPromises()
+    const last = [...document.querySelectorAll('.drawer-content dl > div')].at(-1)!
+    expect(last.textContent).toBe(`${t('credits.shoutouts')}2`)
   })
 
   it('says so before the first stream, with nothing to play', async () => {
@@ -1057,6 +1140,20 @@ describe('HomeView arrange mode', () => {
 
 describe('HomeView and a profile switch', () => {
   const switched = () => ok({ previous: '預設', held: [], unlinked: [], profiles: [] })
+
+  it('reads the playlists and scene rules of the new profile', async () => {
+    onTestFinished(() => shareModules([{ id: 'chat', enabled: true, closed: false }]))
+    vi.spyOn(client, 'POST').mockImplementation((() => switched()) as never)
+    const reads = () => vi.mocked(client.GET).mock.calls.filter((call) => (call as unknown[])[0] === '/api/admin/music').length
+    await home()
+    shareModules([{ id: 'bgm', enabled: true, closed: false }])
+    await flushPromises()
+    expect(reads()).toBe(1)
+    await switchProfile('唱歌台')
+    await flushPromises()
+    expect(reads()).toBe(2)
+  })
+
   const removeChat = async () => {
     pencil()!.click()
     await flushPromises()

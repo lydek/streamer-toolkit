@@ -47,13 +47,53 @@ describe('tileLines', () => {
   it('counts the redemptions waiting on the redemption tile too, and the latest ones once none wait', () => {
     const loading = { state: 'loading' } as const
     const recent = { state: 'ready', items: [{ user_name: 'Kai', reward_title: '喝水' }] }
-    const lines = (total: number) =>
+    const lines = (total?: number) =>
       tileLines(
-        { live: { status: 'open' }, recent, unfulfilled: { state: 'ready', total, items: [] }, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, newViewers: loading, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
+        { live: { status: 'open' }, recent, unfulfilled: total === undefined ? loading : { state: 'ready', total, items: [] }, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, newViewers: loading, lists: {}, stats: loading, summary: loading, mixer: loading } as unknown as TileData,
         i18n.global.t,
       )
     expect(lines(3).redemption).toEqual(lines(3).fulfill)
     expect(lines(0).redemption).toEqual({ state: 'ready', num: '1', unit: i18n.global.t('home.units.redemption'), text: 'Kai：喝水' })
+    // The latest are not shown for a moment before the waiting count arrives.
+    expect(lines().redemption).toEqual(loading)
+  })
+
+  describe('from the live state', () => {
+    const loading = { state: 'loading' } as const
+    const lines = (data: object) =>
+      tileLines(
+        { live: { status: 'open' }, recent: loading, unfulfilled: loading, checkinToday: loading, sounds: loading, playlists: [], feed: loading, credits: loading, newViewers: loading, lists: {}, stats: loading, summary: loading, mixer: loading, ...data } as unknown as TileData,
+        i18n.global.t,
+      )
+
+    it('names the mode in use under the scene, or counts the scenes without one', () => {
+      const live = { status: 'open', obsState: { scene: '遊戲畫面', scenes: [{}, {}, {}] } }
+      expect(lines({ live, mode: '唱歌' }).scene).toEqual({ state: 'ready', num: '遊戲畫面', text: '模式：唱歌' })
+      expect(lines({ live }).scene).toEqual({ state: 'ready', num: '遊戲畫面', text: '3 個場景' })
+      expect(lines({ live: { status: 'open' }, mode: '唱歌' }).scene).toEqual({ state: 'ready', text: i18n.global.t('scene.notConnected') })
+    })
+
+    it("counts the warnings that are on beside the break card, or gives the card's text while that feature is off", () => {
+      const live = (shown: boolean) => ({ status: 'open', breakCard: { shown, text: '馬上回來' } })
+      const warnings = { twitch: true, mic: false, chatOverlay: true }
+      expect(lines({ live: live(false), warnings })['screen-tools']).toEqual({ state: 'ready', num: '沒有顯示', text: '警語 2 條開著' })
+      expect(lines({ live: live(true), warnings })['screen-tools']).toEqual({ state: 'ready', num: '顯示中', text: '警語 2 條開著' })
+      expect(lines({ live: live(false) })['screen-tools']).toEqual({ state: 'ready', num: '沒有顯示', text: '' })
+      expect(lines({ live: live(true) })['screen-tools']).toEqual({ state: 'ready', num: '顯示中', text: '馬上回來' })
+    })
+
+    it("gives a new sub's tier, and other alerts their own text", () => {
+      const alert = (payload: object) => lines({ live: { status: 'open', lastAlert: { payload } } }).alerts
+      expect(alert({ kind: 'subscribe', userName: '阿凱', tier: 2 })).toEqual({ state: 'ready', text: '阿凱 訂閱了 Tier 2' })
+      expect(alert({ kind: 'follow', userName: '阿凱' })).toEqual({ state: 'ready', text: '阿凱 追隨了！' })
+    })
+
+    it('counts the cards full today, masked with the number, or names the latest viewer', () => {
+      const today = (full_today: number) => ({ state: 'ready', today: { count: 12, full_today, recent: [{ user_name: '小魚', card_slots: 10 }] } })
+      expect(lines({ checkinToday: today(3) }).checkin).toMatchObject({ num: '12', text: '3 人集滿 10 格' })
+      expect(lines({ checkinToday: today(3), checkinMasked: true }).checkin).toMatchObject({ num: '12', text: '–– 人集滿 10 格' })
+      expect(lines({ checkinToday: today(0) }).checkin).toMatchObject({ num: '12', text: '最新：小魚' })
+    })
   })
 
   it("masks today's new viewers with the tile's number", () => {
@@ -168,6 +208,7 @@ describe('queueLine', () => {
     expect(line).toMatchObject({ state: 'ready', num: '5' })
     expect(line).toMatchObject({ text: expect.stringContaining('Bell') })
     expect(line).toMatchObject({ text: expect.stringContaining('Pop') })
+    expect(line).toMatchObject({ text: expect.stringContaining('約 1 秒') })
     expect(queueLine([status('alerts', 0), status('sound', 0)], (key) => key)).toMatchObject({ state: 'ready', text: 'home.queueIdle' })
     expect(queueLine(undefined, (key) => key)).toEqual({ state: 'loading' })
   })

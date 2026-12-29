@@ -6568,6 +6568,8 @@ export interface components {
             /** @description RFC 3339, UTC. */
             at: string;
             event: components["schemas"]["FeedEvent"];
+            /** @description An alert's ID as in 最近事件, or a redemption's Twitch ID; `null` for a check-in. */
+            id: string | null;
             result: components["schemas"]["FeedResult"] | null;
             /** @description From the simulator (shown as 測試); never in the records. */
             simulated: boolean;
@@ -8294,6 +8296,8 @@ export interface components {
             id: string;
             /** @description Requested with channel points: skipping it refunds them, unless the reward skips the queue on Twitch. */
             points: boolean;
+            /** @description Twitch's ID of that redemption, as in the home page's event feed. */
+            redemption_id: string | null;
             /** @description RFC 3339. */
             requested_at: string;
             /**
