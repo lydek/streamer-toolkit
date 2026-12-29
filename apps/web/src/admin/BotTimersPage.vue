@@ -94,10 +94,12 @@
           </div>
           <div class="field span2">
             <label for="timer-message">{{ t('bot.timers.message') }}</label>
-            <Textarea id="timer-message" v-model="form.message" v-filled :maxlength="limits.chat.messageMax" rows="3" />
+            <VarBlocks :value="form.message" :known="knows(TIMER_VARS, true, counters)">
+              <Textarea id="timer-message" v-model="form.message" v-filled :maxlength="limits.chat.messageMax" rows="3" />
+            </VarBlocks>
             <div class="var-row">
               <span>{{ t('bot.vars.insert') }}</span>
-              <BotVarBar field="timer-message" :vars="TIMER_VARS" />
+              <BotVarBar field="timer-message" :vars="TIMER_VARS" in-dialog />
             </div>
             <BotReplyCheck :message="{ template: form.message }" />
           </div>
@@ -154,6 +156,9 @@ import BotTryIt from './BotTryIt.vue'
 import BotVarBar from './BotVarBar.vue'
 import { TIMER_VARS, timerDue } from './botVars'
 import FullPage from './FullPage.vue'
+import VarBlocks from './VarBlocks.vue'
+import { knows } from './varBlocks'
+import { useCounterNames } from './counterNames'
 import { errorToast } from './toasts'
 import { revealFocus } from './revealFocus'
 import { useSwitchValues } from './switchValues'
@@ -172,6 +177,7 @@ const EVERY = [5, 10, 15, 30, 60]
 const LINES = [3, 5, 10, 20]
 
 const { t } = useI18n()
+const counters = useCounterNames()
 const found = useTemplateRef<{ reveal: (match?: (tm: Timer) => boolean) => void }>('found')
 const toast = useToast()
 const timers = ref<Timer[]>([])

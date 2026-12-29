@@ -2,6 +2,8 @@
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import { MAX_AMOUNT, at, grow, line, name, word } from '../../many'
+import { counterNames } from '../counters/fake'
+import { BRACES, VALUES, randomRange } from '../../../src/admin/varValues'
 
 type Schemas = components['schemas']
 type Command = Schemas['BotCommandView'] & { reply_en?: string }
@@ -68,13 +70,17 @@ function filled(body: Schemas['BotPreviewBody']): Schemas['BotPreview'] {
     amount: body.amount?.toString(),
     數量: body.amount?.toString(),
     followage: '3 個月',
+    追隨時間: '3 個月',
     uptime: '1 小時 23 分鐘',
+    直播時長: '1 小時 23 分鐘',
   }
   const left = new Set<string>()
-  const text = body.template.replace(/\{([^{}]*)\}/g, (typed, name: string) => {
-    if (name.startsWith('random:')) return '42'
-    if (name.startsWith('pick:')) return name.slice(5).split('|')[0]!
-    if (name.startsWith('count:')) return '7'
+  const text = body.template.replace(BRACES, (typed, name: string) => {
+    const [, prefix, given] = /^(random|隨機|pick|抽|count|計數):(.*)/s.exec(name) ?? []
+    const kind = { random: 'random', 隨機: 'random', pick: 'pick', 抽: 'pick', count: 'count', 計數: 'count' }[prefix ?? '']
+    if (kind && VALUES[kind]!(given!) && (kind !== 'count' || counterNames().includes(given!))) {
+      if (kind === 'pick') return given!.split('|').map((o) => o.trim()).find(Boolean)!
+    }
     const value = values[name]
     if (value !== undefined) return value
     left.add(typed)

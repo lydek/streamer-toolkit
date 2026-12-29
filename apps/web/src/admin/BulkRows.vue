@@ -75,7 +75,8 @@ async function moveFocus() {
   // Not from somewhere the user went while the requests ran.
   if (at && at !== document.body && !root.value?.contains(at)) return
   const card = root.value?.closest('.tbl-wrap')
-  const target = card?.querySelector<HTMLElement>('input[type="search"]') ?? card?.querySelector<HTMLElement>('.shown-action button:not(:disabled)')
+  // The add button is the last one: help may stand before it.
+  const target = card?.querySelector<HTMLElement>('input[type="search"]') ?? [...(card?.querySelectorAll<HTMLElement>('.shown-action button:not(:disabled)') ?? [])].at(-1)
   ;(target ?? root.value)?.focus()
 }
 

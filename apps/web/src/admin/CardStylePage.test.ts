@@ -181,6 +181,10 @@ it('puts a variable where the caret is in the title', async () => {
   title.element.setSelectionRange(2, 2)
   await wrapper.get(`button[title="${t('varInput.insertOne', { name: '#觀眾#' })}"]`).trigger('click')
   expect(title.element.value).toBe('嗨，#觀眾#今天好')
+  // The caret inside that one: the next goes after it, not into it.
+  title.element.setSelectionRange(4, 4)
+  await wrapper.get(`button[title="${t('varInput.insertOne', { name: '#觀眾#' })}"]`).trigger('click')
+  expect(title.element.value).toBe('嗨，#觀眾##觀眾#今天好')
 })
 
 it('keeps what is typed while the style is saving', async () => {

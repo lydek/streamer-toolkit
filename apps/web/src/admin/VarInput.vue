@@ -7,6 +7,7 @@
       v-model="model"
       v-bind="$attrs"
       class="text"
+      :aria-describedby="describedBy"
       autocomplete="off"
       @keydown.enter="commit"
       @keydown.backspace="erase"
@@ -18,16 +19,17 @@
       <p class="prev" :class="{ muted: !model }" aria-hidden="true">
         <template v-for="(p, i) in pieces" :key="i"><span v-if="p.name !== undefined" class="var" :class="{ bad: !p.ok }">{{ p.ok ? p.name : p.text }}</span><template v-else>{{ p.text }}</template></template>
       </p>
-      <p class="warn" aria-live="polite">{{ warn }}</p>
+      <p :id="warnId" class="warn" aria-live="polite">{{ warn }}</p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import InputText from 'openvue/inputtext'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useAttrs, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatList } from '../format'
+import { BRACED, insertSpot, typeInto } from './insertSpot'
 
 defineOptions({ inheritAttrs: false })
 /** `chips` are the names offered; `names` other spellings accepted. `hash` writes #name# (check-in card) instead of {name}. */
@@ -42,13 +44,14 @@ const field = computed(() => box.value?.$el)
 const open = ref(false)
 let before = ''
 const wrap = (n: string) => (props.hash ? `#${n}#` : `{${n}}`)
+const pattern = computed(() => (props.hash ? /#([^#\s]+)#/g : BRACED))
 const accepted = (n: string) => props.chips.includes(n) || !!props.names?.includes(n)
 
 const pieces = computed(() => {
   const text = model.value || String(attrs.placeholder ?? '')
   const out: { text: string; name?: string; ok?: boolean }[] = []
   let i = 0
-  for (const m of text.matchAll(props.hash ? /#([^#\s]+)#/g : /\{([^{}]+)\}/g)) {
+  for (const m of text.matchAll(pattern.value)) {
     if (m.index > i) out.push({ text: text.slice(i, m.index) })
     out.push({ text: m[0], name: m[1], ok: accepted(m[1]!) })
     i = m.index + m[0].length
@@ -60,6 +63,10 @@ const warn = computed(() => {
   const bad = [...new Set(pieces.value.filter((p) => p.name !== undefined && !p.ok).map((p) => p.text))]
   return bad.length ? t('varInput.unknown', { names: formatList(bad) }) : ''
 })
+
+const warnId = useId()
+/** The warning too, while it says something, beside whatever the page already described the field with. */
+const describedBy = computed(() => [attrs['aria-describedby'], open.value && warn.value ? warnId : ''].filter(Boolean).join(' ') || undefined)
 
 function enter() {
   if (!open.value) before = model.value
@@ -74,12 +81,19 @@ function leave(e: FocusEvent) {
   }
   // A press elsewhere blurs the field first: closing at once would move what is below before the release,
   // and the click would miss.
-  if (pressing) document.addEventListener('pointerup', () => setTimeout(hide), { once: true, capture: true })
-  else hide()
+  if (!pressing) return hide()
+  const released = new AbortController()
+  const release = () => {
+    released.abort()
+    setTimeout(hide)
+  }
+  for (const type of RELEASES) document.addEventListener(type, release, { capture: true, signal: released.signal })
 }
 let pressing = false
 const press = (e: Event) => (pressing = e.type === 'pointerdown')
-const PRESSES = ['pointerdown', 'pointerup', 'pointercancel']
+/** A drag or a scroll that begins with the press cancels it. */
+const RELEASES = ['pointerup', 'pointercancel']
+const PRESSES = ['pointerdown', ...RELEASES]
 onMounted(() => PRESSES.forEach((type) => document.addEventListener(type, press, true)))
 onBeforeUnmount(() => PRESSES.forEach((type) => document.removeEventListener(type, press, true)))
 function commit() {
@@ -88,24 +102,21 @@ function commit() {
   emit('commit')
 }
 
-async function put(text: string, from: number, to: number) {
-  const max = Number(attrs.maxlength ?? Infinity)
-  const next = model.value.slice(0, from) + text + model.value.slice(to)
-  if (next.length > max) return
-  model.value = next
-  await nextTick()
-  field.value?.focus()
-  field.value?.setSelectionRange(from + text.length, from + text.length)
+function put(text: string, from: number, to: number) {
+  typeInto(field.value!, from, to, text)
 }
-const insert = (n: string) => void put(wrap(n), field.value?.selectionStart ?? model.value.length, field.value?.selectionEnd ?? model.value.length)
+function insert(n: string) {
+  const end = model.value.length
+  put(wrap(n), ...insertSpot(model.value, field.value?.selectionStart ?? end, field.value?.selectionEnd ?? end, pattern.value))
+}
 function erase(e: KeyboardEvent) {
   const f = field.value!
   const at = f.selectionStart
-  if (e.isComposing || e.ctrlKey || e.altKey || at === null || at !== f.selectionEnd) return
+  if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey || at === null || at !== f.selectionEnd) return
   const m = (props.hash ? /#([^#\s]+)#$/ : /\{([^{}]+)\}$/).exec(model.value.slice(0, at))
   if (!m || !accepted(m[1]!)) return
   e.preventDefault()
-  void put('', at - m[0].length, at)
+  put('', at - m[0].length, at)
 }
 </script>
 

@@ -184,6 +184,10 @@ it('keeps the focus in the bulk bar when every command is ticked from it', async
   await flushPromises()
   expect(w.findAll('.bulk-float button').some((b) => b.text() === t('bulkRows.all'))).toBe(false)
   expect(document.activeElement).toBe(w.get('[data-bulk-clear]').element)
+  // Too few commands for a search box: the bar gone, the focus goes to 新增指令, not to the help before it.
+  await w.get('[data-bulk-clear]').trigger('click')
+  await flushPromises()
+  expect(document.activeElement?.textContent).toContain(t('bot.commands.add'))
 })
 
 it('turns a command off from its switch, and deletes one after asking', async () => {

@@ -41,6 +41,8 @@ const set = (id: string, value: (before: number) => number) => {
 
 export const flow = { every: 5, arrive: (i: number) => void set(counters[i % counters.length]?.id ?? '', (n) => n + 1) }
 
+/** For the bot's preview, which leaves a counter it cannot find as typed. */
+export const counterNames = () => counters.map((c) => c.name)
 export const snapshot = () => ({ 'counter.values': [{ payload: values() }] })
 
 export default {
