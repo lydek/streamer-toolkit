@@ -6581,8 +6581,8 @@ export interface components {
             /** @description Show the close hint on ✕; the hint's "Don't show again" turns it off. */
             ask_before_close: boolean;
             /**
-             * @description Read only (ignored on PUT): `settings.json` exists but cannot be read or parsed. Defaults are in use and
-             *     no setting saves (`settings.save_failed`) until the file is fixed or removed.
+             * @description Read only (ignored on PUT): `settings.json` exists but cannot be read or parsed, or could not be at the start.
+             *     No setting saves (`settings.save_failed`) until the file is fixed or removed and the app is restarted.
              */
             settings_unreadable?: boolean;
         };

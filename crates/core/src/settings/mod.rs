@@ -33,7 +33,7 @@ pub use integrations::*;
 pub use setup::*;
 pub use songs::*;
 pub use sound::*;
-pub use store::{load, path, read, save, update};
+pub use store::{load, path, read, unsaved, update};
 pub use stream::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
