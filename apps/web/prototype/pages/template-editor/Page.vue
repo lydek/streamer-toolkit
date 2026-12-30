@@ -82,8 +82,8 @@
           </ul>
           <Button v-if="st.layers.length > LAYERS_FIRST" :label="allLayers ? t('shownList.less') : t('shownList.all', { n: st.layers.length })" text size="small" :aria-expanded="allLayers" @click="allLayers = !allLayers" />
         </section>
-        <TemplateStage ref="stage" class="stage-col" :state="st" @words="openWords" @tall="tall = $event" />
-        <TemplatePanel class="panel-col" :state="st" :frame="() => stage?.frame()" @words="openWords" @help="helpEl?.open()" @replay="stage?.replay($event)" />
+        <TemplateStage ref="stage" class="stage-col" :state="st" @words="openWords" @tall="st.tall = $event" />
+        <TemplatePanel class="panel-col" :state="st" :frame="() => stage?.frame()" @words="openWords" @packs="packsEl?.open()" @help="helpEl?.open()" @replay="stage?.replay($event)" />
       </div>
     </div>
 
@@ -177,12 +177,14 @@
       </form>
     </AppDialog>
 
+    <PacksDialog ref="packsEl" />
+
     <AppDialog ref="wordsEl" class="sheet tpl-small" aria-labelledby="tpl-words-title" aria-describedby="tpl-words-note">
       <form class="stack" @submit.prevent="saveWords">
         <h2 id="tpl-words-title">{{ t('templateEditor.wording.title', { name: editing.label }) }}</h2>
-        <p id="tpl-words-note" class="muted">{{ t(editing.o === 'alerts' ? 'templateEditor.wording.sharedAlerts' : 'templateEditor.wording.sharedChat') }}</p>
+        <p id="tpl-words-note" class="muted">{{ t(SHARED[editing.o]) }}</p>
         <label for="tpl-words">{{ t('templateEditor.wording.label') }}</label>
-        <VarInput id="tpl-words" v-model="editing.value" :chips="editing.chips" :names="editing.names" maxlength="100" autofocus :placeholder="editing.def" />
+        <VarInput id="tpl-words" v-model="editing.value" :chips="editing.chips" :names="editing.names" :hash="editing.o === 'checkin'" maxlength="100" autofocus :placeholder="editing.def" />
         <div class="sheet-actions">
           <Button class="reset" :label="t('templateEditor.wording.reset')" text @click="editing.value = ''" />
           <Button :label="t('templateEditor.wording.cancel')" text @click="wordsEl?.close()" />
@@ -205,13 +207,14 @@ import { useRoute, useRouter } from 'vue-router'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { setOpen, useDock } from '../../../src/admin/dock'
 import { successToast } from '../../../src/admin/toasts'
-import { HISTORY_LIMIT, MAX_LAYERS, addLayer, applied, change, jump, removeLayer, sameSel, select, step } from './editor'
-import { KINDS, type Layer, type Part, WORDS, type WordKind, fieldLabel } from './model'
-import { layerName, tooBig } from './render'
+import { HISTORY_LIMIT, MAX_LAYERS, addLayer, applied, change, jump, mend, removeLayer, sameSel, select, step } from './editor'
+import { KINDS, type Kind, type Layer, type Part, WORDS, fieldLabel, whyNot } from './model'
+import { layerName } from './render'
+import PacksDialog from './PacksDialog.vue'
 import TemplatePanel from './TemplatePanel.vue'
 import TemplateStage from './TemplateStage.vue'
 import VarInput from '../../../src/admin/VarInput.vue'
-import { copyOf, draftOf, duplicate, keysOf, library, nameOfTemplate, urlToast, wantedKey, words } from './store'
+import { CARD_FIELDS, cardContent, cardText, copyOf, draftOf, duplicate, keysOf, library, nameOfTemplate, urlToast, wantedKey, words } from './store'
 import { secondPress } from '../../../src/admin/page'
 
 const route = useRoute()
@@ -224,10 +227,19 @@ const MAX_ZIP_BYTES = 10 * MB
 const MAX_ZIP_FILES = 200
 const MAX_UNPACKED_BYTES = 20 * MB
 
-// `?t=<kind>:<id>`; a reload (or an unknown one) opens the default chat template.
+// `?t=<kind>:<id>`; see wantedKey for one that is not there.
 const wanted = () => wantedKey(route.query.t)
 const key = ref(wanted())
-watch(() => route.query.t, () => route.path === '/template-editor' && (key.value = wanted()))
+watch(
+  () => route.query.t,
+  (t) => {
+    if (route.path !== '/template-editor') return
+    key.value = wanted()
+    // The address says what is open.
+    if (t && t !== key.value) void router.replace({ query: { t: key.value } })
+  },
+  { immediate: true },
+)
 const st = computed(() => draftOf(key.value))
 
 // The first change copies a built-in template: follow the draft to its new key.
@@ -245,15 +257,13 @@ watch(
 const open = (to: string) => void router.replace({ query: { t: to } })
 
 const stage = useTemplateRef('stage')
-const tall = ref(false)
 const status = computed(() => {
   const s = st.value
-  const big = tooBig(s.css)
-  const bad = s.errors || big || tall.value
+  const bad = whyNot(s)
   return {
-    bad,
+    bad: !!bad,
     look: bad ? 'bad' : s.dirty ? 'warn' : 'ok',
-    text: t(`templateEditor.status.${s.errors ? 'broken' : big ? 'cssTooBig' : tall.value ? 'tall' : s.dirty ? 'dirty' : 'applied'}`),
+    text: t(`templateEditor.status.${bad || (s.dirty ? 'dirty' : 'applied')}`),
   }
 })
 
@@ -381,23 +391,32 @@ const items = computed(() => {
       disabled: !s.dirty,
       command: () => {
         jump(s, s.hist[s.hist.length - 1]?.snap ?? s.origin)
+        if (s.hist.length) mend(s)
         toast.add(successToast(t('templateEditor.toast.discarded')))
       },
     },
   ]
 })
 
-// Wording dialog: saves to the alerts or chat settings at once; not a draft change, not an undo step.
+// Wording dialog: saves to the alerts, chat or check-in settings at once; not a draft change, not an undo step.
+const packsEl = ref<InstanceType<typeof PacksDialog>>()
 const wordsEl = ref<InstanceType<typeof AppDialog>>()
-const editing = reactive({ o: 'alerts' as WordKind, kind: 'follow', label: '', def: '', value: '', chips: [] as string[], names: [] as string[] })
-function openWords(o: WordKind, kind: string) {
-  const w = WORDS[o][kind]!
-  Object.assign(editing, { o, kind, label: w.label, def: w.text, value: words[o][kind] ?? '', chips: w.fields.map(fieldLabel), names: w.fields })
+const SHARED = { alerts: 'templateEditor.wording.sharedAlerts', chat: 'templateEditor.wording.sharedChat', checkin: 'templateEditor.wording.sharedCheckin' }
+const editing = reactive({ o: 'alerts' as Kind, kind: 'follow', label: '', def: '', value: '', chips: [] as string[], names: [] as string[] })
+function openWords(o: Kind, kind: string) {
+  if (o === 'checkin') {
+    const key = cardText(kind)
+    Object.assign(editing, { o, kind, label: t(`templateEditor.parts.${kind}`), def: t(`templateEditor.card.${key}`), value: cardContent[key], chips: CARD_FIELDS, names: [] })
+  } else {
+    const w = WORDS[o][kind]!
+    Object.assign(editing, { o, kind, label: w.label, def: w.text, value: words[o][kind] ?? '', chips: w.fields.map(fieldLabel), names: w.fields })
+  }
   wordsEl.value?.open()
 }
 function saveWords() {
   const value = editing.value.trim()
-  if (value) words[editing.o][editing.kind] = value
+  if (editing.o === 'checkin') cardContent[cardText(editing.kind)] = value || editing.def
+  else if (value) words[editing.o][editing.kind] = value
   else delete words[editing.o][editing.kind]
   wordsEl.value?.close()
   toast.add(successToast(t('templateEditor.wording.saved', { name: editing.label })))

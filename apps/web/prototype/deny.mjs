@@ -21,7 +21,8 @@ try {
   // Read by the config: a data folder outside target/ is denied too.
   process.env.DEV_DATA_DIR = resolve(dir, 'data')
   const { createServer } = await import('vite')
-  const server = await createServer({ configFile: resolve(here, 'vite.config.ts') })
+  // Its own pre-bundle cache: sharing the one of a prototype server that is running would break the pages open on it.
+  const server = await createServer({ configFile: resolve(here, 'vite.config.ts'), cacheDir: resolve(here, '../node_modules/.vite-deny') })
   try {
     await server.listen()
     const origin = server.resolvedUrls.local[0].replace(/\/$/, '')

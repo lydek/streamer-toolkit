@@ -221,7 +221,8 @@ try {
   await site.close()
 
   // 2. The dev server, where design work happens.
-  const dev = await createServer({ configFile })
+  // Its own pre-bundle cache: sharing the one of a prototype server that is running would break the pages open on it.
+  const dev = await createServer({ configFile, cacheDir: resolve(here, '../node_modules/.vite-accept') })
   await dev.listen()
   t = await open(dev.resolvedUrls.local[0].replace(/\/$/, ''))
   if (full) await flow(t, 'dev', dev.resolvedUrls.local[0].replace(/\/$/, ''))

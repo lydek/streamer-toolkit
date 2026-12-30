@@ -1,6 +1,6 @@
-// The only script in TemplateCanvas.vue's sandboxed frame. A classic same-origin file, because the frame inherits the
-// prototype's `script-src 'self'`. It draws what the parent posts (see `scene` in render.ts) and posts back where
-// things ended up: the parent cannot read this document, and this one cannot reach the parent's.
+// The only script in TemplateCanvas.vue's sandboxed frame. Put inline there, and allowed by its hash in the page's policy
+// (../../vite.config.ts), which the frame inherits. It draws what the parent posts (see `scene` in render.ts) and posts
+// back where things ended up: the parent cannot read this document, and this one cannot reach the parent's.
 ;(() => {
   const root = document.getElementById('f')
   let scene
@@ -57,6 +57,11 @@
   function draw() {
     stop()
     root.innerHTML = scene.html
+    // A pack's look: its markup and CSS go into a shadow root, so neither reaches the rest of the template.
+    for (const look of root.querySelectorAll('template[data-look]')) {
+      look.parentElement.attachShadow({ mode: 'open' }).append(look.content)
+      look.remove()
+    }
     applied = Object.fromEntries(scene.parts.filter((p) => p.nudge).map((p) => [p.id, p.off ?? { x: 0, y: 0 }]))
     for (const text of scene.css) root.append(Object.assign(document.createElement('style'), { textContent: `@scope { ${text} }` }))
     for (const { id, nudge, translate, hidden } of scene.parts) {

@@ -5,6 +5,6 @@
     "Page.vue": "apps/web/src/admin/CardStylePage.vue"
   },
   "ahead": {
-    "Page.vue": "The template system: the look of the card is a template, and the page sets only what the card says."
+    "Page.vue": "The template system: the look of the card is a template, edited with what it says in the template editor."
   }
 }

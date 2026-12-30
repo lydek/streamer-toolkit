@@ -34,6 +34,14 @@
       </div>
     </FormRow>
 
+    <!-- Which look draws the part: the template's own, or one of an imported pack, whose settings then follow. -->
+    <FormRow v-if="part?.look && (st.kind !== 'checkin' || part.id !== 'stamps' || slotted(st.vals))" :label="t('templateEditor.panel.look')" label-id="tpl-look">
+      <div class="xy looks">
+        <Select :model-value="st.vals[part.look] || NONE" :options="looks" option-label="label" option-value="value" :aria-label="t('templateEditor.panel.look')" @update:model-value="(id: string) => setVar(part!.look!, id === NONE ? '' : id)" />
+        <Button :label="t('templateEditor.panel.packs')" icon="pi pi-box" severity="secondary" @click="emit('packs')" />
+      </div>
+    </FormRow>
+
     <FormRow v-for="f in fields" :key="`${sel?.id ?? ''}-${f.d.k}`" :label="f.d.same ? t('templateEditor.panel.custom', { name: f.d.label }) : f.d.label" :label-id="`tpl-${f.d.k}`">
       <div class="xy">
         <template v-if="f.d.type === 'color'">
@@ -64,7 +72,13 @@
     </FormRow>
 
     <!-- The wording is not part of the template: the row shows it and opens a dialog that saves at once. -->
-    <template v-if="part?.words && st.kind !== 'checkin'">
+    <FormRow v-if="part?.words && st.kind === 'checkin'" :label="t('templateEditor.panel.text')">
+      <div class="xy">
+        <span class="words">{{ cardContent[cardText(part.id)] }}</span>
+        <Button :label="t('templateEditor.panel.edit')" text :aria-label="t('templateEditor.panel.editTextOf', { name: part.label })" @click="emit('words', st.kind, part.id)" />
+      </div>
+    </FormRow>
+    <template v-else-if="part?.words && st.kind !== 'checkin'">
       <template v-if="st.kind === 'chat'">
         <FormRow :label="t('templateEditor.panel.event')" label-id="tpl-wkind">
           <Select v-model="st.wordKind" :options="Object.entries(WORDS.chat).map(([value, w]) => ({ value, label: w.label }))" option-label="label" option-value="value" :aria-label="t('templateEditor.panel.event')" />
@@ -80,6 +94,11 @@
         </div>
       </FormRow>
     </template>
+
+    <!-- Shared by every card template like its two texts, so it also saves at once. -->
+    <FormRow v-if="st.kind === 'checkin' && part?.id === 'stamps' && slotted(st.vals)" :label="t('cardStyle.perRow')" label-id="tpl-cols">
+      <Select :model-value="cardContent.cols" :options="rowOptions" option-label="label" option-value="value" :aria-label="t('cardStyle.perRow')" @update:model-value="setCols" />
+    </FormRow>
 
     <!-- 進階樣式: structured fields the Host validates and turns into CSS. -->
     <details v-if="sel" :open="st.advOpen" @toggle="st.advOpen = ($event.target as HTMLDetailsElement).open">
@@ -171,15 +190,18 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormRow from '../../../src/admin/FormRow.vue'
+import { perRowChoices } from '../../../src/admin/perRow'
 import { successToast } from '../../../src/admin/toasts'
+import limits from '../../../src/api/limits.json'
 import { align, boxOf, change, inUse, offOf, resetPlace, select, setBox, setOff, upload } from './editor'
 import { DELAY, MS, type Moment, type Play, WHOLE, effectsFor, momentsOf, used } from './effects'
-import { FONT_OPTS, KINDS, type Layer, type Opt, STROKES, V, type Val, type Var, WORDS, type WordKind, pct, size } from './model'
-import { type Measured, CUSTOM_ROLES, MAX_CSS_BYTES, ROLES, keyOf, layerOf, nameOf, partOf, selQuery, tooBig } from './render'
-import { type Draft, chatEvents, words } from './store'
+import { FONT_OPTS, KINDS, type Kind, type Layer, type Opt, STROKES, V, type Val, type Var, WORDS, type WordKind, pct, size, slotted, MAX_CSS_BYTES, tooBig } from './model'
+import { looksFor } from './packs'
+import { type Measured, CUSTOM_ROLES, ROLES, keyOf, layerOf, nameOf, partOf, selQuery } from './render'
+import { type Draft, cardContent, cardText, chatEvents, words } from './store'
 
 const props = defineProps<{ state: Draft; frame: () => Measured | undefined }>()
-const emit = defineEmits<{ words: [WordKind, string]; help: []; replay: [Play] }>()
+const emit = defineEmits<{ words: [Kind, string]; packs: []; help: []; replay: [Play] }>()
 const toast = useToast()
 const { t } = useI18n()
 // The draft is shared, editable state: edit it through this, not through the prop.
@@ -243,7 +265,7 @@ function setVar(name: string, value: Val) {
 const fxKey = computed(() => (sel.value ? keyOf(sel.value) : WHOLE))
 const moments = computed(() => momentsOf(st.value.kind, fxKey.value))
 const fx = computed(() => st.value.effects[fxKey.value] ?? {})
-const fxChoices = (m: Moment) => [{ value: NONE, label: t('templateEditor.vars.none') }, ...effectsFor(m).map((e) => ({ value: e.id, label: e.name }))]
+const fxChoices = (m: Moment) => [{ value: NONE, label: t('templateEditor.vars.none') }, ...effectsFor(m, fx.value[m]?.use).map((e) => ({ value: e.id, label: e.name }))]
 const FX_TIMES: ['ms' | 'delay', [number, number]][] = [['ms', MS], ['delay', DELAY]]
 const playFx = (moment: Moment) => emit('replay', { only: { key: fxKey.value, moment } })
 function pickFx(m: Moment, id: string) {
@@ -284,10 +306,12 @@ const layerVars = (l: Layer): Var[] =>
 const fields = computed(() => {
   const l = layer.value
   if (l) return layerVars(l).map((d) => ({ d, value: (l as unknown as Record<string, Val>)[d.k]!, set: (v: Val) => void setLayer(d.k, v) }))
-  const defs = part.value ? part.value.vars : k.value.whole
-  return defs.map((d) => ({ d, value: st.value.vals[d.k]!, set: (v: Val) => setVar(d.k, v) }))
+  const look = part.value?.look && looksFor(part.value.id, st.value.vals[part.value.look]).find((l) => l.id === st.value.vals[part.value!.look!])
+  const defs: (Var & { def?: Val })[] = [...(part.value ? part.value.vars : k.value.whole).filter((d) => !d.when || d.when(st.value.vals)), ...(look ? look.vars : [])]
+  return defs.map((d) => ({ d, value: st.value.vals[d.k] ?? d.def!, set: (v: Val) => setVar(d.k, v) }))
 })
 
+const looks = computed(() => [{ value: NONE, label: t('templateEditor.panel.ownLook') }, ...looksFor(part.value!.id, st.value.vals[part.value!.look!]).map((l) => ({ value: l.id, label: l.name }))])
 const fileChoices = (none?: string) => [...(none ? [{ value: NONE, label: none }] : []), ...st.value.files.map((f) => ({ value: f, label: f }))]
 const choices = (d: Var) =>
   d.type === 'image'
@@ -305,6 +329,16 @@ const wording = computed(() => WORDS[st.value.kind as WordKind][wordKind.value]!
 function showEvent(on: boolean) {
   chatEvents[st.value.wordKind] = on
   toast.add(successToast(t(on ? 'templateEditor.toast.eventOn' : 'templateEditor.toast.eventOff', { name: wording.value.label })))
+}
+
+// As it was on opening: another choice does not take it off the list.
+const savedCols = cardContent.cols
+const rowOptions = computed(() =>
+  perRowChoices(cardContent.slots, limits.checkin.cardPerRowMax, savedCols).map((n) => ({ value: n, label: t('cardStyle.perRowOption', { n, rows: Math.ceil(cardContent.slots / n) }) })),
+)
+function setCols(cols: number) {
+  cardContent.cols = cols
+  toast.add(successToast(t('cardStyle.saved')))
 }
 
 const adv = computed(() => (sel.value && st.value.style[keyOf(sel.value)]) || {})
@@ -431,10 +465,6 @@ h2 {
   margin-top: 0.375rem;
 }
 
-.times input[type='number'] {
-  width: 3.75rem;
-}
-
 small {
   white-space: nowrap;
   color: var(--p-text-muted-color);
@@ -462,6 +492,11 @@ small {
   flex-wrap: nowrap;
 }
 
+/* A look is named with its pack: the button goes below rather than cut that short. */
+.xy.looks:has(> .p-select + .p-button) {
+  flex-wrap: wrap;
+}
+
 .xy > .p-select:has(+ .p-button) {
   min-width: 0;
 }
@@ -472,8 +507,9 @@ small {
   white-space: nowrap;
 }
 
+/* Four digits beside the browser's own arrows. */
 input[type='number'] {
-  width: 5rem;
+  width: 5.5rem;
 }
 
 input[type='color'] {

@@ -61,10 +61,27 @@
       "cancel": "取消",
       "confirm": "確定"
     },
+    "packs": {
+      "title": "樣式包",
+      "none": "還沒有匯入樣式包。",
+      "pick": "選擇 zip 檔",
+      "named": "「{name}」",
+      "effect": "動畫",
+      "refused": "這個樣式包不能匯入：",
+      "noSlot": "少了放頭像的位置（{slot}）",
+      "script": "有腳本，樣式包不能執行程式",
+      "import": "匯入",
+      "close": "關閉",
+      "imported": "已匯入「{name}」，可以在部位的樣式和動畫裡選。",
+      "remove": "移除「{name}」",
+      "removeTip": "移除",
+      "removed": "已移除「{name}」，用到它的樣板不受影響。"
+    },
     "wording": {
       "title": "「{name}」的文字",
       "sharedAlerts": "所有特效樣板共用，存檔後馬上生效。",
       "sharedChat": "所有聊天室樣板共用，存檔後馬上生效。",
+      "sharedCheckin": "所有卡片樣板共用，存檔後馬上生效。",
       "label": "文字",
       "reset": "用內建文字",
       "cancel": "取消",
@@ -92,7 +109,7 @@
       "savedAs": "已另存成「{name}」，原樣板不變。",
       "exported": "已匯出「{name}.zip」。",
       "discarded": "已捨棄未套用的變更，按復原可以拿回來。",
-      "urlFresh": "「{name}」還沒套用過，先套用到 OBS，這個網址才會有內容。",
+      "urlFresh": "「{name}」還沒有能在 OBS 顯示的版本，修好並套用後，這個網址才會有內容。",
       "urlCopied": "已複製「{name}」的 OBS 網址，貼到 OBS 的瀏覽器來源就會用這個樣板。",
       "added": "已把 {file} 加進樣板。",
       "removed": "已刪除 {file}。",
@@ -101,6 +118,9 @@
       "eventOff": "已關閉「{name}」，OBS 聊天室馬上不顯示。"
     },
     "panel": {
+      "look": "樣式",
+      "ownLook": "預設",
+      "packs": "樣式包",
       "position": "位置",
       "boxWidth": "框寬",
       "size": "大小",
@@ -223,9 +243,7 @@
       "count": "數量",
       "viewers": "人數",
       "reward": "獎勵",
-      "level": "等級",
-      "channel": "頻道",
-      "amount": "金額"
+      "level": "等級"
     },
     "events": {
       "alerts": {
@@ -242,7 +260,7 @@
           "text": "{'{'}觀眾{'}'} 續訂了 {'{'}月數{'}'} 個月！"
         },
         "gift": {
-          "label": "送禮訂閱",
+          "label": "贈禮訂閱",
           "text": "{'{'}觀眾{'}'} 送了 {'{'}數量{'}'} 份訂閱！"
         },
         "cheer": {
@@ -254,16 +272,8 @@
           "text": "{'{'}觀眾{'}'} 帶著 {'{'}人數{'}'} 人揪團"
         },
         "hypetrain": {
-          "label": "熱力列車",
-          "text": "熱力列車第 {'{'}等級{'}'} 級！"
-        },
-        "shared": {
-          "label": "共享聊天",
-          "text": "和 {'{'}頻道{'}'} 開始共享聊天"
-        },
-        "charity": {
-          "label": "慈善捐款",
-          "text": "{'{'}觀眾{'}'} 捐了 {'{'}金額{'}'}"
+          "label": "發燒列車",
+          "text": "發燒列車第 {'{'}等級{'}'} 級！"
         }
       },
       "chat": {
@@ -337,6 +347,8 @@
       "pattern": "圖案",
       "star": "星星",
       "shape": "形狀",
+      "frame": "外框圖",
+      "frameSize": "外框大小",
       "content": "內容"
     },
     "opts": {
@@ -347,6 +359,7 @@
       "col": "直的",
       "row": "橫的",
       "circle": "圓形",
+      "rounded": "圓角",
       "square": "方形"
     },
     "parts": {

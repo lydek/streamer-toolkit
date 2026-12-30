@@ -30,6 +30,14 @@ const CSP =
 const noCsp = !!process.env.PROTOTYPE_NO_CSP
 
 
+// TemplateCanvas.vue puts frame.js inline in its sandboxed frame, which inherits the page's policy: that one script is
+// allowed by its hash. Loaded by URL it would be a request to this machine from an opaque origin, which some browsers
+// block. Read each time, so an edit counts at the next page load.
+const withFrameScript = (policy: string) => {
+  const hash = createHash('sha256').update(readFileSync(resolve(here, 'pages/template-editor/frame.js'))).digest('base64')
+  return policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hash}'`)
+}
+
 // A header on every response as well as the meta tag: a same-origin frame of anything without them (a 404, an HTML file
 // under a path devServer() leaves alone) would hand the page that frame's own unrestricted fetch and WebSocket.
 const cspHeader = (server: Pick<ViteDevServer | PreviewServer, 'middlewares'>) => {
@@ -37,7 +45,9 @@ const cspHeader = (server: Pick<ViteDevServer | PreviewServer, 'middlewares'>) =
   // After devServer(): where it set the app's own policy, both are sent and the browser enforces both.
   server.middlewares.use((_req, res, next) => {
     const own = res.getHeader('Content-Security-Policy')
-    res.setHeader('Content-Security-Policy', own ? [String(own), CSP] : CSP)
+    // The faked Host's sounds and uploaded pictures are blobs, which the app's policy has no need for.
+    const app = String(own).replace(/(?:img|media)-src 'self'/g, '$& blob:')
+    res.setHeader('Content-Security-Policy', own ? [withFrameScript(app), withFrameScript(CSP)] : withFrameScript(CSP))
     next()
   })
 }
@@ -47,7 +57,7 @@ const csp: Plugin = {
   configurePreviewServer: cspHeader,
   transformIndexHtml: {
     order: 'post',
-    handler: (html) => (noCsp ? html : html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`)),
+    handler: (html) => (noCsp ? html : html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${withFrameScript(CSP)}" />`)),
   },
 }
 

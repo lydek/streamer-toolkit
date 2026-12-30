@@ -1,5 +1,3 @@
 [
-  "CardPreview.vue TS2353 Object literal may only specify known properties, and 'onClick' does not exist",
-  "Page.vue TS2353 Object literal may only specify known properties, and 'id' does not exist",
-  "Page.vue TS2353 Object literal may only specify known properties, and 'id' does not exist"
+  "CardPreview.vue TS2353 Object literal may only specify known properties, and 'onClick' does not exist"
 ]

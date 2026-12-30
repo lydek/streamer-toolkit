@@ -2,7 +2,7 @@
 import { type Box, FONT_POOL, KINDS, type Layer, POOL, type Point } from './model'
 import { t } from './i18n'
 import { type Measured, keyOf, layerOf, nodeOf, partOf } from './render'
-import { type Draft, type Sel, type Snap, add, clone, copyOf, library, newKey, snap } from './store'
+import { type Draft, type Sel, type Snap, add, clone, copyOf, library, newKey, snap, today } from './store'
 
 export const MAX_LAYERS = 20
 /** Applied versions each template keeps. */
@@ -30,7 +30,8 @@ export function change(st: Draft) {
     const to = newKey(st.kind)
     st.builtin = false
     st.name = copyOf(st.kind, st.name)
-    add(to, { name: st.name, fresh: true }, from)
+    add(to, { name: st.name }, from)
+    st.hist = [{ at: today(), snap: clone(st.origin) }]
     library.drafts[to] = st
     // The editor follows the draft the moment its key changes, so the copy must be in place before this.
     st.key = to
@@ -69,9 +70,15 @@ export function step(st: Draft, direction: -1 | 1) {
   st.cur = snap(st)
 }
 
+/** Back at a version that was applied, so with its files as they were then. */
+export function mend(st: Draft) {
+  st.errors = false
+  delete library.entries[st.key]?.errors
+}
+
 export function applied(st: Draft) {
-  const at = t('templateEditor.today', { time: new Date().toTimeString().slice(0, 5) })
-  st.hist = [...st.hist, { at, snap: snap(st) }].slice(-HISTORY_LIMIT)
+  mend(st)
+  st.hist = [...st.hist, { at: today(), snap: snap(st) }].slice(-HISTORY_LIMIT)
   st.dirty = false
   delete library.entries[st.key]?.fresh
 }

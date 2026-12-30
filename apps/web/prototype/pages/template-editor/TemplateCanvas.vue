@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { CARD_CSS } from './cards'
 import type { Play } from './effects'
-import frameUrl from './frame.js?url&no-inline'
+import frameScript from './frame.js?raw'
 import { iconRules } from './iconRules'
 import { type Measured, scene } from './render'
 import type { Draft } from './store'
@@ -31,6 +31,10 @@ body{color:#e2e8f0;font:400 1rem/1.5 system-ui,'Microsoft JhengHei',sans-serif}
 .te-handle{position:absolute;right:0;bottom:0;z-index:1;width:.8rem;height:.8rem;border:2px solid #04060f;border-radius:2px;background:#d8b7ff}
 @media (prefers-reduced-motion:reduce){#f *{animation:none!important}}
 .te-msg{display:flex;align-items:flex-start;gap:1.5cqw;padding:1.5cqw 2.5cqw}
+.te-av,.avatar{position:relative}
+.lk{position:absolute;inset:0}
+.av-frame{position:absolute;background:center/contain no-repeat;pointer-events:none}
+.av-frame.ring{box-sizing:border-box;background-size:cover;background-origin:border-box;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .te-av{flex:none;display:grid;place-items:center;width:2em;height:2em;border-radius:50%;font-size:.8em;color:#fff}
 .te-bdg{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;margin-right:.4em;padding-inline:.3em;border-radius:.35em;background:#4ade80;color:#052e16;font-size:.65em;font-weight:700;vertical-align:.15em;text-shadow:none}
 .te-msg b{margin-right:1.5cqw}
@@ -44,7 +48,7 @@ body{color:#e2e8f0;font:400 1rem/1.5 system-ui,'Microsoft JhengHei',sans-serif}
 .te-alert.horiz{flex-direction:row;gap:1.5cqw}
 .te-who{display:grid;min-width:0;margin-right:auto;line-height:1.5}
 .te-stamps{display:grid;justify-content:center}
-.te-stamps i{box-sizing:border-box;display:grid;place-items:center;aspect-ratio:1;font-style:normal;font-size:min(2.2cqw,calc(var(--size)*.4))}
+.te-stamps i{position:relative;box-sizing:border-box;display:grid;place-items:center;aspect-ratio:1;font-style:normal;font-size:min(2.2cqw,calc(var(--size)*.4))}
 .te-cell{position:absolute;inset:0;box-sizing:border-box;display:grid;place-items:center}
 [data-empty],[data-before]{opacity:0}
 .te-count{display:inline-grid;justify-items:end}
@@ -52,7 +56,7 @@ body{color:#e2e8f0;font:400 1rem/1.5 system-ui,'Microsoft JhengHei',sans-serif}
 .avatar{display:grid;place-items:center;border-radius:50%;flex:none;color:#fff}
 ${CARD_CSS}
 ${iconRules()}
-</style></head><body><div id="f"></div><script src="${new URL(frameUrl, document.baseURI).href}"><\/script></body></html>`
+</style></head><body><div id="f"></div><script>${frameScript}<\/script></body></html>`
 
 const frameEl = ref<HTMLIFrameElement>()
 const ready = ref(false)
