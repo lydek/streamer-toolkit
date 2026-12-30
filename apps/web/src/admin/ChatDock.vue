@@ -34,6 +34,8 @@
       :aria-valuemax="DOCK_MAX"
       @pointerdown="startResize"
       @keydown="resizeByKey"
+      @keyup="saveResize"
+      @blur="saveResize"
     ></div>
     <div class="head">
       <h2><i class="pi pi-comments" aria-hidden="true"></i>{{ t('dock.title') }}<span class="count">{{ log.messages.length }}</span></h2>
@@ -262,7 +264,7 @@ function startResize(e: PointerEvent) {
   followDrag(
     e,
     (ev) => setWidth(clampWidth(dock.side === 'left' ? ev.clientX : window.innerWidth - ev.clientX)),
-    () => void save(),
+    () => save(),
   )
 }
 function resizeByKey(e: KeyboardEvent) {
@@ -271,6 +273,13 @@ function resizeByKey(e: KeyboardEvent) {
   if (!delta) return
   e.preventDefault()
   setWidth(clampWidth(shownPx.value + delta))
+  resized = true
+}
+// Saved when the key is let go (or focus leaves with it held), not at every repeat.
+let resized = false
+function saveResize() {
+  if (!resized) return
+  resized = false
   void save()
 }
 

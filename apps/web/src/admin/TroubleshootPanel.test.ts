@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
@@ -66,4 +67,24 @@ it('shows OBS as the live state has it, over the read from when the panel opened
   setObsConnected(false)
   await flushPromises()
   expect(wrapper.find('a[href="/settings/connections#obs"]').exists()).toBe(true)
+})
+
+it('keeps the newest level when an older read answers last', async () => {
+  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, OpenVue, ToastService] } })
+  await flushPromises()
+  const answers: ((code: string) => void)[] = []
+  vi.spyOn(client, 'GET').mockImplementation((() =>
+    new Promise((done) =>
+      answers.push((code) =>
+        done({ data: [{ at: '2026-11-22T09:00:00Z', level: 'ERROR', code, message: code }], response: new Response() }),
+      ),
+    )) as never)
+  const select = wrapper.getComponent(Select)
+  select.vm.$emit('update:modelValue', 'info')
+  select.vm.$emit('update:modelValue', 'error')
+  answers[1]('new.read')
+  answers[0]('old.read')
+  await flushPromises()
+  expect(wrapper.text()).toContain('new.read')
+  expect(wrapper.text()).not.toContain('old.read')
 })

@@ -317,8 +317,12 @@ const musicOptions = computed(() => {
 
 const nameInput = () => document.getElementById('mode-name') as HTMLInputElement | null
 
+// The newest open wins: what waits for the mic drops when another one started meanwhile.
+let starts = 0
+
 /** Opens on a saved mode, on what is on air now (`obs`), or on a new one (every choice 不改, that scene picked). */
 async function start(from?: Mode | 'obs') {
+  const mine = ++starts
   // As on air at the click: OBS may drop while the mic is read.
   const onAir = props.obs
   const gotMic = api(client.GET('/api/admin/mixer/mic'))
@@ -326,6 +330,7 @@ async function start(from?: Mode | 'obs') {
     .catch(() => {})
   // What is on air includes the mixer's mic, so it is read first.
   if (from === 'obs') await gotMic
+  if (mine !== starts) return
   const filled = from === 'obs' ? capturedMode(onAir!, mic.value) : from
   editing.value = from === 'obs' ? undefined : from
   name.value = filled?.name ?? ''

@@ -96,6 +96,7 @@ import { type Schemas, api, client } from './api'
 import { errorToast, infoToast, successToast } from './toasts'
 import CopyButton from './CopyButton.vue'
 import PerformancePanel from './PerformancePanel.vue'
+import { latestOnly } from './latest'
 import { saveFile } from './save'
 import { obsConnected } from './status'
 
@@ -160,13 +161,12 @@ async function recheck() {
   toast.add((await check()) ? infoToast(t('troubleshoot.checked')) : errorToast(t('home.loadFailed')))
 }
 
-async function loadLog() {
-  try {
-    lines.value = await api(client.GET('/api/admin/diagnostics/logs', { params: { query: { level: level.value } } }))
-  } catch {
-    lines.value = []
-  }
-}
+// Only the newest read lands: an older level's answer may come last.
+const loadLog = latestOnly(
+  () => api(client.GET('/api/admin/diagnostics/logs', { params: { query: { level: level.value } } })),
+  (read) => (lines.value = read),
+  () => (lines.value = []),
+)
 
 async function openFolder() {
   notice.value = ''
