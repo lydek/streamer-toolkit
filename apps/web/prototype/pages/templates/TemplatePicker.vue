@@ -17,7 +17,7 @@
       <div class="list">
         <div ref="list" class="options" :style="matches.length > size ? { minHeight: `calc(${size} * 3rem - 0.25rem)` } : undefined" role="radiogroup" aria-labelledby="preview-heading">
           <div v-for="key in rows" :key="key" class="row" :class="{ viewing: viewing === key }">
-            <label :id="`${domId(key)}-name`" class="choice" :title="library.entries[key]!.fresh ? t('tpl.afterApply') : undefined">
+            <label :id="`${domId(key)}-name`" class="choice" :title="library.entries[key]!.fresh ? t('tpl.brokenFresh') : undefined" @click="peek = selected === key ? '' : key">
               <input
                 :id="`${domId(key)}-pick`"
                 type="radio"
@@ -30,7 +30,8 @@
               />
               <span class="name" :title="nameFor(key)">{{ nameFor(key) }}</span>
               <span class="tag">{{ t(library.entries[key]!.builtin ? 'tpl.builtin' : 'tpl.mine') }}</span>
-              <span v-if="library.entries[key]!.errors" class="tag bad">{{ t('tpl.broken') }}</span>
+              <span v-if="whyNotNow(key)" class="tag bad" :title="library.entries[key]!.fresh ? undefined : t('tpl.brokenOnAir')">{{ t(`templateEditor.status.${whyNotNow(key)}`) }}</span>
+              <span v-else-if="library.drafts[key]?.dirty" class="tag">{{ t('templateEditor.status.dirty') }}</span>
               <span v-if="selected === key" class="applied">{{ t('preview.applied') }}</span>
             </label>
             <div class="acts">
@@ -39,7 +40,8 @@
               <Button icon="pi pi-copy" text severity="secondary" :aria-label="t('tpl.copy', { name: nameFor(key) })" @click="copy(key)" />
               <Button icon="pi pi-link" text severity="secondary" :aria-label="t('tpl.url', { name: nameFor(key) })" @click="toast.add(urlToast(nameFor(key), !!library.entries[key]!.fresh))" />
               <Button icon="pi pi-download" text severity="secondary" :aria-label="t('tpl.export', { name: nameFor(key) })" @click="toast.add(successToast(t('tpl.exported', { name: nameFor(key) })))" />
-              <Button v-if="!library.entries[key]!.builtin" class="del" icon="pi pi-trash" text severity="secondary" :aria-label="t('tpl.delete', { name: nameFor(key) })" @click="askDelete(key)" />
+              <!-- A built-in one keeps the room, so the buttons of every row line up. -->
+              <Button class="del" :class="{ gone: library.entries[key]!.builtin }" icon="pi pi-trash" text severity="secondary" :aria-label="t('tpl.delete', { name: nameFor(key) })" @click="askDelete(key)" />
             </div>
           </div>
         </div>
@@ -57,6 +59,7 @@
             :key="`${viewing}:${runs[viewing] ?? 0}`"
             ref="frame"
             class="preview"
+            :class="{ silent }"
             sandbox="allow-scripts"
             loading="lazy"
             tabindex="-1"
@@ -64,9 +67,10 @@
             :title="nameFor(viewing)"
             @load="post(start!())"
           ></iframe>
-          <TemplateCanvas v-else :key="viewing" :state="look" :title="nameFor(viewing)" :replay="runs[viewing]" />
+          <TemplateCanvas v-if="look && (!isOverlay(viewing) || silent)" :key="viewing" :state="look" :title="nameFor(viewing)" :replay="runs[viewing]" />
+          <p v-if="!look" class="none">{{ t('tpl.brokenFresh') }}</p>
         </div>
-        <PreviewReplay @click="runs[viewing] = (runs[viewing] ?? 0) + 1" />
+        <PreviewReplay v-if="look" @click="runs[viewing] = (runs[viewing] ?? 0) + 1" />
       </div>
     </div>
 
@@ -117,6 +121,7 @@
           <li>{{ t('tpl.sceneChat') }}</li>
           <li>{{ t('tpl.sceneSong') }}</li>
         </ul>
+        <p v-if="alertKindsOf(deleting).length">{{ t('tpl.deleteKinds', { kinds: formatList(alertKindsOf(deleting).map((kind) => t(`alerts.kinds.${kind}`))) }) }}</p>
         <p class="hint"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ t('tpl.obsOff') }}</p>
         <div class="sheet-actions">
           <Button :label="t('tpl.cancel')" text autofocus @click="deleteEl?.close()" />
@@ -131,7 +136,7 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
 import { useRouter } from 'vue-router'
@@ -150,7 +155,9 @@ import { useLiveEvents } from '../../../src/admin/liveState'
 import { OVERLAY_READS } from '../../../src/admin/overlayReads'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import TemplateCanvas from '../template-editor/TemplateCanvas.vue'
-import { add, blank, copyOf, duplicate, keysOf, library, lookOf, nameOfTemplate, newKey, remove, urlToast } from '../template-editor/store'
+import { formatList } from '../../../src/format'
+import { IMPORTED, whyNot } from '../template-editor/model'
+import { add, alertKindsOf, blank, clone, copyOf, duplicate, keysOf, library, nameOfTemplate, newKey, remove, shownOf, urlToast } from '../template-editor/store'
 
 // The template library of an overlay's full page: one row per template and one live preview.
 const props = defineProps<{
@@ -186,7 +193,10 @@ const SAMPLE = { chat: '3', alerts: 'subscribe', checkin: 'new' }
 // The template asked for with the eye; otherwise the preview follows the one in use.
 const peek = ref('')
 const viewing = computed(() => [peek.value, selected.value].find((k) => keys.value.includes(k)) ?? keys.value[0] ?? '')
-const look = computed(() => ({ ...lookOf(viewing.value), sample: SAMPLE[props.overlay], fill: true }))
+const look = computed(() => {
+  const shown = viewing.value ? shownOf(viewing.value) : undefined
+  return shown && { ...shown, sample: SAMPLE[props.overlay], stampAt: undefined }
+})
 
 // One page of rows, so the list is as tall however many there are. A search box once long.
 const page = ref(0)
@@ -215,10 +225,32 @@ async function reveal(key: string) {
   await nextTick()
 }
 
+/** Why its draft cannot be applied now, if so. */
+const whyNotNow = (key: string) => whyNot(library.drafts[key] ?? library.entries[key]!)
+
 let choosing = false
 let next: string | undefined
 
 const frame = ref<HTMLIFrameElement>()
+
+// Some browsers load nothing in the overlay's sandboxed frame. One that has not said it runs (overlay/ready.ts) after a
+// while gives way to the template as the editor draws it, until it does.
+const READY_MS = 2000
+const loaded = ref(false)
+const late = ref(false)
+const silent = computed(() => late.value && !loaded.value)
+const heard = (e: MessageEvent) => {
+  if (e.source === frame.value?.contentWindow && e.data?.type === 'overlay:ready') loaded.value = true
+}
+let wait: ReturnType<typeof setTimeout> | undefined
+onMounted(() => {
+  addEventListener('message', heard)
+  wait = setTimeout(() => (late.value = true), READY_MS)
+})
+onBeforeUnmount(() => {
+  removeEventListener('message', heard)
+  clearTimeout(wait)
+})
 // The iframes' origin is `null`, which no targetOrigin can name; what goes in is public overlay data only.
 const post = (msgs: (Incoming | PreviewBadges)[]) => msgs.forEach((m) => frame.value?.contentWindow?.postMessage(m, '*'))
 defineExpose({ repost: () => post(props.start?.() ?? []) })
@@ -321,7 +353,7 @@ function openImport() {
 function doImport() {
   importEl.value?.close()
   const made = newKey(props.overlay)
-  add(made, { name: importName.value, fresh: true }, keys.value[keys.value.length - 1]!)
+  add(made, { ...clone(IMPORTED[props.overlay]), name: importName.value }, keys.value[keys.value.length - 1]!)
   void reveal(made)
   toast.add(successToast(t('tpl.imported', { name: importName.value })))
 }
@@ -429,6 +461,10 @@ onMounted(refresh)
 /* The one button that removes something keeps its distance from the ones beside it. */
 .acts .del {
   margin-inline-start: 0.75rem;
+}
+
+.acts .gone {
+  visibility: hidden;
 }
 
 .row {
@@ -556,6 +592,11 @@ onMounted(refresh)
   accent-color: var(--p-primary-color);
 }
 
+/* A disabled control swallows the click: the row still shows its template. */
+.choice input:disabled {
+  pointer-events: none;
+}
+
 /* OBS browser sources are transparent: a dark checkerboard stands in for the scene. Each frame has the ratio of its
    overlay's suggested OBS size: alerts 1920 × 1080, chat 400 × 600. */
 .frame {
@@ -567,6 +608,20 @@ onMounted(refresh)
   background: repeating-conic-gradient(#1b1d2a 0 25%, #222433 0 50%) 0 0 / 1rem 1rem;
   cursor: pointer;
   --scale: 0.35;
+}
+
+.preview.silent {
+  visibility: hidden;
+}
+
+.none {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
 }
 
 .frame.chat {

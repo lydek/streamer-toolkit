@@ -2,6 +2,7 @@
 // one in the format an imported pack would have), with no CSS and no scripts, and no effect knows which part it is on.
 import basic from './basicEffects.json'
 import type { Kind } from './model'
+import { imported, packEffects } from './packs'
 
 /** When an effect plays; also the order they apply in, so leaving wins over a loop. */
 export const MOMENTS = ['enter', 'loop', 'stamp', 'leave'] as const
@@ -40,8 +41,9 @@ export const MS: [number, number] = [100, 10000]
 export const DELAY: [number, number] = [0, 5000]
 
 export const EFFECTS = basic.effects as Effect[]
-export const effectOf = (id: string) => EFFECTS.find((e) => e.id === id)
-export const effectsFor = (moment: Moment) => EFFECTS.filter((e) => e.for.includes(moment))
+export const effectOf = (id: string): Effect | undefined => EFFECTS.find((e) => e.id === id) ?? packEffects.find((e) => e.id === id)
+/** The built-in effects, those of the imported packs, and the one in use even after its pack was removed. */
+export const effectsFor = (moment: Moment, now?: string): Effect[] => [...EFFECTS, ...packEffects.filter((e) => imported.includes(e.pack) || e.id === now)].filter((e) => e.for.includes(moment))
 /** The effect with its own timing. */
 export const used = (id: string, delay = 0): Used => ({ use: id, ms: effectOf(id)!.ms, delay })
 
@@ -51,7 +53,11 @@ export function momentsOf(kind: Kind, key: string): Moment[] {
   if (kind === 'chat') return key === 'p:msg' || key === 'p:event' ? ['enter'] : key.startsWith('l:') ? ['loop'] : []
   // An alert has no whole of its own: its card is a part.
   if (kind === 'alerts' && key === WHOLE) return []
-  return key === 'p:stamps' ? ['enter', 'loop', 'stamp', 'leave'] : ['enter', 'loop', 'leave']
+  // The slots come with their card; what comes in on its own is the new stamp.
+  if (key === 'p:stamps') return ['loop', 'stamp']
+  // What is on the card goes with it: leaving alone would only leave a hole. An alert's layers are not on its card.
+  const outermost = kind === 'alerts' ? key === 'p:card' || key.startsWith('l:') : key === WHOLE
+  return outermost ? ['enter', 'loop', 'leave'] : ['enter', 'loop']
 }
 
 /** The frames as the Web Animations API takes them. `transform` leaves `translate` and `rotate`, which hold the part's

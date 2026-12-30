@@ -1,4 +1,4 @@
-<!-- source: docs/design/overlay-templates.md source-sha256: 0dab64e5f7e7e67fe224542f628c09c9f8621ffcabaa74576cbd22728dc08fb9 -->
+<!-- source: docs/design/overlay-templates.md source-sha256: d8b6d11af63027e629c854cd4c019dba188072d495500396c3f90e0b1fd35755 -->
 [繁體中文](../../design/overlay-templates.md) | **English**
 
 # Overlay templates: click to adjust, drag to lay out, and share
@@ -53,7 +53,7 @@ Other editor actions:
 
 - The top bar holds only "⋯" and "Apply to OBS". The "⋯" menu has versions, rename, save as new template, copy OBS URL, export and discard unapplied changes; built-in templates have no versions or rename.
 - Undo/redo: the buttons above the canvas, or `Ctrl+Z` and `Ctrl+Y` (`Ctrl+Shift+Z`). Each template keeps its last 50 steps; a pause of 0.4 seconds closes a step, so a whole drag or a run of typing is one step. While the focus is in a text box, the text box keeps its own undo. A version restore and a discard are each one step and can be undone. The undo history lives only while the editor is open and is not saved.
-- Discard unapplied changes: the draft goes back to the version OBS is using; a template never applied goes back to what it was when created.
+- Discard unapplied changes: the draft goes back to the version applied last; with no version yet, it goes back to what it was when created.
 - The canvas background switches between a dark and a light checkerboard, to make dark text on a transparent background easier to see; a screenshot of the streamer's own stream can also serve as a reference image, to see how translucency, glow and outlines look over the real picture, with a switch back to the checkerboard at any time. It affects only the preview (see section 11).
 
 ### Editor layout
@@ -85,6 +85,7 @@ The alert titles and the chat event lines are content, not appearance, so their 
 - In the editor, selecting the alert "Title" or the chat "Event text" shows the current text and "Edit" in the property panel; double-clicking a title on the canvas does the same. For alerts it edits the kind of the current sample; for chat, the event that was clicked, and the kind can also be switched in the panel. The chat panel also has a "Show in OBS" switch; it is the same setting as the "Events" switch in the chat settings, takes effect at once and is not a draft change. Event lines that are switched off are dimmed on the canvas.
 - "Edit" opens a dialog with a text field, buttons that insert fields, "Use built-in text", Cancel and Save, and the note "Shared by every alert template; takes effect once saved" ("every chat template" for chat). The dialog saves straight into the feature settings: it is not a draft change, not an undo step, and does not trigger the automatic copy of a built-in template. The preview and OBS switch to the new text at once.
 - The syntax is `{…}`, as in the chat bot, and accepts field names in Chinese or English (`{觀眾}`/`{user}`); at most 100 characters. A field the kind does not have is shown as typed; the dialog points it out but does not block saving.
+- The check-in card works the same way: selecting "Title" or "Description" lets you edit the text (fields are written `#觀眾#`), and selecting "Stamps" sets how many go in a row. These three are edited only in the editor and are no longer on the "Card style" page; every card template shares them, a change takes effect at once, is not a draft change, and does not trigger the automatic copy of a built-in template. "When already checked in today" is about when the card shows, so it stays on the "Card style" page.
 - Each feature defines the fields its kinds can use; templates do not declare them:
 
 | Alert | Fields | Chat event | Fields |
@@ -96,11 +97,9 @@ The alert titles and the chat event lines are content, not appearance, so their 
 | Bits | `{觀眾}` `{數量}` | | |
 | Raid | `{觀眾}` `{人數}` | | |
 | Hype Train | `{等級}` | | |
-| Shared chat | `{頻道}` | | |
-| Charity donation | `{觀眾}` `{金額}` | | |
 
-  (The English field names are `{user}`, `{tier}`, `{months}`, `{count}`, `{viewers}`, `{reward}`, `{level}`, `{channel}` and `{amount}`.)
-- Today's `AlertPayload` has only `userName`, `months`, `count`, `bits` and `viewers`. The tier, the Hype Train level, the shared chat channel, the charity amount and the redeemed reward's name must be added to the event formats first; until then the dialog does not list those fields.
+  (The English field names are `{user}`, `{tier}`, `{months}`, `{count}`, `{viewers}`, `{reward}` and `{level}`.)
+- Today's `AlertPayload` has only `userName`, `months`, `count`, `bits` and `viewers`. The tier, the Hype Train level and the redeemed reward's name must be added to the event formats first; until then the dialog does not list those fields.
 
 ## 4. Template folder
 
@@ -114,7 +113,7 @@ The alert titles and the chat event lines are content, not appearance, so their 
 - Images, fonts (`.woff2`/`.woff`/`.ttf`/`.otf`) and sounds (the animation pack allowlist); every kind of overlay can upload images and fonts. Templates and animation packs cannot load images, fonts, styles or pages from outside (the overlay and template CSPs allow only the Host and `data:`, and outside images only from Twitch's image CDN), so any font they use is bundled in the template
 - Asset store: assets saved by content hash on apply, for the snapshot and history versions (see section 10)
 
-Built-in templates use the same format. Their sources are in `apps/web/src/overlay/<kind>/templates/<id>/`, embedded in the executable and read-only. The first time the streamer adjusts details or drags parts on a built-in template, it is copied to "My templates" first and the copy is changed, with a one-time notice on screen; the copy is named "<built-in name> copy".
+Built-in templates use the same format. Their sources are in `apps/web/src/overlay/<kind>/templates/<id>/`, embedded in the executable and read-only. The first time the streamer adjusts details or drags parts on a built-in template, it is copied to "My templates" first and the copy is changed, with a one-time notice on screen; the name is "<built-in name> 的副本" ("copy of <built-in name>").
 
 ## 5. Named parts (`data-part`)
 
@@ -130,6 +129,7 @@ Editable elements are marked in `template.html` with `data-part="<key>"` (for ex
 - What is selected and what is dragged are the same thing: a drag always moves the thing that was pressed; a part that cannot move only gets selected and never drags its container.
 - Text is never sized with CSS `scale`: text changes size through its font size and box width, images and icons through width and height; the resize handle changes exactly these values, so text does not blur or stop wrapping.
 - Layout choices such as "avatar on the left or right" are `select` variables declared by the template author; the CSS switches on the variable.
+- Avatars (check-in card, chat) and the stamps of the check-in card can have a shape (circle, rounded, square) and an uploaded frame image; every stamp cell shows the frame, stamped or not. The shape decides the outline of the whole cell, and the picture and the circles the layout draws follow it. A frame image with a transparent middle is laid over the whole cell; one with an opaque middle shows only a ring around the edge, with both edges cut to the shape, so it never covers the avatar or the stamp. The frame is centred on the avatar or cell and is 100–200% of its size; this setting appears only once an image is chosen, and with a frame image the layout's own border is not shown. The stamps of the "thin bars" layout are a row of thin bars, with no frame image and no number per row.
 
 ### Layers
 
@@ -171,14 +171,25 @@ Chat role styles are also stored in `layout.json`, under `variants`:
 
 Parts, layers and the whole template can have effects, stored in `effects` in `template.json`:
 
-- There are four moments: entrance (`enter`), loop (`loop`), stamp (`stamp`) and exit (`leave`). Only the stamps of the check-in card have the stamp moment. The chat is always on screen, so its messages and events have only an entrance, its layers only a loop, and its other parts and the whole template none. The alert's card is itself a part, so alerts have no effects on the whole template either.
+- There are four moments: entrance (`enter`), loop (`loop`), stamp (`stamp`) and exit (`leave`). Only the stamps of the check-in card have the stamp moment; a stamp has no entrance of its own, as the whole grid comes in with the card. Only the outermost things have an exit: the whole template for the check-in card, and the card and the layers for alerts (the layers are not inside the card). The parts and layers of the check-in card and the parts in the alert card leave with the card, since an exit of their own would only leave a hole in it. The chat is always on screen, so its messages and events have only an entrance, its layers only a loop, and its other parts and the whole template none. The alert's card is itself a part, so alerts have no effects on the whole template either.
 - Each moment has at most one effect: `effects.<target>.<moment>` holds `use` (the effect ID), `ms` (its length, 100 to 10000 milliseconds) and `delay` (0 to 5000 milliseconds). `<target>` is `p:<part key>`, `l:<layer id>` or `whole` (the whole template).
 - The whole template includes the template content and the custom layers, which move together.
 - An effect is plain data, with no CSS and no scripts: `id`, `name`, `for` (the moments it can be used at), `ms`, `ease` and `frames`. Each frame has `at` (a percentage of the time) and may add a shift (`x`, `y`, as percentages of the target's own size), scale, rotation, opacity, blur and brightness. The last frame always returns to the target's own look; an exit plays the effect backwards.
 - The runtime plays them with the Web Animations API and leaves a part's offset (`translate`) and the rotation of its advanced style (`rotate`) alone. Nothing plays when the system is set to reduce motion.
 - For a stamp, its slot shows empty until the stamp lands, and only then does the count go up by one; on a full card, 「集滿」 (full) appears only after the last stamp has landed.
 - The Host validates them on save and on load: the target, the moment and the effect ID must exist, and the effect must be usable at that moment; an entry that fails is dropped and the others still apply. Times are clamped to their range. Deleting a layer deletes its effects too.
-- One set of effects, 「基本」 (basic), is built in. Whether other effects can be imported is not decided yet.
+- One set of effects, 「基本」 (basic), is built in; style packs can bring others (see the next section).
+
+### Style packs
+
+A style pack holds part styles (for the avatar and the stamps) and effects that someone else made; once imported, every template can use them. The prototype has the screens, with a faked import; the file format of the zip and its size limits will be decided when the import is built.
+
+- A style pack only draws what is inside a part. The part's place, size and data, and the moment a stamp lands, are still up to the template. A style has settings of its own, with the types and validation of section 6.
+- An avatar style must have a `<slot>`, the place for the avatar; without one it cannot be imported.
+- A template keeps its own copy of what it uses, so removing a style pack only takes it off the lists, and the templates that use it are not affected.
+- Effects are plain data, under the same rules as "Effects" above.
+- The HTML and CSS are cleaned by the rules in section 8; a pack with a script is refused as a whole, with the file name and line listed. Each style is drawn in a shadow root of its own: its CSS cannot reach the template, and extra CSS cannot reach into it.
+- The HTML and the CSS must go into the shadow root separately: the CSS through a `CSSStyleSheet` or the `textContent` of a `<style>`, never joined with the HTML into one string that is then parsed. Otherwise CSS containing `</style></template>` would let what follows it out of the shadow root. The prototype only has sample packs of its own, so it does join them; the real one must not copy that.
 
 The prototype's four built-in check-in cards pick their layout with a variable, `design`; that is only how the prototype does it. A real template has its layout in its own `template.html` and `style.css`, without this variable.
 
@@ -251,10 +262,12 @@ Nothing has been released and there are no existing users, so the new format sim
 
 The OBS URL takes `?template=<id>` (only a built-in ID or a UUID); without it the kind's default is used.
 
-- Settings store only each kind's default; a template card can copy that template's OBS URL.
+- Settings store each kind's default; a template card can copy that template's OBS URL.
+- Alerts can also choose a template for single events on the "Each event" page; one with no choice is "Same as the default template". A scene whose URL has `?template=` uses that template for everything and ignores the choices per event; without the parameter the event's choice comes first, then the default. A preview at the top of that page follows the row in use and draws the template OBS uses for it; changing the template or the sound, or pressing the preview button, plays the picture and the sound together from the beginning. "Test" goes to OBS, which plays the sound, so the page plays only the picture and nobody hears it twice.
+- A template with no version at all (it could not be applied when it was created, see the rule on creating, copying and importing below) cannot be chosen for an event. When a template is deleted, the events using it go back to "Same as the default template", and the delete dialog lists those events.
 - On apply, `template.changed` carries the template ID, and every overlay that loaded that template reloads; changing the default reloads only those without the parameter.
 - When the template named in a URL is deleted, the kind's default is used instead.
-- A template that was created, copied or imported and never applied has only a draft and no snapshot for OBS to read: it cannot be set as the default before its first apply, and copying its OBS URL tells the streamer to apply it first.
+- When a template is created, copied or imported and passes the checks, it is saved as its first version snapshot automatically, so it can be made the default at once and its OBS URL works at once; no OBS source uses it yet, so the stream is not affected. For the copy made by the first edit of a built-in template, the first version is the built-in template as it was. A template that cannot be applied (broken files, extra CSS that is too large, text outside the canvas; see section 10) has no first version, and the list shows why: until it is fixed and applied it cannot be the default, and copying its OBS URL tells the streamer to fix it first.
 - Before deleting, the admin UI lists the scenes that still use it:
   - `/ws/overlay` records only `kind` today (`OverlayKind` in `overlay.rs`); it also records the `template` parameter and reports the connection count of each template.
   - Connections show only sources that are open; while OBS is connected, the Host also reads the URLs of every browser source over OBS WebSocket and compares them, which covers scenes that are not live. Without OBS, the delete dialog notes "OBS is not connected, so scenes that are not open cannot be checked".
@@ -269,12 +282,12 @@ A mistake during a stream must not go straight into OBS:
 - HTML and CSS in a snapshot may refer to the template's own assets only by relative paths. Apply checks the resource references: a reference to `/templates/draft/` is an error and blocks the apply, so OBS never reads a draft file changed later.
 - A file in the asset store is removed automatically once neither the applied snapshot nor any kept version uses it.
 - Backups (`backup.rs` packs all of `templates/`): drafts, history and the asset store go into `.stbackup` as usual, with no exception, so a restore does not lose versions; assets are stored once per hash, so the size does not multiply with the number of versions.
-- A draft with errors (missing binding markers, undeclared parts, blocked content) cannot be applied; the errors list the file name, line and column.
+- A draft with errors (missing binding markers, undeclared parts, blocked content) cannot be applied; the errors list the file name, line and column. It cannot be applied either when its extra CSS is too large or a text layer reaches outside the canvas.
 - Display text and the chat event switches are feature settings, not part of the draft: they take effect once saved, are not part of template versions, and restoring a template version does not change them.
 
 ## 11. Preview
 
-The existing rules stay: a `sandbox="allow-scripts"` iframe, `?preview`, and messages accepted only from the same-origin parent window. The preview reads the working folder's route; variable values and unsaved drag positions are sent in with `postMessage`, and the preview page uses the same cleaning pipeline. The sample data can be switched (for example chat with 3 or 20 messages, long names, emotes, roles and events; one set per alert kind; a poll running or ended). The preview uses the display text currently in the feature settings.
+The existing rules stay: a `sandbox="allow-scripts"` iframe, `?preview`, and messages accepted only from the same-origin parent window. The editor's preview reads the working folder's (draft's) route. The previews in the template list and on the "Card style" page read the snapshot, the same as OBS shows once it is the default; a row whose draft is not applied yet is marked "Has unapplied changes", or with the reason it cannot be applied ("File error", "Extra CSS too large", "Text outside the canvas"). A template with no version is not drawn: the preview says there is no version OBS can show yet. Variable values and unsaved drag positions are sent in with `postMessage`, and the preview page uses the same cleaning pipeline. The sample data can be switched (for example chat with 3 or 20 messages, long names, emotes, roles and events; one set per alert kind; a poll running or ended). The preview uses the display text currently in the feature settings.
 
 The reference image stays in the admin window: PNG, JPG, GIF or WebP up to 20 MB, read into a `data:` URL (the `/admin` CSP's `img-src` already allows `data:`, so no `blob:` is needed) and laid behind the preview iframe, which stays transparent. The image is never sent into the iframe, uploaded to the Host or saved in the template folder, and never reaches OBS or backups; it is gone when the editor closes.
 
@@ -324,7 +337,8 @@ What to verify:
 - Copy and save as new template take the draft (hidden parts included), layers and assets along, and the original template does not change; changing the copy does not affect the original.
 - A message from the preview whose `event.source` is not the current preview iframe, or whose `session` is not the current session (including an old page from before switching templates), is ignored; a drag or resize sent for a part that cannot move or resize is ignored.
 - A snapshot whose HTML or CSS refers to `/templates/draft/` cannot be applied.
-- A template never applied cannot be set as the default; after an apply it can.
+- A template that was created, copied or imported can be set as the default without applying it first; one that cannot be applied (broken files, extra CSS that is too large, text outside the canvas) and has no version yet cannot.
+- While a draft is changed but not applied, the preview in the template list stays the same; it changes after an apply.
 - An asset a variable or layer is using cannot be deleted; deleting an asset affects only the draft, and the applied snapshot and history versions still show it.
 - While the focus is in a text box, the editor does not take `Ctrl+Z`; a version restore and a discard can both be undone.
 - A `layout.css` from an imported zip or edited locally is not used; after save and apply, `layout.css` matches `layout.json`.

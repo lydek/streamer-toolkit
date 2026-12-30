@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest'
-import { DESIGNS, cardNumbers, inkOn, stampFit } from './cards'
+import { DESIGNS, cardNumbers, frameHtml, inkOn, stampFit } from './cards'
+import { KINDS } from './model'
 import { scene } from './render'
 import { cardContent, keysOf, library, lookOf } from './store'
 
@@ -33,14 +34,14 @@ it.each(designed)('%s shows as many slots as the rules say, and only a new stamp
   expect(draw(key, 'new').querySelectorAll('[data-full], [data-full-edge]')).toHaveLength(0)
 })
 
-it('puts down the stamp picked in the editor, and the last one fills the card', () => {
+it('puts down the stamp picked in the preview, and the last one fills the card', () => {
   const st = { ...lookOf('checkin:cafe'), sample: 'new' }
   expect(cardNumbers({ ...st, stampAt: 3 })).toMatchObject({ stamped: 3, full: false })
   expect(cardNumbers({ ...st, stampAt: 10 })).toMatchObject({ stamped: 10, full: true })
-  // Fewer slots since, and the previews outside the editor.
+  // Fewer slots since, and none picked.
   cardContent.slots = 5
   expect(cardNumbers({ ...st, stampAt: 10 }).stamped).toBe(5)
-  expect(cardNumbers({ ...st, stampAt: 1, fill: true }).stamped).toBe(4)
+  expect(cardNumbers({ ...st, stampAt: undefined }).stamped).toBe(4)
 })
 
 it.each(keysOf('checkin'))('%s counts up only with a new stamp', (key) => {
@@ -131,6 +132,58 @@ it.each(designed)('%s keeps the stamp color under a stamp image', (key) => {
   const { html } = scene({ ...look, sample: 'new', vals: { ...look.vals, stampImg: 'paw.png' } })
   // The shorthand would reset the color the design's own rule sets.
   expect(html).toMatch(/class="tc-stamp"[^>]* style="rotate:[^;]*;background-image:/)
+})
+
+it.each(['chat:bubble', 'checkin:night', ...designed])('%s draws the avatar in its shape, with a frame only once one is picked', (key) => {
+  const look = lookOf(key)
+  const avatar = (vals: Record<string, string | number>) => {
+    const box = document.createElement('div')
+    box.innerHTML = scene({ ...look, vals: { ...look.vals, avatarOn: true, ...vals } }).html
+    return box.querySelector<HTMLElement>('[data-part="avatar"]')!
+  }
+  expect(avatar({}).style.borderRadius).toBe('50%')
+  expect(avatar({}).querySelector('.av-frame')).toBeNull()
+  const framed = avatar({ avatarShape: 'rounded', avatarFrame: 'cat-frame.png', avatarFrameSize: 150 })
+  expect(framed.style.borderRadius).toBe('22%')
+  expect(framed.classList).toContain('framed')
+  expect(framed.querySelector<HTMLElement>('.av-frame')!.style.inset).toBe('-25%')
+})
+
+it.each(['checkin:night', ...designed])('%s frames every slot, empty or stamped, except the thin line of the bar', (key) => {
+  const look = lookOf(key)
+  const frames = (vals: Record<string, string | number>) => {
+    const box = document.createElement('div')
+    box.innerHTML = scene({ ...look, sample: 'new', vals: { ...look.vals, ...vals } }).html
+    return box.querySelectorAll('[data-part="stamps"] > i > .av-frame').length
+  }
+  expect(frames({})).toBe(0)
+  expect(frames({ stampFrame: 'cat-frame.png' })).toBe(key === 'checkin:bar' ? 0 : cardContent.slots)
+})
+
+it('lays a frame with a see-through middle over the whole, and draws any other as a ring in the same shape', () => {
+  const span = (file: string, size: number, shape: string) => {
+    const box = document.createElement('div')
+    box.innerHTML = frameHtml(file, size, shape)
+    return box.querySelector<HTMLElement>('.av-frame')
+  }
+  expect(span('', 115, 'circle')).toBeNull()
+  expect(span('cat-frame.png', 150, 'square')!.className).toBe('av-frame')
+  const ring = span('night.png', 120, 'rounded')!
+  expect(ring.className).toBe('av-frame ring')
+  // 10% out on each side and 3% in: what it frames stays in view.
+  expect([ring.style.inset, ring.style.padding]).toEqual(['-10%', '13%'])
+  // 22% of the slot and the 10% around it, on a ring 120% as wide.
+  expect(ring.style.borderRadius).toBe('26.67%')
+  expect(span('night.png', 120, 'circle')!.style.borderRadius).toBe('50%')
+  expect(parseFloat(span('night.png', 100, 'square')!.style.padding)).toBeGreaterThan(0)
+})
+
+it('offers the frame of the stamps only where it shows, and its size once one is picked', () => {
+  const offered = (vals: Record<string, string>) =>
+    KINDS.checkin.parts.find((p) => p.id === 'stamps')!.vars.filter((d) => !d.when || d.when(vals)).map((d) => d.k)
+  expect(offered({ design: 'cafe', stampFrame: '' })).toEqual(['stampColor', 'stampImg', 'stampShape', 'stampFrame'])
+  expect(offered({ design: '', stampFrame: 'cat-frame.png' })).toContain('stampFrameSize')
+  expect(offered({ design: 'bar', stampFrame: 'cat-frame.png' })).toEqual(['stampColor', 'stampImg', 'stampShape'])
 })
 
 it('picks the ink that reads on a stamp color', () => {

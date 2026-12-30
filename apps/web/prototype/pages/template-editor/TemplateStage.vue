@@ -2,7 +2,7 @@
   <section class="prev" :aria-label="t('templateEditor.stage.preview')">
     <div class="tools">
       <Select :model-value="state.sample" :options="options(k.samples)" option-label="label" option-value="value" :aria-label="t('templateEditor.stage.sample')" @update:model-value="pickSample" />
-      <label v-if="state.kind === 'checkin' && state.sample === 'new'" class="nth"><span>{{ t('templateEditor.stage.nth') }}</span><input class="p-inputtext" type="number" min="1" :max="cardContent.slots" :value="cardNumbers(state).stamped" :aria-label="t('templateEditor.stage.stampAt')" @change="pickStamp" /><span>{{ t('templateEditor.stage.stamp') }}</span></label>
+      <StampAt v-if="state.kind === 'checkin' && state.sample === 'new'" :stamped="cardNumbers(state).stamped" @pick="pickStamp" />
       <Button :label="t('templateEditor.stage.replay')" icon="pi pi-replay" severity="secondary" @click="replay = { all: true }" />
       <span class="tools-end">
         <Button icon="pi pi-undo" text severity="secondary" :aria-label="t('templateEditor.stage.undo')" :title="t('templateEditor.stage.undoKey')" :disabled="!state.undo.length && !state.pending" @click="step(state, -1)" />
@@ -46,13 +46,14 @@ import { useI18n } from 'vue-i18n'
 import { boxOf, movable, offOf, resizable, sameSel, select, setBox, setOff, setSize, step } from './editor'
 import { cardNumbers } from './cards'
 import type { Play } from './effects'
-import { KINDS, type Opt, type WordKind } from './model'
+import { KINDS, type Kind, type Opt } from './model'
 import { type Measured, type Node, layerOf, nameOf, partOf, selQuery } from './render'
-import { type Draft, type Sel, cardContent } from './store'
+import { type Draft, type Sel } from './store'
+import StampAt from './StampAt.vue'
 import TemplateCanvas from './TemplateCanvas.vue'
 
 const props = defineProps<{ state: Draft }>()
-const emit = defineEmits<{ words: [WordKind, string]; tall: [boolean] }>()
+const emit = defineEmits<{ words: [Kind, string]; tall: [boolean] }>()
 const toast = useToast()
 const { t } = useI18n()
 const MAX_REF_IMAGE_BYTES = 20 * 1024 * 1024
@@ -73,16 +74,10 @@ function pickSample(value: string) {
 }
 
 /** The stamp the sample puts down, played at once. */
-function pickStamp(e: Event) {
+function pickStamp(value: number) {
   const st = props.state
-  const input = e.target as HTMLInputElement
-  const value = Math.round(Number(input.value))
-  if (input.value !== '' && Number.isFinite(value)) {
-    st.stampAt = Math.min(cardContent.slots, Math.max(1, value))
-    replay.value = { only: { key: 'p:stamps', moment: 'stamp' } }
-  }
-  // Show the clamped value, also in the field just typed in.
-  input.value = String(cardNumbers(st).stamped)
+  st.stampAt = value
+  replay.value = { only: { key: 'p:stamps', moment: 'stamp' } }
 }
 
 const boxes = shallowRef<{ key: string; sel: Sel; style: Record<string, string> }[]>([])
@@ -205,7 +200,8 @@ function arrow(e: KeyboardEvent, s: Sel) {
 function rename(e: MouseEvent) {
   const st = props.state
   const title = under(e)?.node
-  if (title?.sel.t !== 'p' || !['title', 'event-title', 'title-name'].includes(title.sel.id) || st.kind === 'checkin') return
+  if (title?.sel.t !== 'p' || !['title', 'event-title', 'title-name', 'desc'].includes(title.sel.id)) return
+  if (st.kind === 'checkin') return emit('words', st.kind, title.sel.id)
   const kind = st.kind === 'alerts' ? st.sample : title.kind
   if (!kind) return
   if (st.kind === 'chat') st.wordKind = kind
@@ -244,17 +240,6 @@ function pickRef(e: Event) {
   align-items: center;
   gap: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
-}
-
-.nth {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  white-space: nowrap;
-}
-
-.nth input {
-  width: 4.5rem;
 }
 
 .tools-end,
