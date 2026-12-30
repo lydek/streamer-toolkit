@@ -76,6 +76,13 @@ const session: Schemas['StreamSummary'] = {
   startedAt: STARTED, endedAt: null, endedSinceLaunch: false, peakViewers: 58, follows: 3, subs: 5, bits: 1200,
   raids: 1, redemptions: 42, chatMessages: 128, firstChats: 8, alerts: 6, songsSung: 3, title: '【唱歌】週二點歌夜 🎤 !點歌 開放中',
 }
+let stream: Schemas['StreamStatusPayload'] = { state: 'live', startedAt: STARTED, viewers: 42 }
+/** Ends the faked stream, or puts it back on: the app follows it to 下播後 and back, as it follows Twitch. */
+export function setLive(live: boolean) {
+  Object.assign(session, { endedAt: live ? null : new Date().toISOString(), endedSinceLaunch: !live })
+  stream = live ? { state: 'live', startedAt: STARTED, viewers: 42 } : { state: 'offline' }
+  publish('stream.status', stream)
+}
 
 // The look the user picked stays across reloads and visits, as the Host keeps it. The sandboxed overlay previews
 // (`allow-scripts` only) load this file too, and reading localStorage there throws: the value then lives for this load.
@@ -137,7 +144,9 @@ export const flow = {
     feed.unshift({ id: null, at: new Date().toISOString(), viewer: person(i), simulated: false, event: i % 2 ? { kind: 'alert', alert } : { kind: 'redemption', reward: name(i) }, result: null })
     if (feed.length > FLOW_KEPT) feed.pop()
     queueChanged([q])
-    publish('stream.status', { state: 'live', startedAt: STARTED, viewers: 42 + (i % 90) } satisfies Schemas['StreamStatusPayload'])
+    if (stream.state !== 'live') return
+    stream = { ...stream, viewers: 42 + (i % 90) }
+    publish('stream.status', stream)
   },
 }
 
@@ -160,7 +169,7 @@ export function snapshot() {
   return {
     'twitch.status': [{ payload: twitch }],
     'obs.status': [{ payload: obsStatus }],
-    'stream.status': [{ payload: { state: 'live', startedAt: STARTED, viewers: 42 } satisfies Schemas['StreamStatusPayload'] }],
+    'stream.status': [{ payload: stream }],
     'presentation.queue': Object.values(queues).map((payload) => ({ payload })),
     'overlay.connections': [{ payload: overlayCounts }],
   }

@@ -5,11 +5,11 @@ import OpenVue from 'openvue/config'
 import InputNumber from 'openvue/inputnumber'
 import Menu from 'openvue/menu'
 import Select from 'openvue/select'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import ScenesPage from './ScenesPage.vue'
-import { useObsSources } from './obsSources'
+import { OVERLAYS, useObsSources } from './obsSources'
 import { kindKey } from './scenes'
 import { setServicesDown } from './status'
 import { testRouter } from './testRouter'
@@ -1057,7 +1057,10 @@ describe('ScenesPage', () => {
     setServicesDown({ twitch: false, obs: false })
   })
 
-  it('offers the leaderboard in the overlay menu until its source has a row of its own', async () => {
+  it('offers the leaderboard in the overlay menu until its source has a row of its own, and never an unbuilt overlay', async () => {
+    const goals = OVERLAYS.find((o) => o.id === 'goals')!
+    goals.path = '/overlay/goals/'
+    onTestFinished(() => void (goals.path = undefined))
     const board = { name: 'Board', overlay: '/overlay/leaderboard/?board=checkins&period=month', scenes: ['Opening'], indirect: [] }
     let sources: unknown[] = []
     vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
@@ -1074,6 +1077,7 @@ describe('ScenesPage', () => {
     }
     const generic = t('scene.overlayOption', { name: t('scene.leaderboard'), size: '400 × 500' })
     expect(await labels()).toContain(generic)
+    expect((await labels()).filter((l) => l.includes(t('obsSources.names.goals')))).toEqual([])
     sources = [board]
     const after = await labels()
     expect(after).not.toContain(generic)

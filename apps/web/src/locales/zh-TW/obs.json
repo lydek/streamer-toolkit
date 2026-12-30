@@ -651,10 +651,10 @@
     "use": "使用",
     "outfits": {
       "summary": "veadotube mini · 觀眾兌換後選衣服",
-      "list": "衣服",
-      "none": "還沒有衣服；連上 veadotube mini 後會列出。",
+      "connected": "已連線 · WebSocket",
+      "default": "預設",
+      "worn": "已換成「{name}」。",
       "reward": "兌換的獎勵",
-      "noReward": "還沒有獎勵",
       "back": "換回預設",
       "backUnit": "分鐘後（0 = 不換回）"
     }

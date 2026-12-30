@@ -20,16 +20,20 @@
                 <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ limits.streamInfo.titleMax }}</span></template>
               </FormRow>
               <FormRow :label="t('streamInfo.category')" input-id="si-category">
-                <AutoComplete
-                  v-model="category"
-                  input-id="si-category"
-                  class="long"
-                  :suggestions="categories"
-                  option-label="name"
-                  :disabled="!loaded"
-                  :placeholder="t('streamInfo.categoryHint')"
-                  @complete="search($event.query)"
-                />
+                <span class="cat-pick">
+                  <!-- Where the category's box art goes. -->
+                  <span v-if="drawn" class="cat-art" aria-hidden="true"></span>
+                  <AutoComplete
+                    v-model="category"
+                    input-id="si-category"
+                    class="long"
+                    :suggestions="categories"
+                    option-label="name"
+                    :disabled="!loaded"
+                    :placeholder="t('streamInfo.categoryHint')"
+                    @complete="search($event.query)"
+                  />
+                </span>
               </FormRow>
               <FormRow :label="t('streamInfo.tags')" input-id="si-tags">
                 <div class="tags">
@@ -71,7 +75,27 @@
           <div class="stream-info">
             <section class="tbl-wrap" aria-labelledby="si-templates">
               <h3 id="si-templates" class="sr-only">{{ t('streamInfo.templates.heading') }}</h3>
-              <div class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('streamInfo.templates.empty') }}</b></div>
+              <table v-if="templates" class="table fixed-cols">
+                <thead>
+                  <tr>
+                    <th scope="col" class="w-mode">{{ t('streamInfo.templates.mode') }}</th>
+                    <th scope="col">{{ t('streamInfo.title') }}</th>
+                    <th scope="col" class="w-cat">{{ t('streamInfo.category') }}</th>
+                    <th scope="col" class="num w-apply">{{ t('streamInfo.templates.apply') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="m in templates" :key="m.name">
+                    <th scope="row" :data-label="t('streamInfo.templates.mode')"><span><i :class="m.icon" aria-hidden="true"></i> {{ m.name }}</span></th>
+                    <td :data-label="t('streamInfo.title')" class="note">{{ m.title || t('streamInfo.templates.keep') }}</td>
+                    <td :data-label="t('streamInfo.category')" :class="{ keep: !m.category }">{{ m.category || t('streamInfo.templates.keep') }}</td>
+                    <td :data-label="t('streamInfo.templates.apply')" class="num">
+                      <ToggleSwitch v-model="m.on" :aria-label="t('streamInfo.templates.applyFor', { mode: m.name })" />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <div v-else class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('streamInfo.templates.empty') }}</b></div>
               <div class="tbl-foot"><span class="note">{{ t('streamInfo.scope') }}</span></div>
             </section>
           </div>
@@ -91,6 +115,7 @@ import TabList from 'openvue/tablist'
 import TabPanel from 'openvue/tabpanel'
 import TabPanels from 'openvue/tabpanels'
 import Tabs from 'openvue/tabs'
+import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -103,6 +128,7 @@ import FullPage from './FullPage.vue'
 import LoadFailed from './LoadFailed.vue'
 import { servicesDown } from './status'
 import { keepFocus, nextRow, secondPress } from './page'
+import { showUnbuilt } from './tabs'
 import { errorToast, successToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import { filled, vFilled } from './validity'
@@ -122,6 +148,11 @@ const categories = ref<Schemas['Category'][]>([])
 const tags = ref<string[]>([])
 const newTag = ref('')
 const language = ref('zh')
+// The category's box art and a title and category per mode, drawn ahead of the Host: dev mode only, changes stay in memory
+// (the literal check keeps the example data out of a release build).
+const drawn = showUnbuilt()
+const templates = ref<typeof import('./preview/streamInfo')['modeTemplates']>()
+if (import.meta.env.DEV && drawn) void import('./preview/streamInfo').then((m) => (templates.value = m.modeTemplates.map((x) => ({ ...x }))))
 // The channel's own language stays a choice even when it is not one of the usual ones.
 const languages = computed(() =>
   [...new Set([...LANGUAGES, language.value])].map((value) => ({
@@ -227,6 +258,54 @@ const { failed: loadFailed, invalidate: infoWritten, reload } = useReloadOnTwitc
 </script>
 
 <style scoped>
+.cat-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cat-pick .long {
+  min-width: 0;
+}
+
+.cat-art {
+  flex: none;
+  width: 2.25rem;
+  height: 3rem;
+  border-radius: 4px;
+  background: linear-gradient(160deg, #3a2f5a, #5a2f45);
+}
+
+.w-mode {
+  width: 9rem;
+}
+
+.w-cat {
+  width: 12rem;
+}
+
+.w-apply {
+  width: 8rem;
+}
+
+.table .num {
+  text-align: right;
+}
+
+.keep {
+  color: var(--p-text-muted-color);
+}
+
+@container view (max-width: 45rem) {
+  th[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+}
+
 .stream-info {
   display: grid;
   gap: 1rem;

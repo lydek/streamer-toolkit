@@ -42,6 +42,7 @@ const GETS: Record<string, unknown> = {
     { id: 'i1', name: '砸鐵砧', steps: [], triggers: [{ kind: 'reward', reward_id: 'r-own', title: '喝水提醒' }] },
     { id: 'i2', name: '轉圈', steps: [], triggers: [{ kind: 'follow' }] },
   ],
+  '/api/admin/counters': [],
   '/api/admin/sounds': { sounds: [{ id: 's1', label: '喝水' }], slots: { 'reward.r-own': 's1' } },
   '/api/admin/screen-tools/media': [{ id: 'm1', title: '驚嚇' }],
   '/api/admin/screen-tools/media-rules': [{ reward_id: 'r-own', media_id: 'm1', position: 'center' }],
@@ -58,6 +59,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   toastAdd.mockReset()
   setTwitchOverview(undefined)
 })
@@ -346,4 +348,83 @@ it('names every sound of a reward that has several', async () => {
   const w = await open()
   expect(row(w, 'r-own').text()).toContain(t('rewards.used.sound', { name: '喝水' }))
   expect(row(w, 'r-own').text()).toContain(t('rewards.used.sound', { name: '鼓掌' }))
+})
+
+it('in dev mode opens a reward’s drawer, drawn ahead of the Host: an action taken off there is saved nowhere', async () => {
+  vi.stubEnv('MODE', 'development')
+  const writes = (['PUT', 'POST', 'DELETE'] as const).map((method) => vi.spyOn(client, method).mockImplementation((() => ok()) as never))
+  const w = await open()
+  const own = row(w, 'r-own')
+  expect(own.find('.used').exists()).toBe(false)
+  expect(own.get('.count').text()).toBe(t('rewards.drawer.count', { count: 5 }))
+  await own.get('button.name').trigger('click')
+  await flushPromises()
+  const drawer = w.get('.reward-drawer')
+  expect(drawer.findAll('[data-binding]')).toHaveLength(5)
+  await drawer.get('[data-binding="r-own:checkin"] button[aria-expanded]').trigger('click')
+  await drawer.findAll('button').find((b) => b.text() === t('rewards.drawer.unbind'))!.trigger('click')
+  await flushPromises()
+  expect(own.get('.count').text()).toBe(t('rewards.drawer.count', { count: 4 }))
+  for (const write of [patch, ...writes]) expect(write).not.toHaveBeenCalled()
+})
+
+it('in dev mode puts the picker for a new action back to its prompt once the action is added', async () => {
+  vi.stubEnv('MODE', 'development')
+  const w = await open()
+  await row(w, 'r-own').get('button.name').trigger('click')
+  await flushPromises()
+  const drawer = w.get('.reward-drawer')
+  // A counter can be bound more than once, so it stays among the options.
+  for (const count of [6, 7]) {
+    await drawer.get('.add .p-select').trigger('click')
+    await flushPromises()
+    const option = drawer.findAll('.add [role="option"]').find((o) => o.text() === t('rewards.drawer.kind.counter'))!
+    await option.trigger('mousedown')
+    await option.trigger('click')
+    await flushPromises()
+    expect(drawer.findAll('[data-binding]')).toHaveLength(count)
+    expect(drawer.get('.add .p-select-label').text()).toBe(t('rewards.drawer.add'))
+  }
+})
+
+it('in dev mode tells a reward’s sound combos from its sounds', async () => {
+  vi.stubEnv('MODE', 'development')
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    ok(
+      path === '/api/admin/sounds'
+        ? { sounds: [{ id: 's1', kind: 'file', label: '喝水' }, { id: 'c1', kind: 'combo', label: '連拍三下', steps: [] }], slots: { 'reward.r-own': ['s1', 'c1'] } }
+        : GETS[path],
+    )) as never)
+  const w = await open()
+  await row(w, 'r-own').get('button.name').trigger('click')
+  await flushPromises()
+  const binding = (id: string) => w.get(`.reward-drawer [data-binding="r-own:sound:${id}"]`)
+  expect(binding('s1').get('b').text()).toBe(t('rewards.drawer.kind.sound'))
+  expect(binding('c1').get('b').text()).toBe(t('rewards.drawer.kind.soundCombo'))
+  expect(binding('c1').text()).toContain('連拍三下')
+})
+
+it('in dev mode names the pickers of the drawer, and its state takes no second pick while one saves', async () => {
+  vi.stubEnv('MODE', 'development')
+  const w = await open()
+  await row(w, 'r-own').get('button.name').trigger('click')
+  await flushPromises()
+  const drawer = w.get('.reward-drawer')
+  await drawer.get('[data-binding="r-own:media"] button[aria-expanded]').trigger('click')
+  expect(drawer.get('[data-binding="r-own:media"] [role="combobox"]').attributes('aria-label')).toBe(t('rewards.drawer.choose.media'))
+
+  let saved!: (answer: unknown) => void
+  patch.mockReturnValue(new Promise((resolve) => (saved = resolve)))
+  const state = () => drawer.get(`[role="combobox"][aria-label="${t('rewards.state.heading')}"]`)
+  await state().trigger('click')
+  await flushPromises()
+  const off = drawer.findAll('.state [role="option"]').find((o) => o.text() === t('rewards.state.off'))!
+  await off.trigger('mousedown')
+  await off.trigger('click')
+  await flushPromises()
+  expect(patch).toHaveBeenCalledOnce()
+  expect(state().attributes('aria-disabled')).toBe('true')
+  saved(await ok())
+  await flushPromises()
+  expect(state().attributes('aria-disabled')).toBe('false')
 })

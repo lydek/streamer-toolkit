@@ -1,9 +1,11 @@
 import { computed, shallowRef } from 'vue'
 import { type Schemas, api, client } from './api'
+import { showUnbuilt } from './tabs'
 
 /*
  * The built-in overlays for the OBS sources page (docs/architecture.md OBS 連線): what each shows, its group (as the
- * tabs), its address and the browser source size it suits. One without `path` is not built yet and lists grey.
+ * tabs), its address and the browser source size it suits. One without `path` is not built yet and lists grey
+ * (dev mode gives it its address, to draw its row ahead of the Host).
  * The Host tells which browser sources show an overlay; this side groups them per overlay.
  */
 
@@ -14,11 +16,15 @@ export interface OverlayEntry {
   group: string
   /** Its address on the Host; absent while it is not built. */
   path?: string
+  /** The Host has no such overlay yet: never offered to OBS, which would keep a source showing a 404. */
+  unbuilt?: true
   /** The module that has to be on for it; absent when it is always there. */
   module?: string
   /** Width and height for its browser source; `audio` for one that only plays sound. */
   size: SourceSize
 }
+
+const unbuilt = (path: string) => ({ path: showUnbuilt() ? path : undefined, unbuilt: true as const })
 
 export const OVERLAYS: OverlayEntry[] = [
   { id: 'songs', group: 'song', path: '/overlay/songs/', module: 'songs', size: { width: 500, height: 300 } },
@@ -30,11 +36,11 @@ export const OVERLAYS: OverlayEntry[] = [
   { id: 'marathon', group: 'interact', path: '/overlay/marathon/', module: 'marathon', size: { width: 600, height: 160 } },
   { id: 'polls', group: 'interact', path: '/overlay/polls/', module: 'polls', size: { width: 600, height: 400 } },
   { id: 'bgm', group: 'media', path: '/overlay/bgm/', module: 'bgm', size: { width: 600, height: 120 } },
-  { id: 'requests', group: 'media', size: { width: 1280, height: 720 } },
+  { id: 'requests', group: 'media', ...unbuilt('/overlay/requests/'), size: { width: 1280, height: 720 } },
   { id: 'break', group: 'media', path: '/overlay/break/', module: 'screen-tools', size: { width: 1920, height: 1080 } },
   { id: 'warnings', group: 'media', path: '/overlay/warnings/', module: 'warnings', size: { width: 1920, height: 1080 } },
-  { id: 'goals', group: 'media', size: { width: 800, height: 100 } },
-  { id: 'captions', group: 'media', size: { width: 1600, height: 200 } },
+  { id: 'goals', group: 'media', ...unbuilt('/overlay/goals/'), size: { width: 800, height: 100 } },
+  { id: 'captions', group: 'media', ...unbuilt('/overlay/captions/'), size: { width: 1600, height: 200 } },
   { id: 'avatar', group: 'media', path: '/overlay/mic-avatar/', module: 'mic-avatar', size: { width: 400, height: 400 } },
   { id: 'leaderboard', group: 'viewers', path: '/overlay/leaderboard/', size: { width: 400, height: 500 } },
   { id: 'shoutouts', group: 'viewers', path: '/overlay/clip/', module: 'clips', size: { width: 1280, height: 720 } },

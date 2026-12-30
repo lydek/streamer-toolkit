@@ -32,6 +32,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   toastAdd.mockReset()
   setServicesDown({ twitch: false, obs: false })
   setTwitchOverview(undefined)
@@ -206,4 +207,16 @@ it('reads again once Twitch is signed in, clearing the error but keeping what wa
   signIn()
   await flushPromises()
   expect(titleBox()).toBe('還沒存')
+})
+
+it('lists a title and category per mode in dev mode only: the Host does not have them yet', async () => {
+  const rows = async () => {
+    const w = await open()
+    await w.findAll('[role="tab"]').find((b) => b.text() === t('streamInfo.templates.heading'))!.trigger('click')
+    await vi.dynamicImportSettled()
+    return { n: w.findAll('tbody tr').length, empty: w.text().includes(t('streamInfo.templates.empty')), art: w.find('.cat-art').exists() }
+  }
+  expect(await rows()).toEqual({ n: 0, empty: true, art: false })
+  vi.stubEnv('MODE', 'development')
+  expect(await rows()).toEqual({ n: 3, empty: false, art: true })
 })

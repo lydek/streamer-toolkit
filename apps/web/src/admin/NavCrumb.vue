@@ -55,7 +55,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { navOpened } from './page'
 import PendingCount from './PendingCount.vue'
-import { type TabCategory, type TabGroup, categoryOf, groupOf, groupUsable, isGrey } from './tabs'
+import { type TabCategory, type TabGroup, categoryOf, groupOf, groupUsable, isGrey, navPath } from './tabs'
 
 const props = defineProps<{
   groups: TabGroup[]
@@ -72,11 +72,12 @@ const router = useRouter()
 const root = ref<HTMLElement>()
 type Key = 'g' | 'c' | 'p'
 const openKey = ref<Key>()
-const group = computed(() => groupOf(route.path))
-const category = computed(() => categoryOf(route.path))
+const at = computed(() => navPath(route))
+const group = computed(() => groupOf(at.value))
+const category = computed(() => categoryOf(at.value))
 // Settings are in no group; an address with no page stands at home, where its link leads.
 const here = computed(() =>
-  route.path.startsWith('/settings')
+  at.value.startsWith('/settings')
     ? { icon: 'pi pi-cog', name: t('settings.title') }
     : { icon: group.value?.icon ?? 'pi pi-home', name: t(`nav.groups.${group.value?.id ?? 'home'}`) },
 )
@@ -88,7 +89,7 @@ const items = computed(() => {
   if (!g.categories)
     return g.pages
       .filter((p) => !props.hidden.has(p.path))
-      .map((p) => ({ key: p.path, label: t(p.label), icon: p.icon ?? p.soon?.icon ?? g.icon, pending: props.countOf([p.path]), to: isGrey(p) ? undefined : p.path, current: p.path === route.path }))
+      .map((p) => ({ key: p.path, label: t(p.label), icon: p.icon ?? p.soon?.icon ?? g.icon, pending: props.countOf([p.path]), to: isGrey(p) ? undefined : p.path, current: p.path === at.value }))
   return g.categories.flatMap((c) => {
     const pages = c.pages.filter((p) => !props.hidden.has(p.path))
     return pages.length
@@ -100,10 +101,10 @@ const items = computed(() => {
 const pages = computed(() =>
   (category.value?.pages ?? [])
     .filter((p) => !props.hidden.has(p.path))
-    .map((p) => ({ key: p.path, label: t(p.tabLabel ?? p.label), icon: p.icon ?? p.soon?.icon, pending: props.countOf([p.path]), to: isGrey(p) ? undefined : p.path, current: p.path === route.path })),
+    .map((p) => ({ key: p.path, label: t(p.tabLabel ?? p.label), icon: p.icon ?? p.soon?.icon, pending: props.countOf([p.path]), to: isGrey(p) ? undefined : p.path, current: p.path === at.value })),
 )
 // Where you are, by name: a page of a feature turned off is in no list, but it can be open.
-const page = computed(() => group.value?.pages.find((p) => p.path === route.path))
+const page = computed(() => group.value?.pages.find((p) => p.path === at.value))
 const pageName = computed(() => (page.value ? t((category.value && page.value.tabLabel) || page.value.label) : ''))
 // A part with nowhere else to go says nothing the part before it does not.
 const segments = computed(() =>

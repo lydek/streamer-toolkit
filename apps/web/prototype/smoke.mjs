@@ -29,7 +29,7 @@ page.on('pageerror', (e) => errors.push(e.message.split('\n')[0]))
 // A production build only logs what a component throws in render, a watcher or a handler.
 page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text().split('\n')[0]} (${new URL(page.url()).pathname})`))
 try {
-  // `/setup` is a page of the app's that every build has. An unbuilt page (its route has a guard) must open too: the
+  // `/setup` is a page of the app's that every build has. The unbuilt pages (their routes have a guard) must open too: the
   // app only lets them in dev mode, which this build has to claim.
   await page.goto(`${origin}/admin/setup`)
   const known = await page.evaluate(() =>
@@ -40,7 +40,7 @@ try {
   )
   // The app's pages with no folder here answer from the fakes too: they must open as well.
   const own = known.filter((r) => !r.guarded && !r.moved && !r.path.startsWith('/:')).map((r) => r.path)
-  const unbuilt = known.filter((r) => r.guarded).slice(0, 1).map((r) => r.path)
+  const unbuilt = known.filter((r) => r.guarded).map((r) => r.path)
   const all = new Set([...own, ...unbuilt, ...routes])
   pagesOpened = all.size
   for (const route of all) {
@@ -70,7 +70,7 @@ try {
     const unknown = await page.evaluate(() => window.__fake.unknown)
     if (unknown.length) console.log(`unanswered on ${route}: ${[...new Set(unknown)].join(', ')}`)
   }
-  // The shell's drawers (pages/shell) are no route: open each tile of the home page once in every stage.
+  // The shell's drawers are no route: open each tile of the home page once in every stage.
   await page.goto('about:blank')
   await page.goto(`${origin}/admin/`)
   await page.waitForSelector('button[data-drawer-tile]', { timeout: 10_000 }).catch(() => {})
@@ -78,6 +78,8 @@ try {
   const count = await stages.count()
   if (!count) errors.push('the home page shows no stage')
   for (let at = 0; at < count; at++) {
+    // 下播後 has a session to show only once the faked stream ended.
+    if (at === count - 1) await page.$eval('.proto-amount [data-live="false"]', (b) => b.click())
     await stages.nth(at).click()
     const stage = await stages.nth(at).innerText()
     // 下播後 can mask its numbers: 遮起來 has more to go wrong than 顯示.

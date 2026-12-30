@@ -9,6 +9,8 @@
  * feature's home tile opens.
  */
 
+import type { RouteLocationNormalizedLoaded } from 'vue-router'
+
 export interface TabPage {
   path: string
   /** i18n key of the page name, also its full page's title. */
@@ -215,6 +217,15 @@ export const showUnbuilt = () => import.meta.env.DEV && import.meta.env.MODE ===
 
 /** Grey and closed: a page not built yet, outside dev mode. */
 export const isGrey = (p: TabPage) => !!p.soon && !showUnbuilt()
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** The page the menus mark instead of the route's own path: an editor counts as the page it opens from. */
+    navPath?: string
+  }
+}
+/** The path the menus mark for a route. */
+export const navPath = (route: Pick<RouteLocationNormalizedLoaded, 'path' | 'meta'>) => route.meta.navPath ?? route.path
 
 /** The page tab at a route path, or undefined (settings, not found). */
 export const tabPage = (path: string): TabPage | undefined => groupOf(path)?.pages.find((p) => p.path === path)

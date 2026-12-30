@@ -1,4 +1,5 @@
 import { type Schemas, api, client } from './api'
+import { showUnbuilt } from './tabs'
 
 /*
  * Test events for the overlays, shared by the home drawers and the 模擬事件 dialog. The Host marks them
@@ -23,6 +24,10 @@ export const testMusic = () => api(client.POST('/api/admin/music/player/test'))
 
 /** Plays a library sound on the sound overlay. */
 export const testSound = (id: string) => api(client.POST('/api/admin/sounds/{id}/play', { params: { path: { id } } }))
+
+/** Alert kinds drawn ahead of the Host, which can neither play nor save them yet: dev mode only. Told apart with `isUnbuiltKind`. */
+export const unbuiltKinds = () => (showUnbuilt() ? ['hypetrain', 'shared', 'charity'] : []) as string[] as Schemas['AlertKindName'][]
+export const isUnbuiltKind = (kind: Schemas['AlertKindName']) => unbuiltKinds().includes(kind)
 
 /** The amount each alert kind is simulated with in the dialog (months, gifts, bits, raiders). */
 export const ALERT_AMOUNTS: Partial<Record<Schemas['AlertKindName'], number>> = {

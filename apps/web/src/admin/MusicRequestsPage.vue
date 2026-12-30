@@ -1,7 +1,7 @@
 <template>
   <!-- YouTube 點播: viewers queue YouTube songs with !play. Drawn ahead of its backend (dev mode only). -->
   <FullPage>
-    <div class="requests">
+    <div ref="root" class="requests">
       <div class="bar">
         <span class="note">{{ t('musicRequests.summary') }}</span>
         <SelectButton
@@ -12,14 +12,18 @@
           :allow-empty="false"
           :aria-label="t('musicRequests.mode')"
         />
+        <!-- The overlay is not built: the chip only leads to the OBS sources. -->
+        <RouterLink class="when-video" to="/obs-sources">{{ t('musicRequests.videoOverlay') }} · {{ t('musicRequests.notAdded') }}</RouterLink>
         <span class="check">
-          <Checkbox input-id="mr-open" binary disabled />
+          <Checkbox v-model="open" input-id="mr-open" binary />
           <label for="mr-open">{{ t('musicRequests.open') }}</label>
         </span>
-        <Button :label="t('musicRequests.settings')" icon="pi pi-cog" severity="secondary" disabled />
+        <Button data-settings :label="t('musicRequests.settings')" icon="pi pi-cog" severity="secondary" @click="toast.add(infoToast(t('musicRequests.settingsHint')))" />
       </div>
       <div class="tbl-wrap">
-        <table v-if="preview" class="table fixed-cols">
+        <!-- A long queue shows its first rows and a way to the rest; its order is the queue's, so it is not paged. -->
+        <ShownList v-if="preview && requests.length" v-slot="{ items }" more head-class="tbl-top" :items="requests" :label="t('musicRequests.search')" :text="(r) => `${r.title} ${r.viewer}`">
+        <table class="table fixed-cols">
           <thead>
             <tr>
               <th scope="col" class="num w-no">#</th>
@@ -30,10 +34,10 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(r, i) in preview.musicRequests" :key="r.title">
+            <tr v-for="r in items" :key="r.title" data-request tabindex="-1">
               <td data-label="#" class="num">
                 <i v-if="r.playing" class="pi pi-play" :aria-label="t('musicRequests.playing')"></i>
-                <template v-else>{{ i + 1 }}</template>
+                <template v-else>{{ requests.indexOf(r) + 1 }}</template>
               </td>
               <td :data-label="t('musicRequests.video')">
                 <span class="title-cell">
@@ -45,8 +49,8 @@
               <td :data-label="t('musicRequests.viewer')">@{{ r.viewer }}</td>
               <td :data-label="t('musicRequests.length')" class="num">{{ r.length }}</td>
               <td class="acts">
-                <Button v-if="r.playing" :label="t('musicRequests.skip')" text size="small" disabled />
-                <Button v-if="r.tooLong" :label="t('musicRequests.addAnyway')" text size="small" disabled />
+                <Button v-if="r.playing" :label="t('musicRequests.skip')" text size="small" @click="secondPress($event) || settle($event, skip)" />
+                <Button v-if="r.tooLong" :label="t('musicRequests.addAnyway')" text size="small" @click="secondPress($event) || settle($event, () => (r.tooLong = false))" />
                 <Button
                   v-if="!r.playing"
                   icon="pi pi-times"
@@ -54,12 +58,13 @@
                   text
                   size="small"
                   :aria-label="t(r.tooLong ? 'musicRequests.reject' : 'musicRequests.remove', { title: r.title })"
-                  disabled
+                  @click="secondPress($event) || settle($event, () => (requests = requests.filter((o) => o !== r)))"
                 />
               </td>
             </tr>
           </tbody>
         </table>
+        </ShownList>
         <div v-else class="empty"><i class="pi pi-youtube" aria-hidden="true"></i><b>{{ t('musicRequests.empty') }}</b></div>
         <div class="tbl-foot">
           <span class="note">{{ t('musicRequests.rules') }}</span>
@@ -74,17 +79,45 @@ import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
+import { useToast } from 'openvue/usetoast'
 import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'
+import { keepFocus, nextRow, secondPress } from './page'
+import ShownList from './ShownList.vue'
+import { infoToast } from './toasts'
 
 const MODES = ['audio', 'video']
 
 const { t } = useI18n()
 const mode = ref('audio')
-const preview = shallowRef<typeof import('./preview/songs')>()
+const open = ref(true)
+const toast = useToast()
+type Songs = typeof import('./preview/songs')
+const preview = shallowRef<Songs>()
+const requests = ref<Songs['musicRequests']>([])
 // Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.value = m))
+if (import.meta.env.DEV) {
+  void import('./preview/songs').then((m) => {
+    preview.value = m
+    requests.value = m.musicRequests.map((r) => ({ ...r }))
+  })
+}
+
+// The button that was pressed goes, mostly with its row: the focus goes to the row now in that place, not to its buttons,
+// or the same key would settle the next one as well; the settings button when none is left.
+const root = ref<HTMLElement>()
+function settle(e: MouseEvent, act: () => unknown) {
+  const next = nextRow('[data-request]', (e.currentTarget as HTMLElement).closest('tr'))
+  act()
+  void keepFocus(() => next() ?? root.value?.querySelector<HTMLElement>('[data-settings]'))
+}
+// The next one that fits the length limit plays.
+function skip() {
+  requests.value = requests.value.filter((r) => !r.playing)
+  const next = requests.value.find((r) => !r.tooLong)
+  if (next) next.playing = true
+}
 </script>
 
 <style scoped>
@@ -124,6 +157,17 @@ if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.val
   margin-left: auto;
 }
 
+.when-video {
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  color: var(--p-surface-300);
+  display: inline-flex;
+  align-items: center;
+  font-size: 1rem;
+  text-decoration: none;
+}
+
 .acts {
   text-align: end;
 }
@@ -142,7 +186,7 @@ if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.val
   font-size: 0.875rem;
 }
 
-/* A narrow page's card reads from the top: the place (or ▷) at the left of the title, which takes the first line
+/* The prototype's narrow card reads from the top: the place (or ▷) at the left of the title, which takes the first line
    without its column name; who asked and the length under it, the buttons at that line's end. */
 @container view (max-width: 45rem) {
   .table.table.table tbody tr > td {

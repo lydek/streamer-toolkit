@@ -334,7 +334,7 @@ const addable = computed<MenuItem[]>(() => {
       const board = pickedBoard(rows, 'checkins', 'month')
       return { r: board.sources.length ? r : board, name: t('scene.leaderboard') }
     })
-    .filter(({ r }) => r.url && !r.scenes.includes(scene))
+    .filter(({ r }) => r.url && !r.entry.unbuilt && !r.scenes.includes(scene))
     .map(({ r, name }) => ({
       label: t('scene.overlayOption', { name, size: sizeText(r.entry.size, t) }),
       command: async () => {

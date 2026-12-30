@@ -1,7 +1,9 @@
 // The prototype's own corner switch for how much made-up data the fakes hold (many.ts). The fakes fill their lists once,
-// when their modules are evaluated, so a new amount is a new URL and a reload. Its last row lets data flow in (world.ts).
+// when their modules are evaluated, so a new amount is a new URL and a reload. Its last rows let data flow in (world.ts) and end
+// the faked stream.
 import { router } from '../src/admin/router'
 import { MAX_AMOUNT, amount, withAmount } from './many'
+import { setLive } from './pages/_shell/fake'
 import { startFlow } from './world'
 import './many-switch.css'
 
@@ -54,6 +56,22 @@ if (window === window.top) {
     flow.append(button)
   }
   panel.append(flow)
+  const stream = document.createElement('div')
+  stream.setAttribute('role', 'group')
+  stream.setAttribute('aria-label', '直播狀態')
+  for (const [label, live] of [['直播中', true], ['已下播', false]] as const) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = label
+    button.dataset.live = String(live)
+    button.setAttribute('aria-pressed', String(live))
+    button.addEventListener('click', () => {
+      setLive(live)
+      for (const b of stream.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
+    })
+    stream.append(button)
+  }
+  panel.append(stream)
   box.append(summary, panel)
   // Escape is the switch's only while it is open and focused: dialogs and drawers keep theirs.
   box.addEventListener('keydown', (e) => {

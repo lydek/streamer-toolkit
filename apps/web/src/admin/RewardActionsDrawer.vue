@@ -1,6 +1,6 @@
 <template>
   <!-- A reward's drawer (#1097): the reward at the top, then every action bound to it, each with its own switch and a
-       way to change it. A side sheet over the page; a bottom sheet on a phone. -->
+       way to change it. A side sheet over the page; a bottom sheet on a phone. Drawn ahead of its backend (dev mode only). -->
   <AppDialog ref="dialog" class="reward-drawer" :aria-labelledby="titleId" @close="shown = undefined">
     <template v-if="reward">
       <header>
@@ -17,6 +17,8 @@
           <label :for="`${titleId}-state`">{{ t('rewards.state.heading') }}</label>
           <Select
             :input-id="`${titleId}-state`"
+            :aria-label="t('rewards.state.heading')"
+            :disabled="saving.has(reward.id)"
             :model-value="state"
             :options="STATES"
             :option-label="(s: State) => t(`rewards.state.${s}`)"
@@ -58,6 +60,7 @@
                 <label :for="`${titleId}-v-${b.id}`">{{ t(`rewards.drawer.choose.${b.kind}`) }}</label>
                 <Select
                   :input-id="`${titleId}-v-${b.id}`"
+                  :aria-label="t(`rewards.drawer.choose.${b.kind}`)"
                   :model-value="b.value"
                   :options="catalog[b.kind]"
                   option-label="label"
@@ -97,9 +100,9 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import AppDialog from '../../../src/admin/AppDialog.vue'
-import type { Schemas } from '../../../src/admin/api'
-import { type Binding, type Bindings, type Catalog, FIXED, KINDS, type Kind, freeKinds } from './bindings'
+import AppDialog from './AppDialog.vue'
+import type { Schemas } from './api'
+import { type Binding, type Bindings, type Catalog, FIXED, KINDS, type Kind, freeKinds } from './rewardBindings'
 
 type Reward = Schemas['ChannelReward']
 type State = 'on' | 'paused' | 'off'
@@ -138,14 +141,19 @@ const bound = computed(() => (shown.value ? props.store.of(shown.value) : []))
 const free = computed(() => freeKinds(bound.value))
 const editing = ref<string>()
 const actionsHeading = ref<HTMLElement>()
-// The picker for a new action goes back to its prompt once the action is added.
+// The picker for a new action goes back to its prompt once the action is added. After the render (`post`): Select only
+// resets when it was given the pick first.
 const addPick = ref<Kind | null>(null)
 const addSelect = ref<InstanceType<typeof Select>>()
-watch(addPick, (kind) => {
-  if (!kind) return
-  addPick.value = null
-  void bind(kind)
-})
+watch(
+  addPick,
+  (kind) => {
+    if (!kind) return
+    addPick.value = null
+    void bind(kind)
+  },
+  { flush: 'post' },
+)
 
 const summary = computed(() => {
   const r = reward.value

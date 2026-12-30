@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import ObsSourcesPage from './ObsSourcesPage.vue'
+import { OVERLAYS } from './obsSources'
 import { testRouter } from './testRouter'
 
 const toastAdd = vi.hoisted(() => vi.fn())
@@ -38,6 +39,24 @@ afterEach(() => {
 })
 
 describe('OBS 來源', () => {
+  it('keeps an overlay the Host does not have out of OBS, though dev mode gives it its address', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({ data: path === '/api/admin/obs/sources' ? sources : [], response: new Response(null, { status: 200 }) })) as never)
+    const goals = OVERLAYS.find((o) => o.id === 'goals')!
+    goals.path = '/overlay/goals/'
+    onTestFinished(() => void (goals.path = undefined))
+    const w = mount(ObsSourcesPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+    await flushPromises()
+    const off = (id: string) => {
+      const name = t(`obsSources.names.${id}`)
+      const control = (label: string) => w.get(`[aria-label="${label}"]`).attributes('disabled') !== undefined
+      return [control(t('obsSources.inSceneFor', { name, scene: 'Game' })), control(t('copy.label', { name: t('copy.overlay', { name }) }))]
+    }
+    expect(off('goals')).toEqual([true, true])
+    expect(off('alerts')).toEqual([false, false])
+  })
+
   it('leaves a switch as OBS has it when the change is refused', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
