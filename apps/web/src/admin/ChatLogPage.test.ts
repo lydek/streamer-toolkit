@@ -171,6 +171,22 @@ describe('ChatLogPage', () => {
     wrapper.unmount()
   })
 
+  it('keeps the lines in place under the pointer while new chat pushes the oldest out', async () => {
+    const wrapper = await setup()
+    calls.listener!({ ...snapshot(), payload: { ...snapshot().payload, 'chat.message': Array.from({ length: 200 }, (_, i) => live(i + 1)) } })
+    await flushPromises()
+    const first = rows(wrapper)[0].element
+    await wrapper.get('ol.lines').trigger('pointermove')
+    calls.listener!(live(201))
+    await flushPromises()
+    expect(rows(wrapper)[0].element).toBe(first)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(rows(wrapper)[0].element).not.toBe(first)
+    expect(rows(wrapper).at(-1)!.text()).toContain('text l201')
+    wrapper.unmount()
+  })
+
   it('keeps a past period shown across a reconnect and swaps in the fresh read', async () => {
     const wrapper = await openPeriod()
     const before = rows(wrapper).map((r) => r.element)

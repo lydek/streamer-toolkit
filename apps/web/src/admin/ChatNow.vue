@@ -22,6 +22,7 @@
     <div
       ref="el"
       class="log"
+      :class="{ following: !log.paused }"
       role="log"
       aria-live="off"
       tabindex="0"
@@ -193,6 +194,12 @@ defineExpose({ jump })
 
 .connection:empty {
   margin-block-end: -0.5rem;
+}
+
+/* Anchored, the browser scrolls up by itself as old lines leave the top, which reads as the reader scrolling up and pauses
+   the chat. Paused, it is what keeps the lines being read in place. */
+.log.following {
+  overflow-anchor: none;
 }
 
 .bar {

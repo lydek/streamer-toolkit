@@ -85,12 +85,12 @@
       <ChatPinnedBar :pinned="pinned" />
       <p v-if="truncated" class="muted note">{{ t('chatLog.truncated') }}</p>
       <p v-if="loading" class="muted note blank">{{ t('app.loading') }}</p>
-      <p v-else-if="!shown.length" class="muted note blank">{{ t('chatLog.empty') }}</p>
+      <p v-else-if="!lines.length" class="muted note blank">{{ t('chatLog.empty') }}</p>
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. -->
-      <ol v-else ref="linesEl" class="plain lines" tabindex="-1" :aria-label="t('chatLog.lines')" :style="{ fontSize: `${chatDisplay.textSize}%` }">
+      <ol v-else ref="linesEl" v-on="on" class="plain lines" tabindex="-1" :aria-label="t('chatLog.lines')" :style="{ fontSize: `${chatDisplay.textSize}%` }">
         <li
-          v-for="(e, i) in shown"
-          :key="shownKeys[i]"
+          v-for="e in lines"
+          :key="entryKey(e)"
           :class="[e.kind, e.kind === 'event' && `style-${chatDisplay.style}`]"
           :style="e.kind === 'event' ? { '--event-color': EVENT_LOOKS[e.event.kind].color } : undefined"
         >
@@ -143,7 +143,7 @@ import {
   LOG_FILTERS,
   clockText,
   dayText,
-  entryKeys,
+  entryKey,
   filterEntries,
   merge,
   usePastLog,
@@ -161,6 +161,7 @@ import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
 import { SCOPES } from './twitch'
 import { useLiveEvents } from './liveState'
+import { useSteadyRows } from './steadyRows'
 import { formatList, formatNumber } from '../format'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { latestOnly } from './latest'
@@ -301,12 +302,15 @@ watch(messages, (m) => wantAvatars(m))
 // A shared chat: the other channels taking part, and 只看本頻道 to hide their messages.
 const partners = computed(() => sharedChannels(messages.value))
 const ownOnly = ref(false)
-const shownKeys = computed(() => entryKeys(shown.value))
 const shown = computed(() =>
   filterEntries(entries.value, filter.value, search.value, hideBots.value ? bots.value : new Set(), broadcaster.value).filter(
     (e) => !(ownOnly.value && e.kind === 'message' && e.message.payload.sharedFrom),
   ),
 )
+// The live log drops its oldest line for each new one, which moves every line up under a pointer about to press one.
+const { rows: lines, on } = useSteadyRows(() => shown.value, entryKey, {
+  view: () => [periodKey.value, loading.value, filter.value, search.value, hideBots.value, ownOnly.value].join('|'),
+})
 
 // What may be missing from the stored chat. Fetched again as the Host reports misses, at most once a second.
 const gaps = shallowRef<Schemas['ChatGap'][]>([])
