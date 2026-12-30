@@ -9,7 +9,8 @@
       <ViewerAvatar class="from-avatar" :name="p.sharedFrom.userName" /><span aria-hidden="true">{{ p.sharedFrom.userName }}</span
       ><span class="sr-only">{{ t('chat.sharedFrom', { channel: p.sharedFrom.userName }) }}</span>
     </span>
-    <ViewerAvatar v-if="display.avatars && !message.deleted" class="avatar" :name="p.userName" :url="avatar" :color="nameColor" />
+    <!-- A deleted message keeps the circle, without the image, so its name stays in line with the others. -->
+    <ViewerAvatar v-if="display.avatars" class="avatar" :name="p.userName" :url="message.deleted ? undefined : avatar" :color="nameColor" />
     <!-- Twitch's badge images; one that fails to load (no network) shows its name instead. -->
     <template v-if="display.badges">
       <template v-for="b in badges" :key="`${b.setId}/${b.id}`">
@@ -27,7 +28,7 @@
     <span v-if="p.firstChat" class="tag first">{{ t('chat.firstChat') }}</span>
     <span v-if="message.returningDays !== undefined" class="tag first" data-returning>{{ t('chat.returning', { n: message.returningDays }) }}</span>
     <span v-if="p.reply" class="tag">{{ t('chat.replyTo', { name: p.reply.userName }) }}</span>
-    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }) }}</span><span class="gap">{{ ' ' }}</span><span
+    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }) }}</span>{{ ' ' }}<span
       v-if="message.deleted"
       class="deleted"
       >{{ t('chat.deleted') }}</span
@@ -135,7 +136,8 @@ const ownBadge = computed(
   align-items: center;
   gap: 0.25rem;
   margin-inline-end: 0.25rem;
-  vertical-align: middle;
+  /* To the name's centre, as the avatar. */
+  translate: 0 -0.125rem;
 }
 
 .from-avatar {
@@ -233,16 +235,22 @@ const ownBadge = computed(
   padding: 0.25rem 0;
 }
 
+/* A marked row reaches a little past the others on both sides, its stripe in that room, so its words start where theirs
+   do. The list around it has at least that much padding. */
+.from-shared,
+.highlighted {
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+}
+
 /* Another channel's message in a shared chat: a stripe beside its channel tag. */
 .from-shared {
-  padding-left: 0.5rem;
   background: color-mix(in srgb, var(--p-teal-400) 7%, transparent);
   box-shadow: inset 3px 0 0 var(--p-teal-400);
 }
 
 .highlighted {
-  border-left: 3px solid var(--p-primary-color);
-  padding-left: 0.375rem;
+  box-shadow: inset 3px 0 0 var(--p-primary-color);
 }
 
 time {
@@ -287,11 +295,6 @@ time {
   font-weight: 600;
 }
 
-/* The space between the name and the words, where the app has a colon. */
-.gap {
-  white-space: pre;
-}
-
 /* surface.950 on primary.400: 11:1. */
 .badge {
   margin-inline-end: 0.25rem;
@@ -309,6 +312,15 @@ time {
   background: var(--p-surface-800);
   color: var(--p-text-muted-color);
   font-size: 0.75em;
+  /* As the role chip: to the name's centre. */
+  vertical-align: 0.125em;
+}
+
+/* First on its row, its circle under the other rows' avatars. */
+.tag.from {
+  margin-left: 0;
+  padding-left: 0;
+  vertical-align: middle;
 }
 
 /* The 300 shades: on the tag's surface-800 the 400s fall under 4.5:1 in light themes. */

@@ -232,22 +232,20 @@ defineExpose({ jump })
   margin-bottom: 0.125rem;
 }
 
-/* An alert stands apart from the chat lines (as the prototype): a tinted row with an accent edge. */
+/* An alert stands apart from the chat lines: a tinted row with a stripe, as every marked row (ChatLine). */
 .log .alert {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
-  margin-block: 0.25rem;
-  padding: 0.25rem 0.5rem;
-  border-left: 3px solid var(--event-color);
-  border-radius: 4px;
+  margin-inline: -0.5rem;
+  padding: 0.125rem 0.5rem;
+  box-shadow: inset 3px 0 0 var(--event-color);
   background: color-mix(in srgb, var(--event-color) 12%, transparent);
 }
 
 /* Alerts follow the chat's style as messages do (ChatLine): tighter when compact, more room when comfortable. */
 .log .alert.style-compact {
-  margin-block: 0.125rem;
   padding-block: 0;
   line-height: 1.3;
 }

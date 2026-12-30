@@ -693,9 +693,12 @@ time {
   overflow-wrap: anywhere;
 }
 
+/* As a message's (ChatLine), so what follows lines up. */
 time {
-  margin-right: 0.5rem;
+  margin-right: 0.375rem;
+  font-size: 0.875em;
   font-variant-numeric: tabular-nums;
+  vertical-align: 0.035em;
 }
 
 /* An event line: its kind's stripe, tint and icon, reaching a little past the messages' edges. */
@@ -714,12 +717,6 @@ time {
 
 .lines li.event.style-comfortable {
   padding-block: 0.375rem;
-}
-
-/* A shared-chat message reaches as far, so its stripe and time line up with the events'. */
-.lines li > .from-shared {
-  margin-inline: -0.5rem;
-  padding-right: 0.5rem;
 }
 
 .event .pi {
