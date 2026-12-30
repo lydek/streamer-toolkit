@@ -349,3 +349,21 @@ label {
     transition: none;
   }
 }
+
+/* The console runs on phones and tablets too: 44px touch targets, as in the admin window. */
+@media (pointer: coarse) {
+  button,
+  input:not([type]) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* The label is the target; the track inside keeps its size. */
+  .switch {
+    height: 2.75rem;
+  }
+
+  .switch span {
+    inset: 0.625rem 0;
+  }
+}

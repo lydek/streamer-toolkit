@@ -12,7 +12,8 @@
       :style="frameStyle"
       @pointerdown="start($event, 'move')"
       @keydown="key"
-      @keyup="emit('commit')"
+      @keyup="saveMove"
+      @blur="saveMove"
     >
       <span
         v-for="c in CORNERS"
@@ -68,10 +69,21 @@ function start(e: PointerEvent, mode: 'move' | Corner) {
   )
 }
 
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+
+// Saved when the key that moved the rectangle is let go, or the focus leaves with it held; other keys save nothing.
+let moved = false
+function saveMove() {
+  if (!moved) return
+  moved = false
+  emit('commit')
+}
+
 function key(e: KeyboardEvent) {
-  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+  const d = ARROWS[e.key]
   if (!d) return
   e.preventDefault()
+  moved = true
   // A step is a twentieth of the rectangle's shorter side, at least a pixel.
   const step = Math.max(1, Math.round(Math.min(crop.value.w, crop.value.h) / 20))
   crop.value = e.shiftKey
@@ -98,6 +110,8 @@ function key(e: KeyboardEvent) {
   position: absolute;
   box-sizing: border-box;
   border: 2px solid #fff;
+  /* The corners below measure it. */
+  container-type: size;
   /* Dims everything outside the square; the box clips it. */
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 55%);
   cursor: move;
@@ -115,6 +129,22 @@ function key(e: KeyboardEvent) {
   border: 2px solid #fff;
   border-radius: 50%;
   background: var(--p-primary-color);
+}
+
+/* What takes a press reaches past the dot. The picture's edge clips it, so on touch it is large enough that the part
+   left inside a corner there is still 24px. In a small frame it reaches less, so the middle third is left to move it by. */
+.handle::after {
+  --reach: 6px;
+
+  content: '';
+  position: absolute;
+  inset: calc(-1 * clamp(0px, 33cqmin - 0.5rem, var(--reach)));
+}
+
+@media (pointer: coarse) {
+  .handle::after {
+    --reach: 18px;
+  }
 }
 
 .handle.nw {

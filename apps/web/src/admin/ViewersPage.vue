@@ -269,6 +269,10 @@ void load()
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  /* A long login goes under the name instead of squeezing it to a letter a line. */
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .more-roles {

@@ -190,12 +190,28 @@ async function remove(k: Hotkey, i: number) {
 }
 
 .link {
+  position: relative;
   min-height: 0;
   border: 0;
   font: inherit;
   font-size: 0.75em;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* Drawn as a small pill: what takes a press reaches past it (as in style.css). */
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: max(100%, 1.5rem);
+  translate: 0 -50%;
+}
+
+@media (pointer: coarse) {
+  .link::after {
+    height: 2.75rem;
+  }
 }
 
 .acts {
