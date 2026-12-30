@@ -13,6 +13,7 @@ import { switchProfile } from './profiles'
 import { type Stage } from './preStream'
 import { TILES, type Tile } from './tiles'
 import HomeView from './HomeView.vue'
+import { focusReturnTarget, rememberOpener } from './page'
 import { testRouter } from './testRouter'
 
 // Loaded up front, so a drawer’s first open resolves within `flushPromises`.
@@ -1220,4 +1221,24 @@ describe('HomeView and a profile switch', () => {
     await flushPromises()
     expect([...document.querySelectorAll('#tiles [data-tile]')].map((el) => el.getAttribute('data-tile'))).toEqual(['songs'])
   })
+})
+
+it('left before its first load ended, home neither moves the focus nor forgets the way back', async () => {
+  // One read of the tiles per stage.
+  const answers: (() => void)[] = []
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    path === '/api/admin/home-tiles' ? new Promise((done) => answers.push(() => done({ data: null, response: new Response(null, { status: 200 }) }))) : ok(responses[path])) as never)
+  document.body.insertAdjacentHTML('beforeend', '<button data-page-opener="/opener">opener</button><button id="elsewhere">elsewhere</button>')
+  const opener = document.querySelector<HTMLElement>('[data-page-opener="/opener"]')!
+  const elsewhere = document.getElementById('elsewhere')!
+  onTestFinished(() => [opener, elsewhere].forEach((el) => el.remove()))
+  rememberOpener({ path: '/opener' } as never, { path: '/', matched: [{}] } as never, opener)
+  const wrapper = await home()
+  elsewhere.focus()
+  wrapper.unmount()
+  answers.forEach((answer) => answer())
+  await flushPromises()
+  expect(document.activeElement).toBe(elsewhere)
+  await focusReturnTarget()
+  expect(document.activeElement).toBe(opener)
 })

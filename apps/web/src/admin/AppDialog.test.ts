@@ -38,6 +38,19 @@ function setup() {
 }
 
 describe('AppDialog', () => {
+  it('still gives focus back to the first opener after open() is called again while open', async () => {
+    const { wrapper, dialog, opener } = setup()
+    const dlg = wrapper.findComponent(AppDialog).vm as unknown as InstanceType<typeof AppDialog>
+    dlg.open()
+    await nextTick()
+    wrapper.get<HTMLInputElement>('#inside').element.focus()
+    dlg.open()
+    dlg.close()
+    expect(dialog.open).toBe(false)
+    expect(document.activeElement).toBe(opener)
+    wrapper.unmount()
+  })
+
   it('passes attributes on and opens with an empty return value', async () => {
     const { wrapper, dialog } = setup()
     expect(dialog.getAttribute('aria-labelledby')).toBe('t')

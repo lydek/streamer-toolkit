@@ -852,15 +852,21 @@ onMounted(async () => {
     if (tilesRead && modules.value) window.clearInterval(timer)
     else refresh().catch(() => {})
   }, 2000)
+  // Watched before the wait, so that it ends with the page.
+  const noticeRead = new Promise<void>((done) => watch(updateRead, (read) => read && done(), { immediate: true }))
   await run(async () => {})
+  // Left meanwhile: the page shown now keeps its focus, and the way back its opener.
+  if (left) return
   void loadSounds()
   void loadCredits()
   void loadNewViewers()
   // The opener is a tile: wait until the tiles are drawn.
-  await new Promise<void>((done) => watch(updateRead, (read) => read && done(), { immediate: true }))
-  await focusReturnTarget()
+  await noticeRead
+  if (!left) await focusReturnTarget()
 })
+let left = false
 onBeforeUnmount(() => {
+  left = true
   topObserver?.disconnect()
   removeEventListener('resize', setTopHeight)
   document.documentElement.style.removeProperty('--page-top-h')
