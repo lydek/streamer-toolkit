@@ -7,7 +7,7 @@
       <!-- One template per row; the one preview shows the template in use, or the one asked for with the eye. -->
       <div class="options" role="radiogroup" aria-labelledby="preview-heading">
         <div v-for="id in ids" :key="id" class="row" :class="{ viewing: viewing === id }">
-          <label :id="`${overlay}-name-${id}`" class="choice">
+          <label :id="`${overlay}-name-${id}`" class="choice" @click="selected === id && (peek = undefined)">
             <input
               :id="`${overlay}-pick-${id}`"
               type="radio"

@@ -33,6 +33,15 @@ test('clicking a preview picks its template; arrow keys move the pick', async ({
   await expect.poll(() => puts).toEqual([{ selected: 'bubble' }, { selected: 'compact' }])
 })
 
+test('picking the template already in the preview does not load the preview again', async ({ page }) => {
+  await openChatPage(page)
+  await page.getByRole('button', { name: zh.preview.show.replace('{name}', zh.preview.templates.bubble) }).click()
+  const frame = await page.getByTitle(zh.preview.templates.bubble).elementHandle()
+  await page.locator('label.choice', { hasText: zh.preview.templates.bubble }).click()
+  await expect(option(page, 'bubble')).toBeChecked()
+  expect(await frame!.evaluate((el) => el.isConnected)).toBe(true)
+})
+
 test('a failed switch keeps the template in use and says why', async ({ page }) => {
   await openChatPage(page)
   await page.route('**/api/admin/templates/chat', (r) =>
