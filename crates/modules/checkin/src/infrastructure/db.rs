@@ -120,6 +120,21 @@ fn order_by(sort: SortBy, order: SortOrder) -> String {
     format!("{column} {dir}, last_day DESC NULLS LAST, user_login, user_name, id")
 }
 
+/// One page of the list. Ordered outside the grouped query, where the computed columns have names.
+/// Counts `viewer_id`, not `id`, so the unique (viewer, day) index answers alone; reading each row took a second on a
+/// long-running channel.
+fn list_sql(sort: SortBy, order: SortOrder) -> String {
+    format!(
+        "SELECT * FROM (SELECT v.id, v.user_login, v.user_name, v.baseline_total + COUNT(r.viewer_id) AS total, \
+         (SELECT COALESCE(SUM(d.amount), 0) FROM checkin_deductions d WHERE d.viewer_id = v.id) AS deducted, \
+         MAX(COALESCE(MAX(r.business_day), v.baseline_last_day), COALESCE(v.baseline_last_day, MAX(r.business_day))) AS last_day \
+         FROM checkin_viewers v LEFT JOIN checkin_records r ON r.viewer_id = v.id \
+         WHERE (?1 IS NULL OR v.user_login LIKE ?1 ESCAPE '!' OR v.user_name LIKE ?1 ESCAPE '!') \
+         GROUP BY v.id) ORDER BY {} LIMIT ?2 OFFSET ?3",
+        order_by(sort, order)
+    )
+}
+
 /// One page of viewers in the given order, and how many match in total. `search` matches part of the login
 /// or display name; `%`, `_` and `!` in it are literal.
 pub(crate) async fn list_viewers(
@@ -143,18 +158,8 @@ pub(crate) async fn list_viewers(
     .fetch_one(pool)
     .await
     .map_err(storage)?;
-    // Ordered outside the grouped query, where the computed columns have names.
-    let sql = format!(
-        "SELECT * FROM (SELECT v.id, v.user_login, v.user_name, v.baseline_total + COUNT(r.id) AS total, \
-         (SELECT COALESCE(SUM(d.amount), 0) FROM checkin_deductions d WHERE d.viewer_id = v.id) AS deducted, \
-         MAX(COALESCE(MAX(r.business_day), v.baseline_last_day), COALESCE(v.baseline_last_day, MAX(r.business_day))) AS last_day \
-         FROM checkin_viewers v LEFT JOIN checkin_records r ON r.viewer_id = v.id \
-         WHERE (?1 IS NULL OR v.user_login LIKE ?1 ESCAPE '!' OR v.user_name LIKE ?1 ESCAPE '!') \
-         GROUP BY v.id) ORDER BY {} LIMIT ?2 OFFSET ?3",
-        order_by(sort, order)
-    );
     let rows: Vec<(String, String, String, i64, i64, Option<String>)> =
-        sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        sqlx::query_as(sqlx::AssertSqlSafe(list_sql(sort, order)))
             .bind(&pattern)
             .bind(i64::from(limit))
             .bind(i64::from(offset))
@@ -812,6 +817,22 @@ pub(crate) mod tests {
         all.sort_by_key(|m| m.version);
         Migrator::with_migrations(all).run(&pool).await.unwrap();
         pool
+    }
+
+    #[tokio::test]
+    async fn the_viewer_list_counts_check_ins_without_reading_them() {
+        let pool = pool().await;
+        let sql = list_sql(SortBy::Total, SortOrder::Desc);
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {sql}")))
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert!(
+            plan.iter()
+                .any(|step| step.3.starts_with("SEARCH r USING COVERING INDEX")),
+            "{plan:?}"
+        );
     }
 
     #[tokio::test]

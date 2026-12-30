@@ -380,6 +380,10 @@ pub async fn top_chatters(
         .collect())
 }
 
+/// The `sharedFrom` term must match the `chat_messages_counting` index exactly, which then answers alone.
+const COUNT_BETWEEN: &str = "SELECT COUNT(*) FILTER (WHERE json_extract(payload, '$.sharedFrom') IS NULL), \
+     MIN(sent_at) FROM chat_messages";
+
 /// How many messages were sent from `from` until `until` (open ends when `None`), not counting a partner channel's in
 /// Shared Chat, and when the first stored one (theirs too) was.
 pub async fn count_between(
@@ -387,10 +391,7 @@ pub async fn count_between(
     from: Option<Timestamp>,
     until: Option<Timestamp>,
 ) -> Result<(u32, Option<Timestamp>), sqlx::Error> {
-    let mut query = QueryBuilder::<Sqlite>::new(
-        "SELECT COUNT(*) FILTER (WHERE json_extract(payload, '$.sharedFrom') IS NULL), MIN(sent_at) \
-         FROM chat_messages",
-    );
+    let mut query = QueryBuilder::<Sqlite>::new(COUNT_BETWEEN);
     push_time_range(&mut query, from, until);
     let (n, first): (i64, Option<String>) = query.build_query_as().fetch_one(pool).await?;
     let first = first

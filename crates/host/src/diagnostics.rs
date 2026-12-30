@@ -3,6 +3,7 @@
 //! in the program and error code only. Admin routes; the caller adds the token check.
 
 use std::{
+    collections::VecDeque,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
     sync::Arc,
@@ -186,7 +187,10 @@ pub(crate) fn recent_lines(dir: &Path, level: &str, limit: usize) -> Vec<LogLine
             continue;
         };
         // Split as bytes: a line cut inside a character (the computer lost power) is skipped alone, not all after it.
-        let mut lines: Vec<LogLine> = BufReader::new(f)
+        // Only the newest are kept as they are read: a day's log can be large.
+        let wanted = limit - out.len();
+        let mut lines = VecDeque::new();
+        BufReader::new(f)
             .split(b'\n')
             .map_while(Result::ok)
             .filter_map(|l| {
@@ -209,14 +213,17 @@ pub(crate) fn recent_lines(dir: &Path, level: &str, limit: usize) -> Vec<LogLine
                         .to_owned(),
                 })
             })
-            .collect();
-        lines.reverse();
-        out.extend(lines);
+            .for_each(|line| {
+                lines.push_back(line);
+                if lines.len() > wanted {
+                    lines.pop_front();
+                }
+            });
+        out.extend(lines.into_iter().rev());
         if out.len() >= limit {
             break;
         }
     }
-    out.truncate(limit);
     out
 }
 
@@ -375,6 +382,8 @@ mod tests {
         );
         assert_eq!(recent_lines(&dir, "info", 10).len(), 3);
         assert_eq!(recent_lines(&dir, "info", 1).len(), 1);
+        // The limit keeps the newest of a file, not the first read.
+        assert_eq!(recent_lines(&dir, "info", 2)[1].at, "2026-11-21T10:00:01Z");
 
         let report: Vec<ReportLine> = warn.into_iter().map(ReportLine::from).collect();
         assert_eq!(report[0].target, "integrations::twitch::eventsub");
