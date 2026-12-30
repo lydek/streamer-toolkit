@@ -11,7 +11,7 @@
     <LoadFailed v-if="part === 'rules' && loadFailed" :message="loadFailed" @retry="retry" />
     <div v-else-if="part === 'rules' && s" class="chat-filter">
       <div class="split">
-        <FormPanel :heading="t('chatFilter.rules')">
+        <FormPanel top :heading="t('chatFilter.rules')">
           <div v-for="r in RULES" :key="r" class="cf-row" :data-rule="r">
             <div class="cf-name">
               <label :for="`cf-${r}`">{{ t(`chatFilter.rule.${r}.name`) }}</label>
@@ -79,7 +79,7 @@
             </TabList>
             <TabPanels>
               <TabPanel v-for="list in lists" :key="list.id" :value="list.id">
-                <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" whole unpin :items="sorted(list)" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
+                <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" unpin :items="sorted(list)" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
                   <template #default="{ items: rows }">
                     <!-- Above the rows: adding does not mean going past them first. -->
                     <form class="cf-add" @submit.prevent="add(list)">
@@ -227,7 +227,7 @@ import TabPanels from 'openvue/tabpanels'
 import Tabs from 'openvue/tabs'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, reactive, ref, shallowReactive } from 'vue'
+import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BulkBar from './BulkBar.vue'
 import LoadFailed from './LoadFailed.vue'
@@ -482,6 +482,10 @@ const lists = reactive([
 type List = (typeof lists)[number]
 type Revealer = { reveal: (match: (item: string) => boolean) => void; shown: string[] } | null
 const shownLists = shallowReactive<Record<string, Revealer>>({})
+// Another page starts at its first row, not where the last one was scrolled to.
+for (const { id } of lists) {
+  watch(() => shownLists[id]?.shown[0], () => document.querySelector(`.list-box[data-list="${id}"]`)?.scrollTo?.({ top: 0 }), { flush: 'post' })
+}
 // Ticked rows of each list, for one delete; a row is known by its text.
 const ids = (items: readonly string[] = []) => items.map((id) => ({ id }))
 const selectionOf = (list: List) => useRowSelection(() => ids(shownLists[list.id]?.shown), () => ids(s.value?.[list.field]))
@@ -833,6 +837,18 @@ api(client.GET('/api/admin/viewers/groups'))
   width: 4rem;
 }
 
+/* Three-digit page numbers: the page list gives way, so that the next arrow is not left alone on a second line. */
+.side :deep(.shown-tools .pager) {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.side :deep(.shown-tools .pager > .p-select[data-page-jump]) {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
 /* Its table never scrolls sideways (it scrolls down, in .list-box), so the card is no scroll box: a pinned heading would bind
    to the card and sit pushed down over the add form (ShownList's rule for cards without a table). */
 .side .tbl-wrap {
@@ -845,7 +861,7 @@ api(client.GET('/api/admin/viewers/groups'))
   margin: 0.75rem 1.25rem 0;
 }
 
-/* Every row, in a box of its own height: a long list scrolls instead of running down the page. */
+/* One page of rows, in a box of its own height: a long page scrolls instead of running down the window. */
 .list-box {
   max-height: 15rem;
   overflow-y: auto;

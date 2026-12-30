@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import SortTh from './SortTh.vue'
@@ -36,6 +37,22 @@ describe('tableSort', () => {
     expect(sortQuery({ by: 'viewer', order: 'desc' }, sort)).toEqual({ sort: 'viewer', order: 'desc' })
     expect(limitQuery(50)).toBeUndefined()
     expect(limitQuery(25)).toBe(25)
+  })
+})
+
+describe('TablePager page list', () => {
+  it.each([[2500, false], [2550, true]])('filters the pages only past fifty: %i rows', (total, filter) => {
+    const select = pager({ total }).findAllComponents(Select).at(-1)!
+    expect(select.props('filter')).toBe(filter)
+  })
+
+  it('finds a page by its own number, not by the number of pages', async () => {
+    const select = pager({ total: 3000 }).findAllComponents(Select).at(-1)!
+    await select.get('[role="combobox"]').trigger('click')
+    await flushPromises()
+    await select.get('input[role="searchbox"]').setValue('60')
+    await flushPromises()
+    expect(select.findAll('[role="option"]').map((o) => o.text())).toEqual([t('redemption.page', { page: 60, pages: 60 })])
   })
 })
 
