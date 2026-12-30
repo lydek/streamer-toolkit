@@ -136,23 +136,42 @@ async fn record_sighting(
     })
 }
 
+/// SQLite binds at most 32,766 parameters in one statement, so longer ID lists are asked for in parts.
+const IDS_PER_QUERY: usize = 10_000;
+
+/// The rows of `select`, which ends where its list of IDs starts, for all of `ids`.
+async fn rows_of<T>(
+    pool: &SqlitePool,
+    select: &'static str,
+    ids: &[String],
+) -> Result<Vec<T>, sqlx::Error>
+where
+    T: for<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> + Send + Unpin,
+{
+    let mut found = Vec::new();
+    for part in ids.chunks(IDS_PER_QUERY) {
+        let mut q = sqlx::QueryBuilder::<sqlx::Sqlite>::new(select);
+        let mut list = q.separated(", ");
+        for id in part {
+            list.push_bind(id);
+        }
+        q.push(")");
+        found.extend(q.build_query_as::<T>().fetch_all(pool).await?);
+    }
+    Ok(found)
+}
+
 /// The stored avatars of `ids` (Twitch user IDs); viewers without one are left out.
 pub async fn avatars(
     pool: &SqlitePool,
     ids: &[String],
 ) -> Result<std::collections::HashMap<String, String>, sqlx::Error> {
-    if ids.is_empty() {
-        return Ok(Default::default());
-    }
-    let mut q = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+    let rows: Vec<(String, String)> = rows_of(
+        pool,
         "SELECT twitch_user_id, avatar_url FROM viewers WHERE avatar_url IS NOT NULL AND twitch_user_id IN (",
-    );
-    let mut list = q.separated(", ");
-    for id in ids {
-        list.push_bind(id);
-    }
-    q.push(")");
-    let rows: Vec<(String, String)> = q.build_query_as().fetch_all(pool).await?;
+        ids,
+    )
+    .await?;
     Ok(rows.into_iter().collect())
 }
 
@@ -754,18 +773,12 @@ pub async fn names(
     pool: &SqlitePool,
     ids: &[String],
 ) -> Result<std::collections::HashMap<String, ViewerName>, sqlx::Error> {
-    if ids.is_empty() {
-        return Ok(Default::default());
-    }
-    let mut q = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+    let rows: Vec<(String, String, String)> = rows_of(
+        pool,
         "SELECT twitch_user_id, login, display_name FROM viewers WHERE twitch_user_id IN (",
-    );
-    let mut list = q.separated(", ");
-    for id in ids {
-        list.push_bind(id);
-    }
-    q.push(")");
-    let rows: Vec<(String, String, String)> = q.build_query_as().fetch_all(pool).await?;
+        ids,
+    )
+    .await?;
     Ok(rows.into_iter().map(|r| (r.0.clone(), name(r))).collect())
 }
 
@@ -820,6 +833,21 @@ mod tests {
             self.asked.lock().unwrap().push(id.to_owned());
             Box::pin(async move { Some(self.url.to_owned()) })
         }
+    }
+
+    #[tokio::test]
+    async fn more_ids_than_one_statement_binds_are_still_looked_up() {
+        let pool = pool().await;
+        sqlx::query(
+            "INSERT INTO viewers (twitch_user_id, login, display_name, avatar_url, first_seen_at, last_seen_at) \
+             VALUES ('39999', 'a', 'A', 'u', '', '')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let ids: Vec<String> = (0..40_000).map(|i| i.to_string()).collect();
+        assert_eq!(names(&pool, &ids).await.unwrap()["39999"].login, "a");
+        assert_eq!(avatars(&pool, &ids).await.unwrap()["39999"], "u");
     }
 
     #[tokio::test]
