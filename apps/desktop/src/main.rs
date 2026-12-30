@@ -76,6 +76,8 @@ struct AppState {
     twitch: TwitchEndpoints,
     /// Set once the Host listens; lets the tray open the admin window later (e.g. after WebView2 is installed).
     host_port: Mutex<Option<u16>>,
+    /// Held by a try from the port page, so that two at once cannot each start a Host.
+    retrying: tauri::async_runtime::Mutex<()>,
     exit_work: Mutex<Option<ExitWork>>,
     exiting: AtomicBool,
     db: host::db::SqlitePool,
@@ -424,6 +426,7 @@ fn set_up(
         bot_secrets,
         twitch: twitch.unwrap_or_default(),
         host_port: Mutex::new(None),
+        retrying: tauri::async_runtime::Mutex::default(),
         exit_work: Mutex::default(),
         exiting: AtomicBool::default(),
         db,
@@ -651,21 +654,44 @@ async fn retry_with_port(app: AppHandle, port: u16) -> Result<(), &'static str> 
     if port < host::PORT_MIN {
         return Err("port.invalid");
     }
+    let state = app.state::<AppState>();
+    let _one = state.retrying.lock().await;
+    // `start` can fail after the Host is already serving (no admin window): a second one must not start beside it, so
+    // only the window is tried again, on the port in use.
+    let serving = *state.host_port.lock().unwrap();
+    if let Some(port) = serving {
+        open_admin_window(&app, port).or_else(start_failed)?;
+        close_port_page(&app);
+        return Ok(());
+    }
     let bound = match host::bind(host_config(&app, port)).await {
         Ok(bound) => bound,
         Err(HostError::PortInUse(_)) => return Err("port.in_use"),
-        Err(_) => return Err("port.bind_failed"),
+        Err(e) => {
+            tracing::error!(code = "port.bind_failed", error = %e, "port not opened");
+            return Err("port.bind_failed");
+        }
     };
     // The Host's background work already runs: stopping here would leave it behind, and another try would start a second
     // one. As at startup, an unsaved port only means asking again next time.
-    if let Err(e) = settings::update(&app.state::<AppState>().data_dir, |s| s.port = port) {
+    if let Err(e) = settings::update(&state.data_dir, |s| s.port = port) {
         tracing::error!(code = "settings.save_failed", error = %e, "port not saved");
     }
-    start(&app, bound).map_err(|_| "port.start_failed")?;
+    start(&app, bound).or_else(start_failed)?;
+    close_port_page(&app);
+    Ok(())
+}
+
+/// The port page sends the user to the log for the reason.
+fn start_failed(e: tauri::Error) -> Result<(), &'static str> {
+    tracing::error!(code = "desktop.window_failed", error = %e, "window not opened");
+    Err("port.start_failed")
+}
+
+fn close_port_page(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(PORT_PAGE) {
         let _ = w.close();
     }
-    Ok(())
 }
 
 /// 選擇 beside VTuber Plus's install folder: Windows' folder picker over the admin window, and the folder picked
