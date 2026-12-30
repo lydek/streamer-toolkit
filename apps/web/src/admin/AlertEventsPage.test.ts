@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import Select from 'openvue/select'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { ALERT_KINDS } from '../overlay/alerts/alerts'
 import AlertEventsPage from './AlertEventsPage.vue'
@@ -19,9 +19,11 @@ function page(slots: Record<string, string>, seconds: number | null) {
   vi.spyOn(client, 'GET').mockImplementation((async (path: string) =>
     path === '/api/admin/alerts/seconds'
       ? ok(Object.fromEntries(ALERT_KINDS.map((k) => [k, { seconds, default_seconds: 9 }])))
-      : ok({ sounds: [], slots, built_in_volumes: {} })) as never)
+      : ok({ sounds: [{ id: 's1', label: '叮咚', volume: 80 }], slots, built_in_volumes: {} })) as never)
   return mount(AlertEventsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
 }
+
+afterEach(() => void vi.unstubAllEnvs())
 
 describe('AlertEventsPage', () => {
   it('tests one alert kind through the simulator, with its amount', async () => {
@@ -31,6 +33,38 @@ describe('AlertEventsPage', () => {
     await wrapper.get(`button[aria-label="${t('alerts.testKind', { kind: t('alerts.kinds.cheer') })}"]`).trigger('click')
     await flushPromises()
     expect(post).toHaveBeenCalledWith('/api/admin/simulate/alert', { body: { kind: 'cheer', amount: 100 } })
+    wrapper.unmount()
+  })
+
+  it('lists the kinds the Host does not have in dev mode only, and never sends them to it', async () => {
+    const testButton = (w: ReturnType<typeof page>) => w.find(`button[aria-label="${t('alerts.testKind', { kind: t('alerts.kinds.hypetrain') })}"]`)
+    const built = page({}, 6)
+    await flushPromises()
+    expect(testButton(built).exists()).toBe(false)
+    built.unmount()
+    vi.stubEnv('MODE', 'development')
+    const post = vi.spyOn(client, 'POST').mockClear()
+    const put = vi.spyOn(client, 'PUT').mockClear()
+    const wrapper = page({}, 6)
+    await flushPromises()
+    await testButton(wrapper).trigger('click')
+    const sound = wrapper.findAllComponents(Select).find((s) => s.props('inputId') === 'sound-slot-alert.hypetrain-input')!
+    sound.vm.$emit('update:modelValue', 'silent')
+    await flushPromises()
+    expect(sound.props('modelValue')).toBe('silent')
+    const volumeOf = (kind: string) => wrapper.get<HTMLInputElement>(`input[aria-label="${t('sound.volumeOf', { label: t(`alerts.kinds.${kind}`) })}"]`)
+    // A file's volume is the sound library's, shared with whatever else plays it.
+    sound.vm.$emit('update:modelValue', 's1')
+    await flushPromises()
+    expect(volumeOf('hypetrain').element.value).toBe('80')
+    expect(volumeOf('hypetrain').element.disabled).toBe(true)
+    const volume = volumeOf('charity')
+    expect([volume.element.value, volume.element.disabled]).toEqual(['60', false])
+    await volume.setValue(30)
+    await volume.trigger('change')
+    await flushPromises()
+    expect(post).not.toHaveBeenCalled()
+    expect(put).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

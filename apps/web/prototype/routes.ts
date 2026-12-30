@@ -23,4 +23,8 @@ if (!__APP_PAGES__) {
       return { dir, meta, component: components[`${dir}/Page.vue`] }
     }),
   )
+  // The template editor counts as the page its template is picked on. Loaded late: the store reads its strings at once.
+  router.beforeEach(async (to) => {
+    if (to.path === '/template-editor') to.meta.navPath = (await import('./pages/template-editor/store')).navPath(to)
+  })
 }

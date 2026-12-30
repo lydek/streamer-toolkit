@@ -47,7 +47,10 @@
       "resubscribe": "續訂",
       "gift": "送禮訂閱",
       "cheer": "小奇點",
-      "raid": "揪團"
+      "raid": "揪團",
+      "hypetrain": "熱力列車",
+      "shared": "共享聊天",
+      "charity": "慈善捐款"
     },
     "amount": {
       "resubscribe": "訂閱月數",

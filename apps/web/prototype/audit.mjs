@@ -55,7 +55,7 @@ function readPrototypeMeta() {
   return { byRoute, folders }
 }
 
-/** Discovers built routes from `src/admin/router.ts`. */
+/** Discovers built routes from `src/admin/router.ts`, and the unbuilt pages `src/admin/tabs.ts` lists (both sides open them). */
 function readAppRoutes() {
   const src = readFileSync(resolve(web, 'src/admin/router.ts'), 'utf8')
   const built = []
@@ -66,6 +66,7 @@ function readAppRoutes() {
     if (sec) built.push(...sec[1].split('|').map((s) => `/settings/${s}`))
     else built.push(p)
   }
+  for (const m of readFileSync(resolve(web, 'src/admin/tabs.ts'), 'utf8').matchAll(/\bsoon\('([^']+)'/g)) built.push(m[1])
   return { built: [...new Set(built)] }
 }
 

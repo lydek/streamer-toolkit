@@ -22,7 +22,7 @@
               <th scope="col">{{ t('rewards.reward') }}</th>
               <th scope="col" class="num">{{ t('rewards.cost') }}</th>
               <th scope="col">{{ t('rewards.cooldown') }}</th>
-              <th scope="col">{{ t('rewards.usedBy') }}</th>
+              <th scope="col">{{ t(drawn ? 'rewards.drawer.heading' : 'rewards.usedBy') }}</th>
               <th scope="col">{{ t('rewards.state.heading') }}</th>
               <th scope="col"><span class="sr-only">{{ t('rewards.actions') }}</span></th>
             </tr>
@@ -30,17 +30,35 @@
           <tbody>
             <tr v-for="r in items" :key="r.id" :data-reward="r.id" :class="{ ro: !r.manageable }">
               <th scope="row" :data-label="t('rewards.reward')">
-                <span class="name">
+                <component :is="drawn ? 'button' : 'span'" class="name" v-bind="opener(r)">
                   <span class="swatch" :style="{ background: r.background_color }" aria-hidden="true"></span>
                   <span>
                     <b>{{ r.title }}</b>
                     <small>{{ detail(r) }}</small>
                   </span>
-                </span>
+                </component>
               </th>
               <td :data-label="t('rewards.cost')" class="num">{{ n(r.cost) }}</td>
               <td :data-label="t('rewards.cooldown')">{{ cooldown(r.cooldown_seconds) }}</td>
-              <td :data-label="t('rewards.usedBy')">
+              <td v-if="drawn" :data-label="t('rewards.drawer.heading')">
+                <Button
+                  v-if="bindings.count(r.id)"
+                  :label="t('rewards.drawer.count', { count: bindings.count(r.id) })"
+                  :aria-label="t('rewards.drawer.countLabel', { name: r.title, count: bindings.count(r.id) })"
+                  text
+                  class="count"
+                  @click="openDrawer(r)"
+                />
+                <Button
+                  v-else
+                  :label="t('rewards.drawer.add')"
+                  :aria-label="t('rewards.drawer.addLabel', { name: r.title })"
+                  text
+                  class="count"
+                  @click="openDrawer(r, true)"
+                />
+              </td>
+              <td v-else :data-label="t('rewards.usedBy')">
                 <span v-if="usedBy(r.id).length" class="used">
                   <span v-for="u in usedBy(r.id)" :key="u">{{ u }}</span>
                 </span>
@@ -75,6 +93,7 @@
         </ShownList>
       </section>
     </div>
+    <RewardActionsDrawer v-if="drawn" ref="drawer" :rewards="rewards ?? []" :store="bindings" :catalog="catalog" :saving="busy" @state="setState" @edit="edit" />
     <RewardDialog ref="dialog" @saved="reload" />
     <TakeoverDialog ref="takeover" @done="reloadAll" />
   </FullPage>
@@ -95,16 +114,21 @@ import limits from '../api/limits.json'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
+import RewardActionsDrawer from './RewardActionsDrawer.vue'
 import RewardDialog from './RewardDialog.vue'
+import { type Binding, type Catalog, useBindings } from './rewardBindings'
 import TakeoverDialog from './TakeoverDialog.vue'
 import { EMPTY } from './units'
 import { keepFocusWhile } from './page'
 import { latestOnly } from './latest'
+import { isCombo } from './combo'
 import { slotSounds } from './sounds'
+import { showUnbuilt } from './tabs'
 
 type Reward = Schemas['ChannelReward']
 
 const { t, n } = useI18n()
+const drawn = showUnbuilt()
 const found = useTemplateRef<{ reveal: (match?: (r: Reward) => boolean) => void }>('found')
 const toast = useToast()
 const rewards = shallowRef<Reward[]>()
@@ -118,9 +142,11 @@ const interactions = shallowRef<Schemas['InteractionBody'][]>([])
 const library = shallowRef<Schemas['SoundLibrary']>()
 const media = shallowRef<Schemas['MediaItem'][]>([])
 const rules = shallowRef<Schemas['MediaRuleBody'][]>([])
+const counters = shallowRef<Schemas['CounterBody'][]>([])
 
 const full = computed(() => (rewards.value?.length ?? 0) >= limits.rewards.maxRewards)
 const dialog = ref<InstanceType<typeof RewardDialog>>()
+const drawer = ref<InstanceType<typeof RewardActionsDrawer>>()
 const takeover = ref<InstanceType<typeof TakeoverDialog>>()
 const titles = computed(() => rewards.value?.map((x) => x.title) ?? [])
 const status = computed(() => {
@@ -169,6 +195,45 @@ const load = latestOnly(
     rewards.value = list
   },
 )
+
+// Every action bound to a reward, for its drawer, drawn ahead of the Host (dev mode only): read from what the pages already
+// say, kept in memory when changed. The literal check keeps the example data out of a release build.
+const samples = shallowRef<typeof import('./preview/rewards')>()
+if (import.meta.env.DEV && drawn) void import('./preview/rewards').then((m) => (samples.value = m))
+const bindings = useBindings((id): Binding[] => {
+  const seeds: Binding[] = []
+  if (checkinReward.value === id) seeds.push({ id: `${id}:checkin`, kind: 'checkin', enabled: true })
+  if (songRewards.value.reward_id === id) seeds.push({ id: `${id}:song`, kind: 'song', enabled: true, value: 'request' })
+  if (songRewards.value.random_reward_id === id) seeds.push({ id: `${id}:song-random`, kind: 'song', enabled: true, value: 'random' })
+  for (const sound of slotSounds(library.value?.slots[`reward.${id}`])) {
+    const kind = catalog.value.soundCombo.some((c) => c.value === sound) ? 'soundCombo' : 'sound'
+    seeds.push({ id: `${id}:sound:${sound}`, kind, enabled: true, value: sound })
+  }
+  const rule = rules.value.find((r) => r.reward_id === id)
+  if (rule) seeds.push({ id: `${id}:media`, kind: 'media', enabled: true, value: rule.media_id })
+  for (const i of interactions.value) {
+    if (i.triggers.some((tr) => tr.kind === 'reward' && tr.reward_id === id)) seeds.push({ id: `${id}:avatar:${i.id}`, kind: 'avatar', enabled: true, value: i.id })
+  }
+  return [...seeds, ...(samples.value?.bindings[id] ?? [])]
+})
+
+const soundChoices = (combo: boolean) => (library.value?.sounds ?? []).filter((s) => isCombo(s) === combo).map((s) => ({ value: s.id, label: s.label }))
+const catalog = computed<Catalog>(() => ({
+  sound: soundChoices(false),
+  soundCombo: soundChoices(true),
+  media: media.value.map((m) => ({ value: m.id, label: m.title })),
+  avatar: interactions.value.map((i) => ({ value: i.id, label: i.name })),
+  checkin: [],
+  song: [
+    { value: 'request', label: t('rewards.used.songs') },
+    { value: 'random', label: t('rewards.used.random_song') },
+  ],
+  counter: counters.value.map((c) => ({ value: c.id, label: c.name })),
+}))
+
+const openDrawer = (r: Reward, add = false) => drawer.value?.open(r.id, add)
+/** Makes the reward's name the button that opens its drawer. */
+const opener = (r: Reward) => (drawn ? { type: 'button', 'aria-label': t('rewards.drawer.open', { name: r.title }), onClick: () => openDrawer(r) } : {})
 
 function edit(r?: Reward) {
   dialog.value?.open(r, titles.value, r ? usedBy(r.id) : [])
@@ -220,6 +285,7 @@ function loadUses() {
   void api(client.GET('/api/admin/sounds')).then((l) => (library.value = l), () => {})
   void api(client.GET('/api/admin/screen-tools/media')).then((m) => (media.value = m), () => {})
   void api(client.GET('/api/admin/screen-tools/media-rules')).then((r) => (rules.value = r), () => {})
+  if (drawn) void api(client.GET('/api/admin/counters')).then((c) => (counters.value = c), () => {})
 }
 
 // A takeover also moves what used the original.
@@ -265,6 +331,26 @@ small {
   gap: 0.625rem;
   align-items: center;
   font-weight: 400;
+}
+
+/* It opens the reward's drawer: a button that reads as the plain name. */
+button.name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+}
+
+button.name:hover b {
+  text-decoration: underline;
+}
+
+.count {
+  padding-inline: 0.5rem;
 }
 
 .name > span:last-child {

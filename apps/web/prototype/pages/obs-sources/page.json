@@ -1,9 +1,0 @@
-{
-  "fate": "app",
-  "copies": {
-    "obsSources.ts": "apps/web/src/admin/obsSources.ts"
-  },
-  "ahead": {
-    "obsSources.ts": "Addresses of the overlays the app does not have yet: music requests, goals and captions."
-  }
-}

@@ -10,8 +10,8 @@ import { testRouter } from './testRouter'
 const t = i18n.global.t
 enableAutoUnmount(afterEach)
 
-async function at(path: string, { hidden = new Set<string>(), counts = {} as Record<string, number> } = {}) {
-  const router = testRouter()
+async function at(path: string, { hidden = new Set<string>(), counts = {} as Record<string, number>, navPath = undefined as string | undefined } = {}) {
+  const router = testRouter(navPath ? [{ path, component: { render: () => null }, meta: { navPath } }] : [])
   await router.push(path)
   const wrapper = mount(NavCrumb, {
     props: {
@@ -43,6 +43,12 @@ describe('NavCrumb', () => {
     expect(parts((await at('/songs')).wrapper)).toEqual([t('nav.groups.song'), t('pages.songs.name')])
     expect(parts((await at('/settings/general')).wrapper)).toEqual([t('settings.title')])
     expect(parts((await at('/no-such-page')).wrapper)).toEqual([t('nav.groups.home')])
+  })
+
+  it('marks the page a route stands for (meta.navPath): an editor counts as the page it opens from', async () => {
+    const { wrapper } = await at('/an-editor', { navPath: '/checkin-rules' })
+    expect(parts(wrapper)).toEqual([t('nav.groups.interact'), t('nav.categories.checkin'), t('pages.checkinRules.name')])
+    expect((await open(wrapper, 2)).get('[aria-current="page"]').text()).toBe(t('pages.checkinRules.name'))
   })
 
   it('opens a part to its neighbours: the open one is marked, one not built is grey, a turned-off one is not listed', async () => {

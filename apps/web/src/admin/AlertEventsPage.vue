@@ -7,7 +7,7 @@
       volumes
       layout="table"
       :extra-label="t('alerts.seconds.title')"
-      :slots="ALERT_KINDS.map((k) => ({ slot: `alert.${k}`, label: t(`alerts.kinds.${k}`) }))"
+      :slots="KINDS.map((k) => ({ slot: `alert.${k}`, label: t(`alerts.kinds.${k}`), unbuilt: isUnbuiltKind(k) }))"
     >
       <template #extra="{ slotId, label, value }">
         <AlertSeconds
@@ -44,12 +44,13 @@ import AlertSeconds from './AlertSeconds.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import LoadFailed from './LoadFailed.vue'
-import { errorToast, successToast } from './toasts'
-import { ALERT_AMOUNTS, simulateAlert } from './simulate'
+import { errorToast, infoToast, successToast } from './toasts'
+import { ALERT_AMOUNTS, isUnbuiltKind, simulateAlert, unbuiltKinds } from './simulate'
 import SoundSlots from './SoundSlots.vue'
 
 const { t } = useI18n()
 const toast = useToast()
+const KINDS = [...ALERT_KINDS, ...unbuiltKinds()]
 const testing = ref(false)
 const seconds = shallowRef<Record<string, Schemas['AlertSeconds']>>()
 const secondsFailed = ref('')
@@ -68,6 +69,7 @@ void loadSeconds()
 
 /** A simulated alert of `kind`: it goes through the presentation queue and is never recorded. */
 async function test(kind: AlertKind) {
+  if (isUnbuiltKind(kind)) return toast.add(infoToast(t('home.unbuilt')))
   testing.value = true
   try {
     await simulateAlert({ kind, amount: ALERT_AMOUNTS[kind] ?? null })

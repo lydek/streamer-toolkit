@@ -59,7 +59,7 @@
           <th scope="row">
             {{ rowName(r) }}
             <span v-if="r.sources.length > 1" class="chip">{{ t('obsSources.sources', { n: r.sources.length }) }}</span>
-            <span v-if="!r.entry.path" class="sr-only">{{ t('home.unbuilt') }}</span>
+            <span v-if="r.entry.unbuilt" class="sr-only">{{ t('home.unbuilt') }}</span>
           </th>
           <td v-if="r.key === 'leaderboard-other'" class="c-shows" :data-label="t('obsSources.shows')">
             <div class="pick">
@@ -86,7 +86,7 @@
             <template v-if="r.url">
               <ToggleSwitch
                 :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
-                :disabled="!data?.local || !!saving || asking || !!indirectIn(r, scene)"
+                :disabled="r.entry.unbuilt || !data?.local || !!saving || asking || !!indirectIn(r, scene)"
                 :aria-label="t('obsSources.inSceneFor', { name: rowName(r), scene })"
                 @update:model-value="(on: boolean) => setInScene(r, on)"
               />
@@ -110,7 +110,7 @@
           <td class="c-size" :data-label="t('obsSources.size')">{{ sizeText(r.entry.size, t) }}</td>
           <td class="end">
             <!-- shortcut: under `tauri dev` this is the Vite URL, which works only while Vite runs. -->
-            <CopyButton v-if="r.url" :text="origin + r.url" :name="t('copy.overlay', { name: rowName(r) })" />
+            <CopyButton v-if="r.url" :disabled="r.entry.unbuilt" :text="origin + r.url" :name="t('copy.overlay', { name: rowName(r) })" />
           </td>
         </tr>
       </tbody>

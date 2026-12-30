@@ -36,7 +36,7 @@
           min="0"
           max="100"
           :aria-label="t('sound.volumeOf', { label: s.label })"
-          :disabled="fields[i].value.value === 'silent'"
+          :disabled="fields[i].value.value === 'silent' || (s.unbuilt && isFile(fields[i].value.value))"
           @change="volumeOf(i).commit()"
         />
         <output>{{ volumeOf(i).value.value }}%</output>
@@ -123,9 +123,11 @@ const DEFAULT = 'default'
 // `playable`: each slot gets a button that plays its sound on the sound overlay, to test it in OBS.
 // `volumes` (table layout, with `builtIn`): each slot gets a preview and a volume slider — the slot's own volume for
 // the built-in sound, the library sound's one (as on 音效) for a file.
+// `unbuilt` on a slot: the Host does not have it yet (dev mode only), so what is picked for it stays in memory, and a
+// file's volume, which is the library's, cannot be changed there.
 const props = withDefaults(
   defineProps<{
-    slots: { slot: string; label: string }[]
+    slots: { slot: string; label: string; unbuilt?: boolean }[]
     builtIn?: boolean
     playable?: boolean
     volumes?: boolean
@@ -147,13 +149,14 @@ const putSlot = (slot: string, v: string, built_in_volume?: number) =>
     }),
   )
 
-const fields = props.slots.map(({ slot }) => {
+const fields = props.slots.map(({ slot, unbuilt }) => {
+  const put = unbuilt ? async () => {} : putSlot
   // The choice and the built-in volume go in the same PUT, so they save one at a time.
   const queue = settingQueue()
   const saved = ref(DEFAULT)
-  const field = useDrawerSetting(saved, (v) => putSlot(slot, v), queue)
+  const field = useDrawerSetting(saved, (v) => put(slot, v), queue)
   const savedVolume = ref(0)
-  const builtInVolume = useDrawerSetting(savedVolume, (v) => putSlot(slot, saved.value, v), queue)
+  const builtInVolume = useDrawerSetting(savedVolume, (v) => put(slot, saved.value, v), queue)
   return Object.assign(field, { saved, builtInVolume, savedVolume })
 })
 
@@ -247,13 +250,14 @@ async function load() {
     failed.value = true
     return
   }
-  props.slots.forEach(({ slot }, i) => {
+  props.slots.forEach(({ slot, unbuilt }, i) => {
     // Alert and check-in slots hold one sound; a list (only reward slots take one) counts as its first.
     const value = library.value!.slots[slot]
     const chosen = (Array.isArray(value) ? value[0] : value) ?? DEFAULT
     // Without a built-in sound, "silent" is the default.
     fields[i].saved.value = !props.builtIn && chosen === 'silent' ? DEFAULT : chosen
-    fields[i].savedVolume.value = library.value!.built_in_volumes?.[slot] ?? 0
+    // The Host names no volume for an unbuilt slot: what it starts every built-in sound at.
+    fields[i].savedVolume.value = library.value!.built_in_volumes?.[slot] ?? (unbuilt ? 60 : 0)
   })
   if (props.volumes && scope.active) {
     soundVolumes.value = scope.run(() => new Map(library.value!.sounds.map((s) => [s.id, soundSetting(s)])))!

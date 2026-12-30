@@ -10,7 +10,8 @@
         <SelectButton
           v-model="simAlert.kind"
           class="kinds"
-          :options="ALERT_KINDS"
+          :class="{ more: KINDS.length > ALERT_KINDS.length }"
+          :options="KINDS"
           :option-label="(k: AlertKind) => t(`alerts.kinds.${k}`)"
           :allow-empty="false"
           aria-labelledby="sim-kind"
@@ -52,11 +53,13 @@ import AppDrawer from './AppDrawer.vue'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'
 import RecentAlerts from './RecentAlerts.vue'
-import { simulateAlert } from './simulate'
+import { isUnbuiltKind, simulateAlert, unbuiltKinds } from './simulate'
 
 defineProps<{ title: string }>()
 const { t } = useI18n()
 const { busy, run, notify } = useHomeDrawer()
+// The design does not offer 共享聊天 here.
+const KINDS = [...ALERT_KINDS, ...unbuiltKinds().filter((k) => (k as string) !== 'shared')]
 // The kinds that take an amount.
 const AMOUNT_MAX: Partial<Record<AlertKind, number>> = {
   resubscribe: limits.simulate.amountMax,
@@ -69,6 +72,7 @@ const simAlert = reactive({ kind: 'follow' as AlertKind, userName: '', amount: 5
 const sendAlert = () =>
   run(async () => {
     const { kind, userName, amount, message } = simAlert
+    if (isUnbuiltKind(kind)) return notify(t('home.unbuilt'), false)
     await simulateAlert({ kind, userName, amount, message })
     notify(t('simulate.alertSent'), false)
   })
@@ -79,6 +83,11 @@ const sendAlert = () =>
 .kinds {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+}
+
+/* Eight, with the ones not built yet (dev mode): two rows of four. */
+.kinds.more {
+  grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
 }
 
 .kinds :deep(.p-togglebutton .p-togglebutton-content) {

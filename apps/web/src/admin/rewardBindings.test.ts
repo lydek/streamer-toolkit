@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Binding, freeKinds, useBindings } from './bindings'
+import { type Binding, freeKinds, useBindings } from './rewardBindings'
 
 const seed = (id: string): Binding[] =>
   id === 'r1'
