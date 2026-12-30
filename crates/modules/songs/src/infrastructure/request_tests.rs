@@ -11,7 +11,7 @@ use axum::{
     http::{Method, Request as HttpRequest, StatusCode, header},
 };
 use toolkit_core::{
-    commands::CommandTable,
+    commands::{Allowed, CommandTable},
     events::{ChannelPointsRedemption, ChatMessage, RedemptionChange, RedemptionStatus, Source},
     modules::{self, Modules},
     time::Timestamp,
@@ -21,7 +21,10 @@ use tower::ServiceExt;
 use super::{Songs, db, requests::*, start};
 use crate::application::{
     SongInput,
-    requests::{COMMANDS, Hint, Queue, RequestError, Settle, Settled, Shown, WRITE_RETRY_DELAYS},
+    requests::{
+        COMMAND_KEY, COMMANDS, Hint, Queue, RANDOM_KEY, RequestError, Settle, Settled, Shown,
+        WRITE_RETRY_DELAYS,
+    },
 };
 
 /// What was sent to Twitch: (redemption ID, reward ID, fulfil).
@@ -78,6 +81,7 @@ struct Fixture {
     /// Viewers' requests that entered the queue.
     requested: Arc<std::sync::atomic::AtomicUsize>,
     modules: Arc<Modules>,
+    commands: Arc<CommandTable>,
     pool: sqlx::SqlitePool,
     dir: PathBuf,
     _tmp: tempfile::TempDir,
@@ -100,10 +104,11 @@ async fn fixture() -> Fixture {
     let gate = Gate::default();
     let settle = gated(sent.clone(), answers.clone(), count, gate.clone());
     let songs = start(pool.clone());
+    let commands = Arc::new(CommandTable::load(dir.clone(), COMMANDS.to_vec()));
     let requests = start_requests(
         &songs,
         modules.clone(),
-        Arc::new(CommandTable::load(dir.clone(), COMMANDS.to_vec())),
+        commands.clone(),
         dir.clone(),
         Arc::new(move |text| to.lock().unwrap().push(text)),
         Arc::new(move |queue: Option<Queue>| {
@@ -130,6 +135,7 @@ async fn fixture() -> Fixture {
         hints,
         requested,
         modules,
+        commands,
         pool,
         dir,
         _tmp: tmp,
@@ -1785,6 +1791,29 @@ async fn chat_naming_a_song_sung_before_hints_when_it_was_sung_once_a_minute() {
     f.requests.remove(&f.queued_ids().await[0]).await.unwrap();
     f.chat("晴天", Source::Twitch);
     assert_eq!(hints_after(&f, 3).await[2], ("晴天".to_owned(), 0));
+}
+
+#[tokio::test]
+async fn a_request_command_its_sender_may_not_use_never_hints() {
+    let f = fixture().await;
+    for (title, artist) in [("Lemon", "米津玄師"), ("晴天", "周杰倫")] {
+        let id = f.song(title, artist, None).await;
+        f.requests.request_by_hand(&id, None).await.unwrap();
+        f.requests.start(&f.queued_ids().await[0]).await.unwrap();
+        f.finish().await.unwrap();
+    }
+    for key in [COMMAND_KEY, RANDOM_KEY] {
+        let mut entry = f.commands.get(key);
+        entry.allowed = Allowed::Moderator;
+        f.commands.set(key, entry, |_| {}).unwrap();
+    }
+
+    f.chat("!點歌 Lemon", Source::Twitch);
+    f.chat("!隨機點歌 lemon", Source::Twitch);
+    // Ordinary chat still hints, so the commands above were read and passed over.
+    f.chat("想聽晴天", Source::Twitch);
+    assert_eq!(hints_after(&f, 1).await, [("晴天".to_owned(), 0)]);
+    assert!(f.queued_ids().await.is_empty());
 }
 
 #[tokio::test]
