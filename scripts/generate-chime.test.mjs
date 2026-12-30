@@ -20,5 +20,5 @@ test('the chime is a 16-bit mono PCM WAV of 1.2 s that starts and ends silent an
   assert.equal(at(samples - 1), 0);
   let peak = 0;
   for (let i = 0; i < samples; i++) peak = Math.max(peak, Math.abs(at(i)));
-  assert.equal(peak, Math.round(0.8 * 32767));
+  assert.equal(peak, Math.round(0.32 * 32767));
 });

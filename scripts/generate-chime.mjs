@@ -49,9 +49,9 @@ export function chime() {
   wav.write('data', 36);
   wav.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++) {
-    // The last 50 ms fade to silence, so the end never clicks; 80% of full scale leaves headroom.
+    // The last 50 ms fade to silence, so the end never clicks. 32% of full scale: louder startles at the default volume.
     const fade = Math.min(1, (n - 1 - i) / (0.05 * RATE));
-    wav.writeInt16LE(Math.round((samples[i] / peak) * 0.8 * fade * 32767), 44 + i * 2);
+    wav.writeInt16LE(Math.round((samples[i] / peak) * 0.32 * fade * 32767), 44 + i * 2);
   }
   return wav;
 }
