@@ -340,7 +340,7 @@ async fn at_most_twenty_go_out_in_thirty_seconds_counting_the_streamer_and_the_r
         );
     }
     settle().await;
-    assert!(b.service.dropped() > 0);
+    assert_eq!(b.service.dropped(), 25);
 }
 
 #[tokio::test(start_paused = true)]

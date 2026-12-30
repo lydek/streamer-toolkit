@@ -782,7 +782,8 @@ async fn the_marathon_is_kept_across_a_restart_and_a_manual_pause_survives_a_str
     .await;
     let m = marathon(&restarted).await;
     assert_eq!(m["running"], true);
-    assert!(m["remainingMs"].as_i64().unwrap() > 59 * 60_000);
+    let left = m["remainingMs"].as_i64().unwrap();
+    assert!((59 * 60_000..=60 * 60_000).contains(&left), "{left}");
     restarted
         .service
         .stream_status(crate::application::StreamState::Offline)
