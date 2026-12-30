@@ -191,6 +191,7 @@ onBeforeUnmount(() => {
   // A pack still loading shows nothing and plays nothing after the overlay is gone.
   generation++
   clearTimeout(hide)
+  stopSounds()
   window.removeEventListener('resize', fit)
 })
 

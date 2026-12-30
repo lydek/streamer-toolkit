@@ -13,12 +13,18 @@ export function positionMs(p: BgmPlayer, occurredAt: string, now = Date.now()): 
   return Math.min(at, p.track?.durationMs ?? 0) || 0
 }
 
+function release(audio: HTMLAudioElement) {
+  audio.pause()
+  audio.removeAttribute('src')
+  // Without this the element keeps the track it had loaded.
+  audio.load()
+}
+
 /** Makes `audio` play what the Host's player says, from where it says. */
 export function follow(audio: HTMLAudioElement, p: BgmPlayer, occurredAt: string) {
   audio.volume = Math.min(Math.max(p.volume, 0), 100) / 100
   if (!p.track || p.state === 'stopped') {
-    audio.pause()
-    audio.removeAttribute('src')
+    release(audio)
     return
   }
   // The attribute, not `audio.src`, which is the absolute URL.
@@ -40,8 +46,7 @@ export function testPlayer(audio: HTMLAudioElement) {
   let timer: ReturnType<typeof setTimeout> | undefined
   function stop() {
     clearTimeout(timer)
-    audio.pause()
-    audio.removeAttribute('src')
+    release(audio)
   }
   return {
     play(t: BgmTest) {
