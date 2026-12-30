@@ -736,3 +736,20 @@ async fn close_misses_are_one_gap_and_gaps_follow_the_retention() {
     drop(conn);
     assert_eq!(gaps(&pool).await.unwrap(), found[1..]);
 }
+
+#[tokio::test]
+async fn a_stretch_of_the_log_is_counted_without_reading_its_messages() {
+    let pool = pool().await;
+    let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "EXPLAIN QUERY PLAN {COUNT_BETWEEN} WHERE sent_at >= 'a' AND sent_at < 'b'"
+    )))
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert!(
+        plan.iter().any(|step| step
+            .3
+            .contains("USING COVERING INDEX chat_messages_counting")),
+        "{plan:?}"
+    );
+}
