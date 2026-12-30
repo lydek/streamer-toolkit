@@ -302,7 +302,7 @@ onMounted(() => {
     turnedOn.path = ''
     return titleEl.value?.focus()
   }
-  const target = route.hash ? document.getElementById(decodeURIComponent(route.hash.slice(1))) : null
+  const target = route.hash ? document.getElementById(route.hash.slice(1)) : null
   const fromNav = navOpened.path === route.path
   navOpened.path = ''
   const kept = fromNav && document.activeElement !== document.body && document.activeElement?.isConnected

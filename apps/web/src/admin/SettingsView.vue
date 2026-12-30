@@ -125,7 +125,7 @@ const router = useRouter()
 const HEADINGS: Record<string, string> = { general: 'general', connections: 'twitch', console: 'console', features: 'features', profiles: 'profiles', hotkeys: 'hotkeys', backup: 'backup', about: 'about' }
 watch([section, () => route.hash], ([s, hash]) =>
   nextTick(() => {
-    const named = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
+    const named = hash ? document.getElementById(hash.slice(1)) : null
     // v-show hides the other sections with an inline display: none.
     const shown = named?.closest('section')?.style.display !== 'none' ? named : null
     ;(shown ?? document.getElementById(HEADINGS[s] ?? s))?.focus()

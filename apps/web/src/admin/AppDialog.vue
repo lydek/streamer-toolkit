@@ -18,7 +18,8 @@ let opened = 0
 /** Opens with an empty `returnValue`, and remembers what had focus to give it back on close. */
 function open() {
   opened++
-  opener = document.activeElement
+  // Opened again while open: the focus is inside the dialog, and closing still returns it to the first opener.
+  if (!el.value!.open) opener = document.activeElement
   el.value!.returnValue = ''
   el.value!.showModal()
   void nextTick(focusInside)

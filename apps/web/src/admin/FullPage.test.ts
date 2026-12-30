@@ -32,6 +32,12 @@ afterEach(() => {
 })
 
 describe('FullPage header', () => {
+  it('mounts on a hash that decodes to a lone %', async () => {
+    const router = testRouter()
+    await router.push('/#%25')
+    expect(() => mount(FullPage, { props: { title: '背景音樂' }, global: { plugins: [router, i18n, OpenVue] } })).not.toThrow()
+  })
+
   it('shows the tile icon, the status and where the overlay is in OBS, linking to the OBS sources page', async () => {
     const wrapper = page({ tile: 'bgm', status: '播放中：Lo-fi', overlay: 'bgm' })
     await flushPromises()
