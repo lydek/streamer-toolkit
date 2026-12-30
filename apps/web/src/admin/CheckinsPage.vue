@@ -167,7 +167,7 @@ import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Menu from 'openvue/menu'
 import { useToast } from 'openvue/usetoast'
-import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import ListBar from './ListBar.vue'
@@ -189,6 +189,7 @@ import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { latestOnly } from './latest'
 import { useLiveEvents } from './liveState'
 import { useSteadyRows } from './steadyRows'
+import { useThrottled } from './viewHelpers'
 import { WS_RETRY_MS } from '../overlay/socket'
 import limits from '../api/limits.json'
 
@@ -421,8 +422,12 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', refreshToday)
   document.removeEventListener('visibilitychange', refreshToday)
 })
+// Many check in at once as a stream starts: read again at most once a second, always after the last one.
+const changes = ref(0)
 useLiveEvents(WS_RETRY_MS, (msg) => {
-  if (!changesCheckins(msg)) return
+  if (changesCheckins(msg)) changes.value++
+})
+watch(useThrottled(() => changes.value, 1000), () => {
   void load()
   calendar.value?.refresh()
 })

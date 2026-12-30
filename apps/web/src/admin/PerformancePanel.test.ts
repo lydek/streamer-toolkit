@@ -100,3 +100,28 @@ it('stops reading once it is gone, also with both the first numbers and the next
   await vi.advanceTimersByTimeAsync(6000)
   expect(get).toHaveBeenCalledTimes(2)
 })
+
+it('reads nothing while the window is hidden', async () => {
+  vi.useFakeTimers()
+  const get = answer(sample(null))
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  mount(PerformancePanel, { global: { plugins: [i18n] } })
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(get).not.toHaveBeenCalled()
+  hidden.mockReturnValue(false)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(get).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the numbers on screen while the Host starts reading them again', async () => {
+  vi.useFakeTimers()
+  const get = answer(sample(null))
+  const wrapper = mount(PerformancePanel, { global: { plugins: [i18n] } })
+  await vi.advanceTimersByTimeAsync(0)
+  get.mockResolvedValue({ data: null, response: new Response(null, { status: 200 }) } as never)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).toContain('12.5%')
+  await vi.advanceTimersByTimeAsync(500)
+  expect(get).toHaveBeenCalledTimes(3)
+})

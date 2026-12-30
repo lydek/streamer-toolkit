@@ -227,8 +227,9 @@ const UNCATEGORISED = 'none'
 
 const { t } = useI18n()
 const toast = useToast()
-const songs = ref<Song[]>([])
-const categories = ref<Category[]>([])
+// Shallow: the list is only ever replaced, and searching a thousand songs through deep proxies is slow.
+const songs = shallowRef<Song[]>([])
+const categories = shallowRef<Category[]>([])
 const loadFailed = ref('')
 const loaded = ref(false)
 const busy = ref(false)

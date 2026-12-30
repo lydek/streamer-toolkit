@@ -63,6 +63,24 @@ async function page() {
   return w
 }
 
+it('does not poll while the window is hidden', async () => {
+  vi.useFakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  try {
+    await page()
+    const reads = () => client.GET.mock.calls.filter(([path]) => path === '/api/admin/hotkeys').length
+    const before = reads()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(reads()).toBe(before)
+    hidden.mockReturnValue(false)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(reads()).toBe(before + 1)
+  } finally {
+    hidden.mockRestore()
+    vi.useRealTimers()
+  }
+})
+
 const press = async (w: Awaited<ReturnType<typeof page>>, init: KeyboardEventInit) => {
   await w.get('#hk-capture').trigger('keydown', init)
 }
