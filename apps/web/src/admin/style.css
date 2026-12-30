@@ -1296,7 +1296,7 @@ dialog[tabindex='-1']:focus {
 }
 
 /* A page's sections one at a time (OpenVue Tabs, class page-sections): no box of their own, the panel starting a
-   little under the tab line, the tabs in the size of the page tabs above. */
+   little under the tab line, the tabs as the page tabs above (`.tab-row`). */
 .page-sections :is(.p-tablist, .p-tablist-content, .p-tablist-tab-list),
 .page-sections .p-tabpanels {
   background: none;
@@ -1306,8 +1306,25 @@ dialog[tabindex='-1']:focus {
   padding: 1rem 0 0;
 }
 
+.page-sections .p-tablist-tab-list {
+  gap: 0.25rem;
+  border-color: var(--p-surface-800);
+}
+
 .page-sections .p-tab {
+  padding: 0.5rem 0.875rem;
+  border-bottom: 3px solid transparent;
   font-size: 1rem;
+  font-weight: 400;
+  line-height: inherit;
+}
+
+.page-sections .p-tab-active {
+  font-weight: 600;
+}
+
+.page-sections .p-tablist-active-bar {
+  height: 3px;
 }
 
 /* A table whose columns have set widths (class fixed-cols) keeps them while its pages turn; a view too narrow for them
