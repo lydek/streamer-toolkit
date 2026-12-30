@@ -220,6 +220,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  /* A field scrolled or tabbed to stops clear of the sticky header and footer, not under them. */
+  scroll-padding-block: 4rem var(--drawer-end-h, 4rem);
 }
 
 /* The title and close button stay put while the drawer's content scrolls (it sits in the content's padding). */

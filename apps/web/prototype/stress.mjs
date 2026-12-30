@@ -74,7 +74,7 @@ const press = (route, size) => withPage(route, size, async ({ page, errors }) =>
   // The controls on screen as the flow starts, the last of them focused: where are they when it ends?
   await page.evaluate(([drawer, focused]) => {
     const inside = drawer ? ':is(aside.drawer-aside:not([hidden]), dialog.drawer-dialog[open])' : 'main'
-    const seen = [...document.querySelectorAll(`${inside} :is(button, a, input, select, [role=switch])`)].filter((e) => e.checkVisibility() && !e.disabled && e.getBoundingClientRect().top < innerHeight)
+    const seen = [...document.querySelectorAll(`${inside} :is(button, a, input, select, [role=switch])`)].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled && e.getBoundingClientRect().top < innerHeight)
     if (!seen.length) throw new Error('畫面上沒有任何按鈕或欄位')
     window.__seen = seen.map((el) => ({ el, y: el.getBoundingClientRect().y, name: el.getAttribute('aria-label') ?? el.textContent.trim() }))
     // Whose row a click on each row's button would reach.

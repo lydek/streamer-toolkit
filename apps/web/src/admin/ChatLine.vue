@@ -187,6 +187,12 @@ const ownBadge = computed(
   opacity: 0;
 }
 
+@media (pointer: coarse) {
+  .acts button {
+    width: 2.75rem;
+  }
+}
+
 /* The button that removes the message keeps 12px clear of the ones beside it. */
 .acts button.remove {
   margin-inline: 0.625rem;
