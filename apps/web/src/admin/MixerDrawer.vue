@@ -43,7 +43,6 @@ const meters = useMeters(computed(() => drawer.current.value === 'mixer' && obsR
 <style scoped>
 .mix-list {
   display: grid;
-  gap: 0.25rem;
   padding: 0;
   list-style: none;
 }
