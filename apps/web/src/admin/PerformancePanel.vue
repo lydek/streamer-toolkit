@@ -60,13 +60,16 @@ let loading = false
 let gone = false
 let first: ReturnType<typeof setTimeout> | undefined
 async function load() {
-  if (gone || loading) return
+  // A hidden window shows no numbers; the next tick after it is back reads them.
+  if (gone || loading || document.hidden) return
   loading = true
   try {
-    perf.value = await api(client.GET('/api/admin/performance'))
-    // The Host reads this computer's numbers only while the page is open; the first are there in a moment.
+    const next = await api(client.GET('/api/admin/performance'))
+    if (next) perf.value = next
+    // The Host reads this computer's numbers only while the page is open; the first, also after the window was hidden, are
+    // there in a moment.
     clearTimeout(first)
-    if (!perf.value && !gone) first = setTimeout(() => void load(), 500)
+    if (!next && !gone) first = setTimeout(() => void load(), 500)
   } catch {
     // The last numbers stay until the next sample.
   } finally {

@@ -107,7 +107,7 @@ watch(
     if (!shown) return
     void load().catch(() => {})
     void loadTargets()
-    timer = window.setInterval(() => void load().catch(() => {}), 2000)
+    timer = window.setInterval(() => document.hidden || void load().catch(() => {}), 2000)
   },
   { immediate: true },
 )

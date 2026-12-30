@@ -321,5 +321,15 @@ describe('CheckinsPage header', () => {
     socket.onmessage!({ data: JSON.stringify({ seq: 1, type: 'checkin.changed', payload: {} }) })
     await flushPromises()
     expect(wrapper.get('.page-header .status').text()).toBe(counts())
+
+    // A burst reads the list once more, after its last one.
+    vi.useFakeTimers()
+    const reads = () => client.GET.mock.calls.filter(([path]) => path === '/api/admin/checkin/viewers').length
+    const before = reads()
+    for (let seq = 2; seq < 32; seq++) socket.onmessage!({ data: JSON.stringify({ seq, type: 'checkin.changed', payload: {} }) })
+    count = 35
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(reads() - before).toBe(1)
+    expect(wrapper.get('.page-header .status').text()).toBe(counts())
   })
 })
