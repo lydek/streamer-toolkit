@@ -4,7 +4,7 @@ import type { components } from '../../../src/api/schema'
 
 const seconds: Record<string, components['schemas']['AlertSeconds']> = Object.fromEntries(
   Object.entries({
-    follow: 6, subscribe: 6, resubscribe: 9, gift: 6, cheer: 9, raid: null, hypetrain: 6, shared: 6, charity: 6,
+    follow: 6, subscribe: 6, resubscribe: 9, gift: 6, cheer: 9, raid: null, hypetrain: 6,
   }).map(([kind, s]) => [kind, { seconds: s, default_seconds: s ?? 9 }]),
 )
 

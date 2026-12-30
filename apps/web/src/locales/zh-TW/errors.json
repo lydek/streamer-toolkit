@@ -277,7 +277,7 @@
       "invalid_count": "一次可以送 1 到 20 則。",
       "invalid_name": "名稱最多 {max} 個字。",
       "invalid_alert": "模擬特效的內容格式不正確。",
-      "invalid_amount": "數量超出範圍：送禮訂閱 1 到 {giftMax} 份，其他 1 到 {amountMax}。",
+      "invalid_amount": "數量超出範圍：贈禮訂閱 1 到 {giftMax} 份，其他 1 到 {amountMax}。",
       "invalid_overlay": "沒有這個 Overlay 可以測試。",
       "feature_off": "計數器功能已關閉。"
     },
