@@ -67,7 +67,7 @@
       <section class="tbl-wrap" aria-labelledby="av-sets">
         <ShownList ref="shownSets" :items="list?.sets ?? []" head-class="tbl-top" :label="t('avatar.mic.searchSets')" :text="(s) => s.name">
         <template #head>
-          <h3 id="av-sets" class="tbl-head">{{ t('avatar.sets') }}</h3>
+          <h2 id="av-sets" class="tbl-head">{{ t('avatar.sets') }}</h2>
         </template>
         <template #default="{ items }">
         <LoadFailed v-if="setsFailed" :message="setsFailed" @retry="load" />

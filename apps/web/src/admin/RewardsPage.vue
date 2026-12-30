@@ -7,7 +7,7 @@
       <section class="tbl-wrap" aria-labelledby="rw-heading">
         <ShownList ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
         <template #head>
-          <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
+          <h2 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h2>
           <span v-if="full" class="sub">{{ t('rewards.full', { max: limits.rewards.maxRewards }) }}</span>
         </template>
         <template #action>

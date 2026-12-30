@@ -4,7 +4,7 @@
     <div class="tbl-wrap">
       <ShownList ref="found" skip :items="list ?? []" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
       <template #head>
-        <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
+        <h2 class="tbl-head">{{ t('viewers.groups.name') }}</h2>
       </template>
       <template #action>
         <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="found?.reveal(), open()" />

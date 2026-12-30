@@ -106,7 +106,7 @@
         <template #foot>
           <section class="pack-sec" aria-labelledby="cs-packs-heading">
             <div class="pack-head">
-              <h3 id="cs-packs-heading">{{ t('cardStyle.packs.heading') }}</h3>
+              <h2 id="cs-packs-heading">{{ t('cardStyle.packs.heading') }}</h2>
               <span class="muted">{{ t('cardStyle.packs.sandboxNote') }}</span>
               <div class="pack-actions">
                 <Button :label="t('cardStyle.packs.help')" icon="pi pi-book" text @click="help!.open()" />
@@ -426,7 +426,7 @@ void load()
   gap: 0.5rem 0.75rem;
 }
 
-.pack-head h3 {
+.pack-head h2 {
   margin: 0;
   font-size: 1rem;
 }

@@ -42,7 +42,7 @@
       <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <p v-else-if="!clips">{{ t('app.loading') }}</p>
       <section v-if="clips" class="tbl-wrap now" aria-labelledby="so-player">
-        <h3 id="so-player" class="sr-only">{{ t('shoutouts.player') }}</h3>
+        <h2 id="so-player" class="sr-only">{{ t('shoutouts.player') }}</h2>
         <div class="player">
           <span class="cover kind-icon" aria-hidden="true"><i class="pi pi-video"></i></span>
           <!-- Clip titles and channel names are Twitch text: text interpolation only. -->
@@ -70,7 +70,7 @@
           <section v-if="clips" aria-labelledby="so-queue">
             <ShownList more :items="queued" head-class="sec-head" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
             <template #head>
-              <h3 id="so-queue" class="sr-only">{{ t('shoutouts.queueHeading') }} <span class="count">{{ clips.queue.length }}</span></h3>
+              <h2 id="so-queue" class="sr-only">{{ t('shoutouts.queueHeading') }} <span class="count">{{ clips.queue.length }}</span></h2>
             </template>
             <template v-if="clips.queue.length" #action>
               <Button :label="t('shoutouts.clear')" text size="small" @click="clear" />
@@ -106,7 +106,7 @@
         <TabPanel value="history">
           <section aria-labelledby="so-history">
             <ShownList :items="past" head-class="sec-head" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
-            <template #head><h3 id="so-history" class="sr-only">{{ t('shoutouts.history') }}</h3></template>
+            <template #head><h2 id="so-history" class="sr-only">{{ t('shoutouts.history') }}</h2></template>
             <template #default="{ items }">
             <div class="tbl-wrap">
             <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
@@ -609,7 +609,7 @@ void loadHistory()
   margin-bottom: 0.75rem;
 }
 
-:deep(.sec-head) h3 {
+:deep(.sec-head) h2 {
   margin: 0;
   font-size: 1.125rem;
 }

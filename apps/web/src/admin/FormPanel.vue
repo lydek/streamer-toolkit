@@ -3,7 +3,7 @@
   <section class="form-panel" :class="{ fit }" :aria-labelledby="heading ? id : undefined">
     <slot name="head" />
     <div v-if="heading" class="panel-top">
-      <h3 :id="id" class="panel-head">{{ heading }}</h3>
+      <component :is="top ? 'h2' : 'h3'" :id="id" class="panel-head">{{ heading }}</component>
       <!-- A short state at the far end of the heading line. -->
       <slot name="aside" />
     </div>
@@ -17,6 +17,8 @@ import { useId } from 'vue'
 
 defineProps<{
   heading?: string
+  /** Directly under the page title, so an `h2`: no section heading stands between them. */
+  top?: boolean
   /** A card of short label + control rows on its own: it ends at 36rem instead of spreading the controls across the
    * page (prototype `.card.fit`). Not for a panel beside a preview, which fills its column. */
   fit?: boolean

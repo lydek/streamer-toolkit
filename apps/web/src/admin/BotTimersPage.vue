@@ -6,7 +6,7 @@
       <section class="tbl-wrap" aria-labelledby="bot-timers">
         <ShownList ref="found" skip :items="timers" head-class="tbl-top" :label="t('shownList.search.timers')" :text="(tm) => `${tm.name} ${tm.message}`">
         <template #head>
-          <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
+          <h2 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h2>
         </template>
         <template #action>
           <Button ref="addButton" :label="t('bot.timers.add')" icon="pi pi-plus" :disabled="timers.length >= limits.bot.timersMax" @click="found?.reveal(), edit()" />

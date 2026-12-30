@@ -10,9 +10,9 @@
     <div v-else class="credits">
       <div class="kinds">
         <section v-for="k in KINDS" :key="k" class="tbl-wrap" :aria-labelledby="`credits-${k}`">
-          <h3 :id="`credits-${k}`" class="tbl-head">
+          <h2 :id="`credits-${k}`" class="tbl-head">
             {{ t(`credits.kinds.${k}`) }} <span v-if="credits?.[k].length" class="count">{{ credits[k].length }}</span>
-          </h3>
+          </h2>
           <p v-if="credits?.[k].length" class="names">{{ names(k) }}</p>
           <div v-else class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('credits.none') }}</b></div>
         </section>

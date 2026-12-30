@@ -14,7 +14,7 @@
     <section class="tbl-wrap" aria-labelledby="booth-queue">
       <ShownList more head-class="tbl-top" :items="upcoming" :label="t('singingBooth.search')" :text="(r) => `${r.title} ${r.artist ?? ''}`">
       <template #head>
-        <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span v-if="loaded" class="count">{{ upcoming.length }}</span></h3>
+        <h2 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span v-if="loaded" class="count">{{ upcoming.length }}</span></h2>
       </template>
       <template #default="{ items }">
       <div v-if="loaded && !upcoming.length" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('songs.emptyQueue') }}</b></div>

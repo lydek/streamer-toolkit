@@ -74,7 +74,7 @@
         <TabPanel value="templates">
           <div class="stream-info">
             <section class="tbl-wrap" aria-labelledby="si-templates">
-              <h3 id="si-templates" class="sr-only">{{ t('streamInfo.templates.heading') }}</h3>
+              <h2 id="si-templates" class="sr-only">{{ t('streamInfo.templates.heading') }}</h2>
               <table v-if="templates" class="table fixed-cols">
                 <thead>
                   <tr>
