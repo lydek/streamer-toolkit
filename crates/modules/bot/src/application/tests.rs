@@ -570,6 +570,39 @@ async fn a_first_chat_is_greeted_when_its_mark_comes_but_never_the_streamer() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_first_chat_mark_finds_only_the_last_five_minutes_and_five_hundred_messages() {
+    let chat = |b: &Bot, id: &str| {
+        b.service
+            .receive_chat(&message(id, "7", "大家好", vec![]), Source::Twitch);
+    };
+    // Too old, with far fewer than the most kept.
+    let b = bot(&[]);
+    b.service.greetings.write().unwrap().first_chat.enabled = true;
+    chat(&b, "old");
+    tokio::time::advance(RECENT_KEEP).await;
+    chat(&b, "new");
+    b.service.receive_first_chat("old");
+    settle().await;
+    assert!(posted(&b).is_empty());
+    b.service.receive_first_chat("new");
+    settle().await;
+    assert_eq!(posted(&b).len(), 1);
+
+    // One more than the most kept, all just now.
+    let b = bot(&[]);
+    b.service.greetings.write().unwrap().first_chat.enabled = true;
+    for i in 0..=RECENT_MAX {
+        chat(&b, &format!("m{i}"));
+    }
+    b.service.receive_first_chat("m0");
+    settle().await;
+    assert!(posted(&b).is_empty());
+    b.service.receive_first_chat("m1");
+    settle().await;
+    assert_eq!(posted(&b).len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_returning_viewer_is_tagged_once_per_stream_after_the_set_days() {
     let b = bot(&[]);
     let days_ago = |d: i64| Some(Timestamp::now() - time::days(d) - SignedDuration::from_hours(1));
