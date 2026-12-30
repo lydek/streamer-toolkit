@@ -232,6 +232,17 @@ it('shows redemptions and subs, cheers and raids among the chat by time, and the
   expect(texts().some((t) => t.includes('喝水提醒'))).toBe(false)
 })
 
+it('takes its own events once, in seq order, as chat events are', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  socket.send({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [] } })
+  const redemption = item(2, '2026-12-01T10:00:00Z', { kind: 'redemption', userName: '貓', rewardTitle: '喝水' })
+  socket.send(redemption)
+  socket.send(redemption)
+  await flushPromises()
+  expect(w.findAll('li')).toHaveLength(1)
+})
+
 it('shows the connection state below the chat, where lines that do not fit cannot push it out', async () => {
   const w = mount(ChatWindow, { global: { plugins: [i18n] } })
   const socket = FakeSocket.last

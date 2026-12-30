@@ -130,7 +130,9 @@ function receive(msg: Incoming) {
     // Images that fail again put their own names back.
     if (failed.size > FAILED_MAX) failed.clear()
   }
-  state.value = apply(state.value, msg)
+  const next = apply(state.value, msg)
+  // `apply` only counts chat events; this window's own must not be taken twice either.
+  state.value = msg.type !== 'snapshot' && msg.seq > next.lastSeq ? { ...next, lastSeq: msg.seq } : next
   if (look.value.show.badges) readBadges(state.value.messages)
 }
 

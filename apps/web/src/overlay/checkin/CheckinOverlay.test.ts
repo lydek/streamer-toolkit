@@ -8,10 +8,11 @@ import { twitchImage } from './checkin'
 
 const played = vi.hoisted(() => [] as [string, number][])
 const timelines = vi.hoisted(() => [] as unknown[][])
+const silenced = vi.hoisted(() => vi.fn())
 vi.mock('../sound', () => ({
   playSound: (url: string, volume: number) => played.push([url, volume]),
   playTimeline: (points: unknown[]) => timelines.push(points),
-  stopSounds: () => {},
+  stopSounds: silenced,
 }))
 
 const AVATAR = 'https://static-cdn.jtvnw.net/jtv_user_pictures/x-profile_image-300x300.png'
@@ -263,6 +264,12 @@ describe('CheckinOverlay', () => {
     await flushPromises()
     expect(played).toEqual([])
     expect(vi.getTimerCount(), 'no hide timer armed').toBe(0)
+  })
+
+  it('stops its sounds when unmounted', () => {
+    silenced.mockClear()
+    mount(CheckinOverlay, { global: { plugins: [i18n] } }).unmount()
+    expect(silenced).toHaveBeenCalled()
   })
 
   it('takes the card away at once on 隱藏畫面卡片', async () => {

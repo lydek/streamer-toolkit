@@ -40,6 +40,7 @@ function fakeAudio() {
     pause: vi.fn(function (this: { paused: boolean }) {
       this.paused = true
     }),
+    load: vi.fn(),
   }
 }
 
@@ -92,6 +93,7 @@ describe('follow', () => {
     expect(audio.paused).toBe(true)
     follow(a, status({ state: 'stopped', track: null, positionMs: 0 }), AT)
     expect(audio.getAttribute('src')).toBeNull()
+    expect(audio.load, 'the loaded track is let go').toHaveBeenCalled()
     vi.useRealTimers()
   })
 })
@@ -114,6 +116,7 @@ describe('testPlayer', () => {
     expect(own.paused).toBe(false)
     vi.advanceTimersByTime(1000)
     expect([own.paused, own.getAttribute('src')]).toEqual([true, null])
+    expect(own.load).toHaveBeenCalled()
     // The player's own audio was never touched.
     expect([real.paused, real.currentTime]).toEqual([true, 10])
     vi.useRealTimers()
