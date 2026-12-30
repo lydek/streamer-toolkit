@@ -10,7 +10,7 @@
       </p>
       <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <div class="head">
-        <h3 id="modes-heading" class="sr-only">{{ t('pages.modes.name') }}</h3>
+        <h2 id="modes-heading" class="sr-only">{{ t('pages.modes.name') }}</h2>
         <!-- A disabled button gets no pointer events, so the reason is on its wrapper. -->
         <span :title="full ? t('modes.full', { max: MAX_MODES }) : undefined">
           <Button :label="t('modes.fromObs')" icon="pi pi-camera" severity="secondary" :disabled="!connected || full || !loaded" @click="dialog?.open('obs')" />

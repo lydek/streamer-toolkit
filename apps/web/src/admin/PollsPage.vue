@@ -9,7 +9,7 @@
           <div class="tbl-top">
             <div class="title">
               <div>
-                <h3 id="polls-poll" class="tbl-head" tabindex="-1">{{ t('polls.kinds.poll') }}</h3>
+                <h2 id="polls-poll" class="tbl-head" tabindex="-1">{{ t('polls.kinds.poll') }}</h2>
                 <span v-if="poll" class="sub" data-poll-state>
                   <span v-if="poll.status === 'active'" class="live-dot" aria-hidden="true"></span>{{ pollState }}
                 </span>
@@ -32,7 +32,7 @@
           <div class="tbl-top">
             <div class="title">
               <div>
-                <h3 id="polls-prediction" class="tbl-head" tabindex="-1">{{ t('polls.kinds.prediction') }}</h3>
+                <h2 id="polls-prediction" class="tbl-head" tabindex="-1">{{ t('polls.kinds.prediction') }}</h2>
                 <span v-if="prediction" class="sub" data-prediction-state>
                   <span v-if="prediction.status === 'active'" class="live-dot" aria-hidden="true"></span>{{ predictionState }}
                 </span>
@@ -77,7 +77,7 @@
         </section>
       </div>
 
-      <FormPanel data-fields class="new" :heading="t('polls.new')">
+      <FormPanel top data-fields class="new" :heading="t('polls.new')">
         <template #aside>
           <SelectButton
             v-model="kind"
@@ -138,7 +138,7 @@
       <section v-if="kind === 'poll'" class="tbl-wrap" aria-labelledby="polls-saved">
         <ShownList ref="savedList" head-class="tbl-top" :items="templates ?? []" :label="t('polls.searchSaved')" :text="savedText">
           <template #head>
-            <h3 id="polls-saved" class="tbl-head" tabindex="-1">{{ t('polls.saved') }}</h3>
+            <h2 id="polls-saved" class="tbl-head" tabindex="-1">{{ t('polls.saved') }}</h2>
           </template>
           <template #default="{ items: shownTemplates }">
         <LoadFailed v-if="templatesFailed" :message="templatesFailed" @retry="reloadTemplates" />

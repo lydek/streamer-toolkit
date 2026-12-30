@@ -8,7 +8,7 @@
             <div class="app-head">
               <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-box"></i></span>
               <div>
-                <h3 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h3>
+                <h2 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h2>
                 <span class="sub copyable">
                   <span class="dot" :class="{ on: status?.connected }" aria-hidden="true"></span>
                   {{ status?.connected ? t('avatar.connected', { url: `ws://${status.address}/vtplus` }) : t('avatar.notConnected') }}
@@ -34,7 +34,7 @@
           <div class="tbl-top">
             <div class="app-head">
               <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-video"></i></span>
-              <h3 id="av-vseeface" class="tbl-head">{{ t('avatar.apps.vseeface') }}</h3>
+              <h2 id="av-vseeface" class="tbl-head">{{ t('avatar.apps.vseeface') }}</h2>
             </div>
             <Button :label="t('avatar.setup')" severity="secondary" size="small" disabled />
           </div>
@@ -42,7 +42,7 @@
       </div>
 
       <section aria-labelledby="av-faces">
-        <h3 id="av-faces" class="tbl-head">{{ t('avatar.faces') }}</h3>
+        <h2 id="av-faces" class="tbl-head">{{ t('avatar.faces') }}</h2>
         <div class="faces">
           <button v-for="f in FACES" :key="f" type="button" :title="FACE_NAMES[f]" :aria-pressed="status?.expression === f" :disabled="!status?.connected" @click="express(f)">
             <i :class="FACE_ICONS[f]" aria-hidden="true"></i>{{ t(`avatar.face.${f}`) }}
@@ -53,7 +53,7 @@
       <section aria-labelledby="av-interactions">
         <ShownList ref="found" skip :items="interactions" head-class="sec-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
         <template #head>
-          <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
+          <h2 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h2>
         </template>
         <template #action>
           <Button ref="addButton" :label="t('avatar.add')" icon="pi pi-plus" @click="found?.reveal(), dialog?.open()" />
@@ -241,7 +241,7 @@ async function stop(i: Interaction) {
   min-width: 0;
 }
 
-.app-head h3 {
+.app-head h2 {
   margin: 0;
   padding: 0;
 }

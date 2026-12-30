@@ -14,7 +14,7 @@
       <section v-if="part === 'mine'" class="tbl-wrap" aria-labelledby="bot-commands">
         <ShownList ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${[c.reply, ...c.more].join(' ')}`">
         <template #head>
-          <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
+          <h2 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h2>
         </template>
         <template #action>
           <VarHelp id="page-var-help" />

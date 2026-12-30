@@ -7,7 +7,7 @@
           <div class="veado">
             <span class="badge kind-icon" aria-hidden="true"><i class="pi pi-user"></i></span>
             <div>
-              <h3 id="av-veado">veadotube mini</h3>
+              <h2 id="av-veado">veadotube mini</h2>
               <span class="muted"><span class="dot" aria-hidden="true"></span>{{ t('avatar.outfits.connected') }}</span>
             </div>
           </div>
@@ -78,7 +78,7 @@ if (import.meta.env.DEV) {
   padding: 0.75rem 1rem;
 }
 
-.veado h3 {
+.veado h2 {
   margin: 0;
   font-size: 1.0625rem;
 }

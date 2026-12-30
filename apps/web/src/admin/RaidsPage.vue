@@ -5,7 +5,7 @@
   <FullPage :status="t('raids.summary')" :also="{ scopes: [SCOPES.chatWrite], name: t('raids.beforeItems.announce') }">
     <div class="raids">
       <div class="split">
-        <FormPanel :heading="t('raids.to')" data-fields>
+        <FormPanel :heading="t('raids.to')" top data-fields>
           <FormRow :label="t('raids.channel')" input-id="raid-channel">
             <InputText
               id="raid-channel"
@@ -56,7 +56,7 @@
         <section class="tbl-wrap" aria-labelledby="raid-random">
           <ShownList head-class="tbl-top" :items="live?.channels ?? []" :label="t('raids.search')" :text="(c) => `${c.display_name} ${c.category ?? ''}`">
           <template #head>
-            <h3 id="raid-random" class="tbl-head">{{ t('raids.random') }}</h3>
+            <h2 id="raid-random" class="tbl-head">{{ t('raids.random') }}</h2>
           </template>
           <template #action>
             <Button :label="t('raids.pick')" icon="pi pi-sync" severity="secondary" :disabled="!canFollow || drawing" @click="pick" />
