@@ -169,8 +169,16 @@ async function setVolume(next: NonNullable<typeof pending>, send: (body: Change)
    wide enough: all on one line. */
 .mix-row {
   container-type: inline-size;
-  padding: 0 0.5rem;
-  border-radius: 6px;
+  padding: 0.375rem 0.5rem;
+}
+
+/* The controls all look alike: a line between the rows, and the row in use tinted, lead the eye from the name across. */
+.mix-row + .mix-row {
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.mix-row:is(:hover, :focus-within) {
+  background: var(--p-surface-800);
 }
 
 /* The chosen mic is muted: the whole row says so. */

@@ -33,7 +33,7 @@
       </div>
       <ShownList skip pin :items="sections.on" :beside="sections.off" :label="t('mixer.search')" :text="(i) => i.name">
         <template #head>
-          <h2>{{ t('mixer.inScene', { scene }) }}</h2>
+          <h2 :title="scene">{{ t('mixer.inScene', { scene }) }}</h2>
         </template>
         <template #default="{ items, matched, beside }">
           <p v-if="!sections.on.length" class="muted">{{ t('mixer.none') }}</p>
@@ -121,7 +121,7 @@ const pickOptions = computed(() => {
 }
 
 .mix-head {
-  max-width: 100%;
+  align-self: stretch;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -144,17 +144,36 @@ const pickOptions = computed(() => {
   font-size: 0.8125rem;
 }
 
-/* A long scene or input name is cut short in its box instead of widening the page. */
+/* One width whatever is picked, so nothing beside it moves; a long scene or input name is cut short in its box. */
 .mix-head :deep(.p-select) {
+  width: min(16rem, 100%);
   min-width: 0;
 }
+
+.mix-page :deep(.shown-head) {
+  align-self: stretch;
+}
+
+/* Its basis is not the scene's name: a longer one is cut short rather than push the search under it. */
+.mix-page h2 {
+  flex: 1 1 11rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Less than elsewhere: with the heading it then fits one line on every page wide enough to pin that line. */
+.mix-page :deep(.shown-search) {
+  flex-basis: 11rem;
+}
+
 .mix-off {
   align-self: stretch;
 }
 
 .mix-list {
   display: grid;
-  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
