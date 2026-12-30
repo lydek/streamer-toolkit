@@ -45,12 +45,10 @@
       "follow": "追隨",
       "subscribe": "新訂閱",
       "resubscribe": "續訂",
-      "gift": "送禮訂閱",
+      "gift": "贈禮訂閱",
       "cheer": "小奇點",
       "raid": "揪團",
-      "hypetrain": "熱力列車",
-      "shared": "共享聊天",
-      "charity": "慈善捐款"
+      "hypetrain": "發燒列車"
     },
     "amount": {
       "resubscribe": "訂閱月數",
@@ -98,7 +96,7 @@
     },
     "leaderboard": {
       "bits": "小奇點",
-      "gifts": "送禮訂閱",
+      "gifts": "贈禮訂閱",
       "chat": "聊天最活躍",
       "checkins": "打卡"
     },

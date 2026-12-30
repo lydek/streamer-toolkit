@@ -33,7 +33,7 @@ let slots: Record<string, string | string[]> = {
 }
 let volume = 80
 // What each built-in sound plays at; the alert and check-in pages show it.
-const builtInVolumes = Object.fromEntries(['follow', 'subscribe', 'resubscribe', 'gift', 'cheer', 'raid', 'hypetrain', 'shared', 'charity'].map((k) => [`alert.${k}`, 60]).concat([['checkin', 60], ['checkin.full', 60]]))
+const builtInVolumes = Object.fromEntries(['follow', 'subscribe', 'resubscribe', 'gift', 'cheer', 'raid', 'hypetrain'].map((k) => [`alert.${k}`, 60]).concat([['checkin', 60], ['checkin.full', 60]]))
 let nextId = 0
 let nextCombo = 0
 

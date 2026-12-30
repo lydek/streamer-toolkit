@@ -34,7 +34,7 @@
       "redemption": "兌換"
     },
     "tier": "Tier {tier}",
-    "gifted": "送禮訂閱 · Tier {tier}",
+    "gifted": "贈禮訂閱 · Tier {tier}",
     "months": "{n} 個月",
     "bits": "{n} 小奇點",
     "raiders": "{n} 人",

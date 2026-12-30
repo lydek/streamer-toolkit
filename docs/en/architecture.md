@@ -1,4 +1,4 @@
-<!-- source: docs/architecture.md source-sha256: d245f0c23f0271cf531a79e2a3e1a03975ab9bf188671e9dac5a30c5aa970f65 -->
+<!-- source: docs/architecture.md source-sha256: 9a9fb46f7a8cdca4af5ea2c8905930ec6e1a0b821cef8061d476d2868cbdef4e -->
 [繁體中文](../architecture.md) | **English**
 
 # Architecture

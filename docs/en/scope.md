@@ -1,4 +1,4 @@
-<!-- source: docs/scope.md source-sha256: 279290bf96ee1f784defc5443dbc73be1297550e3360562ba72621643b7432fa -->
+<!-- source: docs/scope.md source-sha256: 2fd24ee0e1d6dcf9bf31a28c66d317fd121a0eff93b28caee32aefc9d51c38a1 -->
 [繁體中文](../scope.md) | **English**
 
 # Scope

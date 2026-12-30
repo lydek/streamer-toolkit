@@ -26,7 +26,7 @@ export const testMusic = () => api(client.POST('/api/admin/music/player/test'))
 export const testSound = (id: string) => api(client.POST('/api/admin/sounds/{id}/play', { params: { path: { id } } }))
 
 /** Alert kinds drawn ahead of the Host, which can neither play nor save them yet: dev mode only. Told apart with `isUnbuiltKind`. */
-export const unbuiltKinds = () => (showUnbuilt() ? ['hypetrain', 'shared', 'charity'] : []) as string[] as Schemas['AlertKindName'][]
+export const unbuiltKinds = () => (showUnbuilt() ? ['hypetrain'] : []) as string[] as Schemas['AlertKindName'][]
 export const isUnbuiltKind = (kind: Schemas['AlertKindName']) => unbuiltKinds().includes(kind)
 
 /** The amount each alert kind is simulated with in the dialog (months, gifts, bits, raiders). */

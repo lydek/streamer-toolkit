@@ -58,8 +58,7 @@ import { isUnbuiltKind, simulateAlert, unbuiltKinds } from './simulate'
 defineProps<{ title: string }>()
 const { t } = useI18n()
 const { busy, run, notify } = useHomeDrawer()
-// The design does not offer 共享聊天 here.
-const KINDS = [...ALERT_KINDS, ...unbuiltKinds().filter((k) => (k as string) !== 'shared')]
+const KINDS = [...ALERT_KINDS, ...unbuiltKinds()]
 // The kinds that take an amount.
 const AMOUNT_MAX: Partial<Record<AlertKind, number>> = {
   resubscribe: limits.simulate.amountMax,
