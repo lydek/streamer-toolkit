@@ -376,7 +376,7 @@
       "invalid": "連接埠必須介於 {min} 到 {max}。",
       "in_use": "這個連接埠也被佔用了，請換一個。",
       "bind_failed": "無法使用這個連接埠，請檢視記錄檔。",
-      "start_failed": "無法啟動 Host，請檢視記錄檔。"
+      "start_failed": "無法開啟管理視窗，請檢視記錄檔。"
     },
     "sound": {
       "unsupported_type": "只能匯入 MP3、WAV、OGG 檔。",
