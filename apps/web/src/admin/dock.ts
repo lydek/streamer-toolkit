@@ -64,9 +64,16 @@ export const setDocked = (docked: boolean) => {
 
 export const clampWidth = (w: number) => Math.round(Math.min(DOCK_MAX, Math.max(DOCK_MIN, w)))
 
-/** Saves the docked state; the caller reports a failure. */
-export const saveDock = () =>
-  api(client.PUT('/api/admin/chat-dock', { body: { open: state.open, width: state.width, side: state.side } }))
+let saving: Promise<unknown> = Promise.resolve()
+/**
+ * Saves the docked state; the caller reports a failure. One write at a time, each sending the panel as it is then: an
+ * earlier one can never land after a later one.
+ */
+export function saveDock() {
+  const done = saving.then(() => api(client.PUT('/api/admin/chat-dock', { body: { open: state.open, width: state.width, side: state.side } })))
+  saving = done.catch(() => {})
+  return done
+}
 
 /** Moves the panel to `side` and saves; a failed save puts the old side back and throws, for the caller to report. */
 export async function setSide(side: Schemas['DockSide']) {

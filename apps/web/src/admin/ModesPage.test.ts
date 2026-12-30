@@ -132,6 +132,22 @@ const submit = async (w: VueWrapper) => {
 }
 
 describe('模式', () => {
+  it('does not let a late 擷取 overwrite a mode opened for editing meanwhile', async () => {
+    saved = [mode()]
+    let mic = () => {}
+    const answer = client.GET.getMockImplementation()!
+    client.GET.mockImplementation((path: string) =>
+      path === '/api/admin/mixer/mic' ? new Promise((done) => (mic = () => done(ok({ input: 'Mic' })))) : answer(path),
+    )
+    const w = await page()
+    await button(w, t('modes.fromObs')).trigger('click')
+    const late = mic
+    await button(w, t('modes.edit')).trigger('click')
+    late()
+    await flushPromises()
+    expect((w.get('#mode-name').element as HTMLInputElement).value).toBe('Singing')
+  })
+
   it('starts empty and saves only what was chosen', async () => {
     const w = await page()
     expect(w.get('.tbl-wrap > .empty').text(), 'on a card, as every empty list').toBe(t('modes.empty'))
