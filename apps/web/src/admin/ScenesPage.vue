@@ -51,7 +51,7 @@
       <!-- In studio mode everything here edits the preview scene; otherwise the scene on air. -->
       <section v-if="current" class="stack pane" aria-labelledby="scene-items">
         <div class="items-head">
-          <h2 id="scene-items">{{ t('scene.items', { scene: current.name }) }}</h2>
+          <h2 id="scene-items" :title="current.name">{{ t('scene.items', { scene: current.name }) }}</h2>
           <span class="stag" :class="editingPreview ? 'preview' : 'live'">{{ t(editingPreview ? 'scene.preview' : 'scene.onAir') }}</span>
           <span v-if="current.items.length" id="scene-order" class="muted order">{{ t('scene.order') }}</span>
           <div class="add">
@@ -617,7 +617,7 @@ main.scenes-page {
 }
 
 .grip {
-  width: 2.5rem;
+  width: 1.75rem;
   padding-inline: 0.25rem;
   color: var(--p-text-muted-color);
   cursor: grab;
@@ -639,8 +639,44 @@ main.scenes-page {
   gap: 0.25rem 0.75rem;
 }
 
+/* The heading's lines never depend on how long the scene's name is: it is cut short instead. */
 .items-head h2 {
+  max-width: calc(100% - 5rem);
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.items-head .stag,
+.items-head .order {
+  flex: none;
+}
+
+@container view (min-width: 45.0625rem) {
+  .items-head {
+    flex-wrap: nowrap;
+  }
+
+  /* The name gives way, not the button. */
+  .items-head .add {
+    flex: none;
+    max-width: 50%;
+  }
+}
+
+/* Name and state on the first line, the rest under them. */
+@container view (max-width: 45rem) {
+  .items-head::before {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .items-head > :is(.order, .add) {
+    order: 2;
+  }
 }
 
 .items-head .order {
@@ -870,6 +906,8 @@ tr.faded > * {
 
   tbody tr[data-item] > .grip {
     flex-basis: auto;
+    width: 1.25rem;
+    padding: 0;
     order: 1;
   }
 
@@ -942,7 +980,7 @@ tr.faded > * {
 
   tbody tr[data-item] > .kind-cell {
     order: 5;
-    margin-left: 2rem;
+    margin-left: 1.75rem;
     color: var(--p-text-muted-color);
     font-size: 0.75rem;
   }
