@@ -39,6 +39,8 @@
         option-value="value"
         :aria-label="t('pager.jump')"
         append-to="self"
+        :filter="pageOptions.length > 50"
+        :filter-fields="['number']"
         data-page-jump
         @update:model-value="(n: number) => change('page', n)"
       />
@@ -75,8 +77,9 @@ const root = ref<HTMLElement>()
 const paged = computed(() => props.total > props.sizes[0]!)
 const pages = computed(() => Math.max(1, Math.ceil(props.total / props.size)))
 const sizeOptions = computed(() => props.sizes.map((value) => ({ value, label: t('pager.rows', { n: value }) })))
+// Typed into the list's filter: the page's own number. The label also holds the number of pages, on every line.
 const pageOptions = computed(() =>
-  Array.from({ length: pages.value }, (_, value) => ({ value, label: t('redemption.page', { page: value + 1, pages: pages.value }) })),
+  Array.from({ length: pages.value }, (_, value) => ({ value, number: value + 1, label: t('redemption.page', { page: value + 1, pages: pages.value }) })),
 )
 
 // Whatever changes the rows shown also keeps their first row clear of the pinned bar.

@@ -82,10 +82,14 @@ test('the lists scroll inside a card as tall as the rules, and a word just added
   })
   await page.goto('/admin/chat-filter')
   const box = page.locator('.list-box[data-list="terms"]')
-  await expect(box.locator('tr[data-item]')).toHaveCount(60)
+  // One page of the list; the pager's largest page is taller than the card.
+  await expect(box.locator('tr[data-item]')).toHaveCount(10)
+  await page.locator('.lists [data-page-size]').click()
+  await page.getByRole('option', { name: zh.pager.rows.replace('{n}', '50') }).click()
+  await expect(box.locator('tr[data-item]')).toHaveCount(50)
   const heights = await page.evaluate(() => ['.split > :first-child', '.lists'].map((s) => document.querySelector(s)!.getBoundingClientRect().height))
   expect(Math.abs(heights[0]! - heights[1]!)).toBeLessThanOrEqual(1)
-  await expect(box.locator('tr[data-item="word59"]')).not.toBeInViewport()
+  await expect(box.locator('tr[data-item="word49"]')).not.toBeInViewport()
 
   await page.getByRole('textbox', { name: zh.chatFilter.addTerm }).fill('newest')
   await page.keyboard.press('Enter')

@@ -104,6 +104,26 @@ describe('聊天過濾', () => {
     w.unmount()
   })
 
+  it('draws a long list a page at a time, each from its first row, and turns to the entry just added', async () => {
+    const terms = Array.from({ length: 25 }, (_, i) => `word${i}`)
+    client.GET.mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? { ...saved(), blocked_terms: terms } : path === '/api/admin/chat-filter/actions' ? record : []))
+    const scrollTo = vi.fn()
+    Element.prototype.scrollTo = scrollTo
+    const w = await page()
+    const rows = () => w.findAll('[data-list="terms"] tr[data-item]').map((r) => r.attributes('data-item'))
+    expect(rows()).toEqual(terms.slice(0, 10))
+    scrollTo.mockClear()
+    await w.get('[data-page="1"]').trigger('click')
+    expect(rows()).toEqual(terms.slice(10, 20))
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 })
+    await w.get('[data-page="-1"]').trigger('click')
+    await w.get('[data-add="terms"]').setValue('newest')
+    await w.get('.cf-add').trigger('submit')
+    await flushPromises()
+    expect(rows()).toEqual([...terms.slice(20), 'newest'])
+    w.unmount()
+  })
+
   it('saves a switch at once, and adds and removes list entries', async () => {
     const w = await page()
     await w.get('[data-rule="links"] [role="switch"]').trigger('change')
