@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoggedChat } from './chatLog'
-import { DOCK_FILTERS, type Entry, LOG_FILTERS, type LogEvent, entryKeys, filterEntries, merge } from './chatLogView'
+import { DOCK_FILTERS, type Entry, LOG_FILTERS, type LogEvent, entryKey, filterEntries, merge } from './chatLogView'
 
 // The Host's list (crates/host/src/leaderboard.rs), in part.
 const BOTS: ReadonlySet<string> = new Set(['nightbot', 'streamelements'])
@@ -72,10 +72,10 @@ describe('entry keys', () => {
     const at = '2026-11-19T10:00:00Z'
     // Alike but for their IDs; an event may share its ID with a message.
     const events = ['r1', 'r2', 'old'].map((id) => ({ ...event('raid', at), id }))
-    const before = entryKeys(merge([msg('old', '2026-11-19T09:00:00Z')], events))
+    const before = merge([msg('old', '2026-11-19T09:00:00Z')], events).map(entryKey)
     expect(before).toEqual(['old', 'event|r1', 'event|r2', 'event|old'])
     // The oldest message and event trimmed and a new one in: the other events' keys stay.
-    const after = entryKeys(merge([msg('new', '2026-11-19T11:00:00Z')], events.slice(1)))
+    const after = merge([msg('new', '2026-11-19T11:00:00Z')], events.slice(1)).map(entryKey)
     expect(after).toEqual(['event|r2', 'event|old', 'new'])
   })
 })

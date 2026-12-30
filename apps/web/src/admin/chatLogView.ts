@@ -120,8 +120,8 @@ export function filterEntries(
   })
 }
 
-/** A key per entry that stays with it as lines come and go: its ID, apart for messages and events. */
-export const entryKeys = (entries: Entry[]): string[] => entries.map((e) => (e.kind === 'message' ? e.message.id : `event|${e.event.id}`))
+/** An entry's key, that stays with it as lines come and go: its ID, apart for messages and events. */
+export const entryKey = (e: Entry): string => (e.kind === 'message' ? e.message.id : `event|${e.event.id}`)
 
 const two = (n: number) => String(n).padStart(2, '0')
 /** `11/16` in local time. */
