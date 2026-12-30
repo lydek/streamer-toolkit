@@ -44,7 +44,8 @@
         <InputText id="pf-name" v-model="name" :maxlength="limits.profiles.nameMax" autocomplete="off" aria-describedby="pf-error" @input="typed = true" @keydown.enter="onEnter" />
         <span id="pf-error" class="error" role="alert">{{ shownError }}</span>
       </div>
-      <div v-if="!target" class="starts" role="radiogroup" :aria-label="t('profiles.startFrom')">
+      <!-- The templates are not built yet: without them there is nothing to choose. -->
+      <div v-if="!target && showUnbuilt()" class="starts" role="radiogroup" :aria-label="t('profiles.startFrom')">
         <label><input type="radio" name="pf-start" checked />{{ t('profiles.copyCurrent', { name: activeName() }) }}</label>
         <label class="disabled"><input type="radio" name="pf-start" disabled />{{ t('profiles.templateStructure') }}</label>
         <label class="disabled"><input type="radio" name="pf-start" disabled />{{ t('profiles.templateSafe') }}</label>
@@ -78,6 +79,7 @@ import { ApiError } from './api'
 import AppDialog from './AppDialog.vue'
 import ProfileDone from './ProfileDone.vue'
 import { PARTS, type Profile, SWITCHED, activeName, createProfile, deleteProfile, isEnabled, loadProfiles, renameProfile, switchProfile, useProfiles } from './profiles'
+import { showUnbuilt } from './tabs'
 import { errorToast, successToast } from './toasts'
 import limits from '../api/limits.json'
 

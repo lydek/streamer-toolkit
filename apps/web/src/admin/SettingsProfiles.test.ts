@@ -207,6 +207,8 @@ describe('設定 › 設定檔', () => {
     await input.trigger('input')
     expect(w.get('#pf-error').text()).toBe(t('profiles.sameName'))
     await input.setValue(' 遊戲台 ')
+    // The unbuilt templates leave one answer outside dev mode: no choice is shown.
+    expect(w.find('input[type="radio"]').exists()).toBe(false)
     await w.get('form').trigger('submit')
     await flushPromises()
     expect(client.POST).toHaveBeenCalledWith('/api/admin/profiles', { body: { name: '遊戲台' } })
