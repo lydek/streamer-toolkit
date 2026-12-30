@@ -1,0 +1,10 @@
+{
+  "alerts": {
+    "template": {
+      "title": "樣板",
+      "of": "「{kind}」的樣板",
+      "same": "跟預設樣板相同",
+      "preview": "「{kind}」的預覽"
+    }
+  }
+}

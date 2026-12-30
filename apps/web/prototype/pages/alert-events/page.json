@@ -1,0 +1,12 @@
+{
+  "fate": "app",
+  "route": "/alert-events",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/AlertEventsPage.vue",
+    "SoundSlots.vue": "apps/web/src/admin/SoundSlots.vue"
+  },
+  "ahead": {
+    "Page.vue": "The template system: each alert kind can use a template of its own, shown in a preview above the rows.",
+    "SoundSlots.vue": "Two extra columns instead of one, a two-line row where they do not fit, and the row in use is marked and previewed."
+  }
+}
