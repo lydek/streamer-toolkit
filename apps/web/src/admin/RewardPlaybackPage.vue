@@ -58,6 +58,7 @@
                   :model-value="shownSounds.of(row.id, soundsOf(row.id))"
                   :options="soundOptions"
                   :filter="soundOptions.length > 15"
+                  reset-filter-on-hide
                   option-label="label"
                   option-value="value"
                   :display="soundsOf(row.id).length > 1 ? 'chip' : 'comma'"
@@ -73,6 +74,7 @@
                   :model-value="shownMedia.of(row.id, ruleOf(row.id)?.media_id ?? '')"
                   :options="[{ id: '', title: t('screenTools.rules.none') }, ...media]"
                   :filter="media.length > 15"
+                  reset-filter-on-hide
                   option-label="title"
                   option-value="id"
                   :placeholder="t('screenTools.rules.none')"

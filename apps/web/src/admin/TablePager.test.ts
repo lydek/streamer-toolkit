@@ -50,9 +50,25 @@ describe('TablePager page list', () => {
     const select = pager({ total: 3000 }).findAllComponents(Select).at(-1)!
     await select.get('[role="combobox"]').trigger('click')
     await flushPromises()
-    await select.get('input[role="searchbox"]').setValue('60')
+    const search = select.get('input[role="searchbox"]')
+    expect(search.attributes('placeholder')).toBe(t('pager.jump'))
+    await search.setValue('60')
     await flushPromises()
     expect(select.findAll('[role="option"]').map((o) => o.text())).toEqual([t('redemption.page', { page: 60, pages: 60 })])
+  })
+
+  it('goes on naming the page in use after the list was filtered and closed', async () => {
+    const select = pager({ total: 3000, page: 0 }).findAllComponents(Select).at(-1)!
+    const box = select.get('[role="combobox"]')
+    await box.trigger('click')
+    await flushPromises()
+    const search = select.get('input[role="searchbox"]')
+    await search.setValue('60')
+    vi.useFakeTimers()
+    await search.trigger('keydown', { code: 'Escape' })
+    await vi.runAllTimersAsync()
+    vi.useRealTimers()
+    expect(box.text()).toBe(t('redemption.page', { page: 1, pages: 60 }))
   })
 })
 

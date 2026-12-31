@@ -47,6 +47,7 @@
         :max-selected-labels="3"
         :selected-items-label="t('music.playlistCount', { n: inPlaylists.length })"
         :filter="playlists.length > 15"
+        reset-filter-on-hide
         :placeholder="t('music.noPlaylist')"
         :aria-label="t('music.playlists')"
         :disabled="playlists.length === 0"

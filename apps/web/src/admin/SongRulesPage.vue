@@ -77,6 +77,7 @@
                   :model-value="form.rules[key] ?? NONE"
                   :options="rewardOptions(key)"
                   :filter="rewardOptions(key).length > 15"
+                  reset-filter-on-hide
                   option-label="label"
                   option-value="value"
                   :aria-labelledby="`sr-${key}`"

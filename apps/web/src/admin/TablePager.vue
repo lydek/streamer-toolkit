@@ -40,7 +40,9 @@
         :aria-label="t('pager.jump')"
         append-to="self"
         :filter="pageOptions.length > 50"
+        reset-filter-on-hide
         :filter-fields="['number']"
+        :filter-placeholder="t('pager.jump')"
         data-page-jump
         @update:model-value="(n: number) => change('page', n)"
       />

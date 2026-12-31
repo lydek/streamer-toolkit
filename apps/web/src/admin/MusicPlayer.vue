@@ -18,6 +18,7 @@
               input-id="player-playlist"
               :options="playlists"
               :filter="playlists.length > 15"
+              reset-filter-on-hide
               option-label="name"
               option-value="id"
               :placeholder="t('music.player.choosePlaylist')"

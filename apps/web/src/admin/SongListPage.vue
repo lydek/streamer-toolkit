@@ -151,7 +151,7 @@
           <InputText id="song-artist" class="wide" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
         </FormRow>
         <FormRow :label="t('songList.category')" input-id="song-category">
-          <Select v-model="draft.category_id" class="wide" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
+          <Select v-model="draft.category_id" class="wide" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" reset-filter-on-hide />
         </FormRow>
         <FormRow :label="t('songList.youtube')" input-id="song-link">
           <InputText id="song-link" class="wide" v-model="draft.youtube_url" />

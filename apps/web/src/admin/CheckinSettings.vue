@@ -32,6 +32,7 @@
         input-id="checkin-reward"
         :options="rewardOptions"
         :filter="rewardOptions.length > 15"
+        reset-filter-on-hide
         option-label="label"
         option-value="value"
         aria-labelledby="checkin-reward-label"
@@ -61,6 +62,7 @@
           input-id="checkin-zone"
           :options="zones"
           filter
+          reset-filter-on-hide
           aria-labelledby="checkin-zone-label"
           @update:model-value="zone.commit()"
         />

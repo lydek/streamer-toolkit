@@ -8,7 +8,7 @@ import { i18n } from '../i18n'
 import { holdComposingEnter } from '../ime'
 import App from './App.vue'
 import { numberTypingPt } from './numberTyping'
-import { openVueLocale } from './openVueLocale'
+import { filterNamePt, openVueLocale } from './openVueLocale'
 import { router } from './router'
 import { startTheme, theme } from './theme'
 
@@ -23,7 +23,7 @@ createApp(App)
   .use(OpenVue, {
     theme: { preset: theme, options: { darkModeSelector: '.app-dark' } },
     locale: openVueLocale(),
-    pt: { inputnumber: numberTypingPt },
+    pt: { inputnumber: numberTypingPt, ...filterNamePt },
   })
   .use(ToastService)
   .mount('#app')

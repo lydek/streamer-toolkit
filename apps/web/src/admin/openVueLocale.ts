@@ -22,6 +22,12 @@ export function openVueLocale() {
   }
 }
 
+/** Names the search box of a long list for a screen reader, which would only say "search box"; a placeholder names it better. */
+const pcFilter = ({ props }: { props: { filterPlaceholder?: string } }) => ({
+  root: { 'aria-label': props.filterPlaceholder || i18n.global.t('app.picker.search') },
+})
+export const filterNamePt = { select: { pcFilter }, multiselect: { pcFilter } }
+
 const CALENDAR_LABELS = ['chooseDate', 'chooseMonth', 'chooseYear', 'prevMonth', 'nextMonth', 'prevYear', 'nextYear', 'prevDecade', 'nextDecade'] as const
 const LOCALE = 'zh-TW'
 function calendarNames() {

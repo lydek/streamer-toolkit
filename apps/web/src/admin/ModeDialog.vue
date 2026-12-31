@@ -19,7 +19,7 @@
         </div>
         <div class="field two">
           <label for="mode-scene">{{ t('mixer.scene') }}</label>
-          <Select v-model="scene" input-id="mode-scene" :aria-label="t('mixer.scene')" :options="sceneOptions" :disabled="!connected" append-to="self" :filter="sceneOptions.length > 15" />
+          <Select v-model="scene" input-id="mode-scene" :aria-label="t('mixer.scene')" :options="sceneOptions" :disabled="!connected" append-to="self" :filter="sceneOptions.length > 15" reset-filter-on-hide />
         </div>
         <div class="span2">
           <p class="section-label">{{ t('modes.sources') }}</p>
@@ -99,7 +99,7 @@
         </div>
         <div class="field">
           <label for="mode-music">{{ t('modules.names.bgm') }}</label>
-          <Select v-model="music" input-id="mode-music" :aria-label="t('modules.names.bgm')" :options="musicOptions" option-label="label" option-value="value" :disabled="off('bgm')" append-to="self" :filter="musicOptions.length > 15" />
+          <Select v-model="music" input-id="mode-music" :aria-label="t('modules.names.bgm')" :options="musicOptions" option-label="label" option-value="value" :disabled="off('bgm')" append-to="self" :filter="musicOptions.length > 15" reset-filter-on-hide />
         </div>
         <fieldset class="span2 acts">
           <legend class="section-label">{{ t('modes.actions') }}</legend>

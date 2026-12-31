@@ -100,6 +100,7 @@
                     :aria-label="t('music.rules.scenes')"
                     :options="sceneOptions"
                     :filter="sceneOptions.length > 15"
+                    reset-filter-on-hide
                     display="chip"
                     @update:model-value="save"
                   />
@@ -112,6 +113,7 @@
                     :aria-label="t('music.rules.playlist')"
                     :options="playlists"
                     :filter="playlists.length > 15"
+                    reset-filter-on-hide
                     option-label="name"
                     option-value="id"
                     :placeholder="t('music.player.choosePlaylist')"

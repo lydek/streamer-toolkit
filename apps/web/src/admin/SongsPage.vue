@@ -158,6 +158,7 @@
                     :option-label="songLabel"
                     option-value="id"
                     filter
+                    reset-filter-on-hide
                     :filter-placeholder="t('songs.search')"
                     :placeholder="t('songs.pickOther')"
                     :aria-label="t('songs.pickOther')"

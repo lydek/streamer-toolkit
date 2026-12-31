@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import MultiSelect from 'openvue/multiselect'
 import Select from 'openvue/select'
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
-import { openVueLocale } from './openVueLocale'
+import { filterNamePt, openVueLocale } from './openVueLocale'
 
 describe('openVueLocale', () => {
   it('gives the pickers Chinese text and keeps OpenVue’s own placeholder', () => {
@@ -32,4 +33,22 @@ describe('openVueLocale', () => {
     wrapper.unmount()
     vi.unstubAllGlobals()
   })
+})
+
+it.each([['Select', Select], ['MultiSelect', MultiSelect]])('names the search box of a long %s, by its placeholder when it has one', async (_, component) => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  const nameOf = async (props: object) => {
+    const w = mount(component as typeof Select, {
+      props: { options: ['a', 'b'], filter: true, appendTo: 'self', ...props },
+      global: { plugins: [i18n, [OpenVue, { pt: filterNamePt }]] },
+      attachTo: document.body,
+    })
+    ;(w.vm as unknown as { show: () => void }).show()
+    await flushPromises()
+    const name = w.get('input[role="searchbox"]').attributes('aria-label')
+    w.unmount()
+    return name
+  }
+  expect(await nameOf({})).toBe('搜尋')
+  expect(await nameOf({ filterPlaceholder: '跳到頁' })).toBe('跳到頁')
 })
