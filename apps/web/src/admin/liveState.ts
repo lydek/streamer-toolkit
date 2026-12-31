@@ -176,6 +176,8 @@ function adminSocket(retryMs: number, onMessage: (msg: Incoming) => void, onLost
     socket.onclose = () => {
       if (stopped) return
       onLost()
+      // Handing on what waited may have closed the last caller.
+      if (stopped) return
       retry = setTimeout(connect, retryMs)
     }
   }
@@ -220,7 +222,50 @@ function sharedMessage(msg: Incoming) {
   for (const l of listeners) hear(l, msg)
 }
 
+// A busy chat would redraw the window for every message, so messages that follow one another wait this long and come together.
+export const CHAT_BATCH_MS = 100
+/** So many waiting go on without the timer: a hidden window's timers can run as rarely as once a minute. */
+export const CHAT_BATCH_MAX = 200
+let waiting: Incoming[] = []
+// Runs from the last chat delivery. A timer, not an animation frame: a hidden window has no frames.
+let batch: ReturnType<typeof setTimeout> | undefined
+
+/** Hands on the chat that waits, in order; call it before using a read that may hold the same messages. */
+export function deliver() {
+  clearTimeout(batch)
+  batch = undefined
+  const messages = waiting
+  waiting = []
+  messages.forEach(sharedMessage)
+  return messages.length > 0
+}
+
+function startBatch() {
+  // A message may have closed the last caller.
+  if (stopShared) batch = setTimeout(endBatch, CHAT_BATCH_MS)
+}
+
+function endBatch() {
+  if (deliver()) startBatch()
+}
+
+/** Any other message goes on at once, after the chat that came before it. */
+function received(msg: Incoming) {
+  if (msg.type === 'chat.message' && batch !== undefined) {
+    waiting.push(msg)
+    if (waiting.length >= CHAT_BATCH_MAX) endBatch()
+    return
+  }
+  deliver()
+  // The waiting chat may have closed the last caller: the next one starts afresh, not from what comes now.
+  if (!stopShared) return
+  sharedMessage(msg)
+  if (msg.type === 'chat.message') startBatch()
+}
+
 function sharedLost() {
+  deliver()
+  if (!stopShared) return
   latest = { status: 'failed', lastSeq: 0 }
   current = undefined
   listeners.forEach(lose)
@@ -240,6 +285,7 @@ export function useLiveEvents(retryMs = WS_RETRY_MS, onMessage?: (msg: Incoming)
     onScopeDispose(adminSocket(retryMs, (msg) => hear(own, msg), () => lose(own), onOpen))
     return own.state
   }
+  deliver()
   const l: Listener = { state: shallowRef<LiveState>(track({ ...latest })), onMessage }
   if (onMessage && current) {
     const catchUp = [current]
@@ -253,12 +299,15 @@ export function useLiveEvents(retryMs = WS_RETRY_MS, onMessage?: (msg: Incoming)
     })
   }
   listeners.add(l)
-  stopShared ??= adminSocket(retryMs, sharedMessage, sharedLost)
+  stopShared ??= adminSocket(retryMs, received, sharedLost)
   onScopeDispose(() => {
     listeners.delete(l)
     if (listeners.size) return
     stopShared?.()
     stopShared = undefined
+    clearTimeout(batch)
+    batch = undefined
+    waiting = []
     latest = { status: 'loading', lastSeq: 0 }
     current = undefined
   })

@@ -2,6 +2,7 @@ import { onScopeDispose, shallowRef } from 'vue'
 import { api, client } from './api'
 import { type ChatEvent, type Incoming, removes } from '../overlay/chat/chat'
 import type { Schemas } from './api'
+import { deliver } from './liveState'
 
 // ---- Name colors (admin UI only; overlays follow their template) ----
 
@@ -227,6 +228,8 @@ export function useChatHistory() {
   async function read(changes: ChatUpdate[], delay: number) {
     try {
       const rows = await api(client.GET('/api/admin/chat/messages'))
+      // Live messages first: one the read already brought would no longer count as new.
+      deliver()
       if (pending !== changes) return
       log.value = changes.reduce(applyChat, withHistory(log.value, rows))
       pending = undefined
