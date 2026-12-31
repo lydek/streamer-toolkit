@@ -12,8 +12,8 @@ use crate::{
     ChatService, Guard, HostConfig, HostError, PageCsp, admin, after_numbers, backup, bot_ports,
     card_packs, chat_display, chat_dock, chat_filter_ports, chat_log, chat_roles, chat_window,
     console, contests, credits, diagnostics, event_feed, home_tiles, hotkeys, image_sizes,
-    leaderboard, mic_avatar, mixer, obs, overlay, overlay_test, performance, profiles, queue,
-    rehearsal, services, settings, shoutout_suggestions, song_events, source_settings,
+    language, leaderboard, mic_avatar, mixer, obs, overlay, overlay_test, performance, profiles,
+    queue, rehearsal, services, settings, shoutout_suggestions, song_events, source_settings,
     stream_events, stream_summary, tab_bar, template_store, templates, text_size, theme, update,
     vtuber_plus,
 };

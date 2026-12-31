@@ -201,7 +201,7 @@ const savedPerRow = computed(() => (saved.value ? (JSON.parse(saved.value) as St
 const rowOptions = computed(() =>
   perRowChoices(slots.value, limits.checkin.cardPerRowMax, savedPerRow.value).map((n) => ({
     value: n,
-    label: t('cardStyle.perRowOption', { n, rows: Math.ceil(slots.value / n) }),
+    label: t('cardStyle.perRowOption', { n, rows: Math.ceil(slots.value / n) }, Math.ceil(slots.value / n)),
   })),
 )
 const dirty = computed(() => !!form.value && JSON.stringify(form.value) !== saved.value)

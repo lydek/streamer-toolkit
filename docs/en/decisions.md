@@ -1,4 +1,4 @@
-<!-- source: docs/decisions.md source-sha256: d3049d0430d2c8382a018d9616c3afaa99d925a199196e2bbea8349a96e6adca -->
+<!-- source: docs/decisions.md source-sha256: 83dbd4c7da2b88d434bfe3c9856f293ee38bc9891550d8a7b4f2045a010bdfb8 -->
 [繁體中文](../decisions.md) | **English**
 
 # Technical decisions
@@ -107,7 +107,7 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 |---|---|
 | **Build with the skeleton** | Module enable/disable switch (data kept when disabled; in-memory events dropped while disabled), small port-change page shown when the port is taken, structured logs + error codes, event simulator (`source=simulation`), data directory layout (program and data kept apart; see "Data directory" above), UI string resource keys (vue-i18n, `zh-TW` only at first), a11y baseline (defined in dev.md), tokens in Windows Credential Manager, CI, architecture tests, `cargo-deny` license and security advisory checks, local API security (admin token, Host and Origin checks, no CORS on the API), Twitch app registration guide and Device Code Flow login, automatic token refresh |
 | **When the slice needs it** | SQLite and the automatic backup before migrations (redemption records slice, the first table; built in slice 3), outbox and the "pause/off" choice when disabling (check-in slice; built in slice 4), portable backup format `.stbackup` (backup and restore slice; built in slice 6), release workflow and `THIRD_PARTY_LICENSES` (portable package slice; built in slice 7) |
-| **Later** | macOS installer, PostgreSQL/NAS storage (Storage Port), plugin SDK, mutation testing, second language `en`, phone control (over the local network; the console on the same computer is done), portable auto-update (verify an ed25519 signature after download; replace only when the user chooses to), sandbox for custom overlay JS, DPI checks |
+| **Later** | macOS installer, PostgreSQL/NAS storage (Storage Port), plugin SDK, mutation testing, opening the Simplified Chinese, English and Japanese UI (switching and draft translations are done; opened once reviewed), phone control (over the local network; the console on the same computer is done), portable auto-update (verify an ed25519 signature after download; replace only when the user chooses to), sandbox for custom overlay JS, DPI checks |
 | **Not doing** | Lightweight harness (only the "never loosen acceptance criteria" rule is kept, in dev.md), microservices, GraphQL/gRPC, WebSocket RPC, general rules engine, Linux, native mobile apps |
 
 ## Change log

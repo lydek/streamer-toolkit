@@ -18,11 +18,6 @@ export const ALERT_KINDS = Object.keys({
 /** One line saying what happened, e.g. "Viewer 送了 20 份訂閱！". The name is viewer text: show it as text only. */
 export function alertTitle(p: Pick<AlertPayload, 'kind' | 'userName' | 'months' | 'count' | 'bits' | 'viewers'>): string {
   const { t } = i18n.global
-  return t(`alerts.text.${p.kind}`, {
-    name: p.userName ?? t('alerts.anonymous'),
-    months: p.months,
-    count: p.count,
-    bits: p.bits,
-    viewers: p.viewers,
-  })
+  const named = { name: p.userName ?? t('alerts.anonymous'), months: p.months, count: p.count, bits: p.bits, viewers: p.viewers }
+  return t(`alerts.text.${p.kind}`, named, p.months ?? p.count ?? p.bits ?? p.viewers ?? 1)
 }

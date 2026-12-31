@@ -120,8 +120,8 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 // The page's rows word three kinds as the old table does; the drawer keeps the overlay's words, as the old drawer.
 function title(p: Schemas['AlertPayload']): string {
   if (!props.compact && p.kind === 'subscribe') return t('alerts.recent.row.subscribe', { name: p.userName })
-  if (!props.compact && p.kind === 'cheer') return t('alerts.recent.row.cheer', { name: p.userName, bits: p.bits })
-  if (!props.compact && p.kind === 'raid') return t('alerts.recent.row.raid', { name: p.userName, viewers: p.viewers })
+  if (!props.compact && p.kind === 'cheer') return t('alerts.recent.row.cheer', { name: p.userName, bits: p.bits }, p.bits ?? 0)
+  if (!props.compact && p.kind === 'raid') return t('alerts.recent.row.raid', { name: p.userName, viewers: p.viewers }, p.viewers ?? 0)
   return alertTitle(p)
 }
 

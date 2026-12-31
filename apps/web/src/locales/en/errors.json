@@ -1,0 +1,466 @@
+{
+  "errors": {
+    "hotkeys": {
+      "invalid": "The hotkey is not valid.",
+      "duplicate": "These keys are already used by another hotkey.",
+      "reserved": "These keys unlock the always-on-top chat window.",
+      "system_reserved": "Windows reserves these keys. Choose others.",
+      "feature_off": "The feature of this action is off.",
+      "unreadable": "Could not read the hotkeys. Try again.",
+      "used_by_profile": "These keys are already used by a hotkey in the profile “{profile}”."
+    },
+    "profiles": {
+      "invalid_name": "The name must be 1 to {max} characters and cannot be “.” or “..”.",
+      "switching": "Switching profiles. Try again in a moment.",
+      "name_taken": "A profile already has this name.",
+      "not_found": "This profile was not found.",
+      "in_use": "The profile in use cannot be deleted.",
+      "too_many": "Up to 20 profiles."
+    },
+    "unknown": "Something went wrong ({code})",
+    "host": {
+      "unreachable": "The app is not responding. Try again; if it keeps happening, open the app again."
+    },
+    "commands": {
+      "taken": "Already used by “{label}” in {feature}."
+    },
+    "admin": {
+      "invalid_page": "There is no such page.",
+      "invalid_client_id": "The Client ID is not valid (letters and numbers only).",
+      "open_failed": "Could not open the browser.",
+      "invalid_login": "The Twitch login name is not valid.",
+      "invalid_code": "The sign-in code is not valid. Sign in to Twitch again."
+    },
+    "clip": {
+      "invalid_input": "Paste a Twitch clip URL or clip ID.",
+      "not_found": "Twitch cannot find this clip.",
+      "queue_full": "The queue is full (up to 50).",
+      "invalid_buffer": "The gap between clips must be 0 to {max} seconds.",
+      "content_labels": "This channel has content classification labels, so OBS would show a warning page first. Skipped."
+    },
+    "shoutout": {
+      "invalid_channel": "Enter a Twitch login name or channel URL.",
+      "channel_not_found": "Twitch cannot find this channel.",
+      "not_found": "This shoutout was not found.",
+      "no_clip": "This shoutout has no clip.",
+      "invalid_settings": "Clip length must be {secondsMin} to {secondsMax} seconds, and days {daysMin} to {daysMax}.",
+      "storage_failed": "Could not save the shoutout.",
+      "cooldown": "Twitch shoutouts are on cooldown (one every 2 minutes, and one an hour for the same channel).",
+      "refused": "Twitch did not accept this shoutout. You must be live with at least one viewer.",
+      "self": "You cannot give your own channel a shoutout."
+    },
+    "settings": {
+      "save_failed": "Could not save the settings."
+    },
+    "home": {
+      "invalid_tiles": "The list of tiles is not valid."
+    },
+    "chat_dock": {
+      "invalid": "The chat width is not valid."
+    },
+    "chat_window": {
+      "invalid": "The opacity or zoom of the always-on-top chat window is not valid.",
+      "open_failed": "Could not open the always-on-top chat window."
+    },
+    "services": {
+      "invalid": "The services setting is not valid."
+    },
+    "after_numbers": {
+      "invalid": "The setting for numbers after the stream is not valid."
+    },
+    "mixer": {
+      "invalid_mic": "The microphone must be one of OBS’s audio sources."
+    },
+    "tab_bar": {
+      "invalid": "The tab bar setting is not valid."
+    },
+    "text_size": {
+      "invalid": "The text size is not valid."
+    },
+    "media": {
+      "unsupported_type": "Only GIF, WebM or MP4 can be imported, and the file extension must match the content.",
+      "too_large": "The file is over {mb} MB.",
+      "not_found": "This file was not found.",
+      "invalid": "The name cannot be empty, and the length must be within {minutes} minutes.",
+      "save_failed": "Could not save the video or GIF."
+    },
+    "credits": {
+      "storage_failed": "Could not read the credits.",
+      "invalid_mode": "The way to play is not valid.",
+      "no_stream": "No streams yet, so there is no one to thank.",
+      "stopped": "The emergency stop was pressed, so the credits were not played.",
+      "unsupported_image": "Only PNG, JPG, GIF or WebP can be uploaded, and the file extension must match the content.",
+      "image_too_large": "The image is over {mb} MB.",
+      "save_failed": "Could not save or delete the background.",
+      "background_not_found": "This background was not found."
+    },
+    "mic_avatar": {
+      "unreadable": "Could not read the picture sets. The file was not changed.",
+      "save_failed": "Could not save the picture set.",
+      "invalid": "The picture set is not valid.",
+      "invalid_detect": "The microphone settings are not valid.",
+      "invalid_animation": "There is no such transition.",
+      "invalid_name": "The name cannot be empty and can have up to {max} characters.",
+      "idle_required": "The idle picture is required.",
+      "picture_not_found": "This picture was not found. Choose it again.",
+      "set_not_found": "This picture set was not found.",
+      "set_in_use": "This set is in use. Switch to another before deleting it.",
+      "unsupported_image": "Only PNG, JPEG, GIF or WebP images can be used, and the file extension must match the content.",
+      "image_too_large": "The image is over {mb} MB."
+    },
+    "leaderboard": {
+      "storage_failed": "Could not read the leaderboard."
+    },
+    "image_sizes": {
+      "unsupported": "Only PNG, JPEG, GIF or WebP images can be used.",
+      "too_large": "The image is over {mb} MB or 4096 px on a side.",
+      "failed": "Could not convert this image.",
+      "invalid_crop": "The selection goes outside the image.",
+      "invalid_bg": "The background color is not valid."
+    },
+    "rehearsal": {
+      "invalid": "The script is not valid.",
+      "too_large": "The script is over {kb} KB.",
+      "not_running": "No rehearsal is running."
+    },
+    "card_pack": {
+      "not_zip": "This is not a zip file.",
+      "no_file": "No animation pack was received. Try again.",
+      "too_large": "The animation pack is over {mb} MB.",
+      "too_many_files": "The animation pack has more than {max} files.",
+      "unpacked_too_large": "The animation pack is over {max} MB once unpacked.",
+      "unreadable_zip": "Something in the zip cannot be read. The file may be damaged.",
+      "unreadable_file": "Cannot read this file: {detail}",
+      "name_not_unicode": "A file name in the pack is not Unicode. Rename it and zip again.",
+      "bad_path": "The pack has a file name or path that cannot be used: {detail}",
+      "duplicate": "The pack has the same file name twice (upper and lower case count as the same): {detail}",
+      "same_name": "The pack has two files with the same name.",
+      "missing_file": "The pack is missing {detail}.",
+      "not_utf8": "{detail} must be saved as UTF-8.",
+      "no_name": "pack.json needs a name field.",
+      "name_length": "The name in pack.json must be 1 to {max} characters.",
+      "type_not_allowed": "The pack has a file type that is not supported: {detail}",
+      "content_mismatch": "The content does not match the file extension: {detail}",
+      "script": "A pack cannot contain code: {detail}",
+      "markup": "A pack cannot contain iframe, base or meta tags: {detail}",
+      "not_found": "This animation pack was not found.",
+      "save_failed": "Could not install or delete the animation pack."
+    },
+    "overlays": {
+      "invalid": "The screen tool settings are not valid: up to {textMax} characters of text, and a countdown of 1 to {minutesMax} minutes or to a time within 24 hours.",
+      "storage_failed": "Could not read or save the screen tool settings."
+    },
+    "activity": {
+      "invalid_retention": "Days to keep must be from 1 to {max}.",
+      "storage_failed": "Could not read or write the activity records.",
+      "retention_unreadable": "settings.json cannot be read, so the time limit cannot be shown for now. No records will be deleted."
+    },
+    "stream": {
+      "storage_failed": "Could not read the data of this stream."
+    },
+    "alerts": {
+      "not_found": "This alert is no longer among the recent events.",
+      "invalid": "The seconds on screen are not valid.",
+      "save_failed": "Could not save the seconds on screen."
+    },
+    "chat": {
+      "invalid_message_id": "The message ID is not valid.",
+      "storage_failed": "Could not read the chat log.",
+      "send_invalid": "The message cannot be empty and can have up to {max} characters.",
+      "send_dropped": "Twitch did not send this message. It may repeat the last one or have been held by AutoMod.",
+      "send_refused": "Twitch refused this message. Change it and send again.",
+      "pin_invalid": "The message ID is not valid.",
+      "pin_not_found": "This message was not found, or it is no longer pinned.",
+      "pin_already": "This message is already pinned.",
+      "pin_refused": "Twitch refused to change the pin. Try again later.",
+      "delete_refused": "Twitch does not let you delete this message: your own and moderators’ messages cannot be deleted.",
+      "delete_not_found": "This message was not found: it is already deleted, or was sent more than 6 hours ago.",
+      "ban_refused": "Twitch did not accept this: the viewer is already banned, or cannot be timed out or banned.",
+      "ban_busy": "Someone else is changing this viewer’s timeout or ban. Try again.",
+      "moderation_invalid": "The message, viewer or timeout length is not valid.",
+      "moderation_refused": "Twitch refused this action. Try again later."
+    },
+    "chat_log": {
+      "invalid_time": "The time is not valid."
+    },
+    "chat_display": {
+      "invalid": "The chat display settings are not valid."
+    },
+    "theme": {
+      "invalid": "The theme name is not valid."
+    },
+    "language": {
+      "invalid": "This language is not supported."
+    },
+    "chat_filter": {
+      "invalid_limit": "The number is out of range.",
+      "invalid_term": "Enter a term of up to 100 characters; it cannot be only *.",
+      "invalid_url": "Enter a domain, such as instagram.com.",
+      "invalid_since": "Could not read the actions. Refresh the page.",
+      "records_failed": "Could not read the actions. Try again.",
+      "action_not_found": "This record is gone.",
+      "not_undoable": "This record has no timeout or ban to undo.",
+      "newer_action": "Handled again since; cannot be undone",
+      "undo_failed": "Twitch did not undo it. Try again."
+    },
+    "viewers": {
+      "invalid_user_id": "The viewer ID is not valid.",
+      "not_found": "This viewer was not found.",
+      "group_not_found": "This group was not found.",
+      "group_name_taken": "This name is taken (role names such as “全部” (All) and “VIP” cannot be used either).",
+      "invalid_group_name": "The name must be 1 to {max} characters.",
+      "invalid_color": "The color is not valid.",
+      "too_many_groups": "Up to 20 groups.",
+      "invalid_ids": "A viewer ID is not valid.",
+      "invalid_query": "The search is not valid.",
+      "storage_failed": "Could not read the viewers."
+    },
+    "update": {
+      "invalid_version": "The version number is not valid."
+    },
+    "outbox": {
+      "storage_failed": "Could not read or update the waiting events.",
+      "not_found": "This event has already been handled."
+    },
+    "vtuber_plus": {
+      "invalid_address": "The address must be on this computer: 127.0.0.1:port or localhost:port.",
+      "invalid_expression": "There is no such expression.",
+      "not_connected": "VTuber Plus is not connected. Open VTuber Plus first, or check its address in settings.",
+      "busy": "VTuber Plus is still busy with earlier commands. Try again in a moment.",
+      "invalid_folder": "Wrong install folder. Choose the VTuber Plus folder on a local disk that contains “VTuber Plus_Data”."
+    },
+    "singing_booth": {
+      "invalid_address": "The address must be on this computer: 127.0.0.1:port or localhost:port.",
+      "invalid": "Not valid: prepare up to 20 songs or look up links for up to 5 at a time, and titles cannot be empty. To start a song, give a request and its song.",
+      "unreachable": "The singing booth is not connected. Open 雷虎練唱台 first, or check its address in settings.",
+      "nothing_singing": "No song is being sung now.",
+      "not_ready": "The backing track of this song is not ready yet.",
+      "request_gone": "This song was already sung, removed or drawn again as another."
+    },
+    "songs": {
+      "invalid": "Not valid: title 1 to {titleMax} characters, artist up to {artistMax}, category 1 to {categoryMax}, requester up to {loginMax}, and the link must be a YouTube video. The list holds up to 5000 songs and 100 categories.",
+      "invalid_rules": "The request rules are not valid: 1 to {perViewerMax} songs each, cooldown of 0 to {daysMax} days, up to 200 viewers who cannot request (1 to {loginMax} characters each), two different rewards, and replies of up to {messageMax} characters.",
+      "duplicate": "This song or a category with this name already exists.",
+      "not_found": "This song, category, request or request to review was not found.",
+      "already_queued": "This song is already in the queue or being sung.",
+      "queue_full": "The song queue is full (up to 100).",
+      "not_allowed": "This cannot be done now: only one song can be sung at a time, and one must be playing before it can be finished.",
+      "invalid_key": "The key must be a whole number from −{max} to +{max}.",
+      "request_finished": "This song was already sung or removed.",
+      "nothing_to_pick": "No other song to draw: everything open to requests is in the queue, being sung or on cooldown.",
+      "unreadable_file": "Cannot read this file. It must be .xlsx, or .csv in UTF-8, within {mb} MB.",
+      "storage_failed": "Could not read or write the song list."
+    },
+    "checkin": {
+      "invalid_query": "The search is not valid.",
+      "import_invalid": "Not valid check-in data: it must be a JSON object keyed by Twitch user ID.",
+      "import_too_large": "The file is over {mb} MB.",
+      "invalid_date": "The date is not valid: only stream days from {year} to today can be added.",
+      "viewer_not_found": "This viewer was not found.",
+      "storage_failed": "Could not read or write the check-in records.",
+      "invalid_settings": "The check-in settings are not valid: the command is one word (up to {commandMax} characters), and a card has 1 to {slotsMax} stamps.",
+      "invalid_deduction": "The stamps to deduct must be more than 0, and the reason up to {max} characters.",
+      "invalid_style": "The card style is not valid: 1 to {perRowMax} stamps per row, text up to {textMax} characters, and images must be uploaded first.",
+      "unsupported_image": "Only PNG, JPG, GIF or WebP can be uploaded, and the file extension must match the content.",
+      "image_too_large": "The image is over {mb} MB.",
+      "not_enough_stamps": "Not enough stamps left. Nothing was deducted."
+    },
+    "redemption": {
+      "invalid_filter": "The filter is not valid.",
+      "storage_failed": "Could not read the redemptions."
+    },
+    "modules": {
+      "unknown": "There is no such feature.",
+      "save_failed": "Could not save the feature setting."
+    },
+    "simulate": {
+      "invalid_checkin": "The simulated check-in is not valid.",
+      "invalid_stamps": "The stamps on the card must be from 1 to the stamps per card.",
+      "invalid_text": "Enter a message of 1 to {max} characters.",
+      "invalid_count": "Send 1 to 20 at a time.",
+      "invalid_name": "The name can have up to {max} characters.",
+      "invalid_alert": "The simulated alert is not valid.",
+      "invalid_amount": "The amount is out of range: 1 to {giftMax} for gift subs, 1 to {amountMax} for the rest.",
+      "invalid_overlay": "There is no such overlay to test.",
+      "feature_off": "Counters are off."
+    },
+    "template": {
+      "unknown": "There is no such chat template.",
+      "missing": "The chat template templates/chat/template.html was not found. The overlay uses the default for now.",
+      "unreadable": "The chat template cannot be read (it must be a UTF-8 text file). The overlay uses the default for now.",
+      "invalid": "The chat template has no data-chat-list or data-chat-message, or is over 1 MB. The overlay uses the default for now."
+    },
+    "stream_info": {
+      "invalid": "The title can have up to {titleMax} characters, with up to {tagsMax} tags of {tagMax} characters each. Pick the category from the search results.",
+      "refused": "Twitch did not accept this. A tag may contain a space or symbol."
+    },
+    "rewards": {
+      "invalid": "The reward is incomplete or not valid.",
+      "not_ours": "This app did not make this reward. Change it in the Twitch dashboard.",
+      "not_found": "This reward is gone from Twitch. It may have been deleted in the Twitch dashboard.",
+      "refused": "Twitch did not accept these reward settings.",
+      "limit": "The channel already has {max} rewards, Twitch’s limit. Delete one first.",
+      "duplicate_title": "The channel already has a reward with this name. Twitch does not allow two (upper and lower case count as the same)."
+    },
+    "bot": {
+      "invalid": "A command must be one word (up to {commandMax} characters), with a reply that is not empty and up to {messageMax} characters, and a cooldown of up to 1 hour. Up to {commandsMax} commands.",
+      "not_found": "This item is gone. Refresh the page.",
+      "invalid_greetings": "Messages can have up to {messageMax} characters, and one that is on cannot be empty. Days away must be 1–{daysMax}.",
+      "invalid_timer": "The name can have up to {nameMax} characters. The message cannot be empty and can have up to {messageMax}. Send every 5–120 minutes, after at least 0–100 chat messages. Up to {timersMax} timed messages."
+    },
+    "polls": {
+      "invalid": "The question can have up to {titleMax} characters, with {choicesMin}–{choicesMax} choices of {choiceMax} characters each, for 15 seconds to 30 minutes. Up to 20 saved questions.",
+      "refused": "Twitch did not accept this poll. Another may already be running.",
+      "unavailable": "Twitch offers polls and predictions only to Partners and Affiliates."
+    },
+    "feed": {
+      "storage_failed": "Could not read the recent events."
+    },
+    "raids": {
+      "storage_failed": "Could not read the raids.",
+      "invalid": "Enter a channel login (letters, numbers and underscores, up to {loginMax} characters). The chat message cannot be empty and can have up to {messageMax} characters.",
+      "self": "You cannot raid your own channel.",
+      "not_found": "Twitch cannot find this channel.",
+      "refused": "Twitch refused this raid. The channel may not accept raids.",
+      "already": "A raid is already counting down.",
+      "too_many": "Too many raids. Twitch allows up to 10 in 10 minutes. Try again later.",
+      "none": "No raid is counting down."
+    },
+    "predictions": {
+      "invalid": "The question can have up to {titleMax} characters, with {outcomesMin}–{outcomesMax} outcomes of {outcomeMax} characters each, open for 30 seconds to 30 minutes.",
+      "refused": "Twitch did not accept this. Another prediction may be running, or this one is already settled."
+    },
+    "redemptions": {
+      "not_pending": "This redemption was already handled on Twitch (completed or refunded), or is gone.",
+      "invalid": "The setting for handling redemptions automatically is not valid."
+    },
+    "twitch": {
+      "invalid_user": "The Twitch user ID is not valid.",
+      "unknown_scope": "There is no such Twitch permission.",
+      "scope_required": "The Twitch account signed in now lacks the permission for this. Sign in again and authorize it.",
+      "client_id_required": "Set the Client ID first.",
+      "unknown_client_id": "Twitch does not know this Client ID. Copy it again from your app’s “Manage” page, without extra spaces, and check that Client Type is Public.",
+      "sign_in_required": "Sign in to Twitch again.",
+      "sign_in_expired": "The code has expired. Sign in again.",
+      "bot_same_account": "This is your own streaming account, so it was not saved. Sign in with another account.",
+      "sign_in_refused": "Twitch refused the sign-in. Check the Client ID and the app’s type (Public).",
+      "unreachable": "Cannot reach Twitch. Check your network.",
+      "request_refused": "Twitch refused this request (the channel may not have Channel Points).",
+      "rate_limited": "Too many requests to Twitch. Try again later.",
+      "invalid_response": "Twitch’s answer could not be understood. Try again later.",
+      "storage_failed": "Could not update the sign-in in Windows Credential Manager.",
+      "scopes_missing": "The new version needs one more Twitch permission (Bits). Sign in to Twitch once more. Chat keeps working until then."
+    },
+    "obs": {
+      "unreachable": "Cannot reach OBS. Check that OBS is open and the server is on in “Tools → WebSocket Server Settings”.",
+      "disconnected": "The connection to OBS was lost.",
+      "unused": "OBS is set as not used, so it does not connect.",
+      "auth_failed": "The OBS WebSocket password is wrong.",
+      "password_required": "OBS WebSocket needs a password. Set it first.",
+      "unsupported_version": "This version of OBS is not supported. Update OBS.",
+      "invalid_address": "The OBS address is not valid.",
+      "secret_store_failed": "Could not access the OBS password in Windows Credential Manager.",
+      "handshake_failed": "OBS WebSocket did not answer correctly. Check that the address and port point to OBS.",
+      "not_connected": "OBS is not connected.",
+      "not_found": "This scene or source was not found in OBS. It may have just been renamed or deleted.",
+      "request_failed": "OBS did not complete this action.",
+      "nothing_to_change": "There is nothing to change.",
+      "invalid_size": "The size must be from 1 to 100000.",
+      "invalid_volume": "The volume must be from {min} to {max} dB.",
+      "invalid_placement": "The position must be from -100000 to 100000.",
+      "invalid_transform": "Rotation must be from -360 to 360 degrees, and cropping up to 100000 px on each side.",
+      "invalid_source": "The settings of this source or overlay are not valid.",
+      "indirect_source": "This overlay is in the scene through a group or nested scene. Change it in OBS.",
+      "extra_in_group": "More than one source is in a group. This app does not change groups; remove the extra ones in OBS.",
+      "source_not_editable": "This kind of source can only be changed in OBS.",
+      "not_local": "OBS is on another computer, where this app’s overlay URLs do not open. They cannot be added to or removed from a scene here."
+    },
+    "port": {
+      "invalid": "The port must be from {min} to {max}.",
+      "in_use": "This port is in use too. Choose another.",
+      "bind_failed": "Cannot use this port. See the log file.",
+      "start_failed": "Could not open the admin window. See the log file."
+    },
+    "sound": {
+      "unsupported_type": "Only MP3, WAV and OGG files can be imported.",
+      "too_large": "The file is over {mb} MB.",
+      "not_found": "This sound was not found. It may have been deleted.",
+      "invalid": "The name cannot be empty, and the volume is 0 to 100%.",
+      "save_failed": "Could not save the sound.",
+      "unknown_slot": "No sound can be chosen here.",
+      "in_use_by_combo": "A combo uses this sound. Change the combo before deleting it.",
+      "combo_too_many_steps": "A combo can have up to {max} steps.",
+      "combo_no_sound": "A combo needs at least one step that plays a sound.",
+      "combo_invalid_step": "A step’s volume is 0 to 100%, repeats 1 to {repeatMax}, gap up to {gapMaxMs} ms and wait up to {waitMaxMs} ms.",
+      "combo_too_many_points": "A combo can play up to {max} sounds once its repeats are counted.",
+      "combo_too_long": "A combo can last up to {seconds} seconds in total.",
+      "combo_nested": "A combo cannot contain another combo.",
+      "combo_unknown_sound": "A sound in the combo is no longer in the library."
+    },
+    "counter": {
+      "invalid": "The name cannot be empty, and the chat command must be one word (up to {max} characters).",
+      "not_found": "This counter was not found. It may have been deleted.",
+      "viewer_not_found": "This viewer is not in the viewer list.",
+      "storage_failed": "Could not save the counter."
+    },
+    "music": {
+      "unsupported_type": "Only MP3, WAV and OGG files can be imported, and the file extension must match the content.",
+      "too_large": "The file is over {mb} MB.",
+      "not_found": "This track or playlist was not found. It may have been deleted.",
+      "invalid": "The name cannot be empty, and the volume is 0 to 100%.",
+      "no_playlist": "No playlist is picked yet.",
+      "nothing_to_play": "Nothing in this playlist can play: the files are missing or not measured yet.",
+      "off": "Background music is off.",
+      "playing": "Background music is playing. Pause or stop it before testing.",
+      "save_failed": "Could not save the music library."
+    },
+    "backup": {
+      "restore_interrupted": "The last restore was interrupted. Your original data is back in place.",
+      "too_large": "There is too much data for a backup (the limit is 20 GB unpacked and 100,000 files). Your data has not changed. Delete music, videos or sounds you do not need and try again.",
+      "no_space": "Not enough disk space; {needed} must be free. Your data has not changed.",
+      "upload_gone": "The upload was canceled or replaced by a newer one. Choose the backup file again.",
+      "upload_offset": "The upload was interrupted. Choose the backup file again.",
+      "export_failed": "Could not export the backup. See the log file.",
+      "invalid": "This is not a backup file, or it is damaged. Your data has not changed.",
+      "image_too_large": "An image is over the upload limit (credits backgrounds {creditsMb} MB, mic avatar pictures {micMb} MB), so restoring this backup would be refused. Shrink or delete the image first. Your data has not changed.",
+      "duplicate_name": "The backup has the same file name twice (upper and lower case count as the same). Your data has not changed.",
+      "newer_version": "A newer version of the app made this backup. Update the app first. Your data has not changed.",
+      "nothing_staged": "Choose a backup file first.",
+      "restore_pending": "The restore is confirmed and the app is about to restart. Choose a backup after that.",
+      "staging_changed": "Another upload replaced the backup you just checked. Choose the file and check it again. Your data has not changed.",
+      "restore_failed": "Could not restore the backup. See the log file. Your data has not changed."
+    },
+    "console": {
+      "port_invalid": "This port cannot be used. Choose another ({min}–{max}, and not the app’s main port).",
+      "port_in_use": "Another program uses port {port}. Choose another ({min}–{max}).",
+      "unavailable": "The remote console did not start. See the log file.",
+      "off": "The remote console is off.",
+      "devices_full": "There are already {max} devices. Revoke one first.",
+      "device_not_found": "This device was not found. It may already be revoked.",
+      "save_failed": "Could not save the pairing data. You may need to revoke it again after restarting the app."
+    },
+    "modes": {
+      "too_many": "Up to {max} modes.",
+      "invalid_name": "The name must be 1 to {max} characters.",
+      "duplicate_name": "A mode already has this name.",
+      "no_scene": "Pick a scene.",
+      "not_found": "This mode was not found. It may have been deleted.",
+      "invalid_volume": "The volume must be from {min} to {max} dB.",
+      "invalid": "The mode is not valid. Refresh the page and try again.",
+      "invalid_minutes": "The countdown must be from 1 to {max} minutes.",
+      "invalid_message": "The chat message cannot be empty and can have up to {max} characters.",
+      "chat_scope": "No permission to send chat messages. Turn on “Chatbot” on the features page and authorize again.",
+      "rewards_scope": "No permission to manage rewards. Turn on “Channel Points rewards” on the features page and authorize again."
+    },
+    "avatar": {
+      "invalid": "The interaction is not valid: a name of 1 to {nameMax} characters, 1 to {stepsMax} steps, and every value within its limit.",
+      "not_found": "This interaction was not found. It may have been deleted.",
+      "not_connected": "VTuber Plus is not connected. Open VTuber Plus first, or check its address in settings.",
+      "queue_full": "The interaction queue is full (20). Try again once some have finished.",
+      "storage_failed": "The interaction was not saved. Try again."
+    },
+    "queue": {
+      "invalid_stage": "There is no queue for this overlay."
+    }
+  }
+}

@@ -1696,6 +1696,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chosen language; `null` when never changed (`zh-TW`). */
+        get: operations["language"];
+        /** Saves the language. */
+        put: operations["set_language"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/leaderboard": {
         parameters: {
             query?: never;
@@ -4294,6 +4312,11 @@ export interface components {
              */
             width: number;
         };
+        /**
+         * @description The admin UI's languages, by the names of its locale folders (`apps/web/src/locales/`).
+         * @enum {string}
+         */
+        AdminLanguage: "zh-TW" | "zh-CN" | "en" | "ja";
         /**
          * @description The admin UI's themes (themes.ts), four dark and light pairs; `system` follows the operating system's light or dark
          *     setting with the 靜默 pair.
@@ -14449,6 +14472,62 @@ export interface operations {
             };
             /** @description `image_sizes.too_large`: more than 10 MB or 4096 px a side */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    language: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLanguage"] | null;
+                };
+            };
+        };
+    };
+    set_language: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLanguage"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

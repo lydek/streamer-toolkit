@@ -1,0 +1,466 @@
+{
+  "errors": {
+    "hotkeys": {
+      "invalid": "ホットキーの内容が正しくありません。",
+      "duplicate": "このキーは別のホットキーで使用中です。",
+      "reserved": "このキーは最前面チャットウィンドウのロック解除に使われています。",
+      "system_reserved": "このキーは Windows が予約しています。別のキーにしてください。",
+      "feature_off": "この動作の機能はオフです。",
+      "unreadable": "ホットキーの一覧を読み込めませんでした。もう一度お試しください。",
+      "used_by_profile": "このキーはプロファイル「{profile}」のホットキーで使用中です。"
+    },
+    "profiles": {
+      "invalid_name": "名前は 1～{max} 文字で、「.」と「..」は使えません。",
+      "switching": "プロファイルを切り替えています。後でもう一度お試しください。",
+      "name_taken": "同じ名前のプロファイルがあります。",
+      "not_found": "このプロファイルは見つかりません。",
+      "in_use": "使用中のプロファイルは削除できません。",
+      "too_many": "プロファイルは最大 20 個です。"
+    },
+    "unknown": "エラーが発生しました（{code}）",
+    "host": {
+      "unreachable": "アプリが応答しません。もう一度お試しください。続く場合は、アプリを起動し直してください。"
+    },
+    "commands": {
+      "taken": "{feature}の「{label}」で使用中です。"
+    },
+    "admin": {
+      "invalid_page": "このページはありません。",
+      "invalid_client_id": "Client ID の形式が正しくありません（英字と数字のみ）。",
+      "open_failed": "ブラウザを開けませんでした。",
+      "invalid_login": "Twitch のアカウント名が正しくありません。",
+      "invalid_code": "ログイン用のコードが正しくありません。もう一度 Twitch にログインしてください。"
+    },
+    "clip": {
+      "invalid_input": "Twitch クリップの URL またはクリップ ID を貼り付けてください。",
+      "not_found": "Twitch でこのクリップが見つかりません。",
+      "queue_full": "キューがいっぱいです（最大 50 本）。",
+      "invalid_buffer": "切り替えの間隔は 0～{max} 秒です。",
+      "content_labels": "このチャンネルにはコンテンツ分類ラベルがあり、OBS では先に警告ページが表示されるため、スキップしました。"
+    },
+    "shoutout": {
+      "invalid_channel": "Twitch のアカウント名またはチャンネルの URL を入力してください。",
+      "channel_not_found": "Twitch でこのチャンネルが見つかりません。",
+      "not_found": "このシャウトアウトは見つかりません。",
+      "no_clip": "このシャウトアウトにはクリップがありません。",
+      "invalid_settings": "クリップの長さは {secondsMin}～{secondsMax} 秒、日数は {daysMin}～{daysMax} 日です。",
+      "storage_failed": "シャウトアウトの記録を保存できませんでした。",
+      "cooldown": "Twitch のシャウトアウトはクールダウン中です（2 分に 1 回、同じチャンネルは 1 時間に 1 回）。",
+      "refused": "Twitch がこのシャウトアウトを受け付けませんでした。配信中で、視聴者が 1 人以上いる必要があります。",
+      "self": "自分のチャンネルはシャウトアウトできません。"
+    },
+    "settings": {
+      "save_failed": "設定を保存できませんでした。"
+    },
+    "home": {
+      "invalid_tiles": "機能タイルの一覧の形式が正しくありません。"
+    },
+    "chat_dock": {
+      "invalid": "チャットの幅が正しくありません。"
+    },
+    "chat_window": {
+      "invalid": "最前面チャットウィンドウの不透明度または拡大率が正しくありません。",
+      "open_failed": "最前面チャットウィンドウを開けませんでした。"
+    },
+    "services": {
+      "invalid": "使用するサービスの設定の形式が正しくありません。"
+    },
+    "after_numbers": {
+      "invalid": "配信後の数字の設定の形式が正しくありません。"
+    },
+    "mixer": {
+      "invalid_mic": "マイクには OBS の音声ソースを 1 つ選んでください。"
+    },
+    "tab_bar": {
+      "invalid": "タブバーの設定の形式が正しくありません。"
+    },
+    "text_size": {
+      "invalid": "文字サイズが正しくありません。"
+    },
+    "media": {
+      "unsupported_type": "取り込めるのは GIF、WebM、MP4 だけです。拡張子はファイルの内容と一致させてください。",
+      "too_large": "ファイルが {mb} MB を超えています。",
+      "not_found": "このファイルは見つかりません。",
+      "invalid": "名前は空にできません。長さは {minutes} 分以内にしてください。",
+      "save_failed": "動画または GIF を保存できませんでした。"
+    },
+    "credits": {
+      "storage_failed": "クレジットのデータを読み込めませんでした。",
+      "invalid_mode": "再生方法が正しくありません。",
+      "no_stream": "まだ配信がないため、感謝する人がいません。",
+      "stopped": "緊急停止が押されたため、エンドロールは流れませんでした。",
+      "unsupported_image": "アップロードできるのは PNG、JPG、GIF、WebP だけです。拡張子はファイルの内容と一致させてください。",
+      "image_too_large": "画像が {mb} MB を超えています。",
+      "save_failed": "背景画像を保存または削除できませんでした。",
+      "background_not_found": "この背景画像は見つかりません。"
+    },
+    "mic_avatar": {
+      "unreadable": "画像セットのデータを読み込めませんでした。ファイルは変更していません。",
+      "save_failed": "画像セットを保存できませんでした。",
+      "invalid": "画像セットの内容が正しくありません。",
+      "invalid_detect": "マイクの設定の内容が正しくありません。",
+      "invalid_animation": "この切り替えアニメーションはありません。",
+      "invalid_name": "名前は空にできません。最大 {max} 文字です。",
+      "idle_required": "待機の画像は必須です。",
+      "picture_not_found": "この画像は見つかりません。選び直してください。",
+      "set_not_found": "この画像セットは見つかりません。",
+      "set_in_use": "使用中のセットは、別のセットに切り替えてから削除してください。",
+      "unsupported_image": "使えるのは PNG、JPEG、GIF、WebP の画像だけです。拡張子はファイルの内容と一致させてください。",
+      "image_too_large": "画像が {mb} MB を超えています。"
+    },
+    "leaderboard": {
+      "storage_failed": "ランキングのデータを読み込めませんでした。"
+    },
+    "image_sizes": {
+      "unsupported": "使えるのは PNG、JPEG、GIF、WebP の画像だけです。",
+      "too_large": "画像が {mb} MB または 1 辺 4096 px を超えています。",
+      "failed": "この画像を変換できませんでした。",
+      "invalid_crop": "選んだ範囲が画像からはみ出しています。",
+      "invalid_bg": "背景色の形式が正しくありません。"
+    },
+    "rehearsal": {
+      "invalid": "台本の形式が正しくありません。",
+      "too_large": "台本が {kb} KB を超えています。",
+      "not_running": "実行中のリハーサルはありません。"
+    },
+    "card_pack": {
+      "not_zip": "これは zip ファイルではありません。",
+      "no_file": "アニメーションパックを受け取れませんでした。もう一度お試しください。",
+      "too_large": "アニメーションパックが {mb} MB を超えています。",
+      "too_many_files": "アニメーションパックのファイルが {max} 個を超えています。",
+      "unpacked_too_large": "アニメーションパックは展開後 {max} MB を超えています。",
+      "unreadable_zip": "zip の中に読み取れないものがあります。ファイルが壊れている可能性があります。",
+      "unreadable_file": "このファイルを読み取れません：{detail}",
+      "name_not_unicode": "アニメーションパックに Unicode ではないファイル名があります。名前を変えてから圧縮し直してください。",
+      "bad_path": "アニメーションパックに使えないファイル名またはパスがあります：{detail}",
+      "duplicate": "アニメーションパックに同じファイル名があります（大文字と小文字だけの違いも同じとみなします）：{detail}",
+      "same_name": "アニメーションパックに同じ名前のファイルが 2 つあります。",
+      "missing_file": "アニメーションパックに {detail} がありません。",
+      "not_utf8": "{detail} は UTF-8 で保存してください。",
+      "no_name": "pack.json には name が必要です。",
+      "name_length": "pack.json の名前は 1～{max} 文字にしてください。",
+      "type_not_allowed": "アニメーションパックに対応していない種類のファイルがあります：{detail}",
+      "content_mismatch": "ファイルの内容と拡張子が一致しません：{detail}",
+      "script": "アニメーションパックにコードは入れられません：{detail}",
+      "markup": "アニメーションパックに iframe、base、meta タグは入れられません：{detail}",
+      "not_found": "このアニメーションパックは見つかりません。",
+      "save_failed": "アニメーションパックをインストールまたは削除できませんでした。"
+    },
+    "overlays": {
+      "invalid": "画面ツールの設定が正しくありません：文字は最大 {textMax} 文字、カウントダウンは 1～{minutesMax} 分または 24 時間以内の時刻です。",
+      "storage_failed": "画面ツールの設定を読み込みまたは保存できませんでした。"
+    },
+    "activity": {
+      "invalid_retention": "保存する日数は 1～{max} の間で指定してください。",
+      "storage_failed": "活動の記録を読み書きできませんでした。",
+      "retention_unreadable": "settings.json を読み取れないため、保存期間を今は表示できません。記録は削除されません。"
+    },
+    "stream": {
+      "storage_failed": "今回の配信のデータを読み込めませんでした。"
+    },
+    "alerts": {
+      "not_found": "このアラートはもう最近のイベントにありません。",
+      "invalid": "表示する秒数が正しくありません。",
+      "save_failed": "表示する秒数を保存できませんでした。"
+    },
+    "chat": {
+      "invalid_message_id": "メッセージ ID の形式が正しくありません。",
+      "storage_failed": "チャット履歴を読み込めませんでした。",
+      "send_invalid": "メッセージは空にできません。最大 {max} 文字です。",
+      "send_dropped": "Twitch がこのメッセージを送信しませんでした。直前と同じ内容か、AutoMod に止められた可能性があります。",
+      "send_refused": "Twitch がこのメッセージを拒否しました。内容を変えて送り直してください。",
+      "pin_invalid": "メッセージ ID の形式が正しくありません。",
+      "pin_not_found": "このメッセージは見つからないか、もう固定されていません。",
+      "pin_already": "このメッセージはすでに固定されています。",
+      "pin_refused": "Twitch が固定の操作を拒否しました。後でもう一度お試しください。",
+      "delete_refused": "Twitch ではこのメッセージを削除できません：自分とモデレーターのメッセージは削除できません。",
+      "delete_not_found": "このメッセージは見つかりません：すでに削除されたか、送信から 6 時間以上たっています。",
+      "ban_refused": "Twitch が受け付けませんでした：この視聴者はすでに BAN されているか、タイムアウトや BAN ができません。",
+      "ban_busy": "ほかの人がこの視聴者のタイムアウトまたは BAN を変更中です。もう一度お試しください。",
+      "moderation_invalid": "メッセージ、視聴者、またはタイムアウトの時間の形式が正しくありません。",
+      "moderation_refused": "Twitch がこの操作を拒否しました。後でもう一度お試しください。"
+    },
+    "chat_log": {
+      "invalid_time": "時刻の形式が正しくありません。"
+    },
+    "chat_display": {
+      "invalid": "チャットの表示設定が正しくありません。"
+    },
+    "theme": {
+      "invalid": "テーマの名前が正しくありません。"
+    },
+    "language": {
+      "invalid": "この言語には対応していません。"
+    },
+    "chat_filter": {
+      "invalid_limit": "数字が設定できる範囲を超えています。",
+      "invalid_term": "語句を入力してください。* だけにはできません。最大 100 文字です。",
+      "invalid_url": "ドメインを入力してください。例：instagram.com",
+      "invalid_since": "処理の記録を読み込めませんでした。ページを更新してください。",
+      "records_failed": "処理の記録を読み込めませんでした。もう一度お試しください。",
+      "action_not_found": "この記録はもうありません。",
+      "not_undoable": "この記録には解除できるタイムアウトや BAN がありません。",
+      "newer_action": "その後また処理されたため、解除できません",
+      "undo_failed": "Twitch で解除できませんでした。もう一度お試しください。"
+    },
+    "viewers": {
+      "invalid_user_id": "視聴者 ID の形式が正しくありません。",
+      "not_found": "この視聴者は見つかりません。",
+      "group_not_found": "このグループは見つかりません。",
+      "group_name_taken": "この名前は使用中です（「全部」（すべて）や「VIP」などのロール名も使えません）。",
+      "invalid_group_name": "名前は 1～{max} 文字にしてください。",
+      "invalid_color": "色の形式が正しくありません。",
+      "too_many_groups": "グループは最大 20 個です。",
+      "invalid_ids": "視聴者 ID の形式が正しくありません。",
+      "invalid_query": "検索条件が正しくありません。",
+      "storage_failed": "視聴者のデータを読み込めませんでした。"
+    },
+    "update": {
+      "invalid_version": "バージョン番号の形式が正しくありません。"
+    },
+    "outbox": {
+      "storage_failed": "未処理のイベントを読み込みまたは更新できませんでした。",
+      "not_found": "このイベントはすでに処理済みです。"
+    },
+    "vtuber_plus": {
+      "invalid_address": "アドレスは、このパソコンの 127.0.0.1:ポート または localhost:ポート にしてください。",
+      "invalid_expression": "この表情はありません。",
+      "not_connected": "VTuber Plus に接続していません。先に VTuber Plus を起動するか、設定のアドレスを確認してください。",
+      "busy": "VTuber Plus は前のコマンドを処理中です。後でもう一度お試しください。",
+      "invalid_folder": "インストール先フォルダーが正しくありません。ローカルディスクにあり、中に「VTuber Plus_Data」がある VTuber Plus のフォルダーを選んでください。"
+    },
+    "singing_booth": {
+      "invalid_address": "アドレスは、このパソコンの 127.0.0.1:ポート または localhost:ポート にしてください。",
+      "invalid": "内容が正しくありません：一度に準備できるのは 20 曲、リンクを探せるのは 5 曲までで、曲名は空にできません。曲を始めるには、リクエストとその曲を指定してください。",
+      "unreachable": "歌唱ブースに接続していません。先に雷虎練唱台を起動するか、設定のアドレスを確認してください。",
+      "nothing_singing": "今、歌っている曲はありません。",
+      "not_ready": "この曲の伴奏はまだ準備できていません。",
+      "request_gone": "この曲は歌い終わったか、削除されたか、別の曲に引き直されました。"
+    },
+    "songs": {
+      "invalid": "内容が正しくありません：曲名は 1～{titleMax} 文字、歌手は最大 {artistMax} 文字、カテゴリーは 1～{categoryMax} 文字、リクエストした人は最大 {loginMax} 文字、リンクは YouTube の動画にしてください。曲リストは最大 5000 曲、カテゴリーは 100 個です。",
+      "invalid_rules": "リクエストのルールが正しくありません：1 人 1～{perViewerMax} 曲、クールダウン 0～{daysMax} 日、リクエストできない視聴者は最大 200 人（それぞれ 1～{loginMax} 文字）、2 つの報酬は別のもの、返信は最大 {messageMax} 文字です。",
+      "duplicate": "同じ曲、または同じ名前のカテゴリーがあります。",
+      "not_found": "この曲、カテゴリー、リクエスト、または確認待ちのリクエストは見つかりません。",
+      "already_queued": "この曲はすでに順番待ちか歌唱中です。",
+      "queue_full": "順番待ちがいっぱいです（最大 100 曲）。",
+      "not_allowed": "今はできません：一度に歌えるのは 1 曲だけで、歌い終わりにするには歌唱中の曲が必要です。",
+      "invalid_key": "KEY は −{max} から +{max} の整数にしてください。",
+      "request_finished": "この曲はもう歌い終わったか、削除されました。",
+      "nothing_to_pick": "ほかに選べる曲がありません：リクエストできる曲はすべて順番待ち、歌唱中、またはクールダウン中です。",
+      "unreadable_file": "このファイルを読み取れません：.xlsx、または UTF-8 の .csv で、{mb} MB 以内にしてください。",
+      "storage_failed": "曲リストを読み書きできませんでした。"
+    },
+    "checkin": {
+      "invalid_query": "検索条件が正しくありません。",
+      "import_invalid": "有効なチェックインのデータではありません：Twitch user ID をキーにした JSON オブジェクトが必要です。",
+      "import_too_large": "ファイルが {mb} MB を超えています。",
+      "invalid_date": "日付が正しくありません：補えるのは {year} 年から今日までの日付だけです。",
+      "viewer_not_found": "この視聴者は見つかりません。",
+      "storage_failed": "チェックインの記録を読み書きできませんでした。",
+      "invalid_settings": "チェックインの設定が正しくありません：コマンドは 1 語（最大 {commandMax} 文字）、スタンプカードは 1～{slotsMax} マスです。",
+      "invalid_deduction": "差し引くマス数は 1 以上、理由は最大 {max} 文字です。",
+      "invalid_style": "カードのデザインが正しくありません：1 行 1～{perRowMax} マス、文字は最大 {textMax} 文字で、画像は先にアップロードしてください。",
+      "unsupported_image": "アップロードできるのは PNG、JPG、GIF、WebP だけです。拡張子はファイルの内容と一致させてください。",
+      "image_too_large": "画像が {mb} MB を超えています。",
+      "not_enough_stamps": "使えるスタンプが足りないため、差し引きませんでした。"
+    },
+    "redemption": {
+      "invalid_filter": "絞り込みの条件が正しくありません。",
+      "storage_failed": "引き換え履歴を読み込めませんでした。"
+    },
+    "modules": {
+      "unknown": "この機能はありません。",
+      "save_failed": "機能の設定を保存できませんでした。"
+    },
+    "simulate": {
+      "invalid_checkin": "模擬チェックインの内容が正しくありません。",
+      "invalid_stamps": "押印済みのマス数は、1 からカードのマス数までにしてください。",
+      "invalid_text": "1～{max} 文字のメッセージを入力してください。",
+      "invalid_count": "一度に送れるのは 1～20 件です。",
+      "invalid_name": "名前は最大 {max} 文字です。",
+      "invalid_alert": "模擬アラートの内容の形式が正しくありません。",
+      "invalid_amount": "数量が範囲外です：サブスクギフトは 1～{giftMax} 件、その他は 1～{amountMax} です。",
+      "invalid_overlay": "テストできるこのオーバーレイはありません。",
+      "feature_off": "カウンターの機能はオフです。"
+    },
+    "template": {
+      "unknown": "このチャットのテンプレートはありません。",
+      "missing": "チャットのテンプレート templates/chat/template.html が見つかりません。オーバーレイは一時的に標準のテンプレートを使います。",
+      "unreadable": "チャットのテンプレートを読み取れません（UTF-8 のテキストファイルが必要です）。オーバーレイは一時的に標準のテンプレートを使います。",
+      "invalid": "チャットのテンプレートに data-chat-list か data-chat-message がないか、ファイルが 1 MB を超えています。オーバーレイは一時的に標準のテンプレートを使います。"
+    },
+    "stream_info": {
+      "invalid": "タイトルは最大 {titleMax} 文字、タグは最大 {tagsMax} 個（それぞれ最大 {tagMax} 文字）で、カテゴリーは検索結果から選んでください。",
+      "refused": "Twitch がこの内容を受け付けませんでした。タグに空白や記号が入っている可能性があります。"
+    },
+    "rewards": {
+      "invalid": "報酬のデータが不足しているか、形式が正しくありません。",
+      "not_ours": "この報酬はこのアプリで作ったものではありません。変更は Twitch のダッシュボードで行ってください。",
+      "not_found": "この報酬はもう Twitch にありません。Twitch のダッシュボードで削除された可能性があります。",
+      "refused": "Twitch がこの報酬の設定を受け付けませんでした。",
+      "limit": "チャンネルにはすでに Twitch の上限の {max} 個の報酬があります。先に 1 つ削除してください。",
+      "duplicate_title": "チャンネルに同じ名前の報酬があります。Twitch では同じ名前を 2 つ使えません（大文字と小文字は区別しません）。"
+    },
+    "bot": {
+      "invalid": "コマンドは 1 語（最大 {commandMax} 文字）、返信は空にできず最大 {messageMax} 文字、クールダウンは最大 1 時間です。コマンドは最大 {commandsMax} 個です。",
+      "not_found": "この項目はもうありません。ページを更新してください。",
+      "invalid_greetings": "メッセージはそれぞれ最大 {messageMax} 文字で、オンのものは空にできません。再訪の日数は 1–{daysMax} です。",
+      "invalid_timer": "名前は最大 {nameMax} 文字、メッセージは空にできず最大 {messageMax} 文字、間隔は 5–120 分、必要なチャット数は 0–100 件です。定期メッセージは最大 {timersMax} 個です。"
+    },
+    "polls": {
+      "invalid": "質問は最大 {titleMax} 文字、選択肢は {choicesMin}–{choicesMax} 個（それぞれ最大 {choiceMax} 文字）、時間は 15 秒～30 分です。よく使う質問は最大 20 個です。",
+      "refused": "Twitch がこの投票を受け付けませんでした。すでに別の投票が行われている可能性があります。",
+      "unavailable": "Twitch の投票と予想は、パートナーとアフィリエイトだけが使えます。"
+    },
+    "feed": {
+      "storage_failed": "最近のイベントを読み込めませんでした。"
+    },
+    "raids": {
+      "storage_failed": "レイドの記録を読み込めませんでした。",
+      "invalid": "チャンネルのアカウント名（英数字とアンダースコア、最大 {loginMax} 文字）を入力してください。チャットのメッセージは空にできず、最大 {messageMax} 文字です。",
+      "self": "自分のチャンネルにはレイドできません。",
+      "not_found": "Twitch でこのチャンネルが見つかりません。",
+      "refused": "Twitch がこのレイドを拒否しました。相手がレイドを受け付けていない可能性があります。",
+      "already": "すでにカウントダウン中のレイドがあります。",
+      "too_many": "レイドの回数が多すぎます。Twitch では 10 分間に最大 10 回です。後でもう一度お試しください。",
+      "none": "カウントダウン中のレイドはありません。"
+    },
+    "predictions": {
+      "invalid": "質問は最大 {titleMax} 文字、結果は {outcomesMin}–{outcomesMax} 個（それぞれ最大 {outcomeMax} 文字）、受付時間は 30 秒～30 分です。",
+      "refused": "Twitch がこの予想を受け付けませんでした。すでに別の予想が行われているか、この予想は確定済みの可能性があります。"
+    },
+    "redemptions": {
+      "not_pending": "この引き換えは Twitch で処理済み（完了または返却）か、もうありません。",
+      "invalid": "引き換えの自動処理の設定の形式が正しくありません。"
+    },
+    "twitch": {
+      "invalid_user": "Twitch ユーザー ID の形式が正しくありません。",
+      "unknown_scope": "この Twitch の権限はありません。",
+      "scope_required": "今ログインしている Twitch アカウントには、この機能に必要な権限がありません。もう一度ログインして許可してください。",
+      "client_id_required": "先に Client ID を設定してください。",
+      "unknown_client_id": "Twitch でこの Client ID が見つかりません。アプリの「Manage」ページからコピーし直し、前後に空白が入らないようにして、Client Type が Public か確認してください。",
+      "sign_in_required": "もう一度 Twitch にログインしてください。",
+      "sign_in_expired": "コードの期限が切れました。もう一度ログインしてください。",
+      "bot_same_account": "これはあなたの配信用アカウントのため、保存しませんでした。別のアカウントでログインしてください。",
+      "sign_in_refused": "Twitch がログインを拒否しました。Client ID とアプリの種類（Public）を確認してください。",
+      "unreachable": "Twitch に接続できません。ネットワークを確認してください。",
+      "request_refused": "Twitch がこの要求を拒否しました（チャンネルでチャンネルポイントを使えない可能性があります）。",
+      "rate_limited": "Twitch への要求が多すぎます。後でもう一度お試しください。",
+      "invalid_response": "Twitch の応答を認識できませんでした。後でもう一度お試しください。",
+      "storage_failed": "Windows 資格情報マネージャーのログイン情報を更新できませんでした。",
+      "scopes_missing": "新しいバージョンには Twitch の権限（ビッツ）がもう 1 つ必要です。もう一度 Twitch にログインしてください。それまでもチャットは使えます。"
+    },
+    "obs": {
+      "unreachable": "OBS に接続できません。OBS を起動し、「ツール → WebSocket サーバー設定」でサーバーが有効になっているか確認してください。",
+      "disconnected": "OBS との接続が切れました。",
+      "unused": "OBS を使用しない設定のため、接続しません。",
+      "auth_failed": "OBS WebSocket のパスワードが違います。",
+      "password_required": "OBS WebSocket にはパスワードが必要です。先に設定してください。",
+      "unsupported_version": "このバージョンの OBS には対応していません。OBS を更新してください。",
+      "invalid_address": "OBS のアドレスの形式が正しくありません。",
+      "secret_store_failed": "Windows 資格情報マネージャーの OBS のパスワードにアクセスできませんでした。",
+      "handshake_failed": "OBS WebSocket が正しく応答しませんでした。アドレスとポートが OBS のものか確認してください。",
+      "not_connected": "OBS に接続していません。",
+      "not_found": "OBS でこのシーンまたはソースが見つかりません。名前が変わったか、削除された可能性があります。",
+      "request_failed": "OBS がこの操作を完了できませんでした。",
+      "nothing_to_change": "変更する項目がありません。",
+      "invalid_size": "サイズは 1～100000 の間にしてください。",
+      "invalid_volume": "音量は {min}～{max} dB の間にしてください。",
+      "invalid_placement": "位置は -100000～100000 の間にしてください。",
+      "invalid_transform": "回転は -360～360 度、切り抜きは各辺最大 100000 px です。",
+      "invalid_source": "このソースまたはオーバーレイの設定が正しくありません。",
+      "indirect_source": "このオーバーレイは、グループまたは入れ子のシーンを通してこのシーンに入っています。OBS で変更してください。",
+      "extra_in_group": "複数のソースがグループの中にあります。このアプリはグループを変更しないため、余分なものは OBS で削除してください。",
+      "source_not_editable": "この種類のソースは OBS でしか変更できません。",
+      "not_local": "OBS が別のパソコンにあり、このアプリのオーバーレイの URL はそのパソコンでは開けません。そのため、ここからシーンに追加や削除はできません。"
+    },
+    "port": {
+      "invalid": "ポートは {min}～{max} の間にしてください。",
+      "in_use": "このポートも使用中です。別のポートにしてください。",
+      "bind_failed": "このポートを使えません。ログを確認してください。",
+      "start_failed": "管理ウィンドウを開けません。ログを確認してください。"
+    },
+    "sound": {
+      "unsupported_type": "取り込めるのは MP3、WAV、OGG だけです。",
+      "too_large": "ファイルが {mb} MB を超えています。",
+      "not_found": "この効果音は見つかりません。削除された可能性があります。",
+      "invalid": "名前は空にできません。音量は 0～100% です。",
+      "save_failed": "効果音を保存できませんでした。",
+      "unknown_slot": "ここでは効果音を選べません。",
+      "in_use_by_combo": "この効果音はコンボで使用中です。先にコンボを変更してから削除してください。",
+      "combo_too_many_steps": "コンボは最大 {max} ステップです。",
+      "combo_no_sound": "コンボには、効果音を再生するステップが 1 つ以上必要です。",
+      "combo_invalid_step": "ステップの音量は 0～100%、繰り返しは 1～{repeatMax} 回、間隔は最大 {gapMaxMs} ミリ秒、待ち時間は最大 {waitMaxMs} ミリ秒です。",
+      "combo_too_many_points": "コンボの再生は、繰り返しを含めて最大 {max} 回です。",
+      "combo_too_long": "コンボの長さは合計で最大 {seconds} 秒です。",
+      "combo_nested": "コンボの中にコンボは入れられません。",
+      "combo_unknown_sound": "コンボの中に、ライブラリからなくなった効果音があります。"
+    },
+    "counter": {
+      "invalid": "名前は空にできません。チャットコマンドは 1 語（最大 {max} 文字）です。",
+      "not_found": "このカウンターは見つかりません。削除された可能性があります。",
+      "viewer_not_found": "この視聴者は視聴者リストにいません。",
+      "storage_failed": "カウンターを保存できませんでした。"
+    },
+    "music": {
+      "unsupported_type": "取り込めるのは MP3、WAV、OGG だけです。拡張子はファイルの内容と一致させてください。",
+      "too_large": "ファイルが {mb} MB を超えています。",
+      "not_found": "この曲またはプレイリストは見つかりません。削除された可能性があります。",
+      "invalid": "名前は空にできません。音量は 0～100% です。",
+      "no_playlist": "プレイリストがまだ選ばれていません。",
+      "nothing_to_play": "このプレイリストに再生できる曲がありません：ファイルがないか、長さをまだ測っていません。",
+      "off": "BGM の機能はオフです。",
+      "playing": "BGM を再生中です。一時停止または停止してからテストしてください。",
+      "save_failed": "音楽ライブラリを保存できませんでした。"
+    },
+    "backup": {
+      "restore_interrupted": "前回の復元が途中で止まったため、元のデータに戻しました。",
+      "too_large": "データが多すぎてバックアップの上限（展開後 20 GB、ファイル 100,000 個）を超えています。今のデータは変わっていません。使わない音楽、動画、効果音を削除してからお試しください。",
+      "no_space": "ディスクの空きが足りません。{needed} の空きが必要です。今のデータは変わっていません。",
+      "upload_gone": "アップロードが取り消されたか、新しいアップロードに置き換わりました。バックアップを選び直してください。",
+      "upload_offset": "アップロードが中断されました。バックアップを選び直してください。",
+      "export_failed": "バックアップを書き出せませんでした。ログを確認してください。",
+      "invalid": "バックアップファイルではないか、壊れています。今のデータは変わっていません。",
+      "image_too_large": "アップロードの上限を超える画像があります（クレジットの背景 {creditsMb} MB、マイクアバターの画像 {micMb} MB）。このままでは復元時に拒否されます。先に画像を小さくするか削除してください。今のデータは変わっていません。",
+      "duplicate_name": "バックアップに同じファイル名があります（大文字と小文字だけの違いも同じとみなします）。今のデータは変わっていません。",
+      "newer_version": "このバックアップは新しいバージョンのアプリで作られています。先にアプリを更新してください。今のデータは変わっていません。",
+      "nothing_staged": "先にバックアップファイルを選んでください。",
+      "restore_pending": "復元が確定し、アプリはまもなく再起動します。再起動後にバックアップを選んでください。",
+      "staging_changed": "確認したバックアップが別のアップロードに置き換わりました。バックアップを選び直して、もう一度確認してください。今のデータは変わっていません。",
+      "restore_failed": "バックアップを復元できませんでした。ログを確認してください。今のデータは変わっていません。"
+    },
+    "console": {
+      "port_invalid": "このポートは使えません。別のポートにしてください（{min}～{max}、このアプリのメインポート以外）。",
+      "port_in_use": "ポート {port} はほかのアプリが使用中です。別のポートにしてください（{min}～{max}）。",
+      "unavailable": "リモコンが起動していません。ログを確認してください。",
+      "off": "リモコンはオフです。",
+      "devices_full": "すでに {max} 台のデバイスがあります。先に 1 台を取り消してください。",
+      "device_not_found": "このデバイスは見つかりません。すでに取り消された可能性があります。",
+      "save_failed": "ペアリングのデータを保存できませんでした。アプリを起動し直した後、もう一度取り消しが必要な場合があります。"
+    },
+    "modes": {
+      "too_many": "モードは最大 {max} 個です。",
+      "invalid_name": "名前は 1～{max} 文字にしてください。",
+      "duplicate_name": "同じ名前のモードがあります。",
+      "no_scene": "シーンを選んでください。",
+      "not_found": "このモードは見つかりません。削除された可能性があります。",
+      "invalid_volume": "音量は {min}～{max} dB の間にしてください。",
+      "invalid": "モードの内容が正しくありません。ページを更新してからもう一度お試しください。",
+      "invalid_minutes": "カウントダウンは 1～{max} 分にしてください。",
+      "invalid_message": "チャットメッセージは空にできません。最大 {max} 文字です。",
+      "chat_scope": "チャットメッセージを送る権限がありません。機能のページで「チャットボット」をオンにして、もう一度許可してください。",
+      "rewards_scope": "報酬を管理する権限がありません。機能のページで「チャンネルポイント報酬の管理」をオンにして、もう一度許可してください。"
+    },
+    "avatar": {
+      "invalid": "インタラクションの内容が正しくありません：名前は 1～{nameMax} 文字、ステップは 1～{stepsMax} 個で、それぞれの値は上限内にしてください。",
+      "not_found": "このインタラクションは見つかりません。削除された可能性があります。",
+      "not_connected": "VTuber Plus に接続していません。先に VTuber Plus を起動するか、設定のアドレスを確認してください。",
+      "queue_full": "待機中のインタラクションがいっぱいです（20 個）。前のものが終わってからお試しください。",
+      "storage_failed": "インタラクションを保存できませんでした。もう一度お試しください。"
+    },
+    "queue": {
+      "invalid_stage": "このオーバーレイのキューはありません。"
+    }
+  }
+}

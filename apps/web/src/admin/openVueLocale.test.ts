@@ -19,6 +19,18 @@ describe('openVueLocale', () => {
     expect(locale).toMatchObject({ prevMonth: '上個月', chooseYear: '選年份' })
   })
 
+  it('names the months and days in the current language', () => {
+    const locale = i18n.global.locale as { value: string }
+    // The test setup throws on a missing text, and `en` is not done yet.
+    i18n.global.setLocaleMessage('en' as 'zh-TW', i18n.global.getLocaleMessage('zh-TW'))
+    locale.value = 'en'
+    try {
+      expect(openVueLocale()).toMatchObject({ showMonthAfterYear: false, monthNamesShort: expect.arrayContaining(['Nov']) })
+    } finally {
+      locale.value = 'zh-TW'
+    }
+  })
+
   it('shows the Chinese text in a select with nothing to pick', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     const wrapper = mount(Select, {

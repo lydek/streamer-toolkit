@@ -1,0 +1,94 @@
+{
+  "remote": {
+    "title": "リモコン",
+    "pageTitle": "Streamer Toolkit リモコン",
+    "listSeparator": "、",
+    "pair": {
+      "title": "リモコンをペアリング",
+      "code": "ペアリングコード",
+      "codePlaceholder": "{digits} 桁の数字",
+      "codeHelp": "パソコンの「設定 › リモコン › デバイスを追加」で取得します。",
+      "name": "デバイス名",
+      "defaultName": "OBS のドック",
+      "submit": "ペアリング",
+      "revoked": "このデバイスは取り消されました。もう一度ペアリングしてください。",
+      "failed": "コードが違うか期限切れです。パソコンで新しいコードに替えてください。",
+      "nameInvalid": "デバイス名は 1～{max} 文字で、改行は使えません。",
+      "full": "すでに {max} 台のデバイスがあります。先にパソコンで 1 台を取り消してください。",
+      "unreachable": "アプリに接続できません。起動しているか確認してください。"
+    },
+    "loading": "読み込み中…",
+    "reconnecting": "アプリとの接続が切れました。再接続しています…",
+    "status": {
+      "twitchOn": "Twitch 接続済み",
+      "twitchOff": "Twitch 未接続",
+      "obsOn": "OBS 接続済み",
+      "obsOff": "OBS 未接続",
+      "live": "配信中 {time}",
+      "offline": "配信していません"
+    },
+    "queue": {
+      "title": "演出キュー",
+      "playing": "再生中：{what}",
+      "waiting": "待機 {n} 件",
+      "empty": "再生中のものはありません",
+      "skip": "スキップ",
+      "stop": "緊急停止",
+      "skipped": "スキップしました。",
+      "stopped": "緊急停止しました。",
+      "alert": "{viewer} の通知",
+      "card": "{viewer} のスタンプカード",
+      "sound": "{viewer} の効果音",
+      "media": "{viewer} の動画",
+      "anonymous": "通知"
+    },
+    "scenes": {
+      "title": "シーン",
+      "current": "現在：{scene}",
+      "obsDown": "OBS に接続していないため、シーンを切り替えられません。",
+      "none": "OBS にシーンがありません。"
+    },
+    "sounds": {
+      "title": "効果音",
+      "stop": "停止",
+      "none": "効果音はまだ取り込まれていません。",
+      "failed": "効果音の一覧を読み込めませんでした。",
+      "retry": "再試行"
+    },
+    "music": {
+      "title": "BGM",
+      "play": "再生",
+      "pause": "一時停止",
+      "next": "次の曲",
+      "idle": "再生していません"
+    },
+    "counters": {
+      "title": "カウンター",
+      "add": "＋1",
+      "addLabel": "{name}に 1 を足す",
+      "none": "カウンターはまだありません。"
+    },
+    "marathon": {
+      "title": "サブスクマラソン",
+      "left": "残り {time}",
+      "pause": "一時停止",
+      "resume": "再開",
+      "add": "＋5 分",
+      "off": "タイマーは動いていません"
+    },
+    "break": {
+      "title": "休憩画面",
+      "toggle": "休憩画面を表示"
+    },
+    "chat": {
+      "title": "チャット",
+      "say": "発言",
+      "placeholder": "発言…",
+      "send": "送信",
+      "twitchDown": "Twitch に接続していないため、発言できません。",
+      "empty": "メッセージはまだありません。",
+      "simulated": "模擬"
+    },
+    "failed": "できませんでした：{code}"
+  }
+}

@@ -15,7 +15,7 @@
           <div v-for="r in RULES" :key="r" class="cf-row" :data-rule="r">
             <div class="cf-name">
               <label :for="`cf-${r}`">{{ t(`chatFilter.rule.${r}.name`) }}</label>
-              <i18n-t :keypath="r === 'terms' ? 'chatFilter.termsCount' : `chatFilter.rule.${r}.hint`" tag="small" scope="global" class="limits">
+              <i18n-t :keypath="r === 'terms' ? 'chatFilter.termsCount' : `chatFilter.rule.${r}.hint`" tag="small" scope="global" :plural="r === 'terms' ? s.blocked_terms.length : undefined" class="limits">
                 <template #n>{{ s.blocked_terms.length }}</template>
                 <template v-for="limit in LIMITS[r]" :key="limit.key" #[limit.key]>
                   <InputNumber
@@ -248,6 +248,7 @@ import type { SortColumn, TableSort } from './tableSort'
 import { errorToast, infoToast, successToast } from './toasts'
 import { formatDayClock, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
+import { currentLanguage } from './language'
 import { latestOnly } from './latest'
 import { keepFocus, nextRow, secondPress } from './page'
 import { pastedItems } from './pastedItems'
@@ -504,7 +505,7 @@ const sortColumns = (list: List): SortColumn<'added' | 'item'>[] => [
   { value: 'added', label: t('chatFilter.column.added'), first: 'asc' },
   { value: 'item', label: t(`chatFilter.column.${list.id}`), first: 'asc' },
 ]
-const byText = new Intl.Collator('zh-TW', { numeric: true }).compare
+const byText = new Intl.Collator(currentLanguage(), { numeric: true }).compare
 function sorted(list: List) {
   const sort = sortOf(list)
   const rows = sort.by === 'added' ? [...s.value![list.field]] : [...s.value![list.field]].sort(byText)
@@ -1002,7 +1003,7 @@ api(client.GET('/api/admin/viewers/groups'))
 }
 
 .act-beside thead th:nth-child(4) {
-  width: 8rem;
+  width: 10.5rem;
 }
 
 .act-beside thead th:nth-child(5) {

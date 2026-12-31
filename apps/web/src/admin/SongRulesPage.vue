@@ -109,7 +109,7 @@
               <ToggleSwitch v-model="form.rules.hints" aria-labelledby="sr-hint" :pt="{ input: { 'aria-describedby': 'sr-hint-preview' } }" @update:model-value="save" />
               <template #hint>
                 <span id="sr-hint-preview" class="hint-pop" data-hint-preview>
-                  <i class="pi pi-music" aria-hidden="true"></i>{{ hintText(t, { title: t('songRules.hintSample'), days: 3 }) }}
+                  <i class="pi pi-music" aria-hidden="true"></i>{{ hintText(overlayText, { title: overlayText('songRules.hintSample'), days: 3 }) }}
                 </span>
               </template>
             </FormRow>
@@ -180,7 +180,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { errorMessage } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AppDialog from './AppDialog.vue'
 import BotVarBar from './BotVarBar.vue'
@@ -220,6 +220,8 @@ const lastReply = ref<keyof typeof REPLIES>('queued')
 const REWARDS = ['reward_id', 'random_reward_id'] as const
 
 const { t } = useI18n()
+// The hint's preview shows what viewers see: overlays stay in zh-TW whatever this window's language is.
+const overlayText = (key: string, values: Record<string, unknown> = {}) => i18n.global.t(key, values, { locale: 'zh-TW' })
 const section = ref<string | number>('rules')
 const toast = useToast()
 const form = ref<Body>()

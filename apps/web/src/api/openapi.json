@@ -5609,6 +5609,71 @@
         }
       }
     },
+    "/api/admin/language": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The chosen language; `null` when never changed (`zh-TW`).",
+        "operationId": "language",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AdminLanguage"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saves the language.",
+        "operationId": "set_language",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLanguage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/leaderboard": {
       "get": {
         "tags": [
@@ -15023,6 +15088,16 @@
             "minimum": 0
           }
         }
+      },
+      "AdminLanguage": {
+        "type": "string",
+        "description": "The admin UI's languages, by the names of its locale folders (`apps/web/src/locales/`).",
+        "enum": [
+          "zh-TW",
+          "zh-CN",
+          "en",
+          "ja"
+        ]
       },
       "AdminTheme": {
         "type": "string",

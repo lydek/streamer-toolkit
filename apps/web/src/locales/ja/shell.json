@@ -1,0 +1,891 @@
+{
+  "app": {
+    "required": "この項目を入力してください",
+    "name": "Streamer Toolkit",
+    "listSeparator": "、",
+    "clauseSeparator": "、",
+    "colon": "：",
+    "labelled": "{label}：{value}",
+    "parenthesized": "{name}（{note}）",
+    "quoted": "「{text}」",
+    "loading": "読み込み中…",
+    "notFound": "このページは見つかりません。",
+    "home": "ホームに戻る",
+    "close": "閉じる",
+    "picker": {
+      "empty": "選べる項目がありません",
+      "search": "検索",
+      "noResults": "一致する結果がありません",
+      "results": "{0} 件の結果",
+      "selected": "{0} 件を選択中",
+      "noneSelected": "未選択"
+    }
+  },
+  "copy": {
+    "label": "{name}をコピー",
+    "done": "{name}をコピーしました",
+    "url": "URL",
+    "code": "コード",
+    "pairCode": "ペアリングコード",
+    "consoleName": "Developer Console の URL",
+    "obsAddress": "OBS のアドレス",
+    "overlay": "{name}の URL",
+    "logLine": "{code} のログ"
+  },
+  "closeHint": {
+    "message": "アプリはシステムトレイで動き続け、オーバーレイもそのままです。終了するには、トレイのメニューで「結束」（終了）を選んでください。",
+    "dontAskAgain": "今後表示しない",
+    "ok": "OK"
+  },
+  "nav": {
+    "label": "機能タブ",
+    "sub": "サブタブ",
+    "more": "その他",
+    "home": "ホームに戻る",
+    "search": "ページを検索",
+    "moreActions": "その他の操作",
+    "searchModes": "モードを検索",
+    "pending": "、未対応 {n} 件",
+    "pendingElsewhere": "ほかのグループに未対応が {n} 件",
+    "edit": "タブを編集",
+    "streaming": "配信",
+    "live": "配信中",
+    "offline": "オフライン",
+    "viewers": "視聴者 {n} 人",
+    "recording": "録画",
+    "editor": {
+      "title": "タブを編集",
+      "pinned": "タブバーに置くグループ",
+      "phone": "スマートフォンでは最初の 4 つだけを表示し、残りは「その他」に入ります。",
+      "save": "保存",
+      "restore": "初期設定に戻す",
+      "cancel": "キャンセル"
+    },
+    "problem": "接続に問題があります：{names}",
+    "groups": {
+      "home": "ホーム",
+      "song": "リクエスト",
+      "chat": "チャット",
+      "interact": "交流",
+      "media": "画面と音",
+      "viewers": "視聴者"
+    },
+    "categories": {
+      "chatroom": "チャット",
+      "bot": "チャットボット",
+      "alerts": "アラート",
+      "checkin": "チェックイン",
+      "points": "チャンネルポイント",
+      "counters": "カウンター",
+      "polls": "投票と予想",
+      "obs": "OBS",
+      "music": "BGM",
+      "sound": "効果音",
+      "widgets": "画面ツール",
+      "pictures": "動画と画像",
+      "avatar": "アバター",
+      "viewers": "視聴者",
+      "leaderboard": "ランキング",
+      "raids": "レイドとシャウトアウト"
+    },
+    "pageTabs": {
+      "musicPlayer": "再生",
+      "breakCard": "休憩カード",
+      "alertTemplates": "テンプレート",
+      "checkin": "チェックイン一覧",
+      "rewards": "報酬",
+      "avatar3d": "3D アバター"
+    }
+  },
+  "features": {
+    "search": "機能を検索",
+    "count": "オン {on} / {all}",
+    "groupCount": "{on} / {all} オン",
+    "empty": "一致する機能がありません。",
+    "alwaysOn": "常にオン",
+    "scopes": {
+      "title": "{name}には新しい Twitch の権限が必要です",
+      "text": "Twitch にもう一度ログインして、下の権限を求めます。許可してログインが終わると機能がオンになります。ほかの設定には影響しません。ログイン用のコードは「設定 › 接続」にあります。",
+      "ok": "再ログイン",
+      "skipped": "{name}（Twitch の権限が必要です。個別にオンにしてください）",
+      "needed": "{name}を使うには新しい Twitch の権限が必要です。",
+      "choose": "権限を選ぶ",
+      "grant": "再ログインして許可",
+      "pickTitle": "Twitch の権限を選ぶ",
+      "pickText": "使いたい機能にチェックを入れると、1 回のログインでまとめて許可できます。Twitch の画面では権限を個別に外せないため、ここで選びます。",
+      "base": "チャット、アラート、引き換え、チェックイン",
+      "signIn": "ログインして許可"
+    },
+    "rules": "チェックインのルール",
+    "open": "ページ",
+    "cancel": "キャンセル",
+    "offPage": "{name}はオフです",
+    "toSettings": "設定へ",
+    "turnOn": "オンにする",
+    "needs": {
+      "obs": "OBS が必要",
+      "program": "外部アプリが必要",
+      "scopes": "Twitch の権限が必要"
+    },
+    "confirm": {
+      "onTitle": "{name}には先にほかの機能が必要です",
+      "onText": "次の機能も一緒にオンにしますか？",
+      "onOk": "まとめてオン",
+      "offTitle": "{name}をオフにしますか？",
+      "offDependents": "次の機能はこれを必要とするため、一緒にオフになります：",
+      "offAffected": "オフにすると：",
+      "offOk": "オフにする"
+    },
+    "bulk": {
+      "on": "すべてオン",
+      "off": "すべてオフ",
+      "onLabel": "すべてオン：{group}",
+      "offLabel": "すべてオフ：{group}",
+      "onTitle": "「{group}」の機能をすべてオンにしますか？",
+      "onText": "次の機能がまとめてオンになります。ほかのグループの必要な機能も含みます：",
+      "offTitle": "「{group}」の機能をすべてオフにしますか？",
+      "offText": "次の機能がまとめてオフになります。これらを必要とするほかのグループの機能も含みます。タブとタイルは非表示になります："
+    },
+    "home": {
+      "name": "ホーム",
+      "desc": "機能タイルと未対応の項目"
+    },
+    "streamInfo": {
+      "name": "配信情報",
+      "desc": "タイトル、カテゴリー、タグの変更"
+    },
+    "rehearsal": {
+      "name": "リハーサル",
+      "desc": "配信前に模擬イベントで画面を確認"
+    },
+    "songs": {
+      "name": "曲のリクエスト",
+      "desc": "!點歌、曲リスト、リクエストのルール"
+    },
+    "singingBooth": {
+      "name": "歌唱ブース",
+      "desc": "雷虎練唱台と連携"
+    },
+    "chat": {
+      "name": "チャット",
+      "desc": "チャット履歴、オーバーレイのテンプレート、最前面ウィンドウ"
+    },
+    "chatPin": {
+      "name": "メッセージの固定と削除",
+      "desc": "チャット履歴でメッセージを固定・削除、ドッキングしたチャットで固定"
+    },
+    "chatBan": {
+      "name": "タイムアウトと BAN",
+      "desc": "チャット履歴から視聴者をタイムアウトまたは BAN"
+    },
+    "chatFilter": {
+      "name": "チャットフィルター",
+      "desc": "キーワード、リンク、連投をブロック"
+    },
+    "bot": {
+      "name": "チャットボット",
+      "desc": "チャットコマンド、定期メッセージ、自動のお礼とあいさつ"
+    },
+    "alerts": {
+      "name": "アラート",
+      "desc": "フォロー、サブスク、ビッツ、レイドのアニメーションと効果音"
+    },
+    "polls": {
+      "name": "投票と予想",
+      "desc": "投票と予想を始め、結果を画面に表示"
+    },
+    "checkin": {
+      "name": "チェックイン",
+      "desc": "チェックイン、スタンプカード、カードのデザイン",
+      "now": "!{command} · {slots} マス"
+    },
+    "rewards": {
+      "name": "チャンネルポイント報酬の管理",
+      "desc": "報酬の追加と一時停止、ポイントの返却",
+      "affects": "歌わなかった曲のポイントが自動で返却されなくなります"
+    },
+    "redemption": {
+      "name": "引き換え履歴",
+      "desc": "チャンネルポイントの引き換えを確認",
+      "affects": "チャンネルポイントでのチェックインが使えなくなります"
+    },
+    "counters": {
+      "name": "カウンター",
+      "desc": "抽選回数などを数え、チャットコマンドで増減"
+    },
+    "scenes": {
+      "name": "シーンとモード",
+      "desc": "シーンの切り替え、ソースの表示・非表示、配信モード",
+      "affects": "BGM がシーンに合わせて切り替わらなくなります"
+    },
+    "music": {
+      "name": "BGM",
+      "desc": "シーンに合わせて自動再生するプレイリスト"
+    },
+    "sound": {
+      "name": "効果音",
+      "desc": "効果音ライブラリと各機能の効果音"
+    },
+    "goals": {
+      "name": "目標バー",
+      "desc": "サブスクとビッツの目標"
+    },
+    "captions": {
+      "name": "字幕",
+      "desc": "話した言葉を画面の字幕に"
+    },
+    "musicRequests": {
+      "name": "視聴者の動画リクエスト",
+      "desc": "視聴者がコマンドで YouTube の動画や曲をリクエスト"
+    },
+    "screenTools": {
+      "name": "休憩カード",
+      "desc": "休憩中・準備中のカードとカウントダウン"
+    },
+    "mixer": {
+      "name": "音声ミキサー",
+      "desc": "マイクとデスクトップ音声の音量、ミュート、モニタリング"
+    },
+    "warnings": {
+      "name": "警告",
+      "desc": "チャット未接続、マイクのミュート、Twitch の切断をお知らせ"
+    },
+    "media": {
+      "name": "動画と GIF",
+      "desc": "引き換え時に流す動画と GIF"
+    },
+    "marathon": {
+      "name": "サブスクマラソン",
+      "desc": "サブスクとビッツで配信を延長"
+    },
+    "avatar": {
+      "name": "3D アバター",
+      "desc": "VTuber Plus の表情とインタラクション"
+    },
+    "micAvatar": {
+      "name": "マイクアバター",
+      "desc": "会話、待機、AFK に合わせて画像を自動で切り替え"
+    },
+    "outfits": {
+      "name": "着替え",
+      "desc": "veadotube mini の着替え"
+    },
+    "shoutouts": {
+      "name": "シャウトアウト",
+      "desc": "シャウトアウトのときに相手のクリップを再生"
+    },
+    "imageSizes": {
+      "name": "画像サイズ",
+      "desc": "このパソコンでバッジやポイントアイコンのサイズに変換"
+    },
+    "viewers": {
+      "name": "視聴者リスト",
+      "desc": "視聴者のロールと記録"
+    },
+    "roles": {
+      "name": "カスタムグループ",
+      "desc": "自分で決める視聴者のグループ"
+    },
+    "leaderboard": {
+      "name": "ランキング",
+      "desc": "チェックイン、ビッツ、引き換えのランキング"
+    },
+    "credits": {
+      "name": "クレジット",
+      "desc": "配信終了前のエンドロール"
+    },
+    "raids": {
+      "name": "レイド",
+      "desc": "レイドを始め、出発前にクレジットを再生"
+    },
+    "overlayLook": {
+      "name": "オーバーレイの外観",
+      "desc": "内蔵オーバーレイ共通のテーマと文字サイズ"
+    },
+    "obsSources": {
+      "name": "OBS ソース",
+      "desc": "すべての内蔵オーバーレイの OBS での状態をまとめて確認"
+    },
+    "down": "{service} に接続していないため、今は使えません",
+    "said": {
+      "on": "{name}をオンにしました。",
+      "off": "{name}をオフにしました。",
+      "offHidden": "{name}をオフにしました。タブとタイルは非表示になりました。",
+      "offAll": "まとめてオフ"
+    }
+  },
+  "pages": {
+    "soon": "まだ使えません",
+    "streamInfo": {
+      "name": "配信情報",
+      "desc": "配信のタイトル、カテゴリー、タグを変更します。"
+    },
+    "rehearsal": {
+      "name": "リハーサル",
+      "desc": "配信前に模擬イベントで画面と音を確認します。"
+    },
+    "songs": {
+      "name": "曲のリクエスト",
+      "desc": "視聴者がチャットコマンドやチャンネルポイントで曲をリクエストし、順番に並びます。"
+    },
+    "songList": {
+      "name": "曲リスト",
+      "desc": "リクエストできる曲と YouTube のリンクを管理します。"
+    },
+    "songRules": {
+      "name": "リクエストのルール",
+      "desc": "リクエストできる人、間隔、曲名の照合方法。"
+    },
+    "singingBooth": {
+      "name": "歌唱ブース",
+      "desc": "雷虎練唱台と連携します。"
+    },
+    "chatLog": {
+      "name": "チャット履歴",
+      "desc": "すべてのチャット履歴。検索と絞り込みができます。"
+    },
+    "chatFilter": {
+      "name": "チャットフィルター",
+      "desc": "キーワード、リンク、連投をブロックします。"
+    },
+    "chatFilterLog": {
+      "name": "フィルター履歴"
+    },
+    "chatTemplates": {
+      "name": "オーバーレイのテンプレート",
+      "desc": "OBS に表示するチャットのデザインを選びます。"
+    },
+    "chatWindow": {
+      "name": "最前面ウィンドウ",
+      "desc": "チャットをほかのウィンドウの手前に表示します。"
+    },
+    "commands": {
+      "name": "チャットコマンド",
+      "desc": "自分で作るチャットコマンドと返信。"
+    },
+    "commandsOther": {
+      "name": "ほかの機能のコマンド"
+    },
+    "timers": {
+      "name": "定期メッセージ",
+      "desc": "一定の間隔でチャットにメッセージを送ります。"
+    },
+    "greetings": {
+      "name": "自動のお礼とあいさつ",
+      "desc": "フォローとサブスクに自動でお礼し、初めてチャットした視聴者を歓迎します。"
+    },
+    "polls": {
+      "name": "投票と予想",
+      "desc": "投票と予想を始め、結果を画面に表示します。"
+    },
+    "cardStyle": {
+      "name": "カードのデザイン",
+      "desc": "視聴者のチェックイン時に OBS に表示するスタンプカードのデザイン。"
+    },
+    "rewards": {
+      "name": "チャンネルポイント",
+      "desc": "チャンネルポイント報酬の追加と一時停止、ポイントの返却。"
+    },
+    "screenTools": {
+      "name": "画面ツール",
+      "desc": "休憩カード、目標バー、テロップ。"
+    },
+    "avatar": {
+      "name": "アバター",
+      "desc": "VTuber Plus の表情とインタラクションを操作します。"
+    },
+    "micAvatar": {
+      "name": "マイクアバター",
+      "desc": "会話、待機、AFK に合わせて画像を自動で切り替えます。"
+    },
+    "outfits": {
+      "name": "着替え",
+      "desc": "視聴者がチャンネルポイントで衣装を選び、数分後に元の衣装に戻ります。"
+    },
+    "shoutouts": {
+      "name": "シャウトアウト",
+      "desc": "シャウトアウトのときに相手のクリップを再生します。"
+    },
+    "imageSizes": {
+      "name": "画像サイズ",
+      "desc": "このパソコンで画像をバッジやチャンネルポイントのアイコンのサイズに変換します。"
+    },
+    "viewers": {
+      "name": "視聴者リスト",
+      "desc": "視聴者のロールと記録。"
+    },
+    "roles": {
+      "name": "カスタムグループ",
+      "desc": "自分で決める視聴者のグループ。"
+    },
+    "leaderboard": {
+      "name": "ランキング",
+      "desc": "チェックイン、ビッツ、引き換えのランキング。"
+    },
+    "credits": {
+      "name": "クレジット",
+      "desc": "配信終了前に流すエンドロール。"
+    },
+    "raids": {
+      "name": "レイド",
+      "desc": "レイドを始め、出発前にクレジットを再生します。"
+    },
+    "modes": {
+      "name": "モード",
+      "desc": "シーン、音声、表示するものをワンクリックで切り替えます。"
+    },
+    "musicPlaylists": {
+      "name": "プレイリスト",
+      "desc": "BGM のプレイリスト。"
+    },
+    "musicLibrary": {
+      "name": "音楽ライブラリ",
+      "desc": "取り込んだ BGM。"
+    },
+    "musicRequests": {
+      "name": "視聴者の動画リクエスト",
+      "desc": "視聴者がコマンドで YouTube の動画や曲をリクエストします。"
+    },
+    "rewardPlayback": {
+      "name": "引き換え時の再生",
+      "desc": "報酬ごとに流す効果音、動画、GIF。"
+    },
+    "warnings": {
+      "name": "警告",
+      "desc": "チャット未接続、マイクのミュート、Twitch の切断を画面でお知らせします。"
+    },
+    "media": {
+      "name": "動画と GIF",
+      "desc": "引き換え時に流す動画と GIF のファイル。"
+    },
+    "goals": {
+      "name": "目標バー",
+      "desc": "サブスクとビッツの目標。"
+    },
+    "captions": {
+      "name": "字幕",
+      "desc": "話した言葉を画面に表示します。"
+    },
+    "marathon": {
+      "name": "サブスクマラソン",
+      "desc": "サブスクとビッツで延びるカウントダウン。"
+    },
+    "checkinRules": {
+      "name": "チェックインのルール",
+      "desc": "コマンド、報酬、マス数、効果音、タイムゾーン、日付の切り替え時刻。"
+    },
+    "alertEvents": {
+      "name": "イベントごとの設定",
+      "desc": "イベントごとの効果音とテスト再生。"
+    },
+    "alertLog": {
+      "name": "最近のイベント",
+      "desc": "起動してからのアラートと結果。"
+    },
+    "overlayLook": {
+      "name": "オーバーレイの外観",
+      "desc": "内蔵オーバーレイ共通のテーマと文字サイズ。"
+    },
+    "mixer": {
+      "name": "音声ミキサー",
+      "desc": "OBS の音声ソースの音量、ミュート、モニタリング。"
+    },
+    "obsSources": {
+      "name": "OBS ソース",
+      "desc": "内蔵オーバーレイが OBS のどのシーンにあるかを 1 ページで確認。"
+    }
+  },
+  "services": {
+    "use": "{service} を使う",
+    "useDesc": "オフにすると、{service} が必要な機能とそのタブ、タイルが非表示になります",
+    "unused": "{service} は使用しません",
+    "offTitle": "{service} の使用をやめますか？",
+    "offText": "オンになっている次の機能をオフにしてロックし、タブとタイルを非表示にします。もう一度使うと、またオンになります：",
+    "offNone": "これを必要とするオンの機能はありません。",
+    "offOk": "使用をやめる",
+    "banner": "{service} に接続していないため、このページの機能は今は使えません。",
+    "connect": "接続する"
+  },
+  "preview": {
+    "heading": "テンプレート",
+    "applied": "使用中",
+    "replay": "プレビューのアニメーションをもう一度再生",
+    "show": "「{name}」をプレビュー",
+    "loadFailed": "使用中のテンプレートを取得できませんでした。",
+    "templates": {
+      "default": "標準",
+      "compact": "コンパクト（1 行）",
+      "bubble": "吹き出し"
+    },
+    "sample": {
+      "viewer": "視聴者",
+      "someone": "通りすがり",
+      "streamer": "配信者",
+      "first": "こんにちは！これはプレビュー用のサンプルです。",
+      "second": "名前の色を設定していない視聴者",
+      "third": "OBS のチャットはこのように表示されます。"
+    }
+  },
+  "modules": {
+    "names": {
+      "chat": "チャット",
+      "alerts": "アラート",
+      "redemption": "引き換え履歴",
+      "checkin": "チェックイン",
+      "sound": "効果音",
+      "scene": "シーン",
+      "bgm": "BGM",
+      "counter": "カウンター",
+      "screen-tools": "休憩カード",
+      "warnings": "警告",
+      "media": "動画と GIF",
+      "marathon": "サブスクマラソン",
+      "mixer": "音声ミキサー",
+      "bot": "チャットボット",
+      "feed": "イベントフィード",
+      "songs": "曲のリクエスト",
+      "singing-booth": "歌唱ブース",
+      "avatar": "アバター",
+      "clips": "シャウトアウト"
+    }
+  },
+  "update": {
+    "available": "新しいバージョン {version} があります",
+    "current": "現在のバージョン {version}",
+    "download": "ダウンロード",
+    "dismiss": "このバージョンはスキップ",
+    "check": "更新を確認"
+  },
+  "filePick": {
+    "choose": "ファイルを選ぶ"
+  },
+  "toast": {
+    "times": "{summary}（×{n}）",
+    "success": "完了",
+    "info": "お知らせ",
+    "warn": "注意",
+    "error": "エラー"
+  },
+  "shownList": {
+    "all": "すべて表示（{n}）",
+    "more": "さらに {n} 件を表示",
+    "less": "折りたたむ",
+    "none": "一致する項目がありません",
+    "skip": "リストをスキップ",
+    "end": "リストの終わり",
+    "search": {
+      "roles": "グループを検索",
+      "commands": "コマンドを検索",
+      "timers": "定期メッセージを検索",
+      "rewards": "報酬を検索",
+      "rewardPlayback": "報酬を検索",
+      "avatar": "インタラクションを検索",
+      "hotkeys": "ホットキーを検索",
+      "outfits": "衣装を検索",
+      "alerts": "イベントを検索"
+    }
+  },
+  "bulk": {
+    "selected": "{n} 件を選択中",
+    "selectedAway": "{n} 件を選択中（{m} 件はこのページにないため対象外）",
+    "progress": "{done}／{total}",
+    "all": "このページをすべて選択",
+    "clear": "選択を解除",
+    "delete": "削除",
+    "confirm": "選択した {n} 件を削除しますか？",
+    "cancel": "キャンセル",
+    "row": "「{name}」を選択",
+    "failed": "{n} 件を削除できませんでした：{reason}"
+  },
+  "loadFailed": {
+    "retry": "再試行"
+  },
+  "deleteButton": {
+    "confirm": "削除する",
+    "cancel": "キャンセル"
+  },
+  "bulkRows": {
+    "picked": "{n} 件を選択中",
+    "pickedHidden": "{n} 件を選択中（{m} 件はこのページにないため対象外）",
+    "progress": "{done}／{total}",
+    "stop": "キャンセル",
+    "all": "このページをすべて選択",
+    "clear": "選択を解除",
+    "disable": "オフにする",
+    "delete": "削除",
+    "deleteTitle": "選択した {n} 件を削除しますか？",
+    "failed": "{n} 件が完了しませんでした：{why}",
+    "pick": "{name}を選択"
+  },
+  "port": {
+    "heading": "ポートが使用中です",
+    "explain": "Host が現在のポートを使えません。新しいポートを入力し、OBS の URL も更新してください。",
+    "label": "ポート",
+    "retry": "保存して再試行"
+  },
+  "commands": {
+    "allowed": {
+      "label": "使える人",
+      "everyone": "全員",
+      "subscriber": "サブスク登録者",
+      "vip": "VIP",
+      "moderator": "モデレーター"
+    }
+  },
+  "modes": {
+    "groupedSource": "{group}／{name}",
+    "fromObs": "現在の OBS の画面から作成",
+    "empty": "モードはまだありません。現在の OBS の画面から作成できます。",
+    "inUse": "使用中",
+    "apply": "適用",
+    "applyOf": "適用：{name}",
+    "edit": "編集",
+    "summary": "シーン、ソース、音声をワンクリックで設定。上のバーから切り替えられます",
+    "obsDown": "OBS に接続していないため、今はモードを適用できません。",
+    "connect": "接続へ",
+    "add": "モードを追加",
+    "full": "モードは最大 {max} 個です。",
+    "editTitle": "モードを編集",
+    "editOf": "編集：{name}",
+    "gone": "見つかりません",
+    "goneLabel": "{name}（見つかりません）",
+    "name": "名前",
+    "icon": "アイコン",
+    "icons": {
+      "microphone": "マイク",
+      "comments": "会話",
+      "moon": "月",
+      "desktop": "モニター",
+      "star": "星"
+    },
+    "sources": "ソース",
+    "count": "{n} 個",
+    "shown": {
+      "keep": "変更しない",
+      "on": "表示",
+      "off": "非表示"
+    },
+    "audioState": {
+      "keep": "変更しない",
+      "mute": "ミュート",
+      "on": "オン"
+    },
+    "volumeOf": "{name}の音量",
+    "actions": "追加の動作",
+    "rest": "休憩カード",
+    "restState": {
+      "keep": "変更しない",
+      "on": "表示",
+      "off": "非表示"
+    },
+    "countdown": "カウントダウン",
+    "minutesLabel": "カウントダウンの分数",
+    "minutes": "分",
+    "chat": "チャットにメッセージを送る",
+    "chatText": "チャットメッセージ",
+    "clips": "クリップの再生",
+    "rewards": "曲リクエストの報酬",
+    "pause": {
+      "keep": "変更しない",
+      "on": "再開",
+      "off": "一時停止"
+    },
+    "stop": "停止",
+    "save": "保存",
+    "delete": "削除",
+    "deleteTitle": "「{name}」を削除しますか？",
+    "needName": "名前を入力してください。",
+    "sameName": "同じ名前のモードがあります。",
+    "saved": "モードを保存しました。",
+    "deleted": "「{name}」を削除しました。",
+    "applied": "「{name}」モードに切り替えました。",
+    "appliedPartly": "「{name}」モードの一部を実行できませんでした：{list}",
+    "failed": {
+      "scene": "シーン「{name}」",
+      "source": "ソース「{name}」",
+      "audio": "音声「{name}」",
+      "music": "BGM「{name}」",
+      "clips": "クリップの再生",
+      "rewards": "曲リクエストの報酬",
+      "break_card": "休憩カード",
+      "chat": "チャットメッセージ"
+    },
+    "line": {
+      "scene": "シーン「{scene}」",
+      "show": "{n} 個を表示",
+      "hide": "{n} 個を非表示",
+      "sources": "ソース：{list}",
+      "mute": "{input} ミュート",
+      "volume": "{input} {db} dB",
+      "musicStop": "BGM 停止",
+      "musicPlay": "BGM「{name}」",
+      "clips": {
+        "pause": "クリップの再生を一時停止",
+        "resume": "クリップの再生を再開"
+      },
+      "rewards": {
+        "pause": "曲リクエストの報酬を一時停止",
+        "resume": "曲リクエストの報酬を再開"
+      },
+      "cardShow": "休憩カードを表示（カウントダウン {n} 分）",
+      "cardHide": "休憩カードを非表示",
+      "chat": "チャットに「{text}」"
+    },
+    "missing": {
+      "scene": "シーン「{name}」",
+      "source": "ソース「{name}」",
+      "input": "音声「{name}」",
+      "playlist": "プレイリスト「{name}」"
+    }
+  },
+  "profiles": {
+    "heading": "プロファイル",
+    "item": "項目",
+    "more": "その他：{name}",
+    "inUse": "使用中",
+    "switch": "切り替え",
+    "switchTo": "{name}に切り替え",
+    "onlyDiffering": "違いのある項目だけを表示します。",
+    "shared": "素材、コマンド、接続、記録はすべてのプロファイルで共通です。",
+    "on": "オン",
+    "off": "オフ",
+    "tiles": "ホームのタイル",
+    "tilesCount": "{n} 枚",
+    "keys": "ホットキー",
+    "keysCount": "{n} 個",
+    "music": "BGM",
+    "musicNone": "指定なし",
+    "add": "プロファイルを追加",
+    "rename": "名前を変更",
+    "renameTitle": "プロファイルの名前を変更",
+    "delete": "削除",
+    "name": "名前",
+    "startFrom": "作成元",
+    "copyCurrent": "使用中の「{name}」をコピー",
+    "templateStructure": "配信構成のテンプレート",
+    "templateSafe": "安全なテスト用テンプレート",
+    "cancel": "キャンセル",
+    "create": "作成",
+    "save": "保存",
+    "needName": "名前を入力してください。",
+    "sameName": "同じ名前のプロファイルがあります。",
+    "created": "プロファイルを作成しました。",
+    "deleteTitle": "「{name}」を削除しますか？",
+    "deleteText": "素材と記録には影響しません。",
+    "deleted": "プロファイルを削除しました。",
+    "undo": "元に戻す",
+    "turnedOn": "{name}をオン",
+    "turnedOff": "{name}をオフ",
+    "changed": "{what}を変更",
+    "alsoChanged": "{what}も変更",
+    "sameContent": "内容は同じ",
+    "switched": "「{name}」に切り替えました：{what}。",
+    "held": "{names}には待機中のイベントが残っているため、代わりに一時停止しました。",
+    "unlinked": "シーンの割り当て「{names}」のプレイリストが削除されたため、オフにしました。",
+    "bar": "プロファイル：{name}",
+    "manageAll": "プロファイルを管理",
+    "pickToday": "今日の配信で使うプロファイル",
+    "today": "今日の配信",
+    "manage": "管理"
+  },
+  "hotkeys": {
+    "global": "ホットキー",
+    "globalHint": "ゲームなど、ほかのウィンドウを使っているときも有効です",
+    "toggle": "グローバルホットキーを使う",
+    "list": "ホットキー",
+    "empty": "ホットキーはまだありません。",
+    "add": "ホットキーを追加",
+    "change": "変更",
+    "changeLabel": "変更：{name}",
+    "changeTitle": "ホットキーを変更：{name}",
+    "deleteLabel": "削除：{name}",
+    "deleted": "「{name}」のホットキーを削除しました。",
+    "featureOff": "機能はオフです",
+    "featureOffLabel": "機能はオフです：{name}",
+    "takenElsewhere": "ほかのアプリが使用中",
+    "failedBecause": "前回の失敗：{reason}",
+    "toConnections": "接続へ",
+    "noFeature": "先に、ホットキーを割り当てられる機能を 1 つ以上オンにしてください。",
+    "gone": "このホットキーはもうリストにありません。",
+    "action": "動作",
+    "key": "キー",
+    "press": "キーの組み合わせを押してください",
+    "needModifier": "Ctrl か Alt を含めてください。",
+    "usedBy": "「{name}」で使用中です。",
+    "actionOff": "{action}（機能はオフです）",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "saved": "ホットキーを保存しました。",
+    "withTarget": "{action}「{target}」",
+    "targets": {
+      "scene": "シーン",
+      "mode": "モード",
+      "sound": "効果音",
+      "counter": "カウンター"
+    },
+    "noTarget": "選べる{target}がまだありません。",
+    "rewardNote": "一時停止できるのは、このアプリで作った報酬だけです（Twitch の制限）。",
+    "actions": {
+      "scene": "シーンに切り替え",
+      "mode": "モードを適用",
+      "bgmToggle": "BGM 一時停止／再開",
+      "bgmNext": "BGM 次の曲",
+      "soundPlay": "効果音を再生",
+      "soundStop": "効果音を停止",
+      "counterUp": "{target} +1",
+      "counterDown": "{target} -1",
+      "rewardsPause": "すべてのチャンネルポイント報酬を一時停止",
+      "rewardsResume": "すべてのチャンネルポイント報酬を再開",
+      "unlock": "最前面チャットのロックを解除"
+    }
+  },
+  "setup": {
+    "title": "初回設定",
+    "steps": "設定の手順",
+    "step": {
+      "register": "Twitch アプリの登録",
+      "clientId": "Client ID",
+      "signIn": "ログイン",
+      "obs": "OBS",
+      "overlays": "OBS に追加"
+    },
+    "heading": {
+      "register": "Twitch アプリを登録",
+      "clientId": "Client ID を貼り付け",
+      "signIn": "Twitch にログイン",
+      "obs": "OBS に接続",
+      "overlays": "OBS に追加"
+    },
+    "register": {
+      "intro": "最初の 1 回だけの作業です。Twitch はどのアプリが接続しているかを知る必要があるため、1 人ずつ自分のアプリを登録します。プログラミングは不要です。",
+      "twoFactor": "アプリを登録するには、Twitch アカウントの二要素認証が必要です。設定済みなら飛ばしてください。",
+      "openSecurity": "セキュリティ設定を開く",
+      "console": "Developer Console を開き、「Register Your Application」を押します。",
+      "openConsole": "Developer Console を開く",
+      "name": "Name は Twitch で誰も使っていない名前にします。例えばチャンネル名を付けて「チャンネル名-toolkit」とします。",
+      "redirect": "OAuth Redirect URLs にこの URL を貼り付け、隣の「Add」を押します：",
+      "type": "Category は「Other」、Client Type は「Public」を選び、「Create」を押します。",
+      "manage": "一覧に戻り、自分のアプリの「Manage」を押して、一番上の Client ID をコピーします。次の手順で貼り付けます。"
+    },
+    "clientIdHint": "コピーした Client ID を貼り付けてください。",
+    "obs": {
+      "where": "OBS の「ツール › WebSocket サーバー設定」で確認できます。"
+    },
+    "overlays": {
+      "live": "OBS に接続しました。スイッチをオンにすると、現在のシーンに推奨サイズで追加されます。URL をコピーして自分で追加することもできます。後から追加するときは「画面と音 › OBS ソース」へ。",
+      "addTo": "「{scene}」に追加",
+      "addFor": "「{name}」を「{scene}」に追加",
+      "how": "OBS で「ブラウザ」ソースを追加し、URL を貼り付け、名前の下にあるサイズを設定します。後から追加するときは「画面と音 › OBS ソース」へ。"
+    },
+    "back": "戻る",
+    "next": "次へ",
+    "finish": "完了",
+    "later": "後で設定する",
+    "clientIdOk": "Twitch でこの Client ID を確認できました。",
+    "clientIdMissing": "先に Client ID を貼り付けてください。",
+    "signIn": {
+      "pick": "使いたい機能にチェックを入れてください。Twitch の確認は 1 回だけです。後から「設定 › 接続」で変更できます。",
+      "getCode": "ログイン用のコードを取得"
+    }
+  }
+}

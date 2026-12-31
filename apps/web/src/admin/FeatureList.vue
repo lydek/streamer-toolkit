@@ -145,7 +145,7 @@ const query = ref('')
 // Check-in's row says how it is set now: 「!打卡 · 10 格」.
 const checkinNow = ref('')
 void api(client.GET('/api/admin/checkin/settings'))
-  .then((s) => (checkinNow.value = t('features.checkin.now', { command: s.command, slots: s.card_slots })))
+  .then((s) => (checkinNow.value = t('features.checkin.now', { command: s.command, slots: s.card_slots }, s.card_slots)))
   .catch(() => {})
 // A turned-off page's 前往設定 lands here with #feat-<id> (FeatureOffPage.vue): the search is cleared so the row
 // shows, and its switch takes the focus, or the row itself while the switch cannot be used. Once per arrival, after

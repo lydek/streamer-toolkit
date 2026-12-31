@@ -428,7 +428,7 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
 }
 
 .w-who {
-  width: 6.5rem;
+  width: 8rem;
 }
 
 .w-cool {

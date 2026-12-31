@@ -1,0 +1,136 @@
+{
+  "alerts": {
+    "test": "试播",
+    "testKind": "试播“{kind}”",
+    "seconds": {
+      "title": "显示秒数",
+      "of": "“{kind}”显示秒数",
+      "sound": "跟音效一样长",
+      "n": "{n} 秒"
+    },
+    "tested": "已发送测试特效。",
+    "empty": "还没有特效",
+    "recent": {
+      "cols": {
+        "when": "时间",
+        "what": "事件",
+        "outcome": "结果"
+      },
+      "title": "最近事件",
+      "empty": "这次启动后还没有特效。",
+      "simulated": "模拟",
+      "replay": "重播",
+      "replayed": "已加入呈现队列（重播）。",
+      "outcome": {
+        "pending": "排队中",
+        "played": "已播",
+        "sound_missing": "已播，音效文件不见了",
+        "off_air": "特效 Overlay 没开，没有播",
+        "declined": "特效已关闭，没有播",
+        "skipped": "已跳过",
+        "cleared": "已清空，没有播",
+        "stopped": "已紧急停止",
+        "queue_full": "队列已满，没有播"
+      },
+      "replayHint": "可以用目前的设置重播；重播不会重新写入记录",
+      "row": {
+        "subscribe": "{name} 订阅了",
+        "cheer": "{name} 送出 {bits} Bits",
+        "raid": "{name} 突袭 {viewers} 人"
+      }
+    },
+    "anonymous": "匿名观众",
+    "sample": "这是预览用的示例留言",
+    "templates": {
+      "default": "默认",
+      "banner": "横幅",
+      "text": "纯文字"
+    },
+    "kinds": {
+      "follow": "关注",
+      "subscribe": "新订阅",
+      "resubscribe": "续订",
+      "gift": "赠礼订阅",
+      "cheer": "Bits",
+      "raid": "突袭",
+      "hypetrain": "发烧列车"
+    },
+    "amount": {
+      "resubscribe": "订阅月数",
+      "gift": "订阅份数",
+      "cheer": "Bits 数量",
+      "raid": "突袭人数"
+    },
+    "text": {
+      "follow": "{name} 关注了！",
+      "subscribe": "{name} 订阅了！",
+      "resubscribe": "{name} 续订了 {months} 个月！",
+      "gift": "{name} 送了 {count} 份订阅！",
+      "cheer": "{name} 送出 {bits} Bits！",
+      "raid": "{name} 带着 {viewers} 人突袭来了！"
+    }
+  },
+  "overlay": {
+    "clip": {
+      "tooSmall": "OBS 来源至少要 400×372 才能播放 Clip",
+      "frameTitle": "Twitch Clip 播放器"
+    },
+    "checkin": {
+      "total": "累计 {n} 次",
+      "full": "集满了！"
+    },
+    "counter": {
+      "test": "测试"
+    },
+    "credits": {
+      "title": "感谢收看",
+      "kinds": {
+        "raids": "突袭",
+        "subs": "订阅",
+        "bits": "Bits",
+        "follows": "新关注",
+        "redemptions": "兑换",
+        "songs": "点歌",
+        "chatters": "最活跃"
+      },
+      "values": {
+        "raids": "{n} 人",
+        "bits": "{n}",
+        "chatters": "{n} 条"
+      }
+    },
+    "leaderboard": {
+      "bits": "Bits",
+      "gifts": "赠礼订阅",
+      "chat": "聊天最活跃",
+      "checkins": "打卡"
+    },
+    "songs": {
+      "singing": "正在唱",
+      "next": "接下来",
+      "hint": "“{title}”{days} 天前唱过 · 换一首吧",
+      "hintToday": "“{title}”今天唱过 · 换一首吧"
+    },
+    "polls": {
+      "ended": "投票结束",
+      "locked": "停止下注，等待结果",
+      "won": "“{name}”赢了！",
+      "canceled": "预测取消，点数已退还"
+    },
+    "warnings": {
+      "chatOverlay": "聊天室没有连上",
+      "mic": "麦克风静音中",
+      "twitch": "Twitch 连接中断"
+    },
+    "chatWindow": {
+      "close": "关闭",
+      "firstChat": "第一次聊天",
+      "simulated": "模拟",
+      "redemption": "{name} 兑换了“{reward}”"
+    },
+    "status": {
+      "connecting": "连接中……",
+      "closed": "已断开连接，正在重新连接……"
+    }
+  }
+}

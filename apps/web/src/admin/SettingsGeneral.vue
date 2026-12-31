@@ -24,9 +24,8 @@
           {{ t('settings.textSizePreview') }}
         </p>
       </FormRow>
-      <!-- English comes later: listed, not choosable. -->
       <FormRow :label="t('settings.language')" input-id="language">
-        <Select input-id="language" :aria-label="t('settings.language')" :model-value="'zh-TW'" :options="LANGUAGES" option-label="label" option-value="value" option-disabled="later" />
+        <Select input-id="language" :aria-label="t('settings.language')" v-model="language" :options="LANGUAGES" option-label="label" option-value="value" option-disabled="disabled" :disabled="savingLanguage" @change="applyLanguage" />
       </FormRow>
     </FormPanel>
     <p v-if="ask.value.value === undefined">{{ loadText }}</p>
@@ -58,6 +57,7 @@ import { useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import { errorToast } from './toasts'
+import { currentLanguage, languageOptions, saveLanguage } from './language'
 import OutputDevicePicker from './OutputDevicePicker.vue'
 import { TEXT_SIZE, saveTextSize, useTextSize } from './textsize'
 import ThemePicker from './ThemePicker.vue'
@@ -68,11 +68,23 @@ const props = defineProps<{ shown: boolean; loadText: string }>()
 const emit = defineEmits<{ canCheck: [boolean] }>()
 const { t } = useI18n()
 const toast = useToast()
-const LANGUAGES = [
-  { value: 'zh-TW', label: '繁體中文', later: false },
-  { value: 'en', label: t('settings.languageEnLater'), later: true },
-]
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+
+const LANGUAGES = languageOptions()
+const language = ref(currentLanguage())
+// Stays on while the window reloads after a save: a second choice would be cut off or lost.
+const savingLanguage = ref(false)
+async function applyLanguage() {
+  if (savingLanguage.value) return
+  savingLanguage.value = true
+  try {
+    savingLanguage.value = await saveLanguage(language.value)
+  } catch (e) {
+    language.value = currentLanguage()
+    savingLanguage.value = false
+    report(e)
+  }
+}
 
 const textSize = useTextSize()
 const TEXT_SIZES = Array.from({ length: (TEXT_SIZE.max - TEXT_SIZE.min) / TEXT_SIZE.step + 1 }, (_, i) => {

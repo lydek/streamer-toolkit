@@ -1,0 +1,541 @@
+{
+  "chatLog": {
+    "period": "Which stream to show",
+    "live": "Live",
+    "stream": "Stream of {day}",
+    "offline": "{day} (no stream)",
+    "search": "Search messages or names…",
+    "searchLabel": "Search messages or names",
+    "searchInUse": "Search messages or names (in use)",
+    "gapsChip": "Incomplete log ({n})",
+    "sharedChip": "Shared chat ({n})",
+    "sharedOwn": "Shared chat: this channel only",
+    "count": "{n} message | {n} messages",
+    "hideBots": "Hide bots",
+    "openTwitch": "Open on Twitch",
+    "send": "Send",
+    "filters": "Filter",
+    "filter": {
+      "all": "All",
+      "mentions": "Mentions me",
+      "commands": "!commands",
+      "first": "First chat",
+      "mods": "Mods and VIPs",
+      "subscribers": "Subscribers",
+      "highlights": "Highlights and Bits",
+      "redemptions": "Redemptions",
+      "alerts": "Subs, raids and follows"
+    },
+    "lines": "Messages and events",
+    "empty": "No matching messages.",
+    "truncated": "There is too much here; only the latest part is shown.",
+    "event": {
+      "follow": "{name} followed",
+      "subscribe": "{name} subscribed",
+      "resubscribe": "{name} resubscribed for {months} month! | {name} resubscribed for {months} months!",
+      "gift": "{name} gifted {count} sub | {name} gifted {count} subs",
+      "cheer": "{name} cheered {bits} Bit! | {name} cheered {bits} Bits!",
+      "raid": "{name} is raiding with {viewers} viewer! | {name} is raiding with {viewers} viewers!",
+      "redemption": "{name} redeemed “{reward}”"
+    },
+    "cost": "{n} point | {n} points"
+  },
+  "dock": {
+    "title": "Chat",
+    "open": "Open chat",
+    "openUnread": "Open chat ({n} unread)",
+    "close": "Close chat",
+    "openFullPage": "Open the full chat page",
+    "pauseScroll": "Pause scrolling",
+    "resumeScroll": "Resume scrolling",
+    "newMessages": "{n} new message ↓ | {n} new messages ↓",
+    "jumpLatest": "Jump to latest ↓",
+    "resize": "Resize chat",
+    "filters": "Filter messages",
+    "searchButton": "Search",
+    "searchInput": "Search messages or names",
+    "searchHint": "Search messages or names…",
+    "filter": {
+      "all": "All",
+      "mentions": "Mentions me",
+      "events": "Events",
+      "mods": "Mods and VIPs",
+      "first": "First chat",
+      "commands": "!commands"
+    },
+    "send": "Send",
+    "sendInChat": "Send a chat message",
+    "sendPlaceholder": "Send a chat message…",
+    "sendShort": "Say something…",
+    "sent": "Sent.",
+    "signInFirst": "Sign in to Twitch to chat",
+    "needsScope": "Needs permission to chat",
+    "grant": "Allow chatting",
+    "rewards": {
+      "open": "Channel Points rewards",
+      "title": "Channel Points rewards",
+      "play": "Play effect",
+      "playLabel": "Play effect: {title}",
+      "played": "Sent the effect of “{title}”.",
+      "none": "“{title}” has no effect to play.",
+      "empty": "No Channel Points rewards yet.",
+      "loadFailed": "Could not read the rewards.",
+      "viewer": "For which viewer",
+      "viewerHint": "For which viewer (optional)",
+      "note": "Playing an effect costs no points and is not recorded. A simulated redemption is only a test and never reaches the real records.",
+      "simulate": "Simulate redemption",
+      "simulateLabel": "Simulate redemption: {title}",
+      "simulated": "Simulated a redemption of “{title}” (a test; not recorded)."
+    }
+  },
+  "chat": {
+    "missedWrites": "{n} chat action was not saved since the app started because the queue was full. Earlier messages or deletions may be incomplete. | {n} chat actions were not saved since the app started because the queue was full. Earlier messages or deletions may be incomplete.",
+    "writeDelayed": "The chat log cannot be written right now. Retrying; please keep the app open.",
+    "historyRetry": "The earlier chat log cannot be loaded right now. Retrying.",
+    "alertHistoryRetry": "Earlier events of this stream cannot be loaded right now. They will be tried again automatically.",
+    "gaps": "Missing chat",
+    "gap": "{from} – {to}: missing {what}",
+    "gapEstimated": "{from} – {to} (estimated): chat may be incomplete",
+    "gapMessages": "{n} message | {n} messages",
+    "gapRemovals": "{n} deletion | {n} deletions",
+    "gapFirstMarks": "{n} first-chat mark | {n} first-chat marks",
+    "gapsFailed": "Could not read what is missing.",
+    "log": "Chat log",
+    "pause": "Pause",
+    "jump": "Jump to latest",
+    "paused": "Paused · {n} new message | Paused · {n} new messages",
+    "disconnected": "Disconnected. Reconnecting…",
+    "broadcaster": "Broadcaster",
+    "simulated": "Simulated",
+    "deleted": "A moderator deleted this message",
+    "firstChat": "First chat",
+    "returning": "Returning · away for {n} day | Returning · away for {n} days",
+    "shared": "Shared chat: {channels}",
+    "sharedTitle": "Shared chat",
+    "sharedWith": ": with",
+    "ownOnly": "This channel only",
+    "sharedFrom": "From {channel}",
+    "replyTo": "Reply to {name}",
+    "bits": "{bits} Bit | {bits} Bits",
+    "reply": "Reply",
+    "pin": "Pin",
+    "deleteMessage": "Delete message",
+    "timeout": "Time out for 10 minutes",
+    "ban": "Ban",
+    "confirm": {
+      "delete": {
+        "title": "Delete {name}’s message?",
+        "text": "Chat will show it as deleted.",
+        "ok": "Delete"
+      },
+      "timeout": {
+        "title": "Time out {name} for 10 minutes?",
+        "text": "{name} cannot chat for 10 minutes.",
+        "ok": "Time out"
+      },
+      "ban": {
+        "title": "Ban {name}?",
+        "text": "{name} cannot chat again until unbanned.",
+        "ok": "Ban"
+      }
+    },
+    "done": {
+      "delete": "Deleted {name}’s message.",
+      "timeout": "Timed out {name} for 10 minutes.",
+      "ban": "Banned {name}."
+    },
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "pinnedUnavailable": "(content cannot be shown)",
+    "display": {
+      "title": "Display",
+      "dockTitle": "How chat is shown",
+      "style": "Chat style",
+      "styles": {
+        "compact": "Compact",
+        "standard": "Standard",
+        "comfortable": "Comfortable"
+      },
+      "avatars": "Avatars",
+      "badges": "Badges and groups",
+      "time": "Time",
+      "events": "Events",
+      "textSize": "Text size",
+      "side": "Chat position",
+      "sides": {
+        "left": "Left",
+        "right": "Right"
+      }
+    },
+    "copyFailed": "Could not copy to the clipboard."
+  },
+  "bot": {
+    "account": {
+      "expired": "The bot account must sign in again; speaking from your account for now.",
+      "connect": "Go to connections",
+      "commands": "See chat commands",
+      "refused": "The last message was not sent: {reason}.",
+      "makeMod": " Make the bot a moderator so it can chat.",
+      "copyMod": "Copy the /mod command",
+      "copied": "Command copied. Paste it into chat and send it.",
+      "reasons": {
+        "followers_only": "chat is followers-only",
+        "subscribers_only": "chat is subscribers-only",
+        "emote_only": "chat is emote-only",
+        "slow_mode": "chat is in slow mode",
+        "verification": "chat needs a verified email or phone number",
+        "not_permitted": "Twitch does not allow this account to chat",
+        "banned": "the bot account is banned from chat",
+        "timed_out": "the bot account is timed out",
+        "other": "Twitch refused the message"
+      }
+    },
+    "commandsCount": "{n} command | {n} commands",
+    "timersOn": "{n} timed message on | {n} timed messages on",
+    "tile": "Chat commands, timed messages, automatic thanks",
+    "seconds": "{n} s",
+    "minutes": "{n} min",
+    "hours": "{n} h",
+    "dropped": "Since the app started, {n} bot message was not sent because the queue was too long or it waited too long. | Since the app started, {n} bot messages were not sent because the queue was too long or they waited too long.",
+    "owners": {
+      "checkin": "Check-in",
+      "songs": "Song requests",
+      "clips": "Shoutouts",
+      "counter": "Counters"
+    },
+    "left": "Not replaced: {list}",
+    "try": {
+      "run": "Try it",
+      "row": "Try it: {name}",
+      "viewer": "Sample viewer",
+      "args": "Arguments",
+      "sampleViewer": "Fish",
+      "nothing": "Nothing is left after replacing, so nothing is sent"
+    },
+    "vars": {
+      "noCounters": "No counters yet",
+      "toCounters": "Add one on the Counters page",
+      "searchCounters": "Search counters",
+      "noMatch": "No matching counters",
+      "insert": "Insert a variable",
+      "user": "Viewer",
+      "args": "Arguments",
+      "target": "Target",
+      "followage": "Follow age",
+      "random": "Random",
+      "pick": "Pick",
+      "count": "Counter",
+      "uptime": "Uptime",
+      "amount": "Amount",
+      "title": "Title",
+      "artist": "Artist",
+      "position": "Position",
+      "words": "Typed text",
+      "days": "Days"
+    },
+    "commands": {
+      "heading": "Commands",
+      "addLine": "Add another reply",
+      "removeLine": "Delete reply {n}",
+      "undoRemove": "Bring back the deleted reply",
+      "pasteLeft": "Up to {max} replies; {n} not pasted",
+      "line": "Reply {n}",
+      "oneOf": "One of {count} replies, picked at random",
+      "lines": "{count} reply | {count} replies",
+      "help": {
+        "title": "About the variables",
+        "close": "Close",
+        "vars": {
+          "user": "The viewer who used the command",
+          "args": "The text after the command name\nEmpty when there is none",
+          "target": "A particular person: with “!hug {'@'}Fish” it is “Fish”\nWith just “!hug” it is the viewer who used the command",
+          "followage": "How long that viewer has followed",
+          "random": "A number in the range, both ends included\nNegative numbers and decimals work (up to 6 places)\nWith either, numbers can go up to ±999999999",
+          "pick": "Picks one of the options separated by {'|'}\nAny number of options, up to {max} characters in total",
+          "count": "The current value of a counter on the Counters page\nPress “Counter” to pick one",
+          "uptime": "How long this stream has been live\n“未開播” (offline) when it is not"
+        },
+        "lines": "Press “Add another reply” to write several; one is picked at random each time\nUp to {max} characters each"
+      },
+      "name": "Command",
+      "reply": "Reply",
+      "allowed": "Who can use it",
+      "cooldown": "Cooldown",
+      "noCooldown": "No cooldown",
+      "viewerCooldown": "Cooldown per viewer",
+      "perViewer": "{time} per viewer",
+      "enabled": "On",
+      "actions": "Actions",
+      "enableLabel": "On: !{name}",
+      "editLabel": "Edit: !{name}",
+      "addTitle": "Add a command",
+      "editTitle": "Edit command",
+      "save": "Save",
+      "delete": "Delete",
+      "deleteTitle": "Delete !{name}?",
+      "empty": "No chat commands yet.",
+      "note": "Only simple replacement; no conditions",
+      "others": "Other features’ commands",
+      "fixed": "Fixed name",
+      "editThere": "Change in {feature}",
+      "feature": "Feature",
+      "searchOthers": "Search other features’ commands",
+      "noOthers": "No other feature has a chat command right now.",
+      "takenBy": "“{name}” is already used by {feature}",
+      "takenFixed": "“{name}” is already used by {feature}, and that name is fixed",
+      "takenHere": "“{name}” is already used by another command here",
+      "add": "Add a command"
+    },
+    "timers": {
+      "heading": "Timed messages",
+      "name": "Name",
+      "message": "Message",
+      "every": "Every",
+      "minLines": "After at least",
+      "next": "Next",
+      "lines": "{n} chat message | {n} chat messages",
+      "hour": "1 hour",
+      "offline": "Offline",
+      "soon": "Any moment",
+      "inMinutes": "In {n} min",
+      "enableLabel": "On: {name}",
+      "editLabel": "Edit: {name}",
+      "addTitle": "Add a timed message",
+      "editTitle": "Edit timed message",
+      "deleteTitle": "Delete “{name}”?",
+      "empty": "No timed messages yet.",
+      "note": "Sent only while live. Skipped when chat is quiet (fewer messages than “After at least”)",
+      "add": "Add a timed message"
+    },
+    "greetings": {
+      "follow": {
+        "name": "Welcome new followers",
+        "example": "Thanks for the follow, {'{'}觀眾{'}'}. Welcome!"
+      },
+      "firstChat": {
+        "name": "First chat",
+        "example": "Welcome to your first chat here, {'{'}觀眾{'}'}!"
+      },
+      "returning": {
+        "name": "Welcome back",
+        "hint": "A regular’s first message today",
+        "example": "Welcome back, {'{'}觀眾{'}'}!",
+        "how": "How to welcome them back",
+        "modes": {
+          "mark": "Only tell me (marked “Returning” in chat)",
+          "say": "Send a chat message"
+        },
+        "after": "Counts as returning after: ",
+        "daysLabel": "Days away to count as returning",
+        "days": "days"
+      },
+      "sub": {
+        "name": "Subs and resubs",
+        "short": "Subs",
+        "example": "Thanks for the sub, {'{'}觀眾{'}'}!"
+      },
+      "bits": {
+        "name": "Thanks for Bits",
+        "tiers": {
+          "small": "1–99",
+          "mid": "100–999",
+          "big": "1000 and up"
+        },
+        "spoken": {
+          "small": "1 to 99 Bits",
+          "mid": "100 to 999 Bits",
+          "big": "1000 Bits and up"
+        },
+        "examples": {
+          "small": "Thanks for the {'{'}數量{'}'} Bits, {'{'}觀眾{'}'}!",
+          "mid": "Wow! {'{'}觀眾{'}'} sent {'{'}數量{'}'} Bits. Thank you so much!",
+          "big": "{'{'}觀眾{'}'}, you’re a legend! {'{'}數量{'}'} Bits!"
+        }
+      },
+      "raid": {
+        "name": "Raids",
+        "example": "Thanks for the raid with {'{'}數量{'}'} viewers, {'{'}觀眾{'}'}!"
+      },
+      "enabled": "On: {name}",
+      "field": "Message for {name}",
+      "reset": "Restore default",
+      "resetFor": "Restore the default for {name}",
+      "takeBack": "Bring back my message",
+      "takeBackFor": "Bring back my message for {name}"
+    }
+  },
+  "chatFilter": {
+    "picked": "{n} selected",
+    "search": {
+      "terms": "Search blocked terms",
+      "urls": "Search allowed sites",
+      "recent": "Search recent actions"
+    },
+    "rules": "Rules",
+    "rule": {
+      "terms": {
+        "name": "Blocked terms",
+        "hint": "Terms in the blocked list"
+      },
+      "links": {
+        "name": "Links",
+        "hint": "Links not in “Allowed sites”"
+      },
+      "repeats": {
+        "name": "Repeated messages",
+        "hint": "The same line {times} times within {seconds} s"
+      },
+      "emotes": {
+        "name": "Too many emotes",
+        "hint": "Emotes in a message: more than {count}"
+      },
+      "caps": {
+        "name": "All caps",
+        "hint": "At least {count} letters, all capitals"
+      },
+      "chars": {
+        "name": "Repeated characters",
+        "hint": "The same character {count} or more times in a row"
+      }
+    },
+    "actions": {
+      "delete": "Delete",
+      "timeout": "Time out",
+      "ban": "Ban (permanent)"
+    },
+    "enabled": "On: {name}",
+    "duration": "Timeout length for {name}",
+    "unit": "Timeout unit for {name}",
+    "units": {
+      "s": "s",
+      "m": "min",
+      "h": "h",
+      "d": "days"
+    },
+    "limits": {
+      "repeats": {
+        "seconds": "Seconds for repeated messages",
+        "times": "Times for repeated messages"
+      },
+      "emotes": {
+        "count": "Number of emotes"
+      },
+      "caps": {
+        "count": "Letters for all caps"
+      },
+      "chars": {
+        "count": "Characters in a row"
+      }
+    },
+    "exempt": "Not affected",
+    "broadcaster": "Broadcaster",
+    "bot": "Bot account {name}",
+    "mods": "Moderators",
+    "vip": "VIPs",
+    "subscriber": "Subscribers",
+    "save": "Save",
+    "exemptSaved": "Updated who is not affected.",
+    "change": "Edit",
+    "automod": "Twitch AutoMod",
+    "automodWhere": "Set in the Twitch dashboard",
+    "open": "Open",
+    "terms": "Blocked terms",
+    "noTerms": "No blocked terms yet.",
+    "urls": "Allowed sites",
+    "noUrls": "No allowed sites yet.",
+    "urlHint": "Domains; paste several at once",
+    "addUrl": "Add an allowed site",
+    "addUrlButton": "Add",
+    "urlNote": "Everything under a domain counts: youtube.com also covers m.youtube.com.",
+    "recent": "Recent actions",
+    "noRecent": "No messages handled yet.",
+    "writeFailed": "{n} action could not be recorded after retrying, so it is not in the list. Undo timeouts and bans on Twitch. | {n} actions could not be recorded after retrying, so they are not in the list. Undo timeouts and bans on Twitch.",
+    "time": "Time",
+    "viewer": "Viewer",
+    "message": "Message",
+    "ruleColumn": "Rule",
+    "actionColumn": "Action",
+    "timeoutFor": "{action} {n} {unit}",
+    "revoke": "Undo",
+    "tile": "Deletes chat messages that break the rules",
+    "termsCount": "{n} term in the list | {n} terms in the list",
+    "actionFor": "Action for {name}",
+    "removeItem": "Remove {item}",
+    "remove": "Remove",
+    "column": {
+      "added": "Order added",
+      "terms": "Term",
+      "urls": "Site"
+    },
+    "termHint": "*spoiler*; paste several lines",
+    "addTerm": "Add a blocked term",
+    "termAdded": "Blocked “{item}”.",
+    "termRemoved": "Removed “{item}”.",
+    "urlAdded": "Allowed {item}.",
+    "urlRemoved": "Removed {item}. Links to it will be handled from now on.",
+    "listed": "{item} is already in the list.",
+    "pasteAdded": "Added {n}. ",
+    "pasteListed": "{n} already in the list.",
+    "pasteBad": "{n} not added, wrong format: {items}",
+    "bulkRemoved": "Removed {n}.",
+    "handledToday": "{n} message handled today | {n} messages handled today",
+    "revokeLabel": "Undo for {name}: {action}",
+    "short": {
+      "delete": "Delete",
+      "timeout": "Timeout",
+      "ban": "Ban"
+    },
+    "failed": "Failed",
+    "undone": "Undone",
+    "newer": "Handled again since; cannot be undone",
+    "unblocked": "{action} undone for {name}.",
+    "longest": "Twitch timeouts last {n} day at most, so it is set to that. | Twitch timeouts last {n} days at most, so it is set to that."
+  },
+  "captions": {
+    "summary": "Turns what you say into captions on screen",
+    "on": "Live captions",
+    "onHint": "Uses Windows’ own speech recognition on this computer. Try it to see how accurate it is and how much CPU it needs",
+    "mic": "Microphone",
+    "noMic": "No microphone yet",
+    "language": "Language",
+    "offWhenSinging": "Turn off in singing mode"
+  },
+  "chatWindow": {
+    "title": "Always-on-top chat window",
+    "open": "Open window",
+    "style": "Style",
+    "styles": {
+      "obs": "Same as chat in OBS"
+    },
+    "opacity": "Opacity",
+    "zoom": "Zoom",
+    "clickThrough": "Click-through",
+    "clickThroughHint": "Clicks pass through the window; a hotkey unlocks it for a moment",
+    "unlock": "Unlock hotkey",
+    "rebind": "Change",
+    "hotkeyTaken": "Another program uses {keys}, so the window cannot be unlocked. Turn off click-through before clicking the window.",
+    "show": "Show",
+    "items": {
+      "time": "Time",
+      "badges": "Badges and groups",
+      "firstChat": "First chat",
+      "redemptions": "Redemptions",
+      "support": "Subs, Bits, raids"
+    },
+    "opened": "Always-on-top chat window opened.",
+    "preview": "Preview",
+    "sample": {
+      "mod": "Mod",
+      "vip": "VIP",
+      "role": "Artist",
+      "fish": "Fish",
+      "fishSays": "What are we singing today?",
+      "newcomer": "Newcomer",
+      "newcomerSays": "First time here",
+      "redemption": "Orange redeemed “Drink some water”",
+      "sub": "Kai subscribed!",
+      "berry": "Berry",
+      "berrySays": "Yay"
+    }
+  }
+}

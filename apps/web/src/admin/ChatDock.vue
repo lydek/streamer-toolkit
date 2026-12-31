@@ -94,7 +94,7 @@
         <!-- Viewer input only ever goes in as text. -->
         <li v-for="e in shownEvents" :key="e.id">
           <i :class="EVENT_LOOKS[e.kind].icon" aria-hidden="true"></i>{{ e.title }}
-          <span v-if="e.cost != null" class="cost">{{ t('chatLog.cost', { n: formatNumber(e.cost) }) }}</span>
+          <span v-if="e.cost != null" class="cost">{{ t('chatLog.cost', { n: formatNumber(e.cost) }, e.cost) }}</span>
           <span v-if="e.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </li>
       </ul>

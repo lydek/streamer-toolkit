@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke } from '@tauri-apps/api/core'
@@ -66,6 +67,39 @@ afterEach(() => {
 })
 
 describe('SettingsView', () => {
+  it('goes back to the language in use when the new one is not saved', async () => {
+    const wrapper = await mountSettings('general')
+    const select = wrapper.findAllComponents(Select).find((s) => s.props('inputId') === 'language')!
+    client.PUT.mockResolvedValue({ error: { code: 'settings.save_failed' }, response: new Response(null, { status: 500 }) })
+    select.vm.$emit('update:modelValue', 'en')
+    select.vm.$emit('change', { value: 'en' })
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/language', { body: 'en' })
+    expect(select.props('modelValue')).toBe('zh-TW')
+    wrapper.unmount()
+  })
+
+  it('takes no second language while one is being saved', async () => {
+    const wrapper = await mountSettings('general')
+    const select = wrapper.findAllComponents(Select).find((s) => s.props('inputId') === 'language')!
+    let fail!: () => void
+    client.PUT.mockReturnValue(
+      new Promise((resolve) => (fail = () => resolve({ error: { code: 'settings.save_failed' }, response: new Response(null, { status: 500 }) }))),
+    )
+    for (const value of ['en', 'ja']) {
+      select.vm.$emit('update:modelValue', value)
+      select.vm.$emit('change', { value })
+    }
+    await flushPromises()
+    expect(client.PUT.mock.calls).toEqual([['/api/admin/language', { body: 'en' }]])
+    expect(select.props('disabled')).toBe(true)
+    fail()
+    await flushPromises()
+    expect(select.props('disabled')).toBe(false)
+    expect(select.props('modelValue')).toBe('zh-TW')
+    wrapper.unmount()
+  })
+
   it('says when settings.json cannot be read, so saves are refused for a reason the broadcaster can see', async () => {
     let wrapper = await mountSettings()
     expect(wrapper.find('#general ~ [role="alert"]').exists()).toBe(false)

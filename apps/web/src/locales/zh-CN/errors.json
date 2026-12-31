@@ -1,0 +1,466 @@
+{
+  "errors": {
+    "hotkeys": {
+      "invalid": "快捷键的内容不对。",
+      "duplicate": "这组按键已经用在另一个快捷键。",
+      "reserved": "这组按键是桌面置顶聊天室的解锁键。",
+      "system_reserved": "这组按键是 Windows 保留的，请换一组。",
+      "feature_off": "这个动作的功能已关闭。",
+      "unreadable": "读不到快捷键列表，请再试一次。",
+      "used_by_profile": "这组按键已用在配置方案“{profile}”的快捷键。"
+    },
+    "profiles": {
+      "invalid_name": "名称要 1 到 {max} 个字，不能是“.”或“..”。",
+      "switching": "正在切换配置方案，请稍后再试。",
+      "name_taken": "已经有同名的配置方案。",
+      "not_found": "找不到这个配置方案。",
+      "in_use": "使用中的配置方案不能删除。",
+      "too_many": "最多 20 个配置方案。"
+    },
+    "unknown": "发生错误（{code}）",
+    "host": {
+      "unreachable": "工具没有回应，请再试一次；一直没有回应时，请重新打开工具。"
+    },
+    "commands": {
+      "taken": "已被{feature}的“{label}”使用。"
+    },
+    "admin": {
+      "invalid_page": "没有这个页面。",
+      "invalid_client_id": "Client ID 格式不正确（只能是英文字母与数字）。",
+      "open_failed": "无法打开浏览器。",
+      "invalid_login": "Twitch 账号名称不正确。",
+      "invalid_code": "登录代码不正确，请重新登录 Twitch。"
+    },
+    "clip": {
+      "invalid_input": "请粘贴 Twitch Clip 网址或 Clip ID。",
+      "not_found": "Twitch 找不到这部 Clip。",
+      "queue_full": "队列已满（最多 50 部）。",
+      "invalid_buffer": "切换缓冲是 0 到 {max} 秒。",
+      "content_labels": "这个频道有内容分级标签，OBS 会先显示警告页，已略过。"
+    },
+    "shoutout": {
+      "invalid_channel": "请输入 Twitch 账号或频道网址。",
+      "channel_not_found": "Twitch 找不到这个频道。",
+      "not_found": "找不到这条推荐。",
+      "no_clip": "这条推荐没有 Clip。",
+      "invalid_settings": "Clip 最长是 {secondsMin} 到 {secondsMax} 秒，天数是 {daysMin} 到 {daysMax} 天。",
+      "storage_failed": "推荐记录保存失败。",
+      "cooldown": "Twitch 的推荐还在冷却中（每 2 分钟一次，同一个频道每小时一次）。",
+      "refused": "Twitch 不接受这次推荐：你要正在开播，而且至少有一位观众。",
+      "self": "不能推荐自己的频道。"
+    },
+    "settings": {
+      "save_failed": "设置保存失败。"
+    },
+    "home": {
+      "invalid_tiles": "功能磁贴列表格式不正确。"
+    },
+    "chat_dock": {
+      "invalid": "聊天室的宽度不正确。"
+    },
+    "chat_window": {
+      "invalid": "桌面置顶聊天室的不透明度或缩放不正确。",
+      "open_failed": "无法打开桌面置顶聊天室。"
+    },
+    "services": {
+      "invalid": "使用的服务设置格式不正确。"
+    },
+    "after_numbers": {
+      "invalid": "下播后数字的设置格式不正确。"
+    },
+    "mixer": {
+      "invalid_mic": "麦克风要选一个 OBS 的声音来源。"
+    },
+    "tab_bar": {
+      "invalid": "标签栏设置的格式不正确。"
+    },
+    "text_size": {
+      "invalid": "文字大小不正确。"
+    },
+    "media": {
+      "unsupported_type": "只能导入 GIF、WebM 或 MP4，而且扩展名要和文件内容一致。",
+      "too_large": "文件超过 {mb} MB。",
+      "not_found": "找不到这个文件。",
+      "invalid": "名称不能空白，长度要在 {minutes} 分钟以内。",
+      "save_failed": "无法保存视频或 GIF。"
+    },
+    "credits": {
+      "storage_failed": "读不到感谢名单的数据。",
+      "invalid_mode": "播放方式不正确。",
+      "no_stream": "还没开过播，没有要感谢的人。",
+      "stopped": "按了紧急停止，片尾名单没有播。",
+      "unsupported_image": "只能上传 PNG、JPG、GIF 或 WebP，而且扩展名要和文件内容一致。",
+      "image_too_large": "图片超过 {mb} MB。",
+      "save_failed": "无法保存或删除背景图。",
+      "background_not_found": "找不到这张背景图。"
+    },
+    "mic_avatar": {
+      "unreadable": "读不到图片组合的数据；文件没有被改动。",
+      "save_failed": "无法保存图片组合。",
+      "invalid": "图片组合的内容不正确。",
+      "invalid_detect": "麦克风设置的内容不正确。",
+      "invalid_animation": "没有这个切换动画。",
+      "invalid_name": "名称不能空白，最多 {max} 个字。",
+      "idle_required": "待机图一定要放。",
+      "picture_not_found": "找不到这张图片，请重新选择。",
+      "set_not_found": "找不到这个图片组合。",
+      "set_in_use": "使用中的组合要先换成别组才能删。",
+      "unsupported_image": "只能用 PNG、JPEG、GIF 或 WebP 图片，而且扩展名要和文件内容一致。",
+      "image_too_large": "图片超过 {mb} MB。"
+    },
+    "leaderboard": {
+      "storage_failed": "读不到排行榜的数据。"
+    },
+    "image_sizes": {
+      "unsupported": "只能用 PNG、JPEG、GIF 或 WebP 图片。",
+      "too_large": "图片超过 {mb} MB 或每边 4096 px。",
+      "failed": "无法转换这张图片。",
+      "invalid_crop": "选的范围超出图片。",
+      "invalid_bg": "底色的格式不正确。"
+    },
+    "rehearsal": {
+      "invalid": "剧本格式不正确。",
+      "too_large": "剧本超过 {kb} KB。",
+      "not_running": "没有正在进行的演练。"
+    },
+    "card_pack": {
+      "not_zip": "这不是 zip 文件。",
+      "no_file": "没有收到动画包，请再试一次。",
+      "too_large": "动画包超过 {mb} MB。",
+      "too_many_files": "动画包超过 {max} 个文件。",
+      "unpacked_too_large": "动画包解压缩后超过 {max} MB。",
+      "unreadable_zip": "zip 里有读不出的项目，文件可能已损坏。",
+      "unreadable_file": "读不出这个文件：{detail}",
+      "name_not_unicode": "动画包里有不是 Unicode 的文件名，请重新命名后再压缩。",
+      "bad_path": "动画包里有不能用的文件名或路径：{detail}",
+      "duplicate": "动画包里有重复的文件名（只差大小写也算）：{detail}",
+      "same_name": "动画包里有两个同名的文件。",
+      "missing_file": "动画包缺少 {detail}。",
+      "not_utf8": "{detail} 要用 UTF-8 编码保存。",
+      "no_name": "pack.json 要有 name 字段。",
+      "name_length": "pack.json 的名称要有 1 到 {max} 个字。",
+      "type_not_allowed": "动画包里有不支持的文件类型：{detail}",
+      "content_mismatch": "文件内容和扩展名不符：{detail}",
+      "script": "动画包不能有代码：{detail}",
+      "markup": "动画包不能有 iframe、base 或 meta 标签：{detail}",
+      "not_found": "找不到这个动画包。",
+      "save_failed": "无法安装或删除动画包。"
+    },
+    "overlays": {
+      "invalid": "画面工具的设置不正确：文字最多 {textMax} 字，倒计时 1 到 {minutesMax} 分钟或 24 小时内的时间。",
+      "storage_failed": "无法读取或保存画面工具的设置。"
+    },
+    "activity": {
+      "invalid_retention": "保存天数要在 1 到 {max} 之间。",
+      "storage_failed": "活动记录存取失败。",
+      "retention_unreadable": "读不到 settings.json，保存期限暂时无法显示，也不会删除任何记录。"
+    },
+    "stream": {
+      "storage_failed": "读不到本场直播的数据。"
+    },
+    "alerts": {
+      "not_found": "最近事件里已经没有这条特效。",
+      "invalid": "显示秒数不正确。",
+      "save_failed": "显示秒数保存失败。"
+    },
+    "chat": {
+      "invalid_message_id": "消息 ID 格式不正确。",
+      "storage_failed": "读不到聊天记录。",
+      "send_invalid": "消息不能是空的，最多 {max} 字。",
+      "send_dropped": "Twitch 没有发出这条消息，例如和上一条重复，或被 AutoMod 挡下。",
+      "send_refused": "Twitch 拒绝了这条消息，请修改内容后再发送。",
+      "pin_invalid": "消息 ID 格式不正确。",
+      "pin_not_found": "找不到这条消息，或它已经不是置顶消息。",
+      "pin_already": "这条消息已经置顶了。",
+      "pin_refused": "Twitch 拒绝了这个置顶操作，请稍后再试。",
+      "delete_refused": "Twitch 不让你删除这条消息：自己和管理员的消息删不掉。",
+      "delete_not_found": "找不到这条消息：它已经被删除，或发送已超过 6 小时。",
+      "ban_refused": "Twitch 没有接受：这位观众已经被封禁，或不能被禁言、封禁。",
+      "ban_busy": "有人正在改这位观众的禁言或封禁，请再试一次。",
+      "moderation_invalid": "消息、观众或禁言时间的格式不正确。",
+      "moderation_refused": "Twitch 拒绝了这个操作，请稍后再试。"
+    },
+    "chat_log": {
+      "invalid_time": "时间格式不正确。"
+    },
+    "chat_display": {
+      "invalid": "聊天室显示设置不正确。"
+    },
+    "theme": {
+      "invalid": "主题名称不正确。"
+    },
+    "language": {
+      "invalid": "不支持这个语言。"
+    },
+    "chat_filter": {
+      "invalid_limit": "数字超出可设置的范围。",
+      "invalid_term": "请输入字词，不能只有 *，最多 100 个字。",
+      "invalid_url": "请输入域名，例如 instagram.com。",
+      "invalid_since": "读不到处理记录，请刷新。",
+      "records_failed": "读不到处理记录，请重试。",
+      "action_not_found": "这条记录已经不在了。",
+      "not_undoable": "这条记录没有可以解除的禁言或封禁。",
+      "newer_action": "之后又被处理过，不能解除",
+      "undo_failed": "Twitch 没有解除成功，请重试。"
+    },
+    "viewers": {
+      "invalid_user_id": "观众 ID 格式不正确。",
+      "not_found": "找不到这位观众。",
+      "group_not_found": "找不到这个身份组。",
+      "group_name_taken": "这个名称已经有人用了（也不能用“全部”、“VIP”等身份名称）。",
+      "invalid_group_name": "名称要有 1 到 {max} 个字。",
+      "invalid_color": "颜色格式不正确。",
+      "too_many_groups": "最多 20 个身份组。",
+      "invalid_ids": "观众 ID 格式不正确。",
+      "invalid_query": "搜索条件不正确。",
+      "storage_failed": "读不到观众资料。"
+    },
+    "update": {
+      "invalid_version": "版本编号格式不正确。"
+    },
+    "outbox": {
+      "storage_failed": "无法读取或更新待处理的事件。",
+      "not_found": "这条事件已经处理过了。"
+    },
+    "vtuber_plus": {
+      "invalid_address": "地址要是这台电脑的 127.0.0.1:端口 或 localhost:端口。",
+      "invalid_expression": "没有这个表情。",
+      "not_connected": "VTuber Plus 没有连上：先打开 VTuber Plus，或检查设置里的地址。",
+      "busy": "VTuber Plus 还在处理前面的指令，稍后再试。",
+      "invalid_folder": "安装文件夹不对：要选本地磁盘上、里面有“VTuber Plus_Data”的 VTuber Plus 文件夹。"
+    },
+    "singing_booth": {
+      "invalid_address": "地址要是这台电脑的 127.0.0.1:端口 或 localhost:端口。",
+      "invalid": "内容不正确：一次最多准备 20 首、找 5 首的链接，歌名不能空白；开歌要指定一条点歌和它的歌。",
+      "unreachable": "练唱台没有连上：先打开雷虎練唱台，或检查设置里的地址。",
+      "nothing_singing": "现在没有正在唱的歌。",
+      "not_ready": "这首的伴奏还没准备好。",
+      "request_gone": "这首已经唱完、移除，或重新抽成别首了。"
+    },
+    "songs": {
+      "invalid": "内容不正确：歌名 1 到 {titleMax} 字、歌手最多 {artistMax} 字、分类 1 到 {categoryMax} 字、点歌者最多 {loginMax} 字、链接要是 YouTube 视频；歌单最多 5000 首、100 个分类。",
+      "invalid_rules": "点歌规则不正确：每人 1 到 {perViewerMax} 首、冷却 0 到 {daysMax} 天、不能点歌的观众最多 200 位（每个 1 到 {loginMax} 字）、两个奖励不能相同、回复最多 {messageMax} 字。",
+      "duplicate": "已经有同一首歌，或同名的分类。",
+      "not_found": "找不到这首歌、分类、点歌或待审核的点歌。",
+      "already_queued": "这首已经在待唱或正在唱。",
+      "queue_full": "待唱已经满了（最多 100 首）。",
+      "not_allowed": "现在不能这样做：同时只能唱一首，唱完了要先有正在唱的歌。",
+      "invalid_key": "KEY 要是 −{max} 到 +{max} 的整数。",
+      "request_finished": "这首已经唱完或移除了。",
+      "nothing_to_pick": "没有别首能抽：其他开放点歌的歌都在待唱、正在唱或冷却中。",
+      "unreadable_file": "读不出这个文件：要是 .xlsx，或 UTF-8 的 .csv，{mb} MB 以内。",
+      "storage_failed": "无法读取或写入歌单。"
+    },
+    "checkin": {
+      "invalid_query": "搜索条件不正确。",
+      "import_invalid": "不是有效的打卡数据：需要一个以 Twitch user ID 为键的 JSON 对象。",
+      "import_too_large": "文件超过 {mb} MB。",
+      "invalid_date": "日期不正确：只能补登 {year} 年到今天的直播日。",
+      "viewer_not_found": "找不到这位观众。",
+      "storage_failed": "无法读取或写入打卡记录。",
+      "invalid_settings": "打卡设置不正确：指令是一个词（最多 {commandMax} 字），集点卡 1 到 {slotsMax} 格。",
+      "invalid_deduction": "扣除的格数要大于 0，原因最多 {max} 字。",
+      "invalid_style": "卡片样式不正确：每排 1 到 {perRowMax} 格，文字最多 {textMax} 字，图片要先上传。",
+      "unsupported_image": "只能上传 PNG、JPG、GIF 或 WebP，而且扩展名要和文件内容一致。",
+      "image_too_large": "图片超过 {mb} MB。",
+      "not_enough_stamps": "可用印章不够，没有扣除。"
+    },
+    "redemption": {
+      "invalid_filter": "筛选条件不正确。",
+      "storage_failed": "无法读取兑换记录。"
+    },
+    "modules": {
+      "unknown": "没有这个模块。",
+      "save_failed": "模块设置保存失败。"
+    },
+    "simulate": {
+      "invalid_checkin": "模拟打卡的内容不正确。",
+      "invalid_stamps": "已盖格数要介于 1 和集点卡格数之间。",
+      "invalid_text": "请输入 1 到 {max} 字的消息。",
+      "invalid_count": "一次可以发送 1 到 20 条。",
+      "invalid_name": "名称最多 {max} 个字。",
+      "invalid_alert": "模拟特效的内容格式不正确。",
+      "invalid_amount": "数量超出范围：赠礼订阅 1 到 {giftMax} 份，其他 1 到 {amountMax}。",
+      "invalid_overlay": "没有这个 Overlay 可以测试。",
+      "feature_off": "计数器功能已关闭。"
+    },
+    "template": {
+      "unknown": "没有这款聊天室模板。",
+      "missing": "找不到聊天室模板 templates/chat/template.html，Overlay 暂时使用默认模板。",
+      "unreadable": "无法读取聊天室模板（必须是 UTF-8 文本文件），Overlay 暂时使用默认模板。",
+      "invalid": "聊天室模板缺少 data-chat-list 或 data-chat-message，或文件超过 1 MB，Overlay 暂时使用默认模板。"
+    },
+    "stream_info": {
+      "invalid": "标题最多 {titleMax} 字、标签最多 {tagsMax} 个（每个最多 {tagMax} 字），分类要从搜索结果选。",
+      "refused": "Twitch 不接受这些内容，例如标签里有空白或符号。"
+    },
+    "rewards": {
+      "invalid": "奖励的数据不完整或格式不对。",
+      "not_ours": "这个奖励不是本工具创建的，只能到 Twitch 后台修改。",
+      "not_found": "Twitch 上已经没有这个奖励，可能在 Twitch 后台删掉了。",
+      "refused": "Twitch 不接受这个奖励的设置。",
+      "limit": "频道已经有 {max} 个奖励，这是 Twitch 的上限；请先删掉一个。",
+      "duplicate_title": "频道上已经有同名的奖励，Twitch 不允许两个同名（不分大小写）。"
+    },
+    "bot": {
+      "invalid": "指令要是一个词（最多 {commandMax} 字），回复不能空白、最多 {messageMax} 字，冷却最多 1 小时；最多 {commandsMax} 个指令。",
+      "not_found": "这个项目已经不在了，请刷新。",
+      "invalid_greetings": "每条消息最多 {messageMax} 字，开着的不能空白；回访的天数是 1–{daysMax}。",
+      "invalid_timer": "名称最多 {nameMax} 字、消息不能空白且最多 {messageMax} 字、每隔 5–120 分钟、至少间隔 0–100 条聊天；最多 {timersMax} 条定时消息。"
+    },
+    "polls": {
+      "invalid": "题目最多 {titleMax} 字、选项 {choicesMin}–{choicesMax} 个（每个最多 {choiceMax} 字）、时间 15 秒到 30 分钟；常用题目最多 20 个。",
+      "refused": "Twitch 不接受这个投票，例如已经有一个投票在进行中。",
+      "unavailable": "Twitch 只开放投票与预测给合作伙伴与联盟主播。"
+    },
+    "feed": {
+      "storage_failed": "读不到最近事件。"
+    },
+    "raids": {
+      "storage_failed": "读不到突袭记录。",
+      "invalid": "请输入频道账号（字母、数字与下划线，最多 {loginMax} 字）；聊天室消息不能是空的，最多 {messageMax} 字。",
+      "self": "不能突袭到自己的频道。",
+      "not_found": "Twitch 找不到这个频道。",
+      "refused": "Twitch 拒绝了这次突袭，例如对方不接受突袭。",
+      "already": "已经有一个突袭在倒计时了。",
+      "too_many": "突袭次数太多，Twitch 限制 10 分钟内最多 10 次，请稍后再试。",
+      "none": "目前没有正在倒计时的突袭。"
+    },
+    "predictions": {
+      "invalid": "题目最多 {titleMax} 字、结果 {outcomesMin}–{outcomesMax} 个（每个最多 {outcomeMax} 字）、下注时间 30 秒到 30 分钟。",
+      "refused": "Twitch 不接受这个预测，例如已经有一个预测在进行中，或它已经结算。"
+    },
+    "redemptions": {
+      "not_pending": "这条兑换已经在 Twitch 处理过（完成或退还），或已经不在了。",
+      "invalid": "自动处理兑换的设置格式不正确。"
+    },
+    "twitch": {
+      "invalid_user": "Twitch 用户 ID 格式不正确。",
+      "unknown_scope": "没有这项 Twitch 权限。",
+      "scope_required": "目前登录的 Twitch 账号缺少这项功能所需权限，请重新登录并授权。",
+      "client_id_required": "请先设置 Client ID。",
+      "unknown_client_id": "Twitch 找不到这个 Client ID。回到 app 的“Manage”页重新复制，前后不要多空白，并确认 Client Type 选的是 Public。",
+      "sign_in_required": "请重新登录 Twitch。",
+      "sign_in_expired": "验证码已过期，请重新登录。",
+      "bot_same_account": "这是你的主播账号，没有保存。请改用另一个账号登录。",
+      "sign_in_refused": "Twitch 拒绝了登录，请确认 Client ID 与 app 类别（Public）。",
+      "unreachable": "连不到 Twitch，请检查网络。",
+      "request_refused": "Twitch 拒绝了这个要求（频道可能没有频道点数）。",
+      "rate_limited": "Twitch 请求太频繁，请稍后再试。",
+      "invalid_response": "Twitch 回应无法识别，请稍后再试。",
+      "storage_failed": "无法更新 Windows 凭据管理器里的登录数据。",
+      "scopes_missing": "新版本需要多一项 Twitch 权限（Bits），请重新登录 Twitch 一次。聊天室在重新登录前照常运作。"
+    },
+    "obs": {
+      "unreachable": "连不到 OBS，请确认 OBS 已打开，并在“工具 → WebSocket 服务器设置”启用服务器。",
+      "disconnected": "与 OBS 的连接中断了。",
+      "unused": "设置成不使用 OBS，不会连接。",
+      "auth_failed": "OBS WebSocket 密码错误。",
+      "password_required": "OBS WebSocket 需要密码，请先设置密码。",
+      "unsupported_version": "不支持这个版本的 OBS，请更新 OBS。",
+      "invalid_address": "OBS 地址格式不正确。",
+      "secret_store_failed": "无法存取 Windows 凭据管理器中的 OBS 密码。",
+      "handshake_failed": "OBS WebSocket 没有正确回应，请确认地址与端口指向 OBS。",
+      "not_connected": "OBS 没有连接。",
+      "not_found": "OBS 里找不到这个场景或对象，可能刚被改名或删除。",
+      "request_failed": "OBS 没有完成这个动作。",
+      "nothing_to_change": "没有要更改的项目。",
+      "invalid_size": "大小要在 1 到 100000 之间。",
+      "invalid_volume": "音量要在 {min} 到 {max} dB 之间。",
+      "invalid_placement": "位置要在 -100000 到 100000 之间。",
+      "invalid_transform": "旋转要在 -360 到 360 度之间，裁剪每边最多 100000 px。",
+      "invalid_source": "这个来源或 Overlay 的设置不正确。",
+      "indirect_source": "这个 Overlay 是通过分组或嵌套场景放进这个场景的，请回 OBS 修改。",
+      "extra_in_group": "不只一个来源放在分组里，本工具不改分组，请回 OBS 移除多的。",
+      "source_not_editable": "这种来源只能在 OBS 修改。",
+      "not_local": "OBS 在另一台电脑，本工具的 Overlay 网址在那台电脑打不开，所以不能从这里加进场景或移除。"
+    },
+    "port": {
+      "invalid": "端口必须介于 {min} 到 {max}。",
+      "in_use": "这个端口也被占用了，请换一个。",
+      "bind_failed": "无法使用这个端口，请查看日志文件。",
+      "start_failed": "无法打开管理窗口，请查看日志文件。"
+    },
+    "sound": {
+      "unsupported_type": "只能导入 MP3、WAV、OGG 文件。",
+      "too_large": "文件超过 {mb} MB。",
+      "not_found": "找不到这个音效，可能已经删除。",
+      "invalid": "名称不能空白，音量是 0 到 100%。",
+      "save_failed": "无法保存音效。",
+      "unknown_slot": "这里不能选音效。",
+      "in_use_by_combo": "有组合在用这个音效，要先改组合才能删除。",
+      "combo_too_many_steps": "组合最多 {max} 步。",
+      "combo_no_sound": "组合至少要有一个播放音效的步骤。",
+      "combo_invalid_step": "步骤的音量是 0 到 100%，重复 1 到 {repeatMax} 次，间隔最多 {gapMaxMs} 毫秒，等待最多 {waitMaxMs} 毫秒。",
+      "combo_too_many_points": "组合展开后最多 {max} 个播放点。",
+      "combo_too_long": "组合的总长度最多 {seconds} 秒。",
+      "combo_nested": "组合里不能放组合。",
+      "combo_unknown_sound": "组合里有音效已经不在音效库了。"
+    },
+    "counter": {
+      "invalid": "名称不能空白，聊天指令只能是一个词（最多 {max} 字）。",
+      "not_found": "找不到这个计数器，可能已经删除。",
+      "viewer_not_found": "观众目录里没有这位观众。",
+      "storage_failed": "无法保存计数器。"
+    },
+    "music": {
+      "unsupported_type": "只能导入 MP3、WAV、OGG 文件，而且扩展名要和文件内容相符。",
+      "too_large": "文件超过 {mb} MB。",
+      "not_found": "找不到这首歌或歌单，可能已经删除。",
+      "invalid": "名称不能空白，音量是 0 到 100%。",
+      "no_playlist": "还没选歌单。",
+      "nothing_to_play": "这个歌单没有能播的歌：文件不见了，或还没量到长度。",
+      "off": "背景音乐功能已关闭。",
+      "playing": "背景音乐正在播，请先暂停或停止再测试。",
+      "save_failed": "无法保存音乐库。"
+    },
+    "backup": {
+      "restore_interrupted": "上次还原中途中断，已放回原本的数据。",
+      "too_large": "数据太多，超过备份文件的上限（解压缩后 20 GB、100,000 个文件）。目前的数据没有变动；可以删掉用不到的音乐、视频或音效后再试。",
+      "no_space": "磁盘空间不够，需要 {needed} 的可用空间。目前的数据没有变动。",
+      "upload_gone": "上传已取消或被新的上传取代，请重新选择备份文件。",
+      "upload_offset": "上传中断，请重新选择备份文件。",
+      "export_failed": "无法导出备份，请查看日志文件。",
+      "invalid": "这不是备份文件，或文件已损坏。目前的数据没有变动。",
+      "image_too_large": "有图片超过上传的大小上限（片尾背景 {creditsMb} MB、跳跳图片 {micMb} MB），这样的备份还原时会被拒绝。请先缩小或删掉那张图片。目前的数据没有变动。",
+      "duplicate_name": "备份文件里有重复的文件名（只差大小写也算）。目前的数据没有变动。",
+      "newer_version": "这份备份是较新版本的程序做的，请先更新程序。目前的数据没有变动。",
+      "nothing_staged": "请先选择备份文件。",
+      "restore_pending": "已经确认还原，程序即将重新启动；重新启动后再选择备份文件。",
+      "staging_changed": "另一个上传已经换掉刚才检查的备份，请重新选择备份文件再检查。目前的数据没有变动。",
+      "restore_failed": "无法还原备份，请查看日志文件。目前的数据没有变动。"
+    },
+    "console": {
+      "port_invalid": "这个端口不能用，请换一个（{min}～{max}，且不是本工具的主端口）。",
+      "port_in_use": "端口 {port} 已被其他程序使用，请换一个（{min}～{max}）。",
+      "unavailable": "遥控台没有启动，请看日志文件。",
+      "off": "遥控台没有开启。",
+      "devices_full": "已经有 {max} 台设备，请先撤销一台。",
+      "device_not_found": "找不到这台设备，可能已经撤销了。",
+      "save_failed": "配对数据保存失败；重开本工具后可能要再撤销一次。"
+    },
+    "modes": {
+      "too_many": "最多 {max} 个模式。",
+      "invalid_name": "名称要 1 到 {max} 字。",
+      "duplicate_name": "已经有同名的模式。",
+      "no_scene": "请选一个场景。",
+      "not_found": "找不到这个模式，可能已经删除。",
+      "invalid_volume": "音量要在 {min} 到 {max} dB 之间。",
+      "invalid": "模式的内容不对，请刷新后再试一次。",
+      "invalid_minutes": "倒计时分钟要在 1 到 {max} 之间。",
+      "invalid_message": "聊天消息要有内容，且最多 {max} 字。",
+      "chat_scope": "没有发送聊天消息的权限，请在功能页开启“聊天机器人”并重新授权。",
+      "rewards_scope": "没有管理点数奖励的权限，请在功能页开启“频道点数奖励管理”并重新授权。"
+    },
+    "avatar": {
+      "invalid": "互动的内容不对：名称 1 到 {nameMax} 字，1 到 {stepsMax} 个步骤，每个值都在上限内。",
+      "not_found": "找不到这个互动，可能已经删除。",
+      "not_connected": "VTuber Plus 没有连上：先打开 VTuber Plus，或检查设置里的地址。",
+      "queue_full": "排队中的互动已满（20 个），等前面的跑完再试。",
+      "storage_failed": "互动没有存起来，请再试一次。"
+    },
+    "queue": {
+      "invalid_stage": "没有这个 Overlay 的队列。"
+    }
+  }
+}

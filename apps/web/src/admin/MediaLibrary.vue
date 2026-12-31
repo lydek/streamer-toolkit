@@ -143,6 +143,7 @@ import MediaPlayer from './MediaPlayer.vue'
 import MediaThumb from './MediaThumb.vue'
 import limits from '../api/limits.json'
 import { mb } from '../errorLimits'
+import { currentLanguage } from './language'
 import { latestOnly } from './latest'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
@@ -168,7 +169,7 @@ const sortColumns = computed((): SortColumn<'name' | 'type' | 'length'>[] => [
   { value: 'type', label: t('screenTools.media.type'), first: 'asc' },
   { value: 'length', label: t('screenTools.media.length'), first: 'desc' },
 ])
-const collator = new Intl.Collator('zh-TW', { numeric: true })
+const collator = new Intl.Collator(currentLanguage(), { numeric: true })
 // A GIF without a set length plays for the default one.
 const ownLength = (m: Schemas['MediaItem']) => m.duration_ms ?? (m.format === 'gif' ? limits.media.gifMs : Infinity)
 // A row whose seconds were changed keeps its place until an order is picked again: it must not leave from under the

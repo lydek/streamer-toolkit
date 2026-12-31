@@ -1,0 +1,136 @@
+{
+  "alerts": {
+    "test": "テスト",
+    "testKind": "「{kind}」をテスト再生",
+    "seconds": {
+      "title": "表示する秒数",
+      "of": "「{kind}」を表示する秒数",
+      "sound": "効果音と同じ長さ",
+      "n": "{n} 秒"
+    },
+    "tested": "テストのアラートを送りました。",
+    "empty": "アラートはまだありません",
+    "recent": {
+      "cols": {
+        "when": "時刻",
+        "what": "イベント",
+        "outcome": "結果"
+      },
+      "title": "最近のイベント",
+      "empty": "起動してからのアラートはまだありません。",
+      "simulated": "模擬",
+      "replay": "もう一度再生",
+      "replayed": "演出キューに追加しました（もう一度再生）。",
+      "outcome": {
+        "pending": "待機中",
+        "played": "再生済み",
+        "sound_missing": "再生済み、ただし効果音のファイルなし",
+        "off_air": "アラートのオーバーレイが開いていないため再生なし",
+        "declined": "アラートがオフのため再生なし",
+        "skipped": "スキップ済み",
+        "cleared": "消去されたため再生なし",
+        "stopped": "緊急停止済み",
+        "queue_full": "キューがいっぱいのため再生なし"
+      },
+      "replayHint": "現在の設定でもう一度再生できます。記録は増えません",
+      "row": {
+        "subscribe": "{name} がサブスク登録",
+        "cheer": "{name} が {bits} ビッツで応援",
+        "raid": "{name} が {viewers} 人でレイド"
+      }
+    },
+    "anonymous": "匿名の視聴者",
+    "sample": "これはプレビュー用のサンプルメッセージです",
+    "templates": {
+      "default": "標準",
+      "banner": "バナー",
+      "text": "文字のみ"
+    },
+    "kinds": {
+      "follow": "フォロー",
+      "subscribe": "新規サブスク",
+      "resubscribe": "サブスク継続",
+      "gift": "サブスクギフト",
+      "cheer": "ビッツ",
+      "raid": "レイド",
+      "hypetrain": "ハイプトレイン"
+    },
+    "amount": {
+      "resubscribe": "サブスクの月数",
+      "gift": "サブスクの件数",
+      "cheer": "ビッツの数",
+      "raid": "レイドの人数"
+    },
+    "text": {
+      "follow": "{name} がフォロー！",
+      "subscribe": "{name} がサブスク登録！",
+      "resubscribe": "{name} がサブスク {months} か月継続！",
+      "gift": "{name} がサブスクを {count} 件ギフト！",
+      "cheer": "{name} が {bits} ビッツで応援！",
+      "raid": "{name} が {viewers} 人とレイド！"
+    }
+  },
+  "overlay": {
+    "clip": {
+      "tooSmall": "クリップの再生には、OBS のソースが 400×372 以上必要です",
+      "frameTitle": "Twitch クリッププレーヤー"
+    },
+    "checkin": {
+      "total": "累計 {n} 回",
+      "full": "カード達成！"
+    },
+    "counter": {
+      "test": "テスト"
+    },
+    "credits": {
+      "title": "ご視聴ありがとうございました",
+      "kinds": {
+        "raids": "レイド",
+        "subs": "サブスク",
+        "bits": "ビッツ",
+        "follows": "新しいフォロワー",
+        "redemptions": "引き換え",
+        "songs": "曲のリクエスト",
+        "chatters": "最も活発"
+      },
+      "values": {
+        "raids": "{n} 人",
+        "bits": "{n}",
+        "chatters": "{n} 件"
+      }
+    },
+    "leaderboard": {
+      "bits": "ビッツ",
+      "gifts": "サブスクギフト",
+      "chat": "チャットで最も活発",
+      "checkins": "チェックイン"
+    },
+    "songs": {
+      "singing": "歌唱中",
+      "next": "次の曲",
+      "hint": "「{title}」は {days} 日前に歌いました · 別の曲はいかが？",
+      "hintToday": "「{title}」は今日歌いました · 別の曲はいかが？"
+    },
+    "polls": {
+      "ended": "投票終了",
+      "locked": "受付終了、結果を待っています",
+      "won": "「{name}」の勝ち！",
+      "canceled": "予想は中止、ポイントは返却済み"
+    },
+    "warnings": {
+      "chatOverlay": "チャットに接続していません",
+      "mic": "マイクがミュート中です",
+      "twitch": "Twitch の接続が切れました"
+    },
+    "chatWindow": {
+      "close": "閉じる",
+      "firstChat": "初チャット",
+      "simulated": "模擬",
+      "redemption": "{name} が「{reward}」を引き換え"
+    },
+    "status": {
+      "connecting": "接続中…",
+      "closed": "切断されました。再接続しています…"
+    }
+  }
+}

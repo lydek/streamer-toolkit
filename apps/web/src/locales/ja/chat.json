@@ -1,0 +1,541 @@
+{
+  "chatLog": {
+    "period": "表示する配信",
+    "live": "リアルタイム",
+    "stream": "{day} の配信",
+    "offline": "{day}（配信なし）",
+    "search": "メッセージや名前を検索…",
+    "searchLabel": "メッセージや名前を検索",
+    "searchInUse": "メッセージや名前を検索（使用中）",
+    "gapsChip": "履歴が不完全（{n}）",
+    "sharedChip": "共有チャット（{n}）",
+    "sharedOwn": "共有チャット：このチャンネルのみ",
+    "count": "{n} 件",
+    "hideBots": "ボットを隠す",
+    "openTwitch": "Twitch で開く",
+    "send": "送信",
+    "filters": "絞り込み",
+    "filter": {
+      "all": "すべて",
+      "mentions": "自分への言及",
+      "commands": "!コマンド",
+      "first": "初チャット",
+      "mods": "モデレーターと VIP",
+      "subscribers": "サブスク登録者",
+      "highlights": "ハイライトとビッツ",
+      "redemptions": "引き換え",
+      "alerts": "サブスク、レイド、フォロー"
+    },
+    "lines": "メッセージとイベント",
+    "empty": "一致するメッセージがありません。",
+    "truncated": "この期間の履歴は多すぎるため、最新の一部だけを表示しています。",
+    "event": {
+      "follow": "{name} がフォロー",
+      "subscribe": "{name} がサブスク登録",
+      "resubscribe": "{name} がサブスク {months} か月継続！",
+      "gift": "{name} がサブスクを {count} 件ギフト",
+      "cheer": "{name} が {bits} ビッツで応援！",
+      "raid": "{name} が {viewers} 人とレイド！",
+      "redemption": "{name} が「{reward}」を引き換え"
+    },
+    "cost": "{n} ポイント"
+  },
+  "dock": {
+    "title": "チャット",
+    "open": "チャットを開く",
+    "openUnread": "チャットを開く（未読 {n} 件）",
+    "close": "チャットを閉じる",
+    "openFullPage": "チャットのページ全体を開く",
+    "pauseScroll": "スクロールを一時停止",
+    "resumeScroll": "スクロールを再開",
+    "newMessages": "新着 {n} 件 ↓",
+    "jumpLatest": "最新へ移動 ↓",
+    "resize": "チャットの幅を調整",
+    "filters": "メッセージを絞り込む",
+    "searchButton": "検索",
+    "searchInput": "メッセージや名前を検索",
+    "searchHint": "メッセージや名前を検索…",
+    "filter": {
+      "all": "すべて",
+      "mentions": "自分への言及",
+      "events": "イベント",
+      "mods": "モデレーターと VIP",
+      "first": "初チャット",
+      "commands": "!コマンド"
+    },
+    "send": "送信",
+    "sendInChat": "チャットで発言",
+    "sendPlaceholder": "チャットで発言…",
+    "sendShort": "発言…",
+    "sent": "送信しました。",
+    "signInFirst": "Twitch にログインすると発言できます",
+    "needsScope": "発言の権限が必要です",
+    "grant": "発言を許可",
+    "rewards": {
+      "open": "チャンネルポイント報酬",
+      "title": "チャンネルポイント報酬",
+      "play": "演出を再生",
+      "playLabel": "演出を再生：{title}",
+      "played": "「{title}」の演出を送りました。",
+      "none": "「{title}」には再生できる演出がありません。",
+      "empty": "チャンネルポイント報酬はまだありません。",
+      "loadFailed": "報酬の一覧を読み込めませんでした。",
+      "viewer": "対象の視聴者",
+      "viewerHint": "対象の視聴者（省略可）",
+      "note": "演出の再生ではポイントは減らず、引き換え履歴にも残りません。模擬引き換えはテスト用で、正式な記録には入りません。",
+      "simulate": "模擬引き換え",
+      "simulateLabel": "模擬引き換え：{title}",
+      "simulated": "「{title}」の引き換えを模擬しました（テスト、記録なし）。"
+    }
+  },
+  "chat": {
+    "missedWrites": "起動してから、キューがいっぱいのためチャットの操作 {n} 件を保存できませんでした。過去のメッセージや削除の状態が不完全な可能性があります。",
+    "writeDelayed": "チャット履歴を今は書き込めません。再試行しています。アプリを開いたままにしてください。",
+    "historyRetry": "以前のチャット履歴を今は読み込めません。再試行しています。",
+    "alertHistoryRetry": "今回の配信の以前のイベントを今は読み込めません。後で自動的に再試行します。",
+    "gaps": "欠けているチャット",
+    "gap": "{from} – {to}：{what}が欠けています",
+    "gapEstimated": "{from} – {to}（推定）：チャットが不完全な可能性があります",
+    "gapMessages": "{n} 件のメッセージ",
+    "gapRemovals": "{n} 件の削除状態",
+    "gapFirstMarks": "{n} 個の初チャットの印",
+    "gapsFailed": "欠けている記録を読み込めませんでした。",
+    "log": "チャット履歴",
+    "pause": "一時停止",
+    "jump": "最新へ移動",
+    "paused": "一時停止中 · 新着 {n} 件",
+    "disconnected": "切断されました。再接続しています…",
+    "broadcaster": "配信者",
+    "simulated": "模擬",
+    "deleted": "このメッセージはモデレーターが削除しました",
+    "firstChat": "初チャット",
+    "returning": "再訪 · {n} 日ぶり",
+    "shared": "共有チャット中：{channels}",
+    "sharedTitle": "共有チャット中",
+    "sharedWith": "：",
+    "ownOnly": "このチャンネルのみ",
+    "sharedFrom": "{channel} から",
+    "replyTo": "{name}に返信",
+    "bits": "{bits} ビッツ",
+    "reply": "返信",
+    "pin": "固定",
+    "deleteMessage": "メッセージを削除",
+    "timeout": "10 分間タイムアウト",
+    "ban": "BAN",
+    "confirm": {
+      "delete": {
+        "title": "{name}のメッセージを削除しますか？",
+        "text": "チャットではこのメッセージが「削除済み」に変わります。",
+        "ok": "削除"
+      },
+      "timeout": {
+        "title": "{name}を 10 分間タイムアウトしますか？",
+        "text": "{name}は 10 分間チャットで発言できません。",
+        "ok": "タイムアウト"
+      },
+      "ban": {
+        "title": "{name}を BAN しますか？",
+        "text": "{name}は BAN を解除するまでチャットで発言できません。",
+        "ok": "BAN"
+      }
+    },
+    "done": {
+      "delete": "{name}のメッセージを削除しました。",
+      "timeout": "{name}を 10 分間タイムアウトしました。",
+      "ban": "{name}を BAN しました。"
+    },
+    "unpin": "固定を解除",
+    "pinned": "固定",
+    "pinnedUnavailable": "（内容を表示できません）",
+    "display": {
+      "title": "表示",
+      "dockTitle": "チャットの表示方法",
+      "style": "チャットのスタイル",
+      "styles": {
+        "compact": "コンパクト",
+        "standard": "標準",
+        "comfortable": "ゆったり"
+      },
+      "avatars": "プロフィール画像",
+      "badges": "バッジとグループ",
+      "time": "時刻",
+      "events": "イベント",
+      "textSize": "文字サイズ",
+      "side": "チャットの位置",
+      "sides": {
+        "left": "左側",
+        "right": "右側"
+      }
+    },
+    "copyFailed": "クリップボードにコピーできませんでした。"
+  },
+  "bot": {
+    "account": {
+      "expired": "ボットのアカウントは再ログインが必要です。今はあなたのアカウントで発言しています。",
+      "connect": "接続へ",
+      "commands": "チャットコマンドを見る",
+      "refused": "前のメッセージを送れませんでした：{reason}。",
+      "makeMod": "ボットをモデレーターにすると発言できます。",
+      "copyMod": "/mod コマンドをコピー",
+      "copied": "コマンドをコピーしました。チャットに貼り付けて送信してください。",
+      "reasons": {
+        "followers_only": "チャットはフォロワー限定です",
+        "subscribers_only": "チャットはサブスク登録者限定です",
+        "emote_only": "チャットはエモート限定です",
+        "slow_mode": "チャットは低速モードです",
+        "verification": "チャットには確認済みのメールアドレスか電話番号が必要です",
+        "not_permitted": "このアカウントは Twitch で発言を許可されていません",
+        "banned": "ボットのアカウントが BAN されています",
+        "timed_out": "ボットのアカウントがタイムアウト中です",
+        "other": "Twitch がメッセージを拒否しました"
+      }
+    },
+    "commandsCount": "{n} 個のコマンド",
+    "timersOn": "{n} 個の定期メッセージがオン",
+    "tile": "チャットコマンド、定期メッセージ、自動のお礼",
+    "seconds": "{n} 秒",
+    "minutes": "{n} 分",
+    "hours": "{n} 時間",
+    "dropped": "起動してから、待機が多すぎるか長すぎるため、ボットのメッセージ {n} 件を送れませんでした。",
+    "owners": {
+      "checkin": "チェックイン",
+      "songs": "曲のリクエスト",
+      "clips": "シャウトアウト",
+      "counter": "カウンター"
+    },
+    "left": "置き換えられません：{list}",
+    "try": {
+      "run": "試す",
+      "row": "試す：{name}",
+      "viewer": "サンプルの視聴者",
+      "args": "引数",
+      "sampleViewer": "さかな",
+      "nothing": "置き換えると内容がなくなるため、送信されません"
+    },
+    "vars": {
+      "noCounters": "カウンターはまだありません",
+      "toCounters": "「カウンター」ページで追加",
+      "searchCounters": "カウンターを検索",
+      "noMatch": "一致するカウンターがありません",
+      "insert": "変数を挿入",
+      "user": "視聴者",
+      "args": "引数",
+      "target": "相手",
+      "followage": "フォロー期間",
+      "random": "ランダム",
+      "pick": "抽選",
+      "count": "カウンター",
+      "uptime": "配信時間",
+      "amount": "数量",
+      "title": "曲名",
+      "artist": "歌手",
+      "position": "順番",
+      "words": "入力",
+      "days": "日数"
+    },
+    "commands": {
+      "heading": "コマンド",
+      "addLine": "返信を追加",
+      "removeLine": "{n} 番目の返信を削除",
+      "undoRemove": "削除した返信を元に戻す",
+      "pasteLeft": "返信は最大 {max} 個です。{n} 個は貼り付けませんでした",
+      "line": "返信 {n}",
+      "oneOf": "毎回ランダムに 1 つを返信（全 {count} 個）",
+      "lines": "全 {count} 個",
+      "help": {
+        "title": "変数の説明",
+        "close": "閉じる",
+        "vars": {
+          "user": "コマンドを使った視聴者",
+          "args": "コマンド名の後に入力した文字\n入力がなければ空になります",
+          "target": "特定の人：「!ハグ {'@'}さかな」なら「さかな」\n「!ハグ」だけなら、コマンドを使った視聴者自身",
+          "followage": "その視聴者のフォロー期間",
+          "random": "範囲内の数字（両端を含む）\n負の数と小数も使えます（小数点以下 6 桁まで）\nその場合、数字は ±999999999 まで",
+          "pick": "{'|'} で区切った選択肢からランダムに 1 つ\n選択肢の数に制限はなく、全体で最大 {max} 文字",
+          "count": "「カウンター」ページにあるカウンターの現在の値\n「カウンター」ボタンから選べます",
+          "uptime": "今回の配信の経過時間\n配信していないときは「未開播」（オフライン）"
+        },
+        "lines": "「返信を追加」で複数の返信を書けます。毎回ランダムに 1 つを返信します\n1 つにつき最大 {max} 文字"
+      },
+      "name": "コマンド",
+      "reply": "返信",
+      "allowed": "使える人",
+      "cooldown": "クールダウン",
+      "noCooldown": "クールダウンなし",
+      "viewerCooldown": "視聴者ごとのクールダウン",
+      "perViewer": "1 人につき {time}",
+      "enabled": "オン",
+      "actions": "操作",
+      "enableLabel": "オン：!{name}",
+      "editLabel": "編集：!{name}",
+      "addTitle": "コマンドを追加",
+      "editTitle": "コマンドを編集",
+      "save": "保存",
+      "delete": "削除",
+      "deleteTitle": "!{name} を削除しますか？",
+      "empty": "チャットコマンドはまだありません。",
+      "note": "単純な置き換えだけで、条件分岐はありません",
+      "others": "ほかの機能のコマンド",
+      "fixed": "名前は固定",
+      "editThere": "{feature}で変更",
+      "feature": "機能",
+      "searchOthers": "ほかの機能のコマンドを検索",
+      "noOthers": "今、ほかの機能にチャットコマンドはありません。",
+      "takenBy": "「{name}」は{feature}で使用中です",
+      "takenFixed": "「{name}」は {feature} で使用中で、名前は変えられません",
+      "takenHere": "「{name}」はここの別のコマンドで使用中です",
+      "add": "コマンドを追加"
+    },
+    "timers": {
+      "heading": "定期メッセージ",
+      "name": "名前",
+      "message": "メッセージ",
+      "every": "間隔",
+      "minLines": "必要なチャット数",
+      "next": "次回",
+      "lines": "{n} 件",
+      "hour": "1 時間",
+      "offline": "オフライン",
+      "soon": "まもなく",
+      "inMinutes": "{n} 分後",
+      "enableLabel": "オン：{name}",
+      "editLabel": "編集：{name}",
+      "addTitle": "定期メッセージを追加",
+      "editTitle": "定期メッセージを編集",
+      "deleteTitle": "「{name}」を削除しますか？",
+      "empty": "定期メッセージはまだありません。",
+      "note": "配信中だけ送信します。チャットが静かなとき（「必要なチャット数」に届かないとき）はスキップします",
+      "add": "定期メッセージを追加"
+    },
+    "greetings": {
+      "follow": {
+        "name": "新しいフォロワーを歓迎",
+        "example": "{'{'}觀眾{'}'} さん、フォローありがとう！ようこそ！"
+      },
+      "firstChat": {
+        "name": "初チャット",
+        "example": "{'{'}觀眾{'}'} さん、初めてのチャットへようこそ！"
+      },
+      "returning": {
+        "name": "再訪の歓迎",
+        "hint": "常連が今日初めて発言したとき",
+        "example": "{'{'}觀眾{'}'} さん、おかえりなさい！",
+        "how": "再訪を歓迎する方法",
+        "modes": {
+          "mark": "自分だけに知らせる（チャットに「再訪」と表示）",
+          "say": "チャットにメッセージを送る"
+        },
+        "after": "「再訪」とみなす期間：",
+        "daysLabel": "「再訪」とみなす日数",
+        "days": "日"
+      },
+      "sub": {
+        "name": "サブスク登録・継続",
+        "short": "サブスク",
+        "example": "{'{'}觀眾{'}'} さん、サブスクありがとう！"
+      },
+      "bits": {
+        "name": "ビッツのお礼",
+        "tiers": {
+          "small": "1–99",
+          "mid": "100–999",
+          "big": "1000 以上"
+        },
+        "spoken": {
+          "small": "1～99 ビッツ",
+          "mid": "100～999 ビッツ",
+          "big": "1000 ビッツ以上"
+        },
+        "examples": {
+          "small": "{'{'}觀眾{'}'} さん、{'{'}數量{'}'} ビッツありがとう！",
+          "mid": "わあ！{'{'}觀眾{'}'} さんが {'{'}數量{'}'} ビッツ！本当にありがとう！",
+          "big": "{'{'}觀眾{'}'} さん、太っ腹！{'{'}數量{'}'} ビッツ！"
+        }
+      },
+      "raid": {
+        "name": "レイド",
+        "example": "{'{'}觀眾{'}'} さん、{'{'}數量{'}'} 人でのレイドありがとう！"
+      },
+      "enabled": "オン：{name}",
+      "field": "{name}のメッセージ",
+      "reset": "初期設定に戻す",
+      "resetFor": "{name}を初期設定に戻す",
+      "takeBack": "元のメッセージに戻す",
+      "takeBackFor": "{name}を元のメッセージに戻す"
+    }
+  },
+  "chatFilter": {
+    "picked": "{n} 件を選択中",
+    "search": {
+      "terms": "ブロックする語句を検索",
+      "urls": "許可するサイトを検索",
+      "recent": "最近の処理を検索"
+    },
+    "rules": "ルール",
+    "rule": {
+      "terms": {
+        "name": "ブロックする語句",
+        "hint": "ブロックリストにある語句"
+      },
+      "links": {
+        "name": "リンク",
+        "hint": "「許可するサイト」にないリンク"
+      },
+      "repeats": {
+        "name": "繰り返しメッセージ",
+        "hint": "同じ文が {seconds} 秒以内に {times} 回"
+      },
+      "emotes": {
+        "name": "エモートが多すぎる",
+        "hint": "1 件に {count} 個を超えるエモート"
+      },
+      "caps": {
+        "name": "すべて大文字",
+        "hint": "{count} 文字以上の英字がすべて大文字"
+      },
+      "chars": {
+        "name": "同じ文字の連続",
+        "hint": "同じ文字が {count} 回以上連続"
+      }
+    },
+    "actions": {
+      "delete": "メッセージを削除",
+      "timeout": "タイムアウト",
+      "ban": "BAN（無期限）"
+    },
+    "enabled": "オン：{name}",
+    "duration": "{name}のタイムアウトの長さ",
+    "unit": "{name}のタイムアウトの単位",
+    "units": {
+      "s": "秒",
+      "m": "分",
+      "h": "時間",
+      "d": "日"
+    },
+    "limits": {
+      "repeats": {
+        "seconds": "繰り返しメッセージの秒数",
+        "times": "繰り返しメッセージの回数"
+      },
+      "emotes": {
+        "count": "エモートの数"
+      },
+      "caps": {
+        "count": "すべて大文字の文字数"
+      },
+      "chars": {
+        "count": "連続する文字数"
+      }
+    },
+    "exempt": "対象外の人",
+    "broadcaster": "配信者",
+    "bot": "ボットのアカウント {name}",
+    "mods": "モデレーター",
+    "vip": "VIP",
+    "subscriber": "サブスク登録者",
+    "save": "保存",
+    "exemptSaved": "対象外の人を更新しました。",
+    "change": "編集",
+    "automod": "Twitch AutoMod",
+    "automodWhere": "Twitch のダッシュボードで設定",
+    "open": "開く",
+    "terms": "ブロックする語句",
+    "noTerms": "ブロックする語句はまだありません。",
+    "urls": "許可するサイト",
+    "noUrls": "許可するサイトはまだありません。",
+    "urlHint": "ドメイン。まとめて貼り付けできます",
+    "addUrl": "許可するサイトを追加",
+    "addUrlButton": "追加",
+    "urlNote": "ドメイン以下のサイトはすべて対象です。例えば youtube.com には m.youtube.com も含まれます。",
+    "recent": "最近の処理",
+    "noRecent": "処理したメッセージはまだありません。",
+    "writeFailed": "{n} 件の処理は再試行しても記録できず、リストにありません。タイムアウトと BAN は Twitch で解除してください。",
+    "time": "時刻",
+    "viewer": "視聴者",
+    "message": "メッセージ",
+    "ruleColumn": "ルール",
+    "actionColumn": "処理",
+    "timeoutFor": "{action} {n} {unit}",
+    "revoke": "解除",
+    "tile": "ルールに反するチャットメッセージを削除",
+    "termsCount": "リストの {n} 個の語句",
+    "actionFor": "{name}の処理",
+    "removeItem": "{item} を削除",
+    "remove": "削除",
+    "column": {
+      "added": "追加順",
+      "terms": "語句",
+      "urls": "サイト"
+    },
+    "termHint": "*ネタバレ*、複数行を貼り付け可",
+    "addTerm": "ブロックする語句を追加",
+    "termAdded": "「{item}」をブロックしました。",
+    "termRemoved": "「{item}」を削除しました。",
+    "urlAdded": "{item} を許可しました。",
+    "urlRemoved": "{item} を削除しました。今後このドメインのリンクは処理されます。",
+    "listed": "{item} はすでにリストにあります。",
+    "pasteAdded": "{n} 個を追加しました。",
+    "pasteListed": "{n} 個はすでにリストにありました。",
+    "pasteBad": "{n} 個は形式が正しくないため追加しませんでした：{items}",
+    "bulkRemoved": "{n} 個を削除しました。",
+    "handledToday": "今日の自動処理 {n} 件",
+    "revokeLabel": "解除：{name} の{action}",
+    "short": {
+      "delete": "メッセージの削除",
+      "timeout": "タイムアウト",
+      "ban": "BAN"
+    },
+    "failed": "失敗",
+    "undone": "解除済み",
+    "newer": "その後また処理されたため、解除できません",
+    "unblocked": "{name} の{action}を解除しました。",
+    "longest": "Twitch のタイムアウトは最長 {n} 日のため、{n} 日に変更しました。"
+  },
+  "captions": {
+    "summary": "話した言葉を画面の字幕にします",
+    "on": "リアルタイム字幕",
+    "onHint": "Windows 内蔵の音声認識をこのパソコンで使います。精度と CPU 使用率は実際に試して確認してください",
+    "mic": "マイク",
+    "noMic": "マイクがまだありません",
+    "language": "言語",
+    "offWhenSinging": "歌唱モードのときは自動でオフ"
+  },
+  "chatWindow": {
+    "title": "最前面チャットウィンドウ",
+    "open": "ウィンドウを開く",
+    "style": "スタイル",
+    "styles": {
+      "obs": "OBS のチャットと同じ"
+    },
+    "opacity": "不透明度",
+    "zoom": "拡大率",
+    "clickThrough": "クリックを通す",
+    "clickThroughHint": "クリックがウィンドウを通り抜けます。ホットキーで一時的にロックを解除できます",
+    "unlock": "ロック解除のホットキー",
+    "rebind": "設定し直す",
+    "hotkeyTaken": "{keys} はほかのアプリが使用中のため、ウィンドウのロックを解除できません。ウィンドウをクリックするときは、先に「クリックを通す」をオフにしてください。",
+    "show": "表示",
+    "items": {
+      "time": "時刻",
+      "badges": "バッジとグループ",
+      "firstChat": "初チャット",
+      "redemptions": "引き換え",
+      "support": "サブスク、ビッツ、レイド"
+    },
+    "opened": "最前面チャットウィンドウを開きました。",
+    "preview": "プレビュー",
+    "sample": {
+      "mod": "モデレーター",
+      "vip": "VIP",
+      "role": "絵師",
+      "fish": "さかな",
+      "fishSays": "今日は何を歌う？",
+      "newcomer": "新しい友だち",
+      "newcomerSays": "初めて来ました",
+      "redemption": "みかん が「水を飲んで」を引き換え",
+      "sub": "カイ がサブスク登録！",
+      "berry": "いちご",
+      "berrySays": "やった"
+    }
+  }
+}

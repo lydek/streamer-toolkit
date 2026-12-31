@@ -399,7 +399,10 @@ void api(client.GET('/api/admin/checkin/settings')).then(
   width: 12rem;
 }
 
-.w-pos,
+.w-pos {
+  width: 11.5rem;
+}
+
 .w-vol {
   width: 9rem;
 }
@@ -517,7 +520,7 @@ void api(client.GET('/api/admin/checkin/settings')).then(
 
 /* One width for every position, whatever its label, so the column lines up. */
 .playback-table td.position-cell :deep(.p-select) {
-  width: 7.5rem;
+  width: min(10rem, 100%);
 }
 
 /* A video's name carries its file name: the select takes what the other columns leave, and its value never widens
@@ -618,7 +621,7 @@ void api(client.GET('/api/admin/checkin/settings')).then(
   }
 
   .w-pos {
-    width: 8rem;
+    width: 10.25rem;
   }
 
   .w-vol {

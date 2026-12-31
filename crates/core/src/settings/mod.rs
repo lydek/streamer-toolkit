@@ -107,6 +107,12 @@ pub struct Settings {
     /// The admin UI's theme. `None`: never changed, `quiet`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub theme: Option<AdminTheme>,
+    /// The admin UI's language. `None`: never changed, `zh-TW`.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "appearance::known_language"
+    )]
+    pub language: Option<AdminLanguage>,
     /// 兌換時播放: settle redemptions on Twitch by what they played (fulfilled when everything played, refunded
     /// otherwise). `None`: never changed, on.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -222,6 +228,7 @@ impl Default for Settings {
             tab_bar: None,
             text_size: None,
             theme: None,
+            language: None,
             settle_redemptions: None,
             console: None,
             record_retention: None,

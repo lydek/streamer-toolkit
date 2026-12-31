@@ -1,0 +1,532 @@
+{
+  "drawer": {
+    "close": "关闭",
+    "now": "现在",
+    "settings": "常改的设置",
+    "fullPage": "打开完整页",
+    "showAll": "显示全部（{n}）"
+  },
+  "stage": {
+    "manual": "手动选的",
+    "backToAuto": "改回自动",
+    "title": "直播阶段",
+    "before": "开播前",
+    "live": "直播中",
+    "after": "下播后",
+    "notLive": "还没开播。",
+    "waiting": "正在读取本场直播…",
+    "noStream": "还没有直播记录。",
+    "peak": "最高 {n} 位观众",
+    "checks": {
+      "fold": "收起",
+      "unfold": "全部",
+      "ready": "{ok} / {all} 好了",
+      "fix": "修正",
+      "missing": "{n} 个 Overlay 还没放进 OBS：{names}",
+      "addAll": "全部加入目前场景",
+      "added": "已把 {n} 个 Overlay 加到“{scene}”，到 OBS 调整位置。",
+      "addedSome": "已把 {added} 个 Overlay 加到“{scene}”，{failed} 个没加成功，到 OBS 来源页再试一次。",
+      "addFailed": "Overlay 没加进 OBS，到 OBS 来源页再试一次。",
+      "alreadyIn": "这些 Overlay 已经在“{scene}”里了。",
+      "twitch": {
+        "ok": "Twitch 已登录",
+        "bad": "Twitch 还没登录"
+      },
+      "eventsub": {
+        "ok": "EventSub 已连接",
+        "bad": "EventSub 还没连上，收不到聊天、特效与兑换"
+      },
+      "twitchAndEventsub": {
+        "ok": "Twitch 已登录、EventSub 已连接"
+      },
+      "mode": "模式：{name}（场景“{scene}”）",
+      "songReward": "频道点数“{title}”还是暂停的",
+      "open": "开放",
+      "opened": "已开放“{title}”兑换。",
+      "songList": "歌单 {n} 首",
+      "songBooth": "歌单 {n} 首 · 待唱的伴奏 {ready} / {queued} 已就绪",
+      "toBooth": "前往练唱台",
+      "title": "直播标题还是上次的“{title}”",
+      "titleFix": "改标题",
+      "break": "休息卡片：倒计时到 {until}",
+      "bot": {
+        "ok": "机器人账号已登录",
+        "bad": "机器人账号需重新登录"
+      },
+      "obs": {
+        "ok": "OBS 已连接",
+        "bad": "OBS 没有连上"
+      },
+      "overlay": {
+        "chat": {
+          "ok": "聊天室已放进 OBS",
+          "bad": "聊天室还没放进 OBS"
+        },
+        "alerts": {
+          "ok": "特效已放进 OBS",
+          "bad": "特效还没放进 OBS"
+        },
+        "checkin": {
+          "ok": "打卡卡片已放进 OBS",
+          "bad": "打卡卡片还没放进 OBS"
+        },
+        "sound": {
+          "ok": "兑换音效已放进 OBS",
+          "bad": "兑换音效还没放进 OBS"
+        },
+        "bgm": {
+          "ok": "背景音乐已放进 OBS",
+          "bad": "背景音乐还没放进 OBS"
+        },
+        "polls": {
+          "ok": "投票与预测已放进 OBS",
+          "bad": "投票与预测还没放进 OBS"
+        },
+        "clip": {
+          "ok": "推荐频道 Clip 已放进 OBS",
+          "bad": "推荐频道 Clip 还没放进 OBS"
+        },
+        "songs": {
+          "ok": "点歌已放进 OBS",
+          "bad": "点歌还没放进 OBS"
+        }
+      }
+    },
+    "stats": {
+      "follows": "关注",
+      "subs": "订阅",
+      "bits": "Bits",
+      "raids": "突袭",
+      "redemptions": "兑换",
+      "chatMessages": "聊天消息",
+      "firstChats": "第一次聊天",
+      "songsSung": "唱了几首",
+      "peak": "最高观众数"
+    }
+  },
+  "queue": {
+    "title": "呈现队列",
+    "summary": "排队 {waiting} 个 · 约 {seconds} 秒",
+    "summaryIdle": "排队 {waiting} 个",
+    "clear": "清空排队",
+    "playing": "播放中",
+    "anonymous": "匿名观众",
+    "stage": {
+      "alerts": "特效",
+      "checkin": "打卡",
+      "sound": "音效"
+    },
+    "item": {
+      "alert": "特效：{viewer} {action}",
+      "card": "打卡卡片：{viewer} {stamps}/{slots}",
+      "sound": "音效：{sound}（{viewer}兑换）",
+      "media": "视频：{media}（{viewer}兑换）"
+    },
+    "action": {
+      "follow": "关注了",
+      "subscribe": "订阅了",
+      "resubscribe": "续订了",
+      "gift": "送出订阅",
+      "cheer": "送出 Bits",
+      "raid": "突袭来了"
+    },
+    "problem": {
+      "sound_missing": "音效：文件不见了"
+    },
+    "offAir": "Overlay 没开，不会播",
+    "skip": "跳过",
+    "nothingPlaying": "没有正在播的效果。",
+    "cleared": "已清空 {cancelled} 个排队中的效果，正在播的会播完。",
+    "nothingWaiting": "没有排队中的效果。",
+    "stopLabel": "紧急停止",
+    "stop": "紧急停止：停止目前播放，并取消排队中的呈现",
+    "stopped": "已停止正在播的 {stopped} 个、取消排队中的 {cancelled} 个；已记录的数据不受影响。"
+  },
+  "home": {
+    "numbers": {
+      "label": "下播后的数字",
+      "show": "显示数字",
+      "mask": "遮起来",
+      "hide": "整页不显示",
+      "masked": "数字遮起来了",
+      "reveal": "显示数字",
+      "folded": "下播后的数字收起来了，想看的时候再看。",
+      "peek": "这次看一下"
+    },
+    "skip": "跳到功能磁贴",
+    "tiles": "功能磁贴",
+    "attention": "需要注意",
+    "loadFailed": "加载失败",
+    "empty": "首页没有功能磁贴",
+    "arrange": "编辑首页",
+    "connections": "连接与 OBS 来源",
+    "editConnections": "到设置修改",
+    "chatEmpty": "还没有消息",
+    "latest": "最新：{text}",
+    "unbuilt": "还没有这个功能",
+    "collapse": "收起",
+    "statsLine": "{redemptions} 兑换 · {subs} 订阅",
+    "queueIdle": "没有正在播的",
+    "pendingCheckin": "打卡有 {n} 条兑换一直无法处理",
+    "pendingSongs": "点歌有 {n} 首待审核",
+    "pendingBot": "机器人账号需重新登录",
+    "pendingBotRefused": "机器人账号发言被拒",
+    "blocks": {
+      "pending": "待处理",
+      "checklist": "开播前检查",
+      "stats": "本场直播",
+      "summary": "本场摘要",
+      "fulfill": "还没处理的兑换",
+      "queue": "呈现队列",
+      "avatar": "虚拟形象"
+    },
+    "unfulfilledCount": "{n} 条未完成",
+    "unfulfilledAll": "全部",
+    "noUnfulfilled": "没有未完成的兑换",
+    "sceneCount": "{n} 个场景",
+    "mode": "模式：{name}",
+    "subscribed": "{name} 订阅了 Tier {tier}",
+    "aboutSeconds": "约 {n} 秒",
+    "fullCards": "{n} 人集满 {slots} 格",
+    "warningsOn": "警告 {n} 条开着",
+    "units": {
+      "checkin": "人今天打卡",
+      "sound": "个音效",
+      "feed": "件",
+      "redemption": "条最近兑换",
+      "fulfill": "条待处理",
+      "queue": "个排队中",
+      "credits": "位要感谢",
+      "chat": "条消息",
+      "alerts": "次",
+      "songs": "首待唱",
+      "commands": "个指令",
+      "rewards": "个可兑换",
+      "shoutouts": "次推荐",
+      "viewers": "位观众"
+    },
+    "nextTimer": "定时消息",
+    "status": {
+      "connected": "已连接",
+      "failed": "无法取得状态",
+      "twitch": {
+        "setup": "尚未设置",
+        "pending": "等待登录",
+        "noEvents": "已登录，但还收不到聊天与通知",
+        "signedOut": "未登录",
+        "failed": "登录失败",
+        "relogin": "需要重新登录"
+      },
+      "obs": {
+        "reconnecting": "没有连上",
+        "error": "连接失败"
+      }
+    }
+  },
+  "arrange": {
+    "hint": "拖动排序，右下角可以隐藏。这是“{stage}”的首页，三个阶段各自排列。",
+    "done": "完成",
+    "restore": "还原默认",
+    "earlier": "往前移",
+    "later": "往后移",
+    "remove": "隐藏",
+    "add": "加回",
+    "for": "{action}：{name}",
+    "available": "隐藏的磁贴",
+    "notEnabled": "未启用 · 到设置开启",
+    "moved": "{name}移到第 {position} 个",
+    "removed": "已隐藏{name}",
+    "added": "{name}已加回第 {position} 个",
+    "restored": "已还原默认功能磁贴"
+  },
+  "feed": {
+    "empty": "还没有事件",
+    "loadFailed": "无法加载事件流。",
+    "redemption": "{name} 兑换了“{reward}”",
+    "checkin": "{name} 打卡",
+    "card": "{name} 的集点卡",
+    "review": "进入待审核",
+    "test": "测试",
+    "result": "{what}：{outcome}",
+    "triggered": {
+      "alert": "特效",
+      "sound": "音效“{sound}”",
+      "card": "集点卡",
+      "media": "视频或 GIF“{media}”"
+    },
+    "because": "{outcome}（{reason}）",
+    "reason": {
+      "file_missing": "文件不见了"
+    },
+    "outcome": {
+      "queued": "排队中",
+      "played": "已播",
+      "sound_missing": "已播，但音效文件不见了",
+      "off_air": "Overlay 没开，没有播",
+      "declined": "被模块拒绝",
+      "skipped": "已跳过",
+      "cleared": "已清空排队",
+      "stopped": "紧急停止",
+      "queue_full": "队列已满，没有播"
+    }
+  },
+  "leaderboard": {
+    "inObs": "在 OBS：{periods}",
+    "period": "期间",
+    "periods": {
+      "stream": "本场",
+      "month": "本月",
+      "all": "全部"
+    },
+    "empty": "还没有记录。",
+    "allKept": "“全部”只算保存期限内的记录；打卡的“全部”，就是打卡页的累计次数，含导入次数。",
+    "values": {
+      "chat": "{n} 条",
+      "checkins": "{n} 次"
+    },
+    "excluded": "常见的聊天机器人和测试事件不算在内。"
+  },
+  "rehearsal": {
+    "summary": "照剧本送一串测试事件，不写任何记录",
+    "banner": "演练中的事件都是测试，不会进兑换、打卡等正式记录，也不算进统计与计数器。",
+    "speed": "速度",
+    "speeds": {
+      "normal": "正常",
+      "double": "2 倍",
+      "burst": "一次全送"
+    },
+    "builtIn": "内置剧本",
+    "scripts": {
+      "checkins": "多人打卡",
+      "raid": "突袭涌入",
+      "opening": "开场高峰",
+      "stop": "测试紧急停止"
+    },
+    "descriptions": {
+      "checkins": "10 位观众每秒一位打卡，最后一位刚好集满；集点卡格数照“打卡规则”",
+      "raid": "突袭 120 人，接着 12 位观众在聊天室打招呼，最后一个关注",
+      "opening": "8 条聊天，再来关注、订阅、Bits、赠礼订阅，最后一张满卡",
+      "stop": "连续 3 个特效与 1 张集点卡，第 3 秒自动按下紧急停止"
+    },
+    "start": "开始",
+    "own": "自己的剧本",
+    "file": "导入剧本（JSON，最多 {kb} KB）",
+    "stop": "停止演练",
+    "running": "演练中",
+    "tile": "用模拟事件试画面与音效",
+    "badLine": "剧本格式不正确：第 {line} 行。",
+    "badStep": "剧本的第 {step} 个步骤不正确（种类不认得、缺少字段或时间超过 30 分钟）。"
+  },
+  "simulate": {
+    "dialog": {
+      "title": "模拟事件",
+      "rows": {
+        "chat": "聊天室",
+        "alerts": "特效",
+        "sound": "音效",
+        "checkin": "打卡卡片",
+        "counter": "计数器",
+        "marathon": "订阅马拉松计时器",
+        "bgm": "背景音乐"
+      },
+      "sendMessage": "发送一条消息",
+      "sendBurst": "连发 10 条",
+      "chatText": "这是一条测试消息",
+      "pickSound": "选一个音效",
+      "play": "播放",
+      "checkin": "一般打卡",
+      "fullCard": "集满",
+      "showTest": "显示测试值",
+      "playTest": "播 5 秒",
+      "bgmPlaying": "背景音乐正在播",
+      "noPlaylist": "还没选过歌单",
+      "nothingToPlay": "歌单里没有能播的歌",
+      "sent": "已发送测试：{row} · {button}",
+      "connected": "OBS 已连接",
+      "notInObs": "还没放进 OBS",
+      "unknown": "无法确认",
+      "featureOff": "功能已关闭"
+    },
+    "hint": "模拟事件不会写入记录。",
+    "userName": "名称",
+    "text": "聊天消息",
+    "send": "发送模拟聊天",
+    "burst": "连发 10 条",
+    "sent": "已发送模拟聊天。",
+    "kind": "事件",
+    "message": "留言",
+    "sendAlert": "发送模拟特效",
+    "alertSent": "已发送模拟特效。",
+    "stamps": "集点卡格数（已盖）",
+    "sendCheckin": "发送模拟打卡",
+    "checkinSent": "已发送模拟打卡。"
+  },
+  "streamInfo": {
+    "now": "现在",
+    "synced": "和 Twitch 同步",
+    "title": "标题",
+    "category": "分类",
+    "tags": "标签",
+    "addTag": "加标签（最多 {max} 个）",
+    "removeTag": "移除：{tag}",
+    "tagsHint": "最多 {max} 个，每个最多 {tagMax} 字",
+    "categoryHint": "输入名称搜索",
+    "pickCategory": "分类请从搜索结果中选一个；清空输入框则不设分类",
+    "updated": "已更新 Twitch 上的直播信息。",
+    "tile": "改标题、分类与标签",
+    "languages": {
+      "zh": "中文",
+      "en": "English",
+      "ja": "日本語",
+      "ko": "한국어"
+    },
+    "language": "直播语言",
+    "update": "更新到 Twitch",
+    "templates": {
+      "heading": "每个模式的模板",
+      "mode": "模式",
+      "apply": "切换时应用",
+      "applyFor": "{mode}时应用",
+      "keep": "不改",
+      "empty": "还没有模式；创建模式后，可以为每个模式设置切换时应用的标题与分类。"
+    },
+    "scope": "需要 Twitch 权限 channel:manage:broadcast。",
+    "addTagLabel": "加标签",
+    "tagSpace": "标签不能有空白。"
+  },
+  "credits": {
+    "playThanks": "播感谢名单",
+    "playEnd": "播片尾名单",
+    "playingThanks": "开始播放感谢名单。",
+    "playingEnd": "开始播放片尾名单。",
+    "kinds": {
+      "raids": "突袭",
+      "subs": "订阅",
+      "bits": "Bits",
+      "follows": "新关注",
+      "redemptions": "兑换",
+      "songs": "点歌",
+      "chatters": "最活跃"
+    },
+    "values": {
+      "raids": "{name}（{n} 人）",
+      "bits": "{name}（{n}）",
+      "chatters": "{name}（{n} 条）"
+    },
+    "none": "这场还没有。",
+    "backgrounds": "背景图：放几张图片，每次随机挑一张。",
+    "manageBackgrounds": "管理背景图",
+    "addBackgrounds": "加入图片",
+    "backgroundHint": "PNG、JPG、GIF、WebP，最多 {mb} MB",
+    "noBackgrounds": "还没有背景图，播放时用纯色背景。",
+    "removeBackground": "删除这张背景图",
+    "importFailed": "{file}：{reason}",
+    "total": "本场 {n} 位要感谢",
+    "shoutouts": "推荐频道",
+    "totalLast": "上一场 {n} 位要感谢",
+    "noStream": "还没开过播",
+    "thisStream": "本场直播",
+    "lastStream": "上一场直播",
+    "loadFailed": "无法加载感谢名单。"
+  },
+  "viewers": {
+    "history": "变更记录",
+    "sync": "从 Twitch 同步",
+    "search": "搜索观众",
+    "viewer": "观众",
+    "viewerHint": "名称或账号",
+    "role": "身份",
+    "roles": {
+      "all": "全部",
+      "broadcaster": "主播",
+      "subscriber": "订阅者",
+      "moderator": "管理员",
+      "vip": "VIP",
+      "test": "测试账号"
+    },
+    "searchButton": "搜索",
+    "empty": "还没有观众资料；观众聊天、关注或兑换后会列在这里。",
+    "noMatch": "找不到符合的观众",
+    "summary": "{n} 位观众",
+    "summaryGroups": "{n} 位观众 · {groups} 个自定义身份组",
+    "addRole": "加入身份组",
+    "removeRole": "移除身份组：{name}",
+    "inAll": "已经在所有身份组里",
+    "addRoleLabel": "加入身份组：{name}",
+    "moreRoles": "还有 {n} 个身份组",
+    "pickSearch": "搜索身份组",
+    "pickNone": "找不到符合的身份组",
+    "noGroups": "还没有身份组",
+    "joined": "加入身份组“{name}”",
+    "left": "移出身份组“{name}”",
+    "newToday": "今天新来的观众",
+    "newCount": "今天新来 {n} 位",
+    "noneNew": "今天还没有新来的观众。",
+    "newFailed": "无法读取今天新来的观众。",
+    "today": "今天",
+    "detailsLabel": "详细：{name}",
+    "firstSeen": "{login} · 第一次出现 {date}",
+    "total": "累计打卡（永久）",
+    "stamps": "可用印章",
+    "card": "集点卡",
+    "backfill": "补登打卡",
+    "backfillDay": "补登哪一个直播日",
+    "addToday": "登记今天",
+    "addDay": "补登 {day}",
+    "add": "补登",
+    "noHistory": "还没有记录",
+    "registered": "登记打卡",
+    "backfilled": "补登 {day} 的打卡",
+    "deducted": "扣 {n} 格",
+    "markedTest": "标为测试账号",
+    "unmarkedTest": "取消测试账号",
+    "delete": "删除观众",
+    "deleteTitle": "删除{name}？",
+    "deleteText": "删掉后无法恢复。这位观众下次出现时会重新加回列表。",
+    "deleteGone": "删除：身份组、测试账号标记，以及这两项的变更记录",
+    "deleteKept": "保留：打卡、扣印章（含记录）、计数器、聊天记录",
+    "deleteOk": "删除",
+    "deletedDone": "已删除{name}。",
+    "close": "关闭",
+    "connect": "前往连接",
+    "synced": "已从 Twitch 同步 {n} 位观众的身份。",
+    "syncFailed": {
+      "offline": "同步失败：Twitch 没有连上。列表没有改变。",
+      "scopes": "同步身份需要新的 Twitch 权限。",
+      "failed": "同步失败，列表没有改变：{reason}"
+    },
+    "checkins": "累计打卡",
+    "lastSeen": "最后出现",
+    "details": "详细",
+    "page": "第 {page} / {n} 页",
+    "next": "下一页",
+    "groups": {
+      "empty": "还没有自定义身份组。",
+      "note": "在观众详细资料里加入或移除",
+      "add": "新建身份组",
+      "name": "身份组",
+      "color": "颜色",
+      "count": "人数",
+      "inChat": "显示在聊天室",
+      "show": "显示在聊天室：{name}",
+      "edit": "编辑",
+      "editLabel": "编辑：{name}",
+      "editTitle": "编辑身份组",
+      "field": "名称",
+      "delete": "删除",
+      "cancel": "取消",
+      "save": "保存",
+      "saved": "已保存“{name}”。",
+      "deleteTitle": "删除“{name}”？",
+      "deleteText": "{n} 位成员会移出这一组，观众本身不受影响。",
+      "deleted": "已删除“{name}”。"
+    }
+  },
+  "goals": {
+    "summary": "用 Twitch 的目标，或自己设置",
+    "add": "新建自定义目标",
+    "search": "搜索目标",
+    "empty": "还没有目标。",
+    "progress": "{name}：{shown}"
+  }
+}
