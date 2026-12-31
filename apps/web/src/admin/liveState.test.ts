@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, watchEffect } from 'vue'
-import type { Schemas } from './api'
-import { EMPTY_LOG, applyChat } from './chatLog'
-import { type LiveState, applyLive, useLiveEvents } from './liveState'
+import { type Schemas, client } from './api'
+import { EMPTY_LOG, applyChat, pause, useChatHistory } from './chatLog'
+import { CHAT_BATCH_MAX, CHAT_BATCH_MS, type LiveState, applyLive, useLiveEvents } from './liveState'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => 'test-token') }))
 
@@ -387,6 +387,133 @@ describe('useLiveEvents', () => {
       await nextTick()
       expect(obsReads).toBeGreaterThan(obs)
       a.stop()
+    })
+
+    it('hands on a busy chat together, at most once every CHAT_BATCH_MS, in order', () => {
+      vi.useFakeTimers()
+      const a = effectScope()
+      const { live, heard } = caller(a)
+      push(snapshot(1))
+      heard.length = 0
+      // The first one is not held back; the timer runs on until a round brings nothing.
+      push(chat(2))
+      expect(heard).toEqual(['chat.message:2'])
+      push(chat(3))
+      push(chat(4))
+      expect(heard).toHaveLength(1)
+      expect(live.value.lastChat?.seq).toBe(2)
+      vi.advanceTimersByTime(CHAT_BATCH_MS)
+      expect(heard).toEqual(['chat.message:2', 'chat.message:3', 'chat.message:4'])
+      expect(live.value.lastChat?.seq).toBe(4)
+      push(chat(5))
+      expect(heard).toHaveLength(3)
+      vi.advanceTimersByTime(CHAT_BATCH_MS)
+      expect(heard.at(-1)).toBe('chat.message:5')
+      vi.advanceTimersByTime(CHAT_BATCH_MS)
+      expect(vi.getTimerCount()).toBe(0)
+      push(chat(6))
+      expect(heard.at(-1)).toBe('chat.message:6')
+      a.stop()
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('hands on waiting chat before a removal, a lost connection and a late caller', async () => {
+      vi.useFakeTimers()
+      const a = effectScope()
+      const b = effectScope()
+      const early = caller(a)
+      push(snapshot(1))
+      push(chat(2))
+      push(chat(3))
+      push(removed(4, '3'))
+      expect(early.heard).toEqual(['snapshot:1', 'chat.message:2', 'chat.message:3', 'chat.removed:4'])
+      expect(early.log()).toEqual(['2', '3 deleted'])
+      push(chat(5))
+      push(chat(6))
+      const late = caller(b)
+      expect(late.live.value.lastChat?.seq).toBe(6)
+      await Promise.resolve()
+      expect(late.log()).toEqual(['2', '5', '6'])
+      push(chat(7))
+      push(chat(8))
+      sockets[0].onclose!()
+      expect(early.log()).toEqual(['2', '3 deleted', '5', '6', '7', '8'])
+      expect(early.live.value.status).toBe('failed')
+      // Closed with chat waiting: nothing comes after.
+      vi.advanceTimersByTime(2000)
+      push(snapshot(9))
+      push(chat(10))
+      push(chat(11))
+      a.stop()
+      b.stop()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(early.heard.at(-1)).toBe('chat.message:10')
+    })
+
+    it('hands on waiting chat without the timer once CHAT_BATCH_MAX messages wait', () => {
+      vi.useFakeTimers()
+      const a = effectScope()
+      const { heard } = caller(a)
+      push(snapshot(1))
+      for (let n = 0; n < CHAT_BATCH_MAX; n++) push(chat(2 + n))
+      expect(heard).toHaveLength(2)
+      push(chat(2 + CHAT_BATCH_MAX))
+      expect(heard).toHaveLength(2 + CHAT_BATCH_MAX)
+      expect(heard.at(-1)).toBe(`chat.message:${2 + CHAT_BATCH_MAX}`)
+      a.stop()
+    })
+
+    it('counts a waiting message as new when the history read brings it first', async () => {
+      vi.useFakeTimers()
+      let answer!: (rows: unknown) => void
+      const get = vi.spyOn(client, 'GET').mockReturnValue(new Promise((ok) => (answer = (data) => ok({ data, response: new Response(null, { status: 200 }) }))) as never)
+      const a = effectScope()
+      let unread = 0
+      const history = a.run(() => {
+        const h = useChatHistory()
+        useLiveEvents(2000, (msg) => {
+          if (h.accept(msg)) unread++
+        })
+        return h
+      })!
+      push(snapshot(1))
+      push(chat(2))
+      history.log.value = pause(history.log.value)
+      push(chat(3))
+      answer([2, 3].map((n) => ({ id: String(n), sentAt: '2026-11-14T10:00:00.000Z', deleted: false, payload: chat(n).payload })))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(unread).toBe(2)
+      expect(history.log.value.unseen).toBe(1)
+      expect(history.log.value.messages.map((m) => m.seq)).toEqual([2, 3])
+      a.stop()
+      get.mockRestore()
+    })
+
+    it.each(['the timer', 'a lost connection'])('leaves no timer or socket when chat handed on by %s closes the last caller', (by) => {
+      vi.useFakeTimers()
+      const a = effectScope()
+      a.run(() => useLiveEvents(2000, (msg) => msg.seq === 3 && a.stop()))
+      push(snapshot(1))
+      push(chat(2))
+      push(chat(3))
+      if (by === 'the timer') vi.advanceTimersByTime(CHAT_BATCH_MS)
+      else sockets[0].onclose!()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(sockets).toHaveLength(1)
+    })
+
+    it.each(['a lost connection', 'a snapshot'])('starts the next caller afresh when %s hands on chat that closes the last one', (by) => {
+      vi.useFakeTimers()
+      const a = effectScope()
+      a.run(() => useLiveEvents(2000, (msg) => msg.seq === 3 && a.stop()))
+      push(snapshot(1))
+      push(chat(2))
+      push(chat(3))
+      if (by === 'a snapshot') push(snapshot(4))
+      else sockets[0].onclose!()
+      const b = effectScope()
+      expect(caller(b).live.value).toEqual({ status: 'loading', lastSeq: 0 })
+      b.stop()
     })
 
     it('gives a caller that asks for more its own socket, closed with its scope', () => {
