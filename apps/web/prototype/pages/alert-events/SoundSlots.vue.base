@@ -15,6 +15,7 @@
         :input-id="`sound-slot-${s.slot}-input`"
         :options="options"
         :filter="options.length > 15"
+        reset-filter-on-hide
         option-label="label"
         option-value="value"
         :aria-labelledby="`sound-slot-${s.slot}`"
@@ -65,6 +66,7 @@
           :input-id="`sound-slot-${s.slot}-input`"
           :options="options"
           :filter="options.length > 15"
+          reset-filter-on-hide
           option-label="label"
           option-value="value"
           :aria-labelledby="`sound-slot-${s.slot}`"
@@ -83,6 +85,7 @@
           :input-id="`sound-slot-${s.slot}-input`"
           :options="options"
           :filter="options.length > 15"
+          reset-filter-on-hide
           option-label="label"
           option-value="value"
           :aria-labelledby="`sound-slot-${s.slot}`"

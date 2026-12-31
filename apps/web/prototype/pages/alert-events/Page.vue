@@ -25,6 +25,7 @@
           :model-value="library.alertKinds[kindOf(slotId)] ?? SAME"
           :options="templates"
           :filter="templates.length > 15"
+          reset-filter-on-hide
           option-label="label"
           option-value="value"
           :aria-label="t('alerts.template.of', { kind: label })"

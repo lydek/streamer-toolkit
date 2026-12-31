@@ -14,6 +14,7 @@
     "close": "關閉",
     "picker": {
       "empty": "沒有可選的項目",
+      "search": "搜尋",
       "noResults": "沒有符合的結果",
       "results": "有 {0} 個結果",
       "selected": "已選 {0} 項",
