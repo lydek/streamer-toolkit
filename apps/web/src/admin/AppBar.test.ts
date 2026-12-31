@@ -14,6 +14,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -120,6 +121,39 @@ it('switches modes from the bar: the one in use is lit, and nothing applies with
   wrapper.unmount()
 })
 
+
+it('ticks the running time by itself: the bar is measured again only when the text gets longer', async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-11-14T10:59:50Z') })
+  const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+  vi.stubGlobal('WebSocket', class {
+    onmessage?: (e: { data: string }) => void
+    close() {}
+    constructor() {
+      sockets.push(this)
+    }
+  })
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.spyOn(client, 'GET').mockImplementation((() => Promise.resolve({ data: undefined, response: new Response(null, { status: 200 }) })) as never)
+  const App = defineComponent({ components: { AppBar }, setup: () => void useAppEvents(), template: '<AppBar />' })
+  const wrapper = mount(App, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  const empty = Object.fromEntries(['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'stream.status'].map((k) => [k, []]))
+  const stream = { id: 's1', type: 'stream.status', version: 1, seq: 1, occurredAt: '', source: 'system', payload: { state: 'live', startedAt: '2026-11-14T01:00:00Z', viewers: 42 } }
+  sockets[0].onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { ...empty, 'stream.status': [stream] } }) })
+  await vi.advanceTimersByTimeAsync(0)
+  const text = () => wrapper.get('.live-meta').text()
+  expect(text()).toBe('9:59:50 · 42 位觀眾')
+
+  // Each measuring run reads the root font size.
+  const measured = vi.spyOn(window, 'getComputedStyle')
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(text()).toBe('9:59:53 · 42 位觀眾')
+  expect(measured).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(8000)
+  expect(text()).toBe('10:00:01 · 42 位觀眾')
+  expect(measured).toHaveBeenCalled()
+  wrapper.unmount()
+})
 
 it("shows the path away from a phone; a phone has the first four groups in a bar, 更多 and a second row instead", async () => {
   vi.stubGlobal('WebSocket', class { close() {} })
