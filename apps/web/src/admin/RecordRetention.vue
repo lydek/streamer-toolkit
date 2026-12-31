@@ -41,12 +41,12 @@
     </FormRow>
 
     <AppDialog ref="confirmEl" class="sheet" aria-labelledby="retention-confirm-title" @close="onConfirmClose">
-      <h2 id="retention-confirm-title">{{ t('retention.confirmTitle', { days: pending }) }}</h2>
-      <p>{{ t('retention.confirmText', { days: pending, count: num(expired) }) }}</p>
+      <h2 id="retention-confirm-title">{{ t('retention.confirmTitle', { days: pending }, pending) }}</h2>
+      <p>{{ t('retention.confirmText', { days: pending, count: num(expired) }, pending) }}</p>
       <div class="buttons sheet-actions">
         <Button :label="t('twitch.cancel')" text autofocus @click="confirmEl?.close()" />
         <Button :label="t('retention.exportFirst')" severity="secondary" @click="confirmEl?.close('export')" />
-        <Button :label="t('retention.confirmOk', { days: pending })" severity="danger" @click="confirmEl?.close('ok')" />
+        <Button :label="t('retention.confirmOk', { days: pending }, pending)" severity="danger" @click="confirmEl?.close('ok')" />
       </div>
     </AppDialog>
   </FormPanel>
@@ -111,8 +111,8 @@ async function save(next: Retention) {
         next === 'forever'
           ? t('retention.savedForever')
           : deleted > 0
-            ? t('retention.deleted', { days: next.days })
-            : t('retention.saved', { days: next.days }),
+            ? t('retention.deleted', { days: next.days }, next.days)
+            : t('retention.saved', { days: next.days }, next.days),
       ),
     )
   } catch (e) {

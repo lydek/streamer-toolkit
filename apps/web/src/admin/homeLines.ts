@@ -175,7 +175,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
           state: 'ready',
           num: count(d.unfulfilled.total),
           unit: t('home.units.fulfill'),
-          text: next ? t('home.latest', { text: `${next.reward_title}（${next.user_name}）` }) : '',
+          text: next ? t('home.latest', { text: t('app.parenthesized', { name: next.reward_title, note: next.user_name }) }) : '',
         }
       : undefined
   return {

@@ -1,0 +1,891 @@
+{
+  "app": {
+    "required": "请填写此项",
+    "name": "Streamer Toolkit",
+    "listSeparator": "、",
+    "clauseSeparator": "；",
+    "colon": "：",
+    "labelled": "{label}：{value}",
+    "parenthesized": "{name}（{note}）",
+    "quoted": "“{text}”",
+    "loading": "加载中……",
+    "notFound": "找不到这个页面。",
+    "home": "回首页",
+    "close": "关闭",
+    "picker": {
+      "empty": "没有可选的项目",
+      "search": "搜索",
+      "noResults": "没有符合的结果",
+      "results": "有 {0} 个结果",
+      "selected": "已选 {0} 项",
+      "noneSelected": "尚未选择"
+    }
+  },
+  "copy": {
+    "label": "复制{name}",
+    "done": "已复制{name}",
+    "url": "网址",
+    "code": "代码",
+    "pairCode": "配对码",
+    "consoleName": "Console 网址",
+    "obsAddress": "OBS 地址",
+    "overlay": "{name}网址",
+    "logLine": "{code} 日志"
+  },
+  "closeHint": {
+    "message": "程序会在系统托盘继续运行，Overlay 不受影响；要结束请在系统托盘选“結束”。",
+    "dontAskAgain": "不再提示",
+    "ok": "知道了"
+  },
+  "nav": {
+    "label": "功能标签页",
+    "sub": "子标签页",
+    "more": "更多",
+    "home": "回首页",
+    "search": "搜索页面",
+    "moreActions": "更多动作",
+    "searchModes": "搜索模式",
+    "pending": "，{n} 项待处理",
+    "pendingElsewhere": "其他分组有 {n} 项待处理",
+    "edit": "调整标签页",
+    "streaming": "推流",
+    "live": "直播中",
+    "offline": "已下播",
+    "viewers": "{n} 位观众",
+    "recording": "录制",
+    "editor": {
+      "title": "编辑标签页",
+      "pinned": "放在标签栏的分组",
+      "phone": "手机只放前 4 个，其他收进“更多”。",
+      "save": "保存",
+      "restore": "还原默认",
+      "cancel": "取消"
+    },
+    "problem": "连接有问题：{names}",
+    "groups": {
+      "home": "首页",
+      "song": "点歌",
+      "chat": "聊天",
+      "interact": "互动",
+      "media": "画面与声音",
+      "viewers": "观众"
+    },
+    "categories": {
+      "chatroom": "聊天室",
+      "bot": "聊天机器人",
+      "alerts": "特效",
+      "checkin": "打卡",
+      "points": "频道点数",
+      "counters": "计数器",
+      "polls": "投票与预测",
+      "obs": "OBS",
+      "music": "背景音乐",
+      "sound": "音效",
+      "widgets": "画面小工具",
+      "pictures": "视频与图片",
+      "avatar": "虚拟形象",
+      "viewers": "观众",
+      "leaderboard": "排行榜",
+      "raids": "突袭与推荐频道"
+    },
+    "pageTabs": {
+      "musicPlayer": "播放",
+      "breakCard": "休息卡片",
+      "alertTemplates": "模板",
+      "checkin": "打卡名单",
+      "rewards": "奖励",
+      "avatar3d": "3D 形象"
+    }
+  },
+  "features": {
+    "search": "搜索功能",
+    "count": "已开启 {on} / {all}",
+    "groupCount": "{on} / {all} 开启",
+    "empty": "找不到符合的功能。",
+    "alwaysOn": "一定开着",
+    "scopes": {
+      "title": "{name}需要新的 Twitch 权限",
+      "text": "会重新登录 Twitch 要求下面的权限，同意并完成登录后才开启；其他设置不受影响。登录的代码在“设置 › 连接”。",
+      "ok": "重新登录",
+      "skipped": "{name}（需要 Twitch 权限，请单独开启）",
+      "needed": "{name}需要新的 Twitch 权限才能用。",
+      "choose": "选择权限",
+      "grant": "重新登录并授权",
+      "pickTitle": "选择 Twitch 权限",
+      "pickText": "勾选要用的功能，登录一次就全部授权。Twitch 的授权页不能个别取消，所以在这里勾选。",
+      "base": "聊天室、特效、兑换、打卡",
+      "signIn": "登录并授权"
+    },
+    "rules": "打卡规则",
+    "open": "页面",
+    "cancel": "取消",
+    "offPage": "{name}已关闭",
+    "toSettings": "前往设置",
+    "turnOn": "开启",
+    "needs": {
+      "obs": "需要 OBS",
+      "program": "需要外部程序",
+      "scopes": "需要 Twitch 权限"
+    },
+    "confirm": {
+      "onTitle": "{name}需要先开启其他功能",
+      "onText": "要一起开启这些功能吗？",
+      "onOk": "一起开启",
+      "offTitle": "关闭{name}？",
+      "offDependents": "这些功能需要它，会一起关闭：",
+      "offAffected": "关闭后：",
+      "offOk": "关闭"
+    },
+    "bulk": {
+      "on": "全部开启",
+      "off": "全部关闭",
+      "onLabel": "全部开启：{group}",
+      "offLabel": "全部关闭：{group}",
+      "onTitle": "开启“{group}”的全部功能？",
+      "onText": "这些功能会一起开启，包含其他分组里需要的功能：",
+      "offTitle": "关闭“{group}”的全部功能？",
+      "offText": "这些功能会一起关闭，包含其他分组里需要它们的功能；标签页和功能磁贴会收起来："
+    },
+    "home": {
+      "name": "首页",
+      "desc": "功能磁贴与待处理"
+    },
+    "streamInfo": {
+      "name": "直播信息",
+      "desc": "改标题、分类与标签"
+    },
+    "rehearsal": {
+      "name": "演练",
+      "desc": "开播前用模拟事件确认画面"
+    },
+    "songs": {
+      "name": "点歌",
+      "desc": "!點歌、歌单与点歌规则"
+    },
+    "singingBooth": {
+      "name": "练唱台",
+      "desc": "对接雷虎練唱台"
+    },
+    "chat": {
+      "name": "聊天室",
+      "desc": "聊天记录、Overlay 模板、桌面置顶窗口"
+    },
+    "chatPin": {
+      "name": "置顶与删除消息",
+      "desc": "在聊天记录置顶或删除消息，在停靠聊天室置顶消息"
+    },
+    "chatBan": {
+      "name": "禁言与封禁",
+      "desc": "在聊天记录禁言或封禁观众"
+    },
+    "chatFilter": {
+      "name": "聊天过滤",
+      "desc": "挡关键词与链接、防刷屏"
+    },
+    "bot": {
+      "name": "聊天机器人",
+      "desc": "聊天指令、定时消息、自动感谢与欢迎"
+    },
+    "alerts": {
+      "name": "特效",
+      "desc": "关注、订阅、Bits、突袭的动画与音效"
+    },
+    "polls": {
+      "name": "投票与预测",
+      "desc": "发起投票与预测，画面显示结果"
+    },
+    "checkin": {
+      "name": "打卡",
+      "desc": "打卡、集点卡与卡片样式",
+      "now": "!{command} · {slots} 格"
+    },
+    "rewards": {
+      "name": "频道点数奖励管理",
+      "desc": "新建、暂停奖励，退还点数",
+      "affects": "点歌不唱的歌不会自动退还点数"
+    },
+    "redemption": {
+      "name": "兑换记录",
+      "desc": "查询频道点数兑换",
+      "affects": "用频道点数打卡会失效"
+    },
+    "counters": {
+      "name": "计数器",
+      "desc": "抽奖次数等计数，聊天指令可加减"
+    },
+    "scenes": {
+      "name": "场景与模式",
+      "desc": "切换场景、显示／隐藏对象、直播模式",
+      "affects": "背景音乐不会再依场景自动切换"
+    },
+    "music": {
+      "name": "背景音乐",
+      "desc": "依场景自动播放的歌单"
+    },
+    "sound": {
+      "name": "音效",
+      "desc": "音效库与各功能的音效"
+    },
+    "goals": {
+      "name": "目标条",
+      "desc": "订阅与 Bits 目标"
+    },
+    "captions": {
+      "name": "字幕",
+      "desc": "把你说的话变成画面上的字幕"
+    },
+    "musicRequests": {
+      "name": "观众点播",
+      "desc": "观众用指令点播 YouTube 视频或歌曲"
+    },
+    "screenTools": {
+      "name": "休息卡片",
+      "desc": "休息中、准备中卡片与倒计时"
+    },
+    "mixer": {
+      "name": "音频混音",
+      "desc": "麦克风、桌面音频的音量、静音和监听"
+    },
+    "warnings": {
+      "name": "警告",
+      "desc": "聊天室没连上、麦克风静音、Twitch 中断时提醒"
+    },
+    "media": {
+      "name": "视频与 GIF",
+      "desc": "兑换时播的视频与 GIF"
+    },
+    "marathon": {
+      "name": "订阅马拉松",
+      "desc": "订阅和 Bits 延长直播"
+    },
+    "avatar": {
+      "name": "3D 形象",
+      "desc": "VTuber Plus 的表情与互动"
+    },
+    "micAvatar": {
+      "name": "跳跳",
+      "desc": "麦克风形象：讲话、待机、AFK 自动换图"
+    },
+    "outfits": {
+      "name": "换装",
+      "desc": "veadotube mini 换装"
+    },
+    "shoutouts": {
+      "name": "推荐频道",
+      "desc": "推荐频道（Shoutout）时播放对方的 Clip"
+    },
+    "imageSizes": {
+      "name": "图片尺寸",
+      "desc": "在本地转成徽章与点数图标的尺寸"
+    },
+    "viewers": {
+      "name": "观众列表",
+      "desc": "观众的身份与记录"
+    },
+    "roles": {
+      "name": "自定义身份组",
+      "desc": "自己定义的观众分组"
+    },
+    "leaderboard": {
+      "name": "排行榜",
+      "desc": "打卡、Bits、兑换排行"
+    },
+    "credits": {
+      "name": "感谢名单",
+      "desc": "下播前的片尾名单"
+    },
+    "raids": {
+      "name": "突袭",
+      "desc": "发起突袭，出发前播放名单"
+    },
+    "overlayLook": {
+      "name": "Overlay 外观",
+      "desc": "所有内置 Overlay 共用的主题与文字大小"
+    },
+    "obsSources": {
+      "name": "OBS 来源",
+      "desc": "集中看所有内置 Overlay 在 OBS 的状态"
+    },
+    "down": "{service} 没连上，暂时不能用",
+    "said": {
+      "on": "已开启{name}。",
+      "off": "已关闭{name}。",
+      "offHidden": "已关闭{name}，它的标签页和功能磁贴都收起来了。",
+      "offAll": "一起关闭"
+    }
+  },
+  "pages": {
+    "soon": "尚未开放",
+    "streamInfo": {
+      "name": "直播信息",
+      "desc": "修改直播的标题、分类与标签。"
+    },
+    "rehearsal": {
+      "name": "演练",
+      "desc": "开播前用模拟事件确认画面和音效。"
+    },
+    "songs": {
+      "name": "点歌",
+      "desc": "观众用聊天指令或频道点数点歌，依序排队。"
+    },
+    "songList": {
+      "name": "歌单",
+      "desc": "管理可以点的歌和它们的 YouTube 链接。"
+    },
+    "songRules": {
+      "name": "点歌规则",
+      "desc": "谁能点、多久能点一次、怎么比对歌名。"
+    },
+    "singingBooth": {
+      "name": "练唱台",
+      "desc": "对接雷虎練唱台。"
+    },
+    "chatLog": {
+      "name": "聊天记录",
+      "desc": "完整的聊天记录，可以搜索和筛选。"
+    },
+    "chatFilter": {
+      "name": "聊天过滤",
+      "desc": "挡下关键词、链接和刷屏消息。"
+    },
+    "chatFilterLog": {
+      "name": "过滤记录"
+    },
+    "chatTemplates": {
+      "name": "Overlay 模板",
+      "desc": "选择聊天室在 OBS 显示的样式。"
+    },
+    "chatWindow": {
+      "name": "桌面置顶窗口",
+      "desc": "把聊天室放在其他窗口上方。"
+    },
+    "commands": {
+      "name": "聊天指令",
+      "desc": "自定义聊天指令和回复。"
+    },
+    "commandsOther": {
+      "name": "其他功能的指令"
+    },
+    "timers": {
+      "name": "定时消息",
+      "desc": "每隔一段时间在聊天室发送消息。"
+    },
+    "greetings": {
+      "name": "自动感谢与欢迎",
+      "desc": "自动感谢关注与订阅，并欢迎第一次聊天的观众。"
+    },
+    "polls": {
+      "name": "投票与预测",
+      "desc": "发起投票与预测，画面显示结果。"
+    },
+    "cardStyle": {
+      "name": "卡片样式",
+      "desc": "观众打卡时在 OBS 显示的集点卡样式。"
+    },
+    "rewards": {
+      "name": "频道点数",
+      "desc": "新建或暂停频道点数奖励，退还点数。"
+    },
+    "screenTools": {
+      "name": "画面工具",
+      "desc": "休息卡片、目标条和跑马灯。"
+    },
+    "avatar": {
+      "name": "虚拟形象",
+      "desc": "控制 VTuber Plus 的表情与互动。"
+    },
+    "micAvatar": {
+      "name": "跳跳",
+      "desc": "麦克风形象：讲话、待机、AFK 自动换图。"
+    },
+    "outfits": {
+      "name": "换装",
+      "desc": "观众用频道点数兑换后选衣服，几分钟后换回默认。"
+    },
+    "shoutouts": {
+      "name": "推荐频道",
+      "desc": "推荐频道（Shoutout）时播放对方的 Clip。"
+    },
+    "imageSizes": {
+      "name": "图片尺寸",
+      "desc": "在本地把图片转成徽章和频道点数图标的尺寸。"
+    },
+    "viewers": {
+      "name": "观众列表",
+      "desc": "观众的身份和记录。"
+    },
+    "roles": {
+      "name": "自定义身份组",
+      "desc": "自己定义的观众分组。"
+    },
+    "leaderboard": {
+      "name": "排行榜",
+      "desc": "打卡、Bits 和兑换的排行。"
+    },
+    "credits": {
+      "name": "感谢名单",
+      "desc": "下播前播放的片尾名单。"
+    },
+    "raids": {
+      "name": "突袭",
+      "desc": "发起突袭，出发前播放感谢名单。"
+    },
+    "modes": {
+      "name": "模式",
+      "desc": "一键切换场景、音频与要显示的东西。"
+    },
+    "musicPlaylists": {
+      "name": "音乐歌单",
+      "desc": "背景音乐的歌单。"
+    },
+    "musicLibrary": {
+      "name": "音乐库",
+      "desc": "导入的背景音乐。"
+    },
+    "musicRequests": {
+      "name": "观众点播",
+      "desc": "观众用指令点播 YouTube 视频或歌曲。"
+    },
+    "rewardPlayback": {
+      "name": "兑换时播放",
+      "desc": "每个奖励兑换时播的音效、视频或 GIF。"
+    },
+    "warnings": {
+      "name": "警告",
+      "desc": "聊天室没连上、麦克风静音、Twitch 中断时在画面上提醒。"
+    },
+    "media": {
+      "name": "视频与 GIF",
+      "desc": "兑换时播放的视频与 GIF 文件。"
+    },
+    "goals": {
+      "name": "目标条",
+      "desc": "订阅与 Bits 目标。"
+    },
+    "captions": {
+      "name": "字幕",
+      "desc": "把你说的话显示在画面上。"
+    },
+    "marathon": {
+      "name": "订阅马拉松",
+      "desc": "订阅、Bits 会延长的倒计时。"
+    },
+    "checkinRules": {
+      "name": "打卡规则",
+      "desc": "打卡指令、奖励、格数、音效、时区与换日时间。"
+    },
+    "alertEvents": {
+      "name": "每种事件",
+      "desc": "每种事件的音效与试播。"
+    },
+    "alertLog": {
+      "name": "最近事件",
+      "desc": "本次运行以来的特效与结果。"
+    },
+    "overlayLook": {
+      "name": "Overlay 外观",
+      "desc": "所有内置 Overlay 共用的主题与文字大小。"
+    },
+    "mixer": {
+      "name": "音频混音",
+      "desc": "OBS 声音来源的音量、静音和监听。"
+    },
+    "obsSources": {
+      "name": "OBS 来源",
+      "desc": "所有内置 Overlay 在 OBS 的哪些场景，一页看完。"
+    }
+  },
+  "services": {
+    "use": "使用 {service}",
+    "useDesc": "关掉后，需要 {service} 的功能和它们的标签页、功能磁贴都收起来",
+    "unused": "不使用 {service}",
+    "offTitle": "不使用 {service}？",
+    "offText": "这些开着的功能会关闭并锁住，标签页和功能磁贴会收起来；改回使用时会再打开：",
+    "offNone": "目前没有开着的功能需要它。",
+    "offOk": "不使用",
+    "banner": "{service} 没有连上，这一页的功能暂时不能用。",
+    "connect": "去连接"
+  },
+  "preview": {
+    "heading": "模板",
+    "applied": "使用中",
+    "replay": "重播预览动画",
+    "show": "预览“{name}”",
+    "loadFailed": "无法取得目前使用的模板。",
+    "templates": {
+      "default": "默认",
+      "compact": "精简单行",
+      "bubble": "泡泡"
+    },
+    "sample": {
+      "viewer": "观众",
+      "someone": "路人",
+      "streamer": "主播",
+      "first": "哈喽！这是预览用的示例消息。",
+      "second": "没有设置名称颜色的观众",
+      "third": "OBS 里的聊天室会长这样。"
+    }
+  },
+  "modules": {
+    "names": {
+      "chat": "聊天室",
+      "alerts": "特效",
+      "redemption": "兑换记录",
+      "checkin": "打卡",
+      "sound": "音效",
+      "scene": "场景",
+      "bgm": "背景音乐",
+      "counter": "计数器",
+      "screen-tools": "休息卡片",
+      "warnings": "警告",
+      "media": "视频与 GIF",
+      "marathon": "订阅马拉松",
+      "mixer": "音频混音",
+      "bot": "聊天机器人",
+      "feed": "事件流",
+      "songs": "点歌",
+      "singing-booth": "练唱台",
+      "avatar": "虚拟形象",
+      "clips": "推荐频道"
+    }
+  },
+  "update": {
+    "available": "有新版 {version}",
+    "current": "目前版本 {version}",
+    "download": "下载新版",
+    "dismiss": "这版先不要",
+    "check": "检查新版"
+  },
+  "filePick": {
+    "choose": "选择文件"
+  },
+  "toast": {
+    "times": "{summary}（×{n}）",
+    "success": "完成",
+    "info": "提示",
+    "warn": "注意",
+    "error": "失败"
+  },
+  "shownList": {
+    "all": "显示全部（{n}）",
+    "more": "再显示 {n} 条",
+    "less": "收起",
+    "none": "找不到符合的项目",
+    "skip": "跳过列表",
+    "end": "列表结束",
+    "search": {
+      "roles": "搜索身份组",
+      "commands": "搜索指令",
+      "timers": "搜索定时消息",
+      "rewards": "搜索奖励",
+      "rewardPlayback": "搜索奖励",
+      "avatar": "搜索互动",
+      "hotkeys": "搜索快捷键",
+      "outfits": "搜索服装",
+      "alerts": "搜索事件"
+    }
+  },
+  "bulk": {
+    "selected": "已选 {n} 条",
+    "selectedAway": "已选 {n} 条（{m} 条不在这页，不会动到）",
+    "progress": "{done}／{total}",
+    "all": "全选这页",
+    "clear": "取消选择",
+    "delete": "删除",
+    "confirm": "删除选择的 {n} 条？",
+    "cancel": "取消",
+    "row": "选择“{name}”",
+    "failed": "{n} 条没删掉：{reason}"
+  },
+  "loadFailed": {
+    "retry": "重试"
+  },
+  "deleteButton": {
+    "confirm": "确定删除",
+    "cancel": "取消"
+  },
+  "bulkRows": {
+    "picked": "已选 {n} 条",
+    "pickedHidden": "已选 {n} 条（{m} 条不在这页，不会动到）",
+    "progress": "{done}／{total}",
+    "stop": "取消",
+    "all": "全选这页",
+    "clear": "取消选择",
+    "disable": "停用",
+    "delete": "删除",
+    "deleteTitle": "删除选择的 {n} 条？",
+    "failed": "{n} 条没有完成：{why}",
+    "pick": "选择 {name}"
+  },
+  "port": {
+    "heading": "端口被占用",
+    "explain": "Host 无法使用目前的端口。请输入新的端口，OBS 里的网址也要一起更新。",
+    "label": "端口",
+    "retry": "保存并重试"
+  },
+  "commands": {
+    "allowed": {
+      "label": "谁能用",
+      "everyone": "所有人",
+      "subscriber": "订阅者",
+      "vip": "VIP",
+      "moderator": "管理员"
+    }
+  },
+  "modes": {
+    "groupedSource": "{group}／{name}",
+    "fromObs": "从目前 OBS 画面创建",
+    "empty": "还没有模式；可以从目前的 OBS 画面创建一个。",
+    "inUse": "使用中",
+    "apply": "应用",
+    "applyOf": "应用：{name}",
+    "edit": "编辑",
+    "summary": "一键设好场景、来源、音频；页首可以直接切换",
+    "obsDown": "OBS 没有连上，模式暂时不能应用。",
+    "connect": "前往连接",
+    "add": "新建模式",
+    "full": "最多 {max} 个模式。",
+    "editTitle": "编辑模式",
+    "editOf": "编辑：{name}",
+    "gone": "找不到",
+    "goneLabel": "{name}（找不到）",
+    "name": "名称",
+    "icon": "图标",
+    "icons": {
+      "microphone": "麦克风",
+      "comments": "对话",
+      "moon": "月亮",
+      "desktop": "屏幕",
+      "star": "星星"
+    },
+    "sources": "来源",
+    "count": "{n} 个",
+    "shown": {
+      "keep": "不改",
+      "on": "显示",
+      "off": "隐藏"
+    },
+    "audioState": {
+      "keep": "不改",
+      "mute": "静音",
+      "on": "开启"
+    },
+    "volumeOf": "{name}音量",
+    "actions": "附带动作",
+    "rest": "休息卡片",
+    "restState": {
+      "keep": "不改",
+      "on": "显示",
+      "off": "收起"
+    },
+    "countdown": "倒计时",
+    "minutesLabel": "倒计时几分钟",
+    "minutes": "分钟",
+    "chat": "聊天室发消息",
+    "chatText": "聊天消息",
+    "clips": "Clip 播放",
+    "rewards": "点歌奖励",
+    "pause": {
+      "keep": "不改",
+      "on": "恢复",
+      "off": "暂停"
+    },
+    "stop": "停止",
+    "save": "保存",
+    "delete": "删除",
+    "deleteTitle": "删除“{name}”？",
+    "needName": "请输入名称。",
+    "sameName": "已经有同名的模式。",
+    "saved": "已保存模式。",
+    "deleted": "已删除“{name}”。",
+    "applied": "已切换到“{name}”模式。",
+    "appliedPartly": "“{name}”模式有项目没做成：{list}",
+    "failed": {
+      "scene": "场景“{name}”",
+      "source": "来源“{name}”",
+      "audio": "音频“{name}”",
+      "music": "背景音乐“{name}”",
+      "clips": "Clip 播放",
+      "rewards": "点歌奖励",
+      "break_card": "休息卡片",
+      "chat": "聊天消息"
+    },
+    "line": {
+      "scene": "场景“{scene}”",
+      "show": "显示 {n} 个",
+      "hide": "隐藏 {n} 个",
+      "sources": "{list}来源",
+      "mute": "{input} 静音",
+      "volume": "{input} {db} dB",
+      "musicStop": "背景音乐 停止",
+      "musicPlay": "背景音乐“{name}”",
+      "clips": {
+        "pause": "暂停 Clip 播放",
+        "resume": "恢复 Clip 播放"
+      },
+      "rewards": {
+        "pause": "暂停点歌奖励",
+        "resume": "恢复点歌奖励"
+      },
+      "cardShow": "显示休息卡片（倒计时 {n} 分钟）",
+      "cardHide": "休息卡片 收起",
+      "chat": "聊天室发“{text}”"
+    },
+    "missing": {
+      "scene": "场景“{name}”",
+      "source": "来源“{name}”",
+      "input": "音频“{name}”",
+      "playlist": "歌单“{name}”"
+    }
+  },
+  "profiles": {
+    "heading": "配置方案",
+    "item": "项目",
+    "more": "更多：{name}",
+    "inUse": "使用中",
+    "switch": "切换",
+    "switchTo": "切换到 {name}",
+    "onlyDiffering": "只列出不一样的项目。",
+    "shared": "素材、指令、连接与记录数据所有配置方案共用。",
+    "on": "开",
+    "off": "关",
+    "tiles": "首页磁贴",
+    "tilesCount": "{n} 块",
+    "keys": "快捷键",
+    "keysCount": "{n} 个",
+    "music": "背景音乐",
+    "musicNone": "不指定",
+    "add": "新建配置方案",
+    "rename": "重新命名",
+    "renameTitle": "重新命名配置方案",
+    "delete": "删除",
+    "name": "名称",
+    "startFrom": "从哪里开始",
+    "copyCurrent": "复制目前的“{name}”",
+    "templateStructure": "直播结构模板",
+    "templateSafe": "安全测试模板",
+    "cancel": "取消",
+    "create": "创建",
+    "save": "保存",
+    "needName": "请输入名称。",
+    "sameName": "已经有同名的配置方案。",
+    "created": "已创建配置方案。",
+    "deleteTitle": "删除“{name}”？",
+    "deleteText": "素材与记录数据不受影响。",
+    "deleted": "已删除配置方案。",
+    "undo": "撤销",
+    "turnedOn": "开启{name}",
+    "turnedOff": "关闭{name}",
+    "changed": "{what}换了",
+    "alsoChanged": "{what}也换了",
+    "sameContent": "内容相同",
+    "switched": "已切换到“{name}”：{what}。",
+    "held": "{names}还有排着的事件，改为暂停。",
+    "unlinked": "场景对应“{names}”的播放列表已删除，已停用。",
+    "bar": "配置方案：{name}",
+    "manageAll": "管理配置方案",
+    "pickToday": "今天播哪一组配置方案",
+    "today": "今天播",
+    "manage": "管理"
+  },
+  "hotkeys": {
+    "global": "快捷键",
+    "globalHint": "在其他窗口（例如游戏）里也有效",
+    "toggle": "启用全局快捷键",
+    "list": "快捷键",
+    "empty": "还没有快捷键。",
+    "add": "添加快捷键",
+    "change": "更改",
+    "changeLabel": "更改：{name}",
+    "changeTitle": "更改快捷键：{name}",
+    "deleteLabel": "删除：{name}",
+    "deleted": "已删除“{name}”的快捷键。",
+    "featureOff": "功能已关闭",
+    "featureOffLabel": "功能已关闭：{name}",
+    "takenElsewhere": "被其他程序占用",
+    "failedBecause": "上次失败：{reason}",
+    "toConnections": "前往连接",
+    "noFeature": "请先开启至少一个可绑定快捷键的功能。",
+    "gone": "这个快捷键已经不在列表里。",
+    "action": "动作",
+    "key": "按键",
+    "press": "按下按键组合",
+    "needModifier": "要含 Ctrl 或 Alt。",
+    "usedBy": "已用在“{name}”。",
+    "actionOff": "{action}（功能已关闭）",
+    "cancel": "取消",
+    "save": "保存",
+    "saved": "已保存快捷键。",
+    "withTarget": "{action}“{target}”",
+    "targets": {
+      "scene": "场景",
+      "mode": "模式",
+      "sound": "音效",
+      "counter": "计数器"
+    },
+    "noTarget": "还没有可选的{target}。",
+    "rewardNote": "只有本工具创建的奖励能暂停（Twitch 的限制）。",
+    "actions": {
+      "scene": "切换到场景",
+      "mode": "应用模式",
+      "bgmToggle": "背景音乐 暂停／继续",
+      "bgmNext": "背景音乐 下一首",
+      "soundPlay": "播放音效",
+      "soundStop": "停止音效",
+      "counterUp": "{target} +1",
+      "counterDown": "{target} -1",
+      "rewardsPause": "暂停所有频道点数奖励",
+      "rewardsResume": "恢复所有频道点数奖励",
+      "unlock": "桌面置顶聊天室 解锁"
+    }
+  },
+  "setup": {
+    "title": "首次设置",
+    "steps": "设置步骤",
+    "step": {
+      "register": "注册 Twitch app",
+      "clientId": "Client ID",
+      "signIn": "登录",
+      "obs": "OBS",
+      "overlays": "加到 OBS"
+    },
+    "heading": {
+      "register": "注册 Twitch app",
+      "clientId": "粘贴 Client ID",
+      "signIn": "登录 Twitch",
+      "obs": "连接 OBS",
+      "overlays": "加到 OBS"
+    },
+    "register": {
+      "intro": "只要做一次。Twitch 要知道是哪个程序在连接，所以每个人注册一个自己的 app，不用写程序。",
+      "twoFactor": "Twitch 账号要先开启双重验证，才能注册 app。已经开了就跳过。",
+      "openSecurity": "打开安全性设置",
+      "console": "打开 Developer Console，按“Register Your Application”。",
+      "openConsole": "打开 Developer Console",
+      "name": "Name 要是 Twitch 上没人用过的名字，例如加上你的频道名称：“频道名称-toolkit”。",
+      "redirect": "OAuth Redirect URLs 粘贴这个网址，再按旁边的“Add”：",
+      "type": "Category 选“Other”，Client Type 选“Public”，再按“Create”。",
+      "manage": "回到列表，在你的 app 按“Manage”，复制最上方的 Client ID，下一步粘贴。"
+    },
+    "clientIdHint": "粘贴刚刚复制的 Client ID。",
+    "obs": {
+      "where": "OBS 的“工具 › WebSocket 服务器设置”里可以找到这些值。"
+    },
+    "overlays": {
+      "live": "OBS 已连接。打开开关就加进目前的场景，宽高照建议大小；也可以复制网址自己加。之后要加其他的，到“画面与声音 › OBS 来源”。",
+      "addTo": "加进“{scene}”",
+      "addFor": "把“{name}”加进“{scene}”",
+      "how": "在 OBS 添加“浏览器”来源，粘贴网址，宽高照名称下的大小。之后要加其他的，到“画面与声音 › OBS 来源”。"
+    },
+    "back": "上一步",
+    "next": "下一步",
+    "finish": "完成",
+    "later": "稍后再设置",
+    "clientIdOk": "Twitch 认得这个 Client ID。",
+    "clientIdMissing": "先粘贴 Client ID。",
+    "signIn": {
+      "pick": "勾选要用的功能，Twitch 只会问一次；之后可以在“设置 › 连接”改。",
+      "getCode": "取得登录代码"
+    }
+  }
+}

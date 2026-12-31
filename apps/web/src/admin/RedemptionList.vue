@@ -33,8 +33,8 @@
         <tr v-for="r in shown" :key="r.id" :data-record="r.id" tabindex="-1">
           <td class="when" :data-label="t('redemption.cols.time')"><time :datetime="r.redeemed_at">{{ formatTime(r.redeemed_at) }}</time></td>
           <td :data-label="t('redemption.cols.viewer')"><span class="who"><ViewerAvatar :name="r.user_name" /><span class="name">{{ r.user_name }}</span></span></td>
-          <td class="wrap reward" :data-label="t('redemption.cols.reward')" :data-cost="t('redemption.cost', { n: formatNumber(r.reward_cost) })">{{ r.reward_title }}</td>
-          <td class="num" :data-label="t('redemption.cols.cost')">{{ t('redemption.cost', { n: formatNumber(r.reward_cost) }) }}</td>
+          <td class="wrap reward" :data-label="t('redemption.cols.reward')" :data-cost="t('redemption.cost', { n: formatNumber(r.reward_cost) }, r.reward_cost)">{{ r.reward_title }}</td>
+          <td class="num" :data-label="t('redemption.cols.cost')">{{ t('redemption.cost', { n: formatNumber(r.reward_cost) }, r.reward_cost) }}</td>
           <td class="note wrap" :data-label="t('redemption.cols.input')">{{ r.user_input }}</td>
           <td :data-label="t('redemption.cols.played')">
             <div class="parts">

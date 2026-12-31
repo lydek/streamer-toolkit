@@ -23,6 +23,7 @@ mod file_name;
 mod home_tiles;
 mod hotkeys;
 mod image_sizes;
+mod language;
 mod leaderboard;
 mod limits;
 mod mic_avatar;

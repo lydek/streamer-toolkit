@@ -1,0 +1,136 @@
+{
+  "alerts": {
+    "test": "Test",
+    "testKind": "Test “{kind}”",
+    "seconds": {
+      "title": "Seconds on screen",
+      "of": "Seconds on screen for “{kind}”",
+      "sound": "Same as sound",
+      "n": "{n} s"
+    },
+    "tested": "Test alert sent.",
+    "empty": "No alerts yet",
+    "recent": {
+      "cols": {
+        "when": "Time",
+        "what": "Event",
+        "outcome": "Result"
+      },
+      "title": "Recent events",
+      "empty": "No alerts since the app started.",
+      "simulated": "Simulated",
+      "replay": "Replay",
+      "replayed": "Added to the effects queue (replay).",
+      "outcome": {
+        "pending": "Waiting",
+        "played": "Played",
+        "sound_missing": "Played, but the sound file is missing",
+        "off_air": "Not played: the alerts overlay is not open",
+        "declined": "Not played: alerts are off",
+        "skipped": "Skipped",
+        "cleared": "Not played: the queue was cleared",
+        "stopped": "Emergency stop",
+        "queue_full": "Not played: the queue is full"
+      },
+      "replayHint": "Replays with the current settings; nothing is recorded again",
+      "row": {
+        "subscribe": "{name} subscribed",
+        "cheer": "{name} cheered {bits} Bit | {name} cheered {bits} Bits",
+        "raid": "{name} raided with {viewers} viewer | {name} raided with {viewers} viewers"
+      }
+    },
+    "anonymous": "Anonymous",
+    "sample": "This is a sample message for the preview",
+    "templates": {
+      "default": "Default",
+      "banner": "Banner",
+      "text": "Text only"
+    },
+    "kinds": {
+      "follow": "Follow",
+      "subscribe": "New sub",
+      "resubscribe": "Resub",
+      "gift": "Gift subs",
+      "cheer": "Bits",
+      "raid": "Raid",
+      "hypetrain": "Hype Train"
+    },
+    "amount": {
+      "resubscribe": "Months subscribed",
+      "gift": "Gift subs",
+      "cheer": "Number of Bits",
+      "raid": "Raiders"
+    },
+    "text": {
+      "follow": "{name} followed!",
+      "subscribe": "{name} subscribed!",
+      "resubscribe": "{name} resubscribed for {months} month! | {name} resubscribed for {months} months!",
+      "gift": "{name} gifted {count} sub! | {name} gifted {count} subs!",
+      "cheer": "{name} cheered {bits} Bit! | {name} cheered {bits} Bits!",
+      "raid": "{name} is raiding with {viewers} viewer! | {name} is raiding with {viewers} viewers!"
+    }
+  },
+  "overlay": {
+    "clip": {
+      "tooSmall": "The OBS source must be at least 400×372 to play clips",
+      "frameTitle": "Twitch clip player"
+    },
+    "checkin": {
+      "total": "{n} check-in in total | {n} check-ins in total",
+      "full": "Card complete!"
+    },
+    "counter": {
+      "test": "Test"
+    },
+    "credits": {
+      "title": "Thanks for watching",
+      "kinds": {
+        "raids": "Raids",
+        "subs": "Subs",
+        "bits": "Bits",
+        "follows": "New followers",
+        "redemptions": "Redemptions",
+        "songs": "Song requests",
+        "chatters": "Most active"
+      },
+      "values": {
+        "raids": "{n} viewer | {n} viewers",
+        "bits": "{n}",
+        "chatters": "{n} message | {n} messages"
+      }
+    },
+    "leaderboard": {
+      "bits": "Bits",
+      "gifts": "Gift subs",
+      "chat": "Most active in chat",
+      "checkins": "Check-ins"
+    },
+    "songs": {
+      "singing": "Now singing",
+      "next": "Up next",
+      "hint": "“{title}” was sung {days} day ago · try another one | “{title}” was sung {days} days ago · try another one",
+      "hintToday": "“{title}” was sung today · try another one"
+    },
+    "polls": {
+      "ended": "Poll ended",
+      "locked": "Predictions locked; waiting for the result",
+      "won": "“{name}” won!",
+      "canceled": "Prediction canceled; points refunded"
+    },
+    "warnings": {
+      "chatOverlay": "Chat is not connected",
+      "mic": "The microphone is muted",
+      "twitch": "Twitch disconnected"
+    },
+    "chatWindow": {
+      "close": "Close",
+      "firstChat": "First chat",
+      "simulated": "Simulated",
+      "redemption": "{name} redeemed “{reward}”"
+    },
+    "status": {
+      "connecting": "Connecting…",
+      "closed": "Disconnected. Reconnecting…"
+    }
+  }
+}

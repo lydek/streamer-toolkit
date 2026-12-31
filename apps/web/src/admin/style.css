@@ -11,6 +11,14 @@
   --gutter: 2rem;
 }
 
+/* Han characters are drawn differently in each language; each takes its own system font. */
+:root:lang(zh-CN) {
+  font-family: 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+}
+:root:lang(ja) {
+  font-family: 'Segoe UI', 'Yu Gothic UI', sans-serif;
+}
+
 /* An open popup menu takes the focus where it opens, which from the app bar is inside the padding above: the page
    would scroll up under it. */
 :root:has(body > .p-menu-overlay) {

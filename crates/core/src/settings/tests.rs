@@ -11,6 +11,26 @@ fn partial_json_keeps_defaults() {
     assert_eq!((s.obs.host.as_str(), s.obs.port), ("127.0.0.1", 4455));
 }
 
+#[test]
+fn an_unknown_language_leaves_the_other_settings_and_saves_alone() {
+    for bad in [r#""fr""#, "123", "{}", "null"] {
+        let dir = temp_dir();
+        let json = format!(r#"{{"port":5000,"language":{bad}}}"#);
+        std::fs::write(path(dir.path()), json).unwrap();
+        let read = load(dir.path());
+        assert_eq!((read.port, read.language), (5000, None), "{bad}");
+
+        update(dir.path(), |s| s.language = Some(AdminLanguage::Japanese)).unwrap();
+        let saved: Settings =
+            serde_json::from_slice(&std::fs::read(path(dir.path())).unwrap()).unwrap();
+        assert_eq!(
+            (saved.port, saved.language),
+            (5000, Some(AdminLanguage::Japanese)),
+            "{bad}"
+        );
+    }
+}
+
 fn temp_dir() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }

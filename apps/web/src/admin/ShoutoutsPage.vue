@@ -477,6 +477,8 @@ void loadHistory()
 <style scoped>
 .shoutouts {
   display: grid;
+  /* The tabs scroll in a narrow window instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   max-width: 72rem;
 }
@@ -498,6 +500,7 @@ void loadHistory()
 
 .add > :first-child {
   flex: 1;
+  min-width: 0;
   max-width: 20rem;
 }
 

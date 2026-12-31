@@ -309,7 +309,7 @@ void loadLog()
 
 .log li {
   display: grid;
-  grid-template-columns: 10rem 2rem 12rem minmax(0, 1fr);
+  grid-template-columns: 10rem 3.25rem 12rem minmax(0, 1fr);
   gap: 0.25rem 0.75rem;
   align-items: baseline;
   padding: 0.5rem 0;

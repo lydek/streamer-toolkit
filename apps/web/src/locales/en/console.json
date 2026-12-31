@@ -1,0 +1,94 @@
+{
+  "remote": {
+    "title": "Remote console",
+    "pageTitle": "Streamer Toolkit remote console",
+    "listSeparator": ", ",
+    "pair": {
+      "title": "Pair the remote console",
+      "code": "Pairing code",
+      "codePlaceholder": "{digits} digits",
+      "codeHelp": "Get it on the computer, in “Settings › Remote console › Add a device”.",
+      "name": "Device name",
+      "defaultName": "OBS dock",
+      "submit": "Pair",
+      "revoked": "This device was revoked. Pair it again.",
+      "failed": "The code is wrong or has expired. Get a new one on the computer.",
+      "nameInvalid": "The device name must be 1–{max} characters on one line.",
+      "full": "There are already {max} devices. Revoke one on the computer first.",
+      "unreachable": "Cannot reach the app. Check that it is open."
+    },
+    "loading": "Loading…",
+    "reconnecting": "Lost the connection to the app. Reconnecting…",
+    "status": {
+      "twitchOn": "Twitch connected",
+      "twitchOff": "Twitch not connected",
+      "obsOn": "OBS connected",
+      "obsOff": "OBS not connected",
+      "live": "Live {time}",
+      "offline": "Not live"
+    },
+    "queue": {
+      "title": "Effects queue",
+      "playing": "Playing: {what}",
+      "waiting": "{n} waiting",
+      "empty": "Nothing playing",
+      "skip": "Skip",
+      "stop": "Emergency stop",
+      "skipped": "Skipped.",
+      "stopped": "Emergency stop done.",
+      "alert": "{viewer}’s alert",
+      "card": "{viewer}’s stamp card",
+      "sound": "{viewer}’s sound",
+      "media": "{viewer}’s video",
+      "anonymous": "an alert"
+    },
+    "scenes": {
+      "title": "Scenes",
+      "current": "Now: {scene}",
+      "obsDown": "OBS is not connected, so scenes cannot be switched.",
+      "none": "OBS has no scenes."
+    },
+    "sounds": {
+      "title": "Sounds",
+      "stop": "Stop",
+      "none": "No sounds imported yet.",
+      "failed": "Could not read the sounds.",
+      "retry": "Retry"
+    },
+    "music": {
+      "title": "Background music",
+      "play": "Play",
+      "pause": "Pause",
+      "next": "Next",
+      "idle": "Nothing playing"
+    },
+    "counters": {
+      "title": "Counters",
+      "add": "+1",
+      "addLabel": "Add one to {name}",
+      "none": "No counters yet."
+    },
+    "marathon": {
+      "title": "Subathon",
+      "left": "{time} left",
+      "pause": "Pause",
+      "resume": "Resume",
+      "add": "+5 min",
+      "off": "Timer is off"
+    },
+    "break": {
+      "title": "Break screen",
+      "toggle": "Show the break screen"
+    },
+    "chat": {
+      "title": "Chat",
+      "say": "Say something",
+      "placeholder": "Say something…",
+      "send": "Send",
+      "twitchDown": "Twitch is not connected, so you cannot chat.",
+      "empty": "No messages yet.",
+      "simulated": "Simulated"
+    },
+    "failed": "It did not work: {code}"
+  }
+}

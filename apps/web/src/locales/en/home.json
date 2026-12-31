@@ -1,0 +1,532 @@
+{
+  "drawer": {
+    "close": "Close",
+    "now": "Now",
+    "settings": "Often changed",
+    "fullPage": "Open the full page",
+    "showAll": "Show all ({n})"
+  },
+  "stage": {
+    "manual": "Manual",
+    "backToAuto": "Back to automatic",
+    "title": "Stream stage",
+    "before": "Before",
+    "live": "Live",
+    "after": "After",
+    "notLive": "Not live yet.",
+    "waiting": "Loading this stream…",
+    "noStream": "No streams on record yet.",
+    "peak": "Peak viewers: {n}",
+    "checks": {
+      "fold": "Less",
+      "unfold": "All",
+      "ready": "{ok} / {all} ready",
+      "fix": "Fix",
+      "missing": "{n} overlay not in OBS yet: {names} | {n} overlays not in OBS yet: {names}",
+      "addAll": "Add all to the current scene",
+      "added": "Added {n} overlay to “{scene}”. Place it in OBS. | Added {n} overlays to “{scene}”. Place them in OBS.",
+      "addedSome": "Added {added} to “{scene}”; {failed} could not be added. Try again on the OBS sources page.",
+      "addFailed": "No overlay was added to OBS. Try again on the OBS sources page.",
+      "alreadyIn": "These overlays are already in “{scene}”.",
+      "twitch": {
+        "ok": "Signed in to Twitch",
+        "bad": "Not signed in to Twitch"
+      },
+      "eventsub": {
+        "ok": "EventSub connected",
+        "bad": "EventSub is not connected: no chat, alerts or redemptions"
+      },
+      "twitchAndEventsub": {
+        "ok": "Signed in to Twitch, EventSub connected"
+      },
+      "mode": "Mode: {name} (scene “{scene}”)",
+      "songReward": "Channel Points reward “{title}” is still paused",
+      "open": "Open",
+      "opened": "“{title}” can be redeemed now.",
+      "songList": "Song list: {n} song | Song list: {n} songs",
+      "songBooth": "Song list: {n} · backing tracks ready for {ready} / {queued} in the queue",
+      "toBooth": "Go to singing booth",
+      "title": "The stream title is still “{title}” from last time",
+      "titleFix": "Change title",
+      "break": "Break card: counting down to {until}",
+      "bot": {
+        "ok": "Bot account signed in",
+        "bad": "The bot account must sign in again"
+      },
+      "obs": {
+        "ok": "OBS connected",
+        "bad": "OBS is not connected"
+      },
+      "overlay": {
+        "chat": {
+          "ok": "Chat is in OBS",
+          "bad": "Chat is not in OBS yet"
+        },
+        "alerts": {
+          "ok": "Alerts are in OBS",
+          "bad": "Alerts are not in OBS yet"
+        },
+        "checkin": {
+          "ok": "The check-in card is in OBS",
+          "bad": "The check-in card is not in OBS yet"
+        },
+        "sound": {
+          "ok": "Redemption sounds are in OBS",
+          "bad": "Redemption sounds are not in OBS yet"
+        },
+        "bgm": {
+          "ok": "Background music is in OBS",
+          "bad": "Background music is not in OBS yet"
+        },
+        "polls": {
+          "ok": "Polls & Predictions are in OBS",
+          "bad": "Polls & Predictions are not in OBS yet"
+        },
+        "clip": {
+          "ok": "Shoutout clips are in OBS",
+          "bad": "Shoutout clips are not in OBS yet"
+        },
+        "songs": {
+          "ok": "Song requests are in OBS",
+          "bad": "Song requests are not in OBS yet"
+        }
+      }
+    },
+    "stats": {
+      "follows": "Follows",
+      "subs": "Subs",
+      "bits": "Bits",
+      "raids": "Raids",
+      "redemptions": "Redemptions",
+      "chatMessages": "Chat messages",
+      "firstChats": "First-time chatters",
+      "songsSung": "Songs sung",
+      "peak": "Peak viewers"
+    }
+  },
+  "queue": {
+    "title": "Effects queue",
+    "summary": "{waiting} waiting · about {seconds} s",
+    "summaryIdle": "{waiting} waiting",
+    "clear": "Clear the queue",
+    "playing": "Playing",
+    "anonymous": "Anonymous",
+    "stage": {
+      "alerts": "Alerts",
+      "checkin": "Check-in",
+      "sound": "Sounds"
+    },
+    "item": {
+      "alert": "Alert: {viewer} {action}",
+      "card": "Check-in card: {viewer} {stamps}/{slots}",
+      "sound": "Sound: {sound} (redeemed by {viewer})",
+      "media": "Video: {media} (redeemed by {viewer})"
+    },
+    "action": {
+      "follow": "followed",
+      "subscribe": "subscribed",
+      "resubscribe": "resubscribed",
+      "gift": "gifted subs",
+      "cheer": "cheered",
+      "raid": "is raiding"
+    },
+    "problem": {
+      "sound_missing": "Sound: the file is missing"
+    },
+    "offAir": "The overlay is not open; this will not play",
+    "skip": "Skip",
+    "nothingPlaying": "Nothing is playing.",
+    "cleared": "Cleared {cancelled} waiting. What is playing now will finish.",
+    "nothingWaiting": "Nothing is waiting.",
+    "stopLabel": "Emergency stop",
+    "stop": "Emergency stop: stops what is playing and cancels what is waiting",
+    "stopped": "Stopped {stopped} playing and canceled {cancelled} waiting. Saved records are not affected."
+  },
+  "home": {
+    "numbers": {
+      "label": "Numbers after the stream",
+      "show": "Show numbers",
+      "mask": "Mask them",
+      "hide": "Hide the whole page",
+      "masked": "Numbers are masked",
+      "reveal": "Show the number",
+      "folded": "The numbers are hidden until you want to look.",
+      "peek": "Look this once"
+    },
+    "skip": "Skip to the feature tiles",
+    "tiles": "Feature tiles",
+    "attention": "Needs attention",
+    "loadFailed": "Could not load",
+    "empty": "No tiles on the home page",
+    "arrange": "Edit home",
+    "connections": "Connections and OBS sources",
+    "editConnections": "Change in settings",
+    "chatEmpty": "No messages yet",
+    "latest": "Latest: {text}",
+    "unbuilt": "This feature does not exist yet",
+    "collapse": "Collapse",
+    "statsLine": "Redemptions: {redemptions} · subs: {subs}",
+    "queueIdle": "Nothing playing",
+    "pendingCheckin": "{n} check-in redemption keeps failing | {n} check-in redemptions keep failing",
+    "pendingSongs": "{n} song request to review | {n} song requests to review",
+    "pendingBot": "The bot account must sign in again",
+    "pendingBotRefused": "The bot account’s message was refused",
+    "blocks": {
+      "pending": "To handle",
+      "checklist": "Pre-stream check",
+      "stats": "This stream",
+      "summary": "Stream summary",
+      "fulfill": "Redemptions to handle",
+      "queue": "Effects queue",
+      "avatar": "Avatar"
+    },
+    "unfulfilledCount": "{n} unfulfilled",
+    "unfulfilledAll": "All",
+    "noUnfulfilled": "No unfulfilled redemptions",
+    "sceneCount": "{n} scene | {n} scenes",
+    "mode": "Mode: {name}",
+    "subscribed": "{name} subscribed at Tier {tier}",
+    "aboutSeconds": "about {n} s",
+    "fullCards": "{n} filled all {slots} stamps",
+    "warningsOn": "{n} warning on | {n} warnings on",
+    "units": {
+      "checkin": "checked in today",
+      "sound": "sounds",
+      "feed": "events",
+      "redemption": "recent redemptions",
+      "fulfill": "to handle",
+      "queue": "waiting",
+      "credits": "to thank",
+      "chat": "messages",
+      "alerts": "times",
+      "songs": "songs in the queue",
+      "commands": "commands",
+      "rewards": "redeemable",
+      "shoutouts": "shoutouts",
+      "viewers": "viewers"
+    },
+    "nextTimer": "Timed message",
+    "status": {
+      "connected": "Connected",
+      "failed": "Could not read the state",
+      "twitch": {
+        "setup": "Not set up",
+        "pending": "Waiting for sign-in",
+        "noEvents": "Signed in, but no chat or notifications yet",
+        "signedOut": "Signed out",
+        "failed": "Sign-in failed",
+        "relogin": "Sign in again"
+      },
+      "obs": {
+        "reconnecting": "Not connected",
+        "error": "Connection failed"
+      }
+    }
+  },
+  "arrange": {
+    "hint": "Drag to reorder; hide with the button at the bottom right. This is the “{stage}” home page; each of the three stages has its own order.",
+    "done": "Done",
+    "restore": "Restore defaults",
+    "earlier": "Move earlier",
+    "later": "Move later",
+    "remove": "Hide",
+    "add": "Add back",
+    "for": "{action}: {name}",
+    "available": "Hidden tiles",
+    "notEnabled": "Off · turn it on in settings",
+    "moved": "{name} moved to position {position}",
+    "removed": "{name} hidden",
+    "added": "{name} added back at position {position}",
+    "restored": "Default tiles restored"
+  },
+  "feed": {
+    "empty": "No events yet",
+    "loadFailed": "Could not load the event feed.",
+    "redemption": "{name} redeemed “{reward}”",
+    "checkin": "{name} checked in",
+    "card": "{name}’s stamp card",
+    "review": "sent to review",
+    "test": "Test",
+    "result": "{what}: {outcome}",
+    "triggered": {
+      "alert": "Alert",
+      "sound": "Sound “{sound}”",
+      "card": "Stamp card",
+      "media": "Video or GIF “{media}”"
+    },
+    "because": "{outcome} ({reason})",
+    "reason": {
+      "file_missing": "the file is missing"
+    },
+    "outcome": {
+      "queued": "waiting",
+      "played": "played",
+      "sound_missing": "played, but the sound file is missing",
+      "off_air": "not played: the overlay is not open",
+      "declined": "declined by the feature",
+      "skipped": "skipped",
+      "cleared": "cleared from the queue",
+      "stopped": "emergency stop",
+      "queue_full": "not played: the queue is full"
+    }
+  },
+  "leaderboard": {
+    "inObs": "In OBS: {periods}",
+    "period": "Period",
+    "periods": {
+      "stream": "This stream",
+      "month": "This month",
+      "all": "All time"
+    },
+    "empty": "No records yet.",
+    "allKept": "“All time” counts only the records still kept. For check-ins it is the total on the check-in page, imported ones included.",
+    "values": {
+      "chat": "{n} message | {n} messages",
+      "checkins": "{n} time | {n} times"
+    },
+    "excluded": "Common chatbots and test events are not counted."
+  },
+  "rehearsal": {
+    "summary": "Sends a script of test events; nothing is recorded",
+    "banner": "Everything in a rehearsal is a test. It never reaches redemption or check-in records, stats or counters.",
+    "speed": "Speed",
+    "speeds": {
+      "normal": "Normal",
+      "double": "2×",
+      "burst": "All at once"
+    },
+    "builtIn": "Built-in scripts",
+    "scripts": {
+      "checkins": "Many check-ins",
+      "raid": "Raid arrives",
+      "opening": "Opening rush",
+      "stop": "Test the emergency stop"
+    },
+    "descriptions": {
+      "checkins": "10 viewers check in, one a second, and the last one fills the card. Stamps per card follow “Check-in rules”",
+      "raid": "A raid of 120, then 12 viewers say hi in chat and the last one follows",
+      "opening": "8 chat messages, then a follow, a sub, Bits and gifted subs, and a full card at the end",
+      "stop": "3 alerts and a stamp card in a row; the emergency stop is pressed at second 3"
+    },
+    "start": "Start",
+    "own": "Your own script",
+    "file": "Import a script (JSON, up to {kb} KB)",
+    "stop": "Stop rehearsal",
+    "running": "Rehearsing",
+    "tile": "Try your screen and sounds with simulated events",
+    "badLine": "The script is not valid: line {line}.",
+    "badStep": "Step {step} of the script is not valid (unknown kind, a missing field, or later than 30 minutes)."
+  },
+  "simulate": {
+    "dialog": {
+      "title": "Simulate events",
+      "rows": {
+        "chat": "Chat",
+        "alerts": "Alerts",
+        "sound": "Sounds",
+        "checkin": "Check-in card",
+        "counter": "Counters",
+        "marathon": "Subathon timer",
+        "bgm": "Background music"
+      },
+      "sendMessage": "Send a message",
+      "sendBurst": "Send 10",
+      "chatText": "This is a test message",
+      "pickSound": "Pick a sound",
+      "play": "Play",
+      "checkin": "Normal check-in",
+      "fullCard": "Full card",
+      "showTest": "Show a test value",
+      "playTest": "Play 5 s",
+      "bgmPlaying": "Background music is playing",
+      "noPlaylist": "No playlist picked yet",
+      "nothingToPlay": "The playlist has no playable track",
+      "sent": "Test sent: {row} · {button}",
+      "connected": "OBS connected",
+      "notInObs": "Not in OBS yet",
+      "unknown": "Cannot tell",
+      "featureOff": "Feature is off"
+    },
+    "hint": "Simulated events are never recorded.",
+    "userName": "Name",
+    "text": "Chat message",
+    "send": "Send simulated chat",
+    "burst": "Send 10",
+    "sent": "Simulated chat sent.",
+    "kind": "Event",
+    "message": "Message",
+    "sendAlert": "Send simulated alert",
+    "alertSent": "Simulated alert sent.",
+    "stamps": "Stamps on the card",
+    "sendCheckin": "Send simulated check-in",
+    "checkinSent": "Simulated check-in sent."
+  },
+  "streamInfo": {
+    "now": "Now",
+    "synced": "In sync with Twitch",
+    "title": "Title",
+    "category": "Category",
+    "tags": "Tags",
+    "addTag": "Add tags (up to {max})",
+    "removeTag": "Remove: {tag}",
+    "tagsHint": "Up to {max} tags of {tagMax} characters each",
+    "categoryHint": "Type a name to search",
+    "pickCategory": "Pick a category from the results, or clear the field for none",
+    "updated": "Stream info updated on Twitch.",
+    "tile": "Change the title, category and tags",
+    "languages": {
+      "zh": "中文",
+      "en": "English",
+      "ja": "日本語",
+      "ko": "한국어"
+    },
+    "language": "Stream language",
+    "update": "Update on Twitch",
+    "templates": {
+      "heading": "A template for each mode",
+      "mode": "Mode",
+      "apply": "Apply when switching",
+      "applyFor": "Apply with {mode}",
+      "keep": "No change",
+      "empty": "No modes yet. Once you have one, you can give it a title and category to apply when you switch to it."
+    },
+    "scope": "Needs the Twitch permission channel:manage:broadcast.",
+    "addTagLabel": "Add a tag",
+    "tagSpace": "Tags cannot contain spaces."
+  },
+  "credits": {
+    "playThanks": "Play thanks",
+    "playEnd": "Play end credits",
+    "playingThanks": "Playing the thanks.",
+    "playingEnd": "Playing the end credits.",
+    "kinds": {
+      "raids": "Raids",
+      "subs": "Subs",
+      "bits": "Bits",
+      "follows": "New followers",
+      "redemptions": "Redemptions",
+      "songs": "Song requests",
+      "chatters": "Most active"
+    },
+    "values": {
+      "raids": "{name} ({n})",
+      "bits": "{name} ({n})",
+      "chatters": "{name} ({n})"
+    },
+    "none": "None this stream yet.",
+    "backgrounds": "Backgrounds: add a few images and one is picked at random each time.",
+    "manageBackgrounds": "Manage backgrounds",
+    "addBackgrounds": "Add images",
+    "backgroundHint": "PNG, JPG, GIF or WebP, up to {mb} MB",
+    "noBackgrounds": "No backgrounds yet; a plain color is used.",
+    "removeBackground": "Delete this background",
+    "importFailed": "{file}: {reason}",
+    "total": "{n} person to thank this stream | {n} people to thank this stream",
+    "shoutouts": "Shoutouts",
+    "totalLast": "{n} person to thank from last stream | {n} people to thank from last stream",
+    "noStream": "No streams yet",
+    "thisStream": "This stream",
+    "lastStream": "Last stream",
+    "loadFailed": "Could not load the credits."
+  },
+  "viewers": {
+    "history": "Change history",
+    "sync": "Sync from Twitch",
+    "search": "Search viewers",
+    "viewer": "Viewer",
+    "viewerHint": "Name or login",
+    "role": "Role",
+    "roles": {
+      "all": "All",
+      "broadcaster": "Broadcaster",
+      "subscriber": "Subscriber",
+      "moderator": "Moderator",
+      "vip": "VIP",
+      "test": "Test account"
+    },
+    "searchButton": "Search",
+    "empty": "No viewers yet. They appear here once they chat, follow or redeem.",
+    "noMatch": "No matching viewers",
+    "summary": "{n} viewer | {n} viewers",
+    "summaryGroups": "{n} viewer · custom groups: {groups} | {n} viewers · custom groups: {groups}",
+    "addRole": "Add to a group",
+    "removeRole": "Remove from group: {name}",
+    "inAll": "Already in every group",
+    "addRoleLabel": "Add to a group: {name}",
+    "moreRoles": "{n} more group | {n} more groups",
+    "pickSearch": "Search groups",
+    "pickNone": "No matching groups",
+    "noGroups": "No groups yet",
+    "joined": "Joined the group “{name}”",
+    "left": "Left the group “{name}”",
+    "newToday": "New viewers today",
+    "newCount": "{n} new today",
+    "noneNew": "No new viewers today yet.",
+    "newFailed": "Could not read today’s new viewers.",
+    "today": "Today",
+    "detailsLabel": "Details: {name}",
+    "firstSeen": "{login} · first seen {date}",
+    "total": "Total check-ins (permanent)",
+    "stamps": "Stamps left",
+    "card": "Stamp card",
+    "backfill": "Add a missed check-in",
+    "backfillDay": "Which stream day",
+    "addToday": "Check in today",
+    "addDay": "Check in for {day}",
+    "add": "Add",
+    "noHistory": "No records yet",
+    "registered": "Check-in added",
+    "backfilled": "Missed check-in added for {day}",
+    "deducted": "{n} stamp deducted | {n} stamps deducted",
+    "markedTest": "Marked as a test account",
+    "unmarkedTest": "No longer a test account",
+    "delete": "Delete viewer",
+    "deleteTitle": "Delete {name}?",
+    "deleteText": "This cannot be undone. The viewer returns to the list when they next appear.",
+    "deleteGone": "Deleted: groups, the test account mark, and the history of both",
+    "deleteKept": "Kept: check-ins, stamp deductions (with their records), counters and chat log",
+    "deleteOk": "Delete",
+    "deletedDone": "{name} deleted.",
+    "close": "Close",
+    "connect": "Go to connections",
+    "synced": "Synced the roles of {n} viewer from Twitch. | Synced the roles of {n} viewers from Twitch.",
+    "syncFailed": {
+      "offline": "Sync failed: Twitch is not connected. The list has not changed.",
+      "scopes": "Syncing roles needs new Twitch permissions.",
+      "failed": "Sync failed; the list has not changed: {reason}"
+    },
+    "checkins": "Check-ins",
+    "lastSeen": "Last seen",
+    "details": "Details",
+    "page": "Page {page} of {n}",
+    "next": "Next page",
+    "groups": {
+      "empty": "No custom groups yet.",
+      "note": "Add or remove members in a viewer’s details",
+      "add": "Add a group",
+      "name": "Group",
+      "color": "Color",
+      "count": "Members",
+      "inChat": "Show in chat",
+      "show": "Show in chat: {name}",
+      "edit": "Edit",
+      "editLabel": "Edit: {name}",
+      "editTitle": "Edit group",
+      "field": "Name",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saved": "Saved “{name}”.",
+      "deleteTitle": "Delete “{name}”?",
+      "deleteText": "{n} member leaves this group. The viewer is not affected. | {n} members leave this group. The viewers are not affected.",
+      "deleted": "Deleted “{name}”."
+    }
+  },
+  "goals": {
+    "summary": "Use Twitch’s goals or set your own",
+    "add": "Add a goal",
+    "search": "Search goals",
+    "empty": "No goals yet.",
+    "progress": "{name}: {shown}"
+  }
+}

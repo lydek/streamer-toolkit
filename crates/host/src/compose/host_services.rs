@@ -211,6 +211,7 @@ pub(super) fn start_obs(
         tab_bar::routes(data_dir()),
         text_size::routes(data_dir()),
         theme::routes(data_dir()),
+        language::routes(data_dir()),
         card_packs::routes(data_dir()),
     ]);
     routes.public.push(card_packs::file_routes(data_dir()));

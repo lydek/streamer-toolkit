@@ -1,4 +1,4 @@
-<!-- source: docs/scope.md source-sha256: 2fd24ee0e1d6dcf9bf31a28c66d317fd121a0eff93b28caee32aefc9d51c38a1 -->
+<!-- source: docs/scope.md source-sha256: d2bd76bb59d3679da61e04a24f7a4424c3b8e69a1dcf4bf245e5bcd8d3f868be -->
 [繁體中文](../scope.md) | **English**
 
 # Scope
@@ -43,7 +43,7 @@ Each phase depends only on earlier phases; the order within a phase follows stre
 | 6 | Modes |
 | 7 | Advanced viewer features, personal badges, chat moderation, chat filtering |
 | 8 | Avatars (VTuber Plus, VSeeFace), live captions |
-| 9 | Hotkeys, always-on-top chat window, profiles, bot account, themes (the English UI is deferred) |
+| 9 | Hotkeys, always-on-top chat window, profiles, bot account, themes, switching the UI language (Simplified Chinese, English and Japanese open once their translations are reviewed) |
 | 10 | Overlay templates: every overlay that shows something uses one template system; click a part of the preview to adjust its details and drag to lay it out; a draft does not change the screen until it is applied to OBS; templates can be exported and imported as zip files (run early; see [design/overlay-templates.md](design/overlay-templates.md)) |
 
 **Other ideas:** go to the backlog; not scheduled, no specs.

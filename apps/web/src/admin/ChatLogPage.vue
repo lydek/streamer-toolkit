@@ -109,7 +109,7 @@
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
             <i :class="EVENT_LOOKS[e.event.kind].icon" aria-hidden="true"></i>
-            <span>{{ eventText(e.event) }}<span v-if="e.event.message" class="muted">「{{ e.event.message }}」</span> <span v-if="e.event.cost != null" class="muted">{{ t('chatLog.cost', { n: formatNumber(e.event.cost) }) }}</span> <span v-if="e.event.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span></span>
+            <span>{{ eventText(e.event) }}<span v-if="e.event.message" class="muted">{{ t('app.quoted', { text: e.event.message }) }}</span> <span v-if="e.event.cost != null" class="muted">{{ t('chatLog.cost', { n: formatNumber(e.event.cost) }, e.event.cost) }}</span> <span v-if="e.event.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span></span>
           </template>
         </li>
       </ol>
@@ -353,14 +353,15 @@ function gapText(g: Schemas['ChatGap']): string {
 }
 
 function eventText(e: LogEvent): string {
-  return t(`chatLog.event.${e.kind}`, {
+  const named = {
     name: e.userName ?? t('alerts.anonymous'),
     months: e.months,
     count: e.count,
     bits: e.bits,
     viewers: e.viewers,
     reward: e.reward,
-  })
+  }
+  return t(`chatLog.event.${e.kind}`, named, e.months ?? e.count ?? e.bits ?? e.viewers ?? 1)
 }
 
 async function openTwitch() {

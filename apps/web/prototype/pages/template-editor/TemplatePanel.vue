@@ -334,7 +334,7 @@ function showEvent(on: boolean) {
 // As it was on opening: another choice does not take it off the list.
 const savedCols = cardContent.cols
 const rowOptions = computed(() =>
-  perRowChoices(cardContent.slots, limits.checkin.cardPerRowMax, savedCols).map((n) => ({ value: n, label: t('cardStyle.perRowOption', { n, rows: Math.ceil(cardContent.slots / n) }) })),
+  perRowChoices(cardContent.slots, limits.checkin.cardPerRowMax, savedCols).map((n) => ({ value: n, label: t('cardStyle.perRowOption', { n, rows: Math.ceil(cardContent.slots / n) }, Math.ceil(cardContent.slots / n)) })),
 )
 function setCols(cols: number) {
   cardContent.cols = cols

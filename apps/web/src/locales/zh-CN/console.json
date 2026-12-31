@@ -1,0 +1,94 @@
+{
+  "remote": {
+    "title": "遥控台",
+    "pageTitle": "Streamer Toolkit 遥控台",
+    "listSeparator": "、",
+    "pair": {
+      "title": "配对遥控台",
+      "code": "配对码",
+      "codePlaceholder": "{digits} 位数字",
+      "codeHelp": "在电脑上的“设置 › 遥控台 › 添加设备”取得。",
+      "name": "设备名称",
+      "defaultName": "OBS 停靠窗口",
+      "submit": "配对",
+      "revoked": "这个设备已被撤销，请重新配对。",
+      "failed": "配对码不对或已失效，请在电脑上换一组。",
+      "nameInvalid": "设备名称要 1～{max} 字，不能换行。",
+      "full": "已经有 {max} 台设备，请先在电脑上撤销一台。",
+      "unreachable": "连不上本工具，请确认它开着。"
+    },
+    "loading": "加载中…",
+    "reconnecting": "和本工具的连接中断，重新连接中…",
+    "status": {
+      "twitchOn": "Twitch 已连接",
+      "twitchOff": "Twitch 没连上",
+      "obsOn": "OBS 已连接",
+      "obsOff": "OBS 没连上",
+      "live": "直播中 {time}",
+      "offline": "没有在直播"
+    },
+    "queue": {
+      "title": "呈现队列",
+      "playing": "播放中：{what}",
+      "waiting": "排队 {n} 个",
+      "empty": "没有在播放",
+      "skip": "跳过",
+      "stop": "紧急停止",
+      "skipped": "已跳过。",
+      "stopped": "已紧急停止。",
+      "alert": "{viewer} 的通知",
+      "card": "{viewer} 的集点卡",
+      "sound": "{viewer} 的音效",
+      "media": "{viewer} 的视频",
+      "anonymous": "一条通知"
+    },
+    "scenes": {
+      "title": "场景",
+      "current": "目前：{scene}",
+      "obsDown": "OBS 没连上，不能切换场景。",
+      "none": "OBS 没有场景。"
+    },
+    "sounds": {
+      "title": "音效",
+      "stop": "停止",
+      "none": "还没有导入音效。",
+      "failed": "读不到音效列表。",
+      "retry": "重试"
+    },
+    "music": {
+      "title": "背景音乐",
+      "play": "播放",
+      "pause": "暂停",
+      "next": "下一首",
+      "idle": "没有在播放"
+    },
+    "counters": {
+      "title": "计数器",
+      "add": "＋1",
+      "addLabel": "{name}加一",
+      "none": "还没有计数器。"
+    },
+    "marathon": {
+      "title": "订阅马拉松",
+      "left": "剩 {time}",
+      "pause": "暂停",
+      "resume": "继续",
+      "add": "＋5 分钟",
+      "off": "没有在计时"
+    },
+    "break": {
+      "title": "休息画面",
+      "toggle": "显示休息画面"
+    },
+    "chat": {
+      "title": "聊天室",
+      "say": "发言",
+      "placeholder": "发言…",
+      "send": "发送",
+      "twitchDown": "Twitch 没连上，不能发言。",
+      "empty": "还没有消息。",
+      "simulated": "模拟"
+    },
+    "failed": "没有成功：{code}"
+  }
+}

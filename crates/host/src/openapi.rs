@@ -5,10 +5,10 @@ use utoipa::OpenApi;
 
 use crate::{
     admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, chat_window,
-    credits, diagnostics, event_feed, home_tiles, hotkeys, image_sizes, leaderboard, mic_avatar,
-    mixer, obs, overlay, overlay_test, performance, profiles, queue, rehearsal, services,
-    shoutout_suggestions, source_settings, stream_summary, tab_bar, templates, text_size, theme,
-    update, vtuber_plus,
+    credits, diagnostics, event_feed, home_tiles, hotkeys, image_sizes, language, leaderboard,
+    mic_avatar, mixer, obs, overlay, overlay_test, performance, profiles, queue, rehearsal,
+    services, shoutout_suggestions, source_settings, stream_summary, tab_bar, templates, text_size,
+    theme, update, vtuber_plus,
 };
 
 #[derive(OpenApi)]
@@ -134,6 +134,7 @@ use crate::{
         event_feed::event_feed,
         text_size::text_size,
         theme::theme,
+        language::language,
         crate::console::console_view,
         crate::console::set_console,
         crate::console::start_pairing,
@@ -143,6 +144,7 @@ use crate::{
         crate::console::revoke_all,
         text_size::set_text_size,
         theme::set_theme,
+        language::set_language,
         diagnostics::connections,
         diagnostics::logs,
         diagnostics::report,

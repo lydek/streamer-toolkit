@@ -289,6 +289,20 @@ it('turns hints off, with a preview of how the overlay says one', async () => {
   expect(put).toHaveBeenLastCalledWith('/api/admin/song-rules', { body: { rules: { ...rules, hints: false }, replies } })
 })
 
+it('previews the hint in the overlay\'s language, not the window\'s', async () => {
+  const said = t('overlay.songs.hint', { title: t('songRules.hintSample'), days: 3 })
+  const files = import.meta.glob<object>('../locales/en/*.json', { eager: true, import: 'default' })
+  i18n.global.setLocaleMessage('en' as 'zh-TW', Object.assign({}, ...Object.values(files)))
+  i18n.global.locale.value = 'en' as 'zh-TW'
+  try {
+    const w = await open()
+    expect(w.text()).toContain('Song')
+    expect(w.get('[data-hint-preview]').text()).toBe(said)
+  } finally {
+    i18n.global.locale.value = 'zh-TW'
+  }
+})
+
 it('lets the keyboard pass a long row of categories', async () => {
   const categories = Array.from({ length: 20 }, (_, i) => ({ id: `k${i}`, name: `分類${i}`, requestable: true, songs: 0 }))
   vi.mocked(client.GET).mockImplementation(((path: string) =>

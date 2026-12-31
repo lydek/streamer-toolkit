@@ -36,7 +36,7 @@
       <template v-for="r in rows" :key="r.id">
         <p v-if="r.alert" class="msg alert" :class="`style-${chatDisplay.style}`" :style="{ '--event-color': EVENT_LOOKS[r.alert.kind].color }" data-alert>
           <i :class="EVENT_LOOKS[r.alert.kind].icon" aria-hidden="true"></i>{{ r.alert.title }}
-          <span v-if="r.alert.cost != null" class="cost">{{ t('chatLog.cost', { n: formatNumber(r.alert.cost) }) }}</span>
+          <span v-if="r.alert.cost != null" class="cost">{{ t('chatLog.cost', { n: formatNumber(r.alert.cost) }, r.alert.cost) }}</span>
           <span v-if="r.alert.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </p>
         <ChatLine

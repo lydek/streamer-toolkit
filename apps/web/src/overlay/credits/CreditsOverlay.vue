@@ -8,7 +8,7 @@
         <h2>{{ t(`overlay.credits.kinds.${k}`) }}</h2>
         <!-- Viewer names as text only. -->
         <p v-for="(c, i) in show.credits[k]" :key="i" class="name">
-          {{ c.name }}<small v-if="c.value != null">{{ t(`overlay.credits.values.${k}`, { n: formatNumber(c.value) }) }}</small>
+          {{ c.name }}<small v-if="c.value != null">{{ t(`overlay.credits.values.${k}`, { n: formatNumber(c.value) }, c.value) }}</small>
         </p>
       </section>
     </div>

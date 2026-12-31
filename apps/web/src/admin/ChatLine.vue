@@ -28,7 +28,7 @@
     <span v-if="p.firstChat" class="tag first">{{ t('chat.firstChat') }}</span>
     <span v-if="message.returningDays !== undefined" class="tag first" data-returning>{{ t('chat.returning', { n: message.returningDays }) }}</span>
     <span v-if="p.reply" class="tag">{{ t('chat.replyTo', { name: p.reply.userName }) }}</span>
-    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }) }}</span>{{ ' ' }}<span
+    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }, p.bits) }}</span>{{ ' ' }}<span
       v-if="message.deleted"
       class="deleted"
       >{{ t('chat.deleted') }}</span

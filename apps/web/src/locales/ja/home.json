@@ -1,0 +1,532 @@
+{
+  "drawer": {
+    "close": "閉じる",
+    "now": "現在",
+    "settings": "よく変える設定",
+    "fullPage": "ページ全体を開く",
+    "showAll": "すべて表示（{n}）"
+  },
+  "stage": {
+    "manual": "手動で選択中",
+    "backToAuto": "自動に戻す",
+    "title": "配信の段階",
+    "before": "配信前",
+    "live": "配信中",
+    "after": "配信後",
+    "notLive": "まだ配信していません。",
+    "waiting": "今回の配信を読み込み中…",
+    "noStream": "配信の記録はまだありません。",
+    "peak": "最高 {n} 人",
+    "checks": {
+      "fold": "折りたたむ",
+      "unfold": "すべて",
+      "ready": "{ok} / {all} 準備完了",
+      "fix": "直す",
+      "missing": "{n} 個のオーバーレイがまだ OBS にありません：{names}",
+      "addAll": "すべて現在のシーンに追加",
+      "added": "{n} 個のオーバーレイを「{scene}」に追加しました。OBS で位置を調整してください。",
+      "addedSome": "{added} 個のオーバーレイを「{scene}」に追加しました。{failed} 個は追加できませんでした。OBS ソースのページでもう一度お試しください。",
+      "addFailed": "オーバーレイを OBS に追加できませんでした。OBS ソースのページでもう一度お試しください。",
+      "alreadyIn": "これらのオーバーレイはすでに「{scene}」にあります。",
+      "twitch": {
+        "ok": "Twitch にログイン済み",
+        "bad": "Twitch にログインしていません"
+      },
+      "eventsub": {
+        "ok": "EventSub 接続済み",
+        "bad": "EventSub に接続していないため、チャット、アラート、引き換えを受け取れません"
+      },
+      "twitchAndEventsub": {
+        "ok": "Twitch にログイン済み、EventSub 接続済み"
+      },
+      "mode": "モード：{name}（シーン「{scene}」）",
+      "songReward": "チャンネルポイント「{title}」は一時停止のままです",
+      "open": "受付を再開",
+      "opened": "「{title}」の引き換えを再開しました。",
+      "songList": "曲リスト {n} 曲",
+      "songBooth": "曲リスト {n} 曲 · 順番待ちの伴奏 {ready} / {queued} 準備完了",
+      "toBooth": "歌唱ブースへ",
+      "title": "配信タイトルが前回の「{title}」のままです",
+      "titleFix": "タイトルを変更",
+      "break": "休憩カード：{until} までカウントダウン",
+      "bot": {
+        "ok": "ボットのアカウントはログイン済み",
+        "bad": "ボットのアカウントは再ログインが必要です"
+      },
+      "obs": {
+        "ok": "OBS 接続済み",
+        "bad": "OBS に接続していません"
+      },
+      "overlay": {
+        "chat": {
+          "ok": "チャットは OBS にあります",
+          "bad": "チャットがまだ OBS にありません"
+        },
+        "alerts": {
+          "ok": "アラートは OBS にあります",
+          "bad": "アラートがまだ OBS にありません"
+        },
+        "checkin": {
+          "ok": "チェックインカードは OBS にあります",
+          "bad": "チェックインカードがまだ OBS にありません"
+        },
+        "sound": {
+          "ok": "引き換えの効果音は OBS にあります",
+          "bad": "引き換えの効果音がまだ OBS にありません"
+        },
+        "bgm": {
+          "ok": "BGM は OBS にあります",
+          "bad": "BGM がまだ OBS にありません"
+        },
+        "polls": {
+          "ok": "投票と予想は OBS にあります",
+          "bad": "投票と予想がまだ OBS にありません"
+        },
+        "clip": {
+          "ok": "シャウトアウトのクリップは OBS にあります",
+          "bad": "シャウトアウトのクリップがまだ OBS にありません"
+        },
+        "songs": {
+          "ok": "曲のリクエストは OBS にあります",
+          "bad": "曲のリクエストがまだ OBS にありません"
+        }
+      }
+    },
+    "stats": {
+      "follows": "フォロー",
+      "subs": "サブスク",
+      "bits": "ビッツ",
+      "raids": "レイド",
+      "redemptions": "引き換え",
+      "chatMessages": "チャット",
+      "firstChats": "初チャット",
+      "songsSung": "歌った曲",
+      "peak": "最高視聴者数"
+    }
+  },
+  "queue": {
+    "title": "演出キュー",
+    "summary": "待機 {waiting} 件 · 約 {seconds} 秒",
+    "summaryIdle": "待機 {waiting} 件",
+    "clear": "待機中をすべて消去",
+    "playing": "再生中",
+    "anonymous": "匿名の視聴者",
+    "stage": {
+      "alerts": "アラート",
+      "checkin": "チェックイン",
+      "sound": "効果音"
+    },
+    "item": {
+      "alert": "アラート：{viewer} {action}",
+      "card": "チェックインカード：{viewer} {stamps}/{slots}",
+      "sound": "効果音：{sound}（{viewer} が引き換え）",
+      "media": "動画：{media}（{viewer} が引き換え）"
+    },
+    "action": {
+      "follow": "がフォロー",
+      "subscribe": "がサブスク登録",
+      "resubscribe": "がサブスク継続",
+      "gift": "がサブスクをギフト",
+      "cheer": "がビッツで応援",
+      "raid": "がレイド"
+    },
+    "problem": {
+      "sound_missing": "効果音：ファイルが見つかりません"
+    },
+    "offAir": "オーバーレイが開いていないため、再生されません",
+    "skip": "スキップ",
+    "nothingPlaying": "再生中の演出はありません。",
+    "cleared": "待機中の {cancelled} 件を消去しました。再生中のものは最後まで流れます。",
+    "nothingWaiting": "待機中の演出はありません。",
+    "stopLabel": "緊急停止",
+    "stop": "緊急停止：再生中のものを止め、待機中のものを取り消します",
+    "stopped": "再生中の {stopped} 件を止め、待機中の {cancelled} 件を取り消しました。記録済みのデータには影響しません。"
+  },
+  "home": {
+    "numbers": {
+      "label": "配信後の数字",
+      "show": "数字を表示",
+      "mask": "数字を隠す",
+      "hide": "ページごと表示しない",
+      "masked": "数字を隠しています",
+      "reveal": "数字を表示",
+      "folded": "配信後の数字は非表示になっています。見たくなったら開いてください。",
+      "peek": "今回だけ見る"
+    },
+    "skip": "機能タイルへ移動",
+    "tiles": "機能タイル",
+    "attention": "要確認",
+    "loadFailed": "読み込めませんでした",
+    "empty": "ホームにタイルがありません",
+    "arrange": "ホームを編集",
+    "connections": "接続と OBS ソース",
+    "editConnections": "設定で変更",
+    "chatEmpty": "メッセージはまだありません",
+    "latest": "最新：{text}",
+    "unbuilt": "この機能はまだありません",
+    "collapse": "折りたたむ",
+    "statsLine": "引き換え {redemptions} · サブスク {subs}",
+    "queueIdle": "再生中のものはありません",
+    "pendingCheckin": "チェックインの引き換え {n} 件を処理できていません",
+    "pendingSongs": "確認待ちのリクエストが {n} 曲",
+    "pendingBot": "ボットのアカウントは再ログインが必要です",
+    "pendingBotRefused": "ボットのアカウントの発言が拒否されました",
+    "blocks": {
+      "pending": "未対応",
+      "checklist": "配信前チェック",
+      "stats": "今回の配信",
+      "summary": "今回のまとめ",
+      "fulfill": "未対応の引き換え",
+      "queue": "演出キュー",
+      "avatar": "アバター"
+    },
+    "unfulfilledCount": "未完了 {n} 件",
+    "unfulfilledAll": "すべて",
+    "noUnfulfilled": "未完了の引き換えはありません",
+    "sceneCount": "{n} 個のシーン",
+    "mode": "モード：{name}",
+    "subscribed": "{name} が Tier {tier} でサブスク登録",
+    "aboutSeconds": "約 {n} 秒",
+    "fullCards": "{n} 人が {slots} マス達成",
+    "warningsOn": "警告 {n} 件がオン",
+    "units": {
+      "checkin": "人が今日チェックイン",
+      "sound": "個の効果音",
+      "feed": "件",
+      "redemption": "件の最近の引き換え",
+      "fulfill": "件が未対応",
+      "queue": "件が待機中",
+      "credits": "人に感謝",
+      "chat": "件のメッセージ",
+      "alerts": "回",
+      "songs": "曲が順番待ち",
+      "commands": "個のコマンド",
+      "rewards": "個が引き換え可能",
+      "shoutouts": "回のシャウトアウト",
+      "viewers": "人の視聴者"
+    },
+    "nextTimer": "定期メッセージ",
+    "status": {
+      "connected": "接続済み",
+      "failed": "状態を取得できませんでした",
+      "twitch": {
+        "setup": "未設定",
+        "pending": "ログイン待ち",
+        "noEvents": "ログイン済みですが、チャットと通知をまだ受け取れません",
+        "signedOut": "未ログイン",
+        "failed": "ログインに失敗しました",
+        "relogin": "再ログインが必要です"
+      },
+      "obs": {
+        "reconnecting": "接続していません",
+        "error": "接続に失敗しました"
+      }
+    }
+  },
+  "arrange": {
+    "hint": "ドラッグして並べ替え、右下のボタンで非表示にできます。これは「{stage}」のホームで、3 つの段階ごとに並び順があります。",
+    "done": "完了",
+    "restore": "初期設定に戻す",
+    "earlier": "前へ移動",
+    "later": "後ろへ移動",
+    "remove": "非表示",
+    "add": "戻す",
+    "for": "{action}：{name}",
+    "available": "非表示のタイル",
+    "notEnabled": "オフ · 設定でオンにできます",
+    "moved": "{name}を {position} 番目に移動しました",
+    "removed": "{name}を非表示にしました",
+    "added": "{name}を {position} 番目に戻しました",
+    "restored": "タイルを初期設定に戻しました"
+  },
+  "feed": {
+    "empty": "イベントはまだありません",
+    "loadFailed": "イベントフィードを読み込めませんでした。",
+    "redemption": "{name} が「{reward}」を引き換え",
+    "checkin": "{name} がチェックイン",
+    "card": "{name} のスタンプカード",
+    "review": "確認待ちに追加",
+    "test": "テスト",
+    "result": "{what}：{outcome}",
+    "triggered": {
+      "alert": "アラート",
+      "sound": "効果音「{sound}」",
+      "card": "スタンプカード",
+      "media": "動画または GIF「{media}」"
+    },
+    "because": "{outcome}（{reason}）",
+    "reason": {
+      "file_missing": "ファイルが見つかりません"
+    },
+    "outcome": {
+      "queued": "待機中",
+      "played": "再生済み",
+      "sound_missing": "再生済み、ただし効果音のファイルなし",
+      "off_air": "オーバーレイが開いていないため再生なし",
+      "declined": "機能側で拒否",
+      "skipped": "スキップ済み",
+      "cleared": "待機中に消去",
+      "stopped": "緊急停止",
+      "queue_full": "キューがいっぱいのため再生なし"
+    }
+  },
+  "leaderboard": {
+    "inObs": "OBS に表示：{periods}",
+    "period": "期間",
+    "periods": {
+      "stream": "今回",
+      "month": "今月",
+      "all": "全期間"
+    },
+    "empty": "記録はまだありません。",
+    "allKept": "「全期間」は保存期間内の記録だけを数えます。チェックインの「全期間」は、チェックインページの累計（取り込んだ回数を含む）です。",
+    "values": {
+      "chat": "{n} 件",
+      "checkins": "{n} 回"
+    },
+    "excluded": "よく使われるチャットボットとテストイベントは数えません。"
+  },
+  "rehearsal": {
+    "summary": "台本どおりにテストイベントを送ります。記録は残りません",
+    "banner": "リハーサル中のイベントはすべてテストです。引き換えやチェックインの記録、統計、カウンターには入りません。",
+    "speed": "速度",
+    "speeds": {
+      "normal": "標準",
+      "double": "2 倍",
+      "burst": "一度に送る"
+    },
+    "builtIn": "内蔵の台本",
+    "scripts": {
+      "checkins": "大勢がチェックイン",
+      "raid": "レイドが到着",
+      "opening": "配信開始のピーク",
+      "stop": "緊急停止のテスト"
+    },
+    "descriptions": {
+      "checkins": "10 人の視聴者が 1 秒ごとにチェックインし、最後の 1 人でカードがいっぱいになります。マス数は「チェックインのルール」に従います",
+      "raid": "120 人のレイドのあと、12 人がチャットであいさつし、最後の 1 人がフォローします",
+      "opening": "チャット 8 件のあと、フォロー、サブスク、ビッツ、サブスクギフト、最後にカード達成",
+      "stop": "アラート 3 件とスタンプカード 1 枚を続けて流し、3 秒目に自動で緊急停止を押します"
+    },
+    "start": "開始",
+    "own": "自分の台本",
+    "file": "台本を取り込む（JSON、最大 {kb} KB）",
+    "stop": "リハーサルを停止",
+    "running": "リハーサル中",
+    "tile": "模擬イベントで画面と音を試す",
+    "badLine": "台本の形式が正しくありません：{line} 行目。",
+    "badStep": "台本の {step} 番目の手順が正しくありません（不明な種類、項目の不足、または 30 分を超える時間）。"
+  },
+  "simulate": {
+    "dialog": {
+      "title": "模擬イベント",
+      "rows": {
+        "chat": "チャット",
+        "alerts": "アラート",
+        "sound": "効果音",
+        "checkin": "チェックインカード",
+        "counter": "カウンター",
+        "marathon": "サブスクマラソンのタイマー",
+        "bgm": "BGM"
+      },
+      "sendMessage": "メッセージを 1 件送る",
+      "sendBurst": "10 件続けて送る",
+      "chatText": "これはテストメッセージです",
+      "pickSound": "効果音を選ぶ",
+      "play": "再生",
+      "checkin": "通常のチェックイン",
+      "fullCard": "カード達成",
+      "showTest": "テスト値を表示",
+      "playTest": "5 秒再生",
+      "bgmPlaying": "BGM を再生中です",
+      "noPlaylist": "プレイリストがまだ選ばれていません",
+      "nothingToPlay": "プレイリストに再生できる曲がありません",
+      "sent": "テストを送信しました：{row} · {button}",
+      "connected": "OBS 接続済み",
+      "notInObs": "まだ OBS にありません",
+      "unknown": "確認できません",
+      "featureOff": "機能はオフです"
+    },
+    "hint": "模擬イベントは記録に残りません。",
+    "userName": "名前",
+    "text": "チャットメッセージ",
+    "send": "模擬チャットを送信",
+    "burst": "10 件続けて送る",
+    "sent": "模擬チャットを送信しました。",
+    "kind": "イベント",
+    "message": "メッセージ",
+    "sendAlert": "模擬アラートを送信",
+    "alertSent": "模擬アラートを送信しました。",
+    "stamps": "スタンプカードのマス数（押印済み）",
+    "sendCheckin": "模擬チェックインを送信",
+    "checkinSent": "模擬チェックインを送信しました。"
+  },
+  "streamInfo": {
+    "now": "現在",
+    "synced": "Twitch と同期済み",
+    "title": "タイトル",
+    "category": "カテゴリー",
+    "tags": "タグ",
+    "addTag": "タグを追加（最大 {max} 個）",
+    "removeTag": "削除：{tag}",
+    "tagsHint": "最大 {max} 個、1 個につき最大 {tagMax} 文字",
+    "categoryHint": "名前を入力して検索",
+    "pickCategory": "カテゴリーは検索結果から選んでください。空にすると未設定になります",
+    "updated": "Twitch の配信情報を更新しました。",
+    "tile": "タイトル、カテゴリー、タグの変更",
+    "languages": {
+      "zh": "中文",
+      "en": "English",
+      "ja": "日本語",
+      "ko": "한국어"
+    },
+    "language": "配信の言語",
+    "update": "Twitch に反映",
+    "templates": {
+      "heading": "モードごとのテンプレート",
+      "mode": "モード",
+      "apply": "切り替え時に適用",
+      "applyFor": "{mode}のときに適用",
+      "keep": "変更しない",
+      "empty": "モードはまだありません。モードを作ると、切り替え時に適用するタイトルとカテゴリーを設定できます。"
+    },
+    "scope": "Twitch の権限 channel:manage:broadcast が必要です。",
+    "addTagLabel": "タグを追加",
+    "tagSpace": "タグに空白は使えません。"
+  },
+  "credits": {
+    "playThanks": "クレジットを流す",
+    "playEnd": "エンドロールを流す",
+    "playingThanks": "クレジットの再生を始めました。",
+    "playingEnd": "エンドロールの再生を始めました。",
+    "kinds": {
+      "raids": "レイド",
+      "subs": "サブスク",
+      "bits": "ビッツ",
+      "follows": "新しいフォロワー",
+      "redemptions": "引き換え",
+      "songs": "曲のリクエスト",
+      "chatters": "最も活発"
+    },
+    "values": {
+      "raids": "{name}（{n} 人）",
+      "bits": "{name}（{n}）",
+      "chatters": "{name}（{n} 件）"
+    },
+    "none": "今回はまだいません。",
+    "backgrounds": "背景画像：何枚か追加すると、毎回ランダムに 1 枚が選ばれます。",
+    "manageBackgrounds": "背景画像を管理",
+    "addBackgrounds": "画像を追加",
+    "backgroundHint": "PNG、JPG、GIF、WebP、最大 {mb} MB",
+    "noBackgrounds": "背景画像がまだないため、単色の背景で流れます。",
+    "removeBackground": "この背景画像を削除",
+    "importFailed": "{file}：{reason}",
+    "total": "今回感謝する人 {n} 人",
+    "shoutouts": "シャウトアウト",
+    "totalLast": "前回感謝する人 {n} 人",
+    "noStream": "配信はまだありません",
+    "thisStream": "今回の配信",
+    "lastStream": "前回の配信",
+    "loadFailed": "クレジットを読み込めませんでした。"
+  },
+  "viewers": {
+    "history": "変更履歴",
+    "sync": "Twitch から同期",
+    "search": "視聴者を検索",
+    "viewer": "視聴者",
+    "viewerHint": "名前またはアカウント",
+    "role": "ロール",
+    "roles": {
+      "all": "すべて",
+      "broadcaster": "配信者",
+      "subscriber": "サブスク登録者",
+      "moderator": "モデレーター",
+      "vip": "VIP",
+      "test": "テストアカウント"
+    },
+    "searchButton": "検索",
+    "empty": "視聴者のデータはまだありません。チャット、フォロー、引き換えをした視聴者がここに並びます。",
+    "noMatch": "一致する視聴者がいません",
+    "summary": "視聴者 {n} 人",
+    "summaryGroups": "視聴者 {n} 人 · カスタムグループ {groups} 個",
+    "addRole": "グループに追加",
+    "removeRole": "グループから外す：{name}",
+    "inAll": "すでにすべてのグループに入っています",
+    "addRoleLabel": "グループに追加：{name}",
+    "moreRoles": "ほかに {n} 個のグループ",
+    "pickSearch": "グループを検索",
+    "pickNone": "一致するグループがありません",
+    "noGroups": "グループはまだありません",
+    "joined": "グループ「{name}」に追加",
+    "left": "グループ「{name}」から削除",
+    "newToday": "今日初めて来た視聴者",
+    "newCount": "今日の新規 {n} 人",
+    "noneNew": "今日初めて来た視聴者はまだいません。",
+    "newFailed": "今日初めて来た視聴者を読み込めませんでした。",
+    "today": "今日",
+    "detailsLabel": "詳細：{name}",
+    "firstSeen": "{login} · 初めて来た日 {date}",
+    "total": "累計チェックイン（無期限）",
+    "stamps": "使えるスタンプ",
+    "card": "スタンプカード",
+    "backfill": "チェックインを補う",
+    "backfillDay": "補う対象日",
+    "addToday": "今日の分を登録",
+    "addDay": "{day} の分を登録",
+    "add": "登録",
+    "noHistory": "記録はまだありません",
+    "registered": "チェックインを登録",
+    "backfilled": "{day} のチェックインを補って登録",
+    "deducted": "{n} マスを差し引き",
+    "markedTest": "テストアカウントに設定",
+    "unmarkedTest": "テストアカウントを解除",
+    "delete": "視聴者を削除",
+    "deleteTitle": "{name}を削除しますか？",
+    "deleteText": "削除すると元に戻せません。この視聴者が次に現れると、またリストに追加されます。",
+    "deleteGone": "削除：グループ、テストアカウントの印、この 2 つの変更履歴",
+    "deleteKept": "保持：チェックイン、スタンプの差し引き（記録を含む）、カウンター、チャット履歴",
+    "deleteOk": "削除",
+    "deletedDone": "{name}を削除しました。",
+    "close": "閉じる",
+    "connect": "接続へ",
+    "synced": "Twitch から視聴者 {n} 人のロールを同期しました。",
+    "syncFailed": {
+      "offline": "同期できませんでした：Twitch に接続していません。リストは変わっていません。",
+      "scopes": "ロールの同期には新しい Twitch の権限が必要です。",
+      "failed": "同期できませんでした。リストは変わっていません：{reason}"
+    },
+    "checkins": "チェックイン",
+    "lastSeen": "最終来訪",
+    "details": "詳細",
+    "page": "{page} / {n} ページ",
+    "next": "次のページ",
+    "groups": {
+      "empty": "カスタムグループはまだありません。",
+      "note": "視聴者の詳細から追加または削除します",
+      "add": "グループを追加",
+      "name": "グループ",
+      "color": "色",
+      "count": "人数",
+      "inChat": "チャットに表示",
+      "show": "チャットに表示：{name}",
+      "edit": "編集",
+      "editLabel": "編集：{name}",
+      "editTitle": "グループを編集",
+      "field": "名前",
+      "delete": "削除",
+      "cancel": "キャンセル",
+      "save": "保存",
+      "saved": "「{name}」を保存しました。",
+      "deleteTitle": "「{name}」を削除しますか？",
+      "deleteText": "{n} 人がこのグループから外れます。視聴者自体には影響しません。",
+      "deleted": "「{name}」を削除しました。"
+    }
+  },
+  "goals": {
+    "summary": "Twitch の目標を使うか、自分で設定します",
+    "add": "目標を追加",
+    "search": "目標を検索",
+    "empty": "目標はまだありません。",
+    "progress": "{name}：{shown}"
+  }
+}

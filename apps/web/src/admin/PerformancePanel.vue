@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatNumber } from '../format'
 import { type Schemas, api, client } from './api'
 import { EMPTY } from './units'
 
@@ -47,7 +48,7 @@ const metrics = computed(() => {
     },
     {
       label: t('performance.bitrate'),
-      value: obs?.bitrate_kbps != null ? t('performance.kbps', { n: obs.bitrate_kbps.toLocaleString('en-US') }) : EMPTY,
+      value: obs?.bitrate_kbps != null ? t('performance.kbps', { n: formatNumber(obs.bitrate_kbps) }) : EMPTY,
       bar: (obs?.bitrate_kbps ?? 0) / 66.7,
       good: true,
     },

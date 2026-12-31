@@ -106,6 +106,8 @@ function keep(key: string, value: unknown) {
 const keptTheme = kept<string>('theme', 'quiet')
 let theme = ([...THEME_IDS, 'system'].includes(keptTheme) ? keptTheme : 'quiet') as Schemas['AdminTheme']
 
+let language = kept<Schemas['AdminLanguage'] | null>('language', null)
+
 // The Host's own range: 90-150 in steps of 10; null until it was changed.
 let textSize = kept<number | null>('textSize', null)
 
@@ -269,6 +271,13 @@ export default {
     put: (_, body) => {
       theme = body
       keep('theme', body)
+    },
+  },
+  '/api/admin/language': {
+    get: () => language,
+    put: (_, body) => {
+      language = body
+      keep('language', body)
     },
   },
   '/api/admin/text-size': {

@@ -246,8 +246,7 @@
     "scopePicker": {
       "text": "勾選要用的功能，重新登入一次就全部授權。",
       "alreadyGranted": "勾選的功能權限都已授權，不用重新登入。"
-    },
-    "languageEnLater": "English（之後）"
+    }
   },
   "backup": {
     "export": "匯出備份",

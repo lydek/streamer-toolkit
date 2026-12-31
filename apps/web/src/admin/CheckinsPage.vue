@@ -550,7 +550,7 @@ watch(useThrottled(() => changes.value, 1000), () => {
   }
 
   .viewers td.end {
-    width: 8.5rem;
+    min-width: 8.5rem;
     /* Over style.css's one-line actions column. */
     white-space: normal !important;
   }

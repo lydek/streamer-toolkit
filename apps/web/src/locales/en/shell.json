@@ -1,0 +1,891 @@
+{
+  "app": {
+    "required": "This field is required",
+    "name": "Streamer Toolkit",
+    "listSeparator": ", ",
+    "clauseSeparator": "; ",
+    "colon": ": ",
+    "labelled": "{label}: {value}",
+    "parenthesized": "{name} ({note})",
+    "quoted": "“{text}”",
+    "loading": "Loading…",
+    "notFound": "This page does not exist.",
+    "home": "Back to home",
+    "close": "Close",
+    "picker": {
+      "empty": "Nothing to pick",
+      "search": "Search",
+      "noResults": "No matches",
+      "results": "Results: {0}",
+      "selected": "{0} selected",
+      "noneSelected": "None selected"
+    }
+  },
+  "copy": {
+    "label": "Copy {name}",
+    "done": "Copied {name}",
+    "url": "URL",
+    "code": "code",
+    "pairCode": "pairing code",
+    "consoleName": "console URL",
+    "obsAddress": "OBS address",
+    "overlay": "{name} URL",
+    "logLine": "{code} log line"
+  },
+  "closeHint": {
+    "message": "The app keeps running in the system tray and your overlays stay on. To quit, choose “結束” (Quit) in the tray menu.",
+    "dontAskAgain": "Don’t show again",
+    "ok": "Got it"
+  },
+  "nav": {
+    "label": "Features",
+    "sub": "Sub-tabs",
+    "more": "More",
+    "home": "Back to home",
+    "search": "Search pages",
+    "moreActions": "More actions",
+    "searchModes": "Search modes",
+    "pending": ", {n} to handle",
+    "pendingElsewhere": "{n} to handle in other groups",
+    "edit": "Edit tabs",
+    "streaming": "Streaming",
+    "live": "Live",
+    "offline": "Offline",
+    "viewers": "{n} viewer | {n} viewers",
+    "recording": "Recording",
+    "editor": {
+      "title": "Edit tabs",
+      "pinned": "Groups in the tab bar",
+      "phone": "A phone shows the first 4; the rest go into “More”.",
+      "save": "Save",
+      "restore": "Restore defaults",
+      "cancel": "Cancel"
+    },
+    "problem": "Connection problem: {names}",
+    "groups": {
+      "home": "Home",
+      "song": "Songs",
+      "chat": "Chat",
+      "interact": "Interact",
+      "media": "Media",
+      "viewers": "Viewers"
+    },
+    "categories": {
+      "chatroom": "Chat",
+      "bot": "Chatbot",
+      "alerts": "Alerts",
+      "checkin": "Check-in",
+      "points": "Channel Points",
+      "counters": "Counters",
+      "polls": "Polls & Predictions",
+      "obs": "OBS",
+      "music": "Background music",
+      "sound": "Sounds",
+      "widgets": "Screen widgets",
+      "pictures": "Videos & images",
+      "avatar": "Avatar",
+      "viewers": "Viewers",
+      "leaderboard": "Leaderboard",
+      "raids": "Raids & Shoutouts"
+    },
+    "pageTabs": {
+      "musicPlayer": "Player",
+      "breakCard": "Break card",
+      "alertTemplates": "Templates",
+      "checkin": "Check-ins",
+      "rewards": "Rewards",
+      "avatar3d": "3D avatar"
+    }
+  },
+  "features": {
+    "search": "Search features",
+    "count": "{on} / {all} on",
+    "groupCount": "{on} / {all} on",
+    "empty": "No matching features.",
+    "alwaysOn": "Always on",
+    "scopes": {
+      "title": "{name} needs new Twitch permissions",
+      "text": "You will sign in to Twitch again to grant the permissions below. The feature turns on once you agree and finish signing in; other settings are not affected. The sign-in code is in “Settings › Connections”.",
+      "ok": "Sign in again",
+      "skipped": "{name} (needs Twitch permissions; turn it on by itself)",
+      "needed": "“{name}” needs new Twitch permissions to work.",
+      "choose": "Choose permissions",
+      "grant": "Sign in again and authorize",
+      "pickTitle": "Choose Twitch permissions",
+      "pickText": "Select the features you want; one sign-in authorizes them all. Twitch’s own page cannot turn single permissions off, so pick them here.",
+      "base": "Chat, alerts, redemptions, check-in",
+      "signIn": "Sign in and authorize"
+    },
+    "rules": "Check-in rules",
+    "open": "Page",
+    "cancel": "Cancel",
+    "offPage": "{name} is off",
+    "toSettings": "Go to settings",
+    "turnOn": "Turn on",
+    "needs": {
+      "obs": "Needs OBS",
+      "program": "Needs another program",
+      "scopes": "Needs Twitch permissions"
+    },
+    "confirm": {
+      "onTitle": "{name} needs other features turned on first",
+      "onText": "Turn these on as well?",
+      "onOk": "Turn on all",
+      "offTitle": "Turn off {name}?",
+      "offDependents": "These features need it and will be turned off too: ",
+      "offAffected": "Once it is off: ",
+      "offOk": "Turn off"
+    },
+    "bulk": {
+      "on": "Turn all on",
+      "off": "Turn all off",
+      "onLabel": "Turn all on: {group}",
+      "offLabel": "Turn all off: {group}",
+      "onTitle": "Turn on everything in “{group}”?",
+      "onText": "These features will be turned on, including ones they need from other groups: ",
+      "offTitle": "Turn off everything in “{group}”?",
+      "offText": "These features will be turned off, including ones in other groups that need them. Their tabs and tiles are hidden: "
+    },
+    "home": {
+      "name": "Home",
+      "desc": "Feature tiles and things to handle"
+    },
+    "streamInfo": {
+      "name": "Stream info",
+      "desc": "Change the title, category and tags"
+    },
+    "rehearsal": {
+      "name": "Rehearsal",
+      "desc": "Check your screen with simulated events before going live"
+    },
+    "songs": {
+      "name": "Song requests",
+      "desc": "!點歌, song list and request rules"
+    },
+    "singingBooth": {
+      "name": "Singing booth",
+      "desc": "Connects to 雷虎練唱台"
+    },
+    "chat": {
+      "name": "Chat",
+      "desc": "Chat log, overlay templates and the always-on-top window"
+    },
+    "chatPin": {
+      "name": "Pin and delete messages",
+      "desc": "Pin or delete messages in the chat log, and pin them in the docked chat"
+    },
+    "chatBan": {
+      "name": "Timeouts and bans",
+      "desc": "Time out or ban viewers from the chat log"
+    },
+    "chatFilter": {
+      "name": "Chat filter",
+      "desc": "Block keywords, links and spam"
+    },
+    "bot": {
+      "name": "Chatbot",
+      "desc": "Chat commands, timed messages, automatic thanks and welcomes"
+    },
+    "alerts": {
+      "name": "Alerts",
+      "desc": "Animations and sounds for follows, subs, Bits and raids"
+    },
+    "polls": {
+      "name": "Polls & Predictions",
+      "desc": "Start polls and predictions and show the results on screen"
+    },
+    "checkin": {
+      "name": "Check-in",
+      "desc": "Check-ins, stamp cards and card styles",
+      "now": "!{command} · {slots} stamp | !{command} · {slots} stamps"
+    },
+    "rewards": {
+      "name": "Channel Points rewards",
+      "desc": "Add or pause rewards and refund points",
+      "affects": "Songs that are not sung no longer refund their points automatically"
+    },
+    "redemption": {
+      "name": "Redemptions",
+      "desc": "Look up Channel Points redemptions",
+      "affects": "Checking in with Channel Points stops working"
+    },
+    "counters": {
+      "name": "Counters",
+      "desc": "Count anything, such as giveaway draws; chat commands can add or subtract"
+    },
+    "scenes": {
+      "name": "Scenes & modes",
+      "desc": "Switch scenes, show or hide sources, stream modes",
+      "affects": "Background music no longer changes with the scene"
+    },
+    "music": {
+      "name": "Background music",
+      "desc": "Playlists that start by scene"
+    },
+    "sound": {
+      "name": "Sounds",
+      "desc": "The sound library and each feature’s sounds"
+    },
+    "goals": {
+      "name": "Goals",
+      "desc": "Sub and Bits goals"
+    },
+    "captions": {
+      "name": "Captions",
+      "desc": "Turns what you say into captions on screen"
+    },
+    "musicRequests": {
+      "name": "Viewer music requests",
+      "desc": "Viewers request YouTube videos or songs with a command"
+    },
+    "screenTools": {
+      "name": "Break card",
+      "desc": "“Be right back” and “Starting soon” cards with a countdown"
+    },
+    "mixer": {
+      "name": "Audio mixer",
+      "desc": "Volume, mute and monitoring for the microphone and desktop audio"
+    },
+    "warnings": {
+      "name": "Warnings",
+      "desc": "Warns you when chat is down, the microphone is muted or Twitch disconnects"
+    },
+    "media": {
+      "name": "Videos & GIFs",
+      "desc": "Videos and GIFs played by redemptions"
+    },
+    "marathon": {
+      "name": "Subathon",
+      "desc": "Subs and Bits extend the stream"
+    },
+    "avatar": {
+      "name": "3D avatar",
+      "desc": "VTuber Plus expressions and interactions"
+    },
+    "micAvatar": {
+      "name": "Mic avatar",
+      "desc": "Changes its picture as you talk, idle or go AFK"
+    },
+    "outfits": {
+      "name": "Outfits",
+      "desc": "veadotube mini outfits"
+    },
+    "shoutouts": {
+      "name": "Shoutouts",
+      "desc": "Plays the channel’s clips when you give a shoutout"
+    },
+    "imageSizes": {
+      "name": "Image sizes",
+      "desc": "Resizes images for badges and reward icons on this computer"
+    },
+    "viewers": {
+      "name": "Viewers",
+      "desc": "Viewer roles and history"
+    },
+    "roles": {
+      "name": "Custom groups",
+      "desc": "Viewer groups you define"
+    },
+    "leaderboard": {
+      "name": "Leaderboard",
+      "desc": "Top check-ins, Bits and redemptions"
+    },
+    "credits": {
+      "name": "Credits",
+      "desc": "End credits before you go offline"
+    },
+    "raids": {
+      "name": "Raids",
+      "desc": "Start a raid and play the credits before leaving"
+    },
+    "overlayLook": {
+      "name": "Overlay look",
+      "desc": "The theme and text size shared by all built-in overlays"
+    },
+    "obsSources": {
+      "name": "OBS sources",
+      "desc": "The state of every built-in overlay in OBS, in one place"
+    },
+    "down": "{service} is not connected; unavailable for now",
+    "said": {
+      "on": "{name} is on.",
+      "off": "{name} is off.",
+      "offHidden": "{name} is off. Its tabs and tile are hidden.",
+      "offAll": "Turn off all"
+    }
+  },
+  "pages": {
+    "soon": "Not available yet",
+    "streamInfo": {
+      "name": "Stream info",
+      "desc": "Change the stream’s title, category and tags."
+    },
+    "rehearsal": {
+      "name": "Rehearsal",
+      "desc": "Check your screen and sounds with simulated events before going live."
+    },
+    "songs": {
+      "name": "Song requests",
+      "desc": "Viewers request songs with a chat command or Channel Points, and they queue in order."
+    },
+    "songList": {
+      "name": "Song list",
+      "desc": "Manage the songs viewers can request and their YouTube links."
+    },
+    "songRules": {
+      "name": "Request rules",
+      "desc": "Who can request, how often, and how titles are matched."
+    },
+    "singingBooth": {
+      "name": "Singing booth",
+      "desc": "Connects to 雷虎練唱台."
+    },
+    "chatLog": {
+      "name": "Chat log",
+      "desc": "The full chat log, with search and filters."
+    },
+    "chatFilter": {
+      "name": "Chat filter",
+      "desc": "Blocks keywords, links and spam."
+    },
+    "chatFilterLog": {
+      "name": "Filter log"
+    },
+    "chatTemplates": {
+      "name": "Overlay templates",
+      "desc": "Choose how chat looks in OBS."
+    },
+    "chatWindow": {
+      "name": "Always-on-top window",
+      "desc": "Keeps chat on top of your other windows."
+    },
+    "commands": {
+      "name": "Chat commands",
+      "desc": "Your own chat commands and replies."
+    },
+    "commandsOther": {
+      "name": "Other features’ commands"
+    },
+    "timers": {
+      "name": "Timed messages",
+      "desc": "Sends a message to chat at intervals."
+    },
+    "greetings": {
+      "name": "Automatic thanks & welcomes",
+      "desc": "Thanks followers and subscribers automatically and welcomes first-time chatters."
+    },
+    "polls": {
+      "name": "Polls & Predictions",
+      "desc": "Start polls and predictions and show the results on screen."
+    },
+    "cardStyle": {
+      "name": "Card style",
+      "desc": "How the stamp card looks in OBS when a viewer checks in."
+    },
+    "rewards": {
+      "name": "Channel Points",
+      "desc": "Add or pause Channel Points rewards and refund points."
+    },
+    "screenTools": {
+      "name": "Screen tools",
+      "desc": "Break card, goals and ticker."
+    },
+    "avatar": {
+      "name": "Avatar",
+      "desc": "Control VTuber Plus expressions and interactions."
+    },
+    "micAvatar": {
+      "name": "Mic avatar",
+      "desc": "Changes its picture as you talk, idle or go AFK."
+    },
+    "outfits": {
+      "name": "Outfits",
+      "desc": "Viewers pick an outfit with Channel Points; it changes back after a few minutes."
+    },
+    "shoutouts": {
+      "name": "Shoutouts",
+      "desc": "Plays the channel’s clips when you give a shoutout."
+    },
+    "imageSizes": {
+      "name": "Image sizes",
+      "desc": "Resizes images for badges and Channel Points icons on this computer."
+    },
+    "viewers": {
+      "name": "Viewers",
+      "desc": "Viewer roles and history."
+    },
+    "roles": {
+      "name": "Custom groups",
+      "desc": "Viewer groups you define."
+    },
+    "leaderboard": {
+      "name": "Leaderboard",
+      "desc": "Top check-ins, Bits and redemptions."
+    },
+    "credits": {
+      "name": "Credits",
+      "desc": "The end credits played before you go offline."
+    },
+    "raids": {
+      "name": "Raids",
+      "desc": "Start a raid and play the credits before leaving."
+    },
+    "modes": {
+      "name": "Modes",
+      "desc": "Switch the scene, audio and what is shown in one press."
+    },
+    "musicPlaylists": {
+      "name": "Playlists",
+      "desc": "Background music playlists."
+    },
+    "musicLibrary": {
+      "name": "Music library",
+      "desc": "The background music you imported."
+    },
+    "musicRequests": {
+      "name": "Viewer music requests",
+      "desc": "Viewers request YouTube videos or songs with a command."
+    },
+    "rewardPlayback": {
+      "name": "Reward playback",
+      "desc": "The sound, video or GIF each reward plays."
+    },
+    "warnings": {
+      "name": "Warnings",
+      "desc": "Warns on screen when chat is down, the microphone is muted or Twitch disconnects."
+    },
+    "media": {
+      "name": "Videos & GIFs",
+      "desc": "Video and GIF files played by redemptions."
+    },
+    "goals": {
+      "name": "Goals",
+      "desc": "Sub and Bits goals."
+    },
+    "captions": {
+      "name": "Captions",
+      "desc": "Shows what you say on screen."
+    },
+    "marathon": {
+      "name": "Subathon",
+      "desc": "A countdown that subs and Bits extend."
+    },
+    "checkinRules": {
+      "name": "Check-in rules",
+      "desc": "Check-in command, reward, stamps per card, sound, time zone and day reset."
+    },
+    "alertEvents": {
+      "name": "Each event",
+      "desc": "The sound of each event, with a test button."
+    },
+    "alertLog": {
+      "name": "Recent events",
+      "desc": "Alerts since the app started, and how each one went."
+    },
+    "overlayLook": {
+      "name": "Overlay look",
+      "desc": "The theme and text size shared by all built-in overlays."
+    },
+    "mixer": {
+      "name": "Audio mixer",
+      "desc": "Volume, mute and monitoring of your OBS audio sources."
+    },
+    "obsSources": {
+      "name": "OBS sources",
+      "desc": "Which OBS scenes hold each built-in overlay, on one page."
+    }
+  },
+  "services": {
+    "use": "Use {service}",
+    "useDesc": "When off, features that need {service} are hidden along with their tabs and tiles",
+    "unused": "{service} not used",
+    "offTitle": "Stop using {service}?",
+    "offText": "These features are on and will be turned off and locked, with their tabs and tiles hidden. They turn on again when you use it again: ",
+    "offNone": "No feature that is on needs it.",
+    "offOk": "Stop using",
+    "banner": "{service} is not connected, so this page does not work for now.",
+    "connect": "Connect"
+  },
+  "preview": {
+    "heading": "Templates",
+    "applied": "In use",
+    "replay": "Replay the preview animation",
+    "show": "Preview “{name}”",
+    "loadFailed": "Could not read which template is in use.",
+    "templates": {
+      "default": "Default",
+      "compact": "Compact line",
+      "bubble": "Bubbles"
+    },
+    "sample": {
+      "viewer": "Viewer",
+      "someone": "Passerby",
+      "streamer": "Streamer",
+      "first": "Hi! This is a sample message for the preview.",
+      "second": "A viewer without a name color",
+      "third": "This is how chat looks in OBS."
+    }
+  },
+  "modules": {
+    "names": {
+      "chat": "Chat",
+      "alerts": "Alerts",
+      "redemption": "Redemptions",
+      "checkin": "Check-in",
+      "sound": "Sounds",
+      "scene": "Scenes",
+      "bgm": "Background music",
+      "counter": "Counters",
+      "screen-tools": "Break card",
+      "warnings": "Warnings",
+      "media": "Videos & GIFs",
+      "marathon": "Subathon",
+      "mixer": "Audio mixer",
+      "bot": "Chatbot",
+      "feed": "Event feed",
+      "songs": "Song requests",
+      "singing-booth": "Singing booth",
+      "avatar": "Avatar",
+      "clips": "Shoutouts"
+    }
+  },
+  "update": {
+    "available": "Version {version} is available",
+    "current": "You have version {version}",
+    "download": "Download",
+    "dismiss": "Skip this version",
+    "check": "Check for updates"
+  },
+  "filePick": {
+    "choose": "Choose a file"
+  },
+  "toast": {
+    "times": "{summary} (×{n})",
+    "success": "Done",
+    "info": "Note",
+    "warn": "Warning",
+    "error": "Error"
+  },
+  "shownList": {
+    "all": "Show all ({n})",
+    "more": "Show {n} more",
+    "less": "Show less",
+    "none": "No matches",
+    "skip": "Skip the list",
+    "end": "End of the list",
+    "search": {
+      "roles": "Search groups",
+      "commands": "Search commands",
+      "timers": "Search timed messages",
+      "rewards": "Search rewards",
+      "rewardPlayback": "Search rewards",
+      "avatar": "Search interactions",
+      "hotkeys": "Search hotkeys",
+      "outfits": "Search outfits",
+      "alerts": "Search events"
+    }
+  },
+  "bulk": {
+    "selected": "{n} selected",
+    "selectedAway": "{n} selected ({m} not on this page; left alone)",
+    "progress": "{done}/{total}",
+    "all": "Select this page",
+    "clear": "Clear selection",
+    "delete": "Delete",
+    "confirm": "Delete the {n} selected item? | Delete the {n} selected items?",
+    "cancel": "Cancel",
+    "row": "Select “{name}”",
+    "failed": "{n} not deleted: {reason}"
+  },
+  "loadFailed": {
+    "retry": "Retry"
+  },
+  "deleteButton": {
+    "confirm": "Delete",
+    "cancel": "Cancel"
+  },
+  "bulkRows": {
+    "picked": "{n} selected",
+    "pickedHidden": "{n} selected ({m} not on this page; left alone)",
+    "progress": "{done}/{total}",
+    "stop": "Cancel",
+    "all": "Select this page",
+    "clear": "Clear selection",
+    "disable": "Turn off",
+    "delete": "Delete",
+    "deleteTitle": "Delete the {n} selected item? | Delete the {n} selected items?",
+    "failed": "{n} not finished: {why}",
+    "pick": "Select {name}"
+  },
+  "port": {
+    "heading": "The port is in use",
+    "explain": "The Host cannot use its port. Enter a new one, then update the URLs in OBS as well.",
+    "label": "Port",
+    "retry": "Save and retry"
+  },
+  "commands": {
+    "allowed": {
+      "label": "Who can use it",
+      "everyone": "Everyone",
+      "subscriber": "Subscribers",
+      "vip": "VIPs",
+      "moderator": "Moderators"
+    }
+  },
+  "modes": {
+    "groupedSource": "{group}/{name}",
+    "fromObs": "Create from the current OBS screen",
+    "empty": "No modes yet. You can create one from the current OBS screen.",
+    "inUse": "In use",
+    "apply": "Apply",
+    "applyOf": "Apply: {name}",
+    "edit": "Edit",
+    "summary": "Sets scenes, sources and audio in one press; switch from the top bar",
+    "obsDown": "OBS is not connected, so modes cannot be applied for now.",
+    "connect": "Go to connections",
+    "add": "Add a mode",
+    "full": "Up to {max} modes.",
+    "editTitle": "Edit mode",
+    "editOf": "Edit: {name}",
+    "gone": "Not found",
+    "goneLabel": "{name} (not found)",
+    "name": "Name",
+    "icon": "Icon",
+    "icons": {
+      "microphone": "Microphone",
+      "comments": "Speech bubbles",
+      "moon": "Moon",
+      "desktop": "Monitor",
+      "star": "Star"
+    },
+    "sources": "Sources",
+    "count": "{n}",
+    "shown": {
+      "keep": "No change",
+      "on": "Show",
+      "off": "Hide"
+    },
+    "audioState": {
+      "keep": "No change",
+      "mute": "Mute",
+      "on": "Unmute"
+    },
+    "volumeOf": "{name} volume",
+    "actions": "Extra actions",
+    "rest": "Break card",
+    "restState": {
+      "keep": "No change",
+      "on": "Show",
+      "off": "Hide"
+    },
+    "countdown": "Countdown",
+    "minutesLabel": "Countdown minutes",
+    "minutes": "minutes",
+    "chat": "Send a chat message",
+    "chatText": "Chat message",
+    "clips": "Clip playback",
+    "rewards": "Song request rewards",
+    "pause": {
+      "keep": "No change",
+      "on": "Resume",
+      "off": "Pause"
+    },
+    "stop": "Stop",
+    "save": "Save",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{name}”?",
+    "needName": "Enter a name.",
+    "sameName": "A mode already has this name.",
+    "saved": "Mode saved.",
+    "deleted": "Deleted “{name}”.",
+    "applied": "Switched to the “{name}” mode.",
+    "appliedPartly": "Some of the “{name}” mode did not work: {list}",
+    "failed": {
+      "scene": "scene “{name}”",
+      "source": "source “{name}”",
+      "audio": "audio “{name}”",
+      "music": "background music “{name}”",
+      "clips": "clip playback",
+      "rewards": "song request rewards",
+      "break_card": "break card",
+      "chat": "chat message"
+    },
+    "line": {
+      "scene": "Scene “{scene}”",
+      "show": "show {n}",
+      "hide": "hide {n}",
+      "sources": "Sources: {list}",
+      "mute": "{input} muted",
+      "volume": "{input} {db} dB",
+      "musicStop": "Background music stopped",
+      "musicPlay": "Background music “{name}”",
+      "clips": {
+        "pause": "Clip playback paused",
+        "resume": "Clip playback resumed"
+      },
+      "rewards": {
+        "pause": "Song request rewards paused",
+        "resume": "Song request rewards resumed"
+      },
+      "cardShow": "Break card shown ({n} min countdown)",
+      "cardHide": "Break card hidden",
+      "chat": "Chat “{text}”"
+    },
+    "missing": {
+      "scene": "scene “{name}”",
+      "source": "source “{name}”",
+      "input": "audio “{name}”",
+      "playlist": "playlist “{name}”"
+    }
+  },
+  "profiles": {
+    "heading": "Profiles",
+    "item": "Item",
+    "more": "More: {name}",
+    "inUse": "In use",
+    "switch": "Switch",
+    "switchTo": "Switch to {name}",
+    "onlyDiffering": "Only what differs is listed. ",
+    "shared": "All profiles share media, commands, connections and records.",
+    "on": "On",
+    "off": "Off",
+    "tiles": "Home tiles",
+    "tilesCount": "{n} tile | {n} tiles",
+    "keys": "Hotkeys",
+    "keysCount": "{n}",
+    "music": "Background music",
+    "musicNone": "Not set",
+    "add": "Add a profile",
+    "rename": "Rename",
+    "renameTitle": "Rename profile",
+    "delete": "Delete",
+    "name": "Name",
+    "startFrom": "Start from",
+    "copyCurrent": "A copy of “{name}”, in use now",
+    "templateStructure": "Stream structure template",
+    "templateSafe": "Safe testing template",
+    "cancel": "Cancel",
+    "create": "Create",
+    "save": "Save",
+    "needName": "Enter a name.",
+    "sameName": "A profile already has this name.",
+    "created": "Profile created.",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteText": "Media and records are not affected.",
+    "deleted": "Profile deleted.",
+    "undo": "Undo",
+    "turnedOn": "{name} on",
+    "turnedOff": "{name} off",
+    "changed": "{what} changed",
+    "alsoChanged": "{what} changed too",
+    "sameContent": "nothing differs",
+    "switched": "Switched to “{name}”: {what}. ",
+    "held": "{names} still had events waiting, so it is paused instead. ",
+    "unlinked": "The playlist for the scene rule “{names}” was deleted, so the rule is off.",
+    "bar": "Profile: {name}",
+    "manageAll": "Manage profiles",
+    "pickToday": "Which profile to stream with today",
+    "today": "Today",
+    "manage": "Manage"
+  },
+  "hotkeys": {
+    "global": "Hotkeys",
+    "globalHint": "Work in other windows too, such as a game",
+    "toggle": "Use global hotkeys",
+    "list": "Hotkeys",
+    "empty": "No hotkeys yet.",
+    "add": "Add a hotkey",
+    "change": "Change",
+    "changeLabel": "Change: {name}",
+    "changeTitle": "Change hotkey: {name}",
+    "deleteLabel": "Delete: {name}",
+    "deleted": "Deleted the hotkey of “{name}”.",
+    "featureOff": "Feature is off",
+    "featureOffLabel": "Feature is off: {name}",
+    "takenElsewhere": "Taken by another program",
+    "failedBecause": "Last attempt failed: {reason} ",
+    "toConnections": "Go to connections",
+    "noFeature": "First turn on a feature that can have a hotkey.",
+    "gone": "This hotkey is no longer in the list.",
+    "action": "Action",
+    "key": "Key",
+    "press": "Press the keys",
+    "needModifier": "Must include Ctrl or Alt.",
+    "usedBy": "Already used by “{name}”.",
+    "actionOff": "{action} (feature is off)",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saved": "Hotkey saved.",
+    "withTarget": "{action} “{target}”",
+    "targets": {
+      "scene": "scene",
+      "mode": "mode",
+      "sound": "sound",
+      "counter": "counter"
+    },
+    "noTarget": "No {target} to pick yet.",
+    "rewardNote": "Only rewards made by this app can be paused (a Twitch limit).",
+    "actions": {
+      "scene": "Switch to scene",
+      "mode": "Apply mode",
+      "bgmToggle": "Background music: pause/resume",
+      "bgmNext": "Background music: next track",
+      "soundPlay": "Play sound",
+      "soundStop": "Stop sounds",
+      "counterUp": "{target} +1",
+      "counterDown": "{target} -1",
+      "rewardsPause": "Pause all Channel Points rewards",
+      "rewardsResume": "Resume all Channel Points rewards",
+      "unlock": "Unlock the always-on-top chat window"
+    }
+  },
+  "setup": {
+    "title": "First-time setup",
+    "steps": "Setup steps",
+    "step": {
+      "register": "Register a Twitch app",
+      "clientId": "Client ID",
+      "signIn": "Sign in",
+      "obs": "OBS",
+      "overlays": "Add to OBS"
+    },
+    "heading": {
+      "register": "Register a Twitch app",
+      "clientId": "Paste the Client ID",
+      "signIn": "Sign in to Twitch",
+      "obs": "Connect OBS",
+      "overlays": "Add to OBS"
+    },
+    "register": {
+      "intro": "You only do this once. Twitch needs to know which program is connecting, so everyone registers an app of their own. No coding needed.",
+      "twoFactor": "Your Twitch account needs two-factor authentication before it can register an app. Skip this if it is already on.",
+      "openSecurity": "Open security settings",
+      "console": "Open the Developer Console and press “Register Your Application”.",
+      "openConsole": "Open Developer Console",
+      "name": "Name must be one nobody on Twitch has used. Adding your channel name works: “channelname-toolkit”.",
+      "redirect": "Paste this URL into OAuth Redirect URLs, then press “Add” next to it: ",
+      "type": "Set Category to “Other” and Client Type to “Public”, then press “Create”.",
+      "manage": "Back in the list, press “Manage” on your app and copy the Client ID at the top. You paste it in the next step."
+    },
+    "clientIdHint": "Paste the Client ID you just copied.",
+    "obs": {
+      "where": "You can find these values in OBS under “Tools › WebSocket Server Settings”."
+    },
+    "overlays": {
+      "live": "OBS is connected. Turn on a switch to add an overlay to the current scene at its suggested size, or copy the URL and add it yourself. To add others later, go to “Media › OBS sources”.",
+      "addTo": "Add to “{scene}”",
+      "addFor": "Add “{name}” to “{scene}”",
+      "how": "In OBS, add a “Browser” source, paste the URL and use the size under the name. To add others later, go to “Media › OBS sources”."
+    },
+    "back": "Back",
+    "next": "Next",
+    "finish": "Finish",
+    "later": "Set up later",
+    "clientIdOk": "Twitch recognizes this Client ID.",
+    "clientIdMissing": "Paste the Client ID first.",
+    "signIn": {
+      "pick": "Select the features you want; Twitch asks only once. You can change them later in “Settings › Connections”.",
+      "getCode": "Get a sign-in code"
+    }
+  }
+}
