@@ -122,7 +122,8 @@ test('picking an alert template switches the overlay at once, without reloading 
   }
   await select('default')
   await page.goto(`${HOST}/overlay/alerts/`)
-  await expect(page.locator('.card[data-alert-stage]')).toBeAttached()
+  // The template loads again with the first snapshot: the new one waits, hidden, beside the old until its CSS is in.
+  await expect(page.locator('.card[data-alert-stage]')).toHaveCount(1)
   await page.evaluate(() => Object.assign(window, { notReloaded: true }))
   for (const [id, stage] of [
     ['banner', '.banner'],
