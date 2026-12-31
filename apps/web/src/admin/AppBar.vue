@@ -88,7 +88,7 @@
         >
           <template v-if="liveState">
             <span class="dot" aria-hidden="true"></span>{{ liveState }}
-            <span v-if="liveMeta && metaShown" class="live-meta">{{ liveMeta }}</span>
+            <span v-if="metaLength && metaShown" class="live-meta"><LiveMeta /></span>
           </template>
           <span v-if="obsOut" class="obs-out">{{ obsOut }}</span>
         </button>
@@ -460,6 +460,9 @@ const liveMeta = computed(() => {
   const hms = clockText(now.value - Date.parse(s.startedAt))
   return s.viewers === undefined ? hms : `${hms} · ${t('nav.viewers', { n: s.viewers })}`
 })
+// The text redraws by itself: read by the bar's template or its watcher, each tick would draw and measure the whole bar.
+const LiveMeta = () => liveMeta.value
+const metaLength = computed(() => liveMeta.value.length)
 const obsOut = computed(() =>
   [live.value.obsState?.streaming && t('nav.streaming'), live.value.obsState?.recording && t('nav.recording')]
     .filter(Boolean)
@@ -651,7 +654,7 @@ let modesObserver: ResizeObserver | undefined
 // Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use, the path and
 // its counts, the profile's name, the chat panel (measured on the chat log, which hides it).
 watch(
-  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, activeName, () => dock.loaded, () => dock.open, () => dock.width],
+  [modes, activeMode, hidden, liveState, metaLength, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, activeName, () => dock.loaded, () => dock.open, () => dock.width],
   () => void fitModes(),
   { flush: 'post' },
 )
